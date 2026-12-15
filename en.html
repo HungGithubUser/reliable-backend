@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reliable Backend · Reliable .NET backends</title>
+<meta name="description" content="One-person .NET backend studio: event-driven systems, Kafka, outbox, idempotency, AWS. Part-time, in your afternoons (CET).">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span>RELIABLE BACKEND</span><a class="lang" href="index.html">Tiếng Việt</a></div>
+  <h1>.NET backends that don't lose or double-process anything.</h1>
+  <p class="lead">Reliable Backend is a one-person backend studio run by Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). Event-driven systems, Kafka, outbox, idempotency, on AWS and PostgreSQL. Part-time, during your afternoons (12:00–17:00 CET).</p>
+  <a class="cta" href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a>
+
+  <h2>What I can do for you</h2>
+  <div class="offers">
+    <div class="offer"><b>Message-processing reliability review</b>One week: I trace how your .NET services publish and consume messages and deliver a written report with prioritised fixes.<div class="price">€450 fixed</div></div>
+    <div class="offer"><b>Fix sprint</b>I implement the fixes: outbox, idempotent consumers, retries and dead-letter handling, tests against real infrastructure.<div class="price">€40/hour</div></div>
+    <div class="offer"><b>Part-time backend capacity</b>An extra senior .NET developer for 15–20 hours a week, without hiring.<div class="price">€40/hour · monthly</div></div>
+  </div>
+
+  <h2>Selected work</h2>
+  <ul>
+    <li><b>Refund fraud detection</b> (Thoughtworks, Australian energy retailer): led a 5-person backend team; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.</li>
+    <li><b>Car booking &amp; cancellation</b> (Ascenda, travel/loyalty platform): traceable event-driven transaction model; reduced the flight payment error rate.</li>
+    <li><b>Monolith to microservices</b> (Ansarada, Australian SaaS).</li>
+    <li><b>Open source:</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>: outbox, idempotent Kafka consumers, Testcontainers tests.</li>
+  </ul>
+  <p class="stack">C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers</p>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · <a href="mailto:hungduong150698@gmail.com">hungduong150698@gmail.com</a></footer>
+</main>
+</body>
+</html>
