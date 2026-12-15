@@ -37,6 +37,9 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
   .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
   .series ol { margin:10px 0 0; }
   .series .soon { color:var(--muted); font-size:.85rem; }
@@ -120,8 +123,8 @@ await tx.CommitAsync(ct);
 </code></pre>
 <p>Three details matter here:</p>
 <ul>
-<li><strong><code>FOR UPDATE SKIP LOCKED</code></strong> lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting.</li>
-<li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. Per-order ordering survives a broker outage.</li>
+<li><strong><code>FOR UPDATE SKIP LOCKED</code></strong> lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It is a safety net for an accidental second instance, not a scaling strategy: two relays can publish events of the same order in parallel, which breaks per-order ordering (see the trade-offs below).</li>
+<li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage.</li>
 <li><strong>Mark after publishing, never before.</strong> If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.</li>
 </ul>
 <p>When the broker is down, the relay backs off exponentially (up to 10 s) and the outbox simply grows. Requests keep succeeding, because they never talk to Kafka.</p>
@@ -165,12 +168,24 @@ await tx.CommitAsync(ct);
 <ul>
 <li><strong>Latency.</strong> Messages leave after the relay&#39;s next poll (200 ms here). Use PostgreSQL <code>LISTEN/NOTIFY</code> or logical replication (Debezium) if that matters.</li>
 <li><strong>Cleanup.</strong> Published rows need archiving or deleting on a schedule.</li>
+<li><strong>Locks held during network calls.</strong> This relay keeps its transaction, and the row locks, open while it talks to Kafka, one round trip per message. That is simple and fine for modest volumes. For higher throughput, produce the whole batch without awaiting each message (<code>Produce</code> with a delivery handler, then <code>Flush</code>), and keep the batch small so locks stay short.</li>
 <li><strong>Several relays and strict ordering.</strong> <code>SKIP LOCKED</code> spreads the work, but two relays can then publish events of the same order in parallel. Run one relay, or partition the outbox by key.</li>
+</ul>
+<h2>Checklist</h2>
+<ul>
+<li><input disabled="" type="checkbox"> State change and outgoing message are written in <strong>one database transaction</strong>; nothing calls the broker inside a request.</li>
+<li><input disabled="" type="checkbox"> The relay publishes in order, stops at the first failure, and marks rows only after publishing.</li>
+<li><input disabled="" type="checkbox"> The relay backs off while the broker is down, and an alert fires if the oldest unpublished row is older than a few minutes.</li>
+<li><input disabled="" type="checkbox"> Producers use <code>Acks = Acks.All</code> and <code>EnableIdempotence = true</code>; the message key is the entity id.</li>
+<li><input disabled="" type="checkbox"> Only one relay publishes a given key at a time.</li>
+<li><input disabled="" type="checkbox"> Published rows are cleaned up on a schedule.</li>
+<li><input disabled="" type="checkbox"> Consumers are idempotent, because the relay delivers at least once.</li>
 </ul>
 <p>The full code, with a diagram and the consumer side, is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>I help teams make their .NET message processing reliable: reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io">hunggithubuser.github.io</a>.</em></p>
 
   </article>
+  <aside class="author"><img src="../logo.png" alt="" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure whether your services can lose events between the database and the broker? I offer a one-week <b>message-processing reliability review</b>: a written report with prioritised fixes, €450 fixed. <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="../en.html">Services</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
     <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>

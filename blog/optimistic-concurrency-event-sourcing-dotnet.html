@@ -37,6 +37,9 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
   .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
   .series ol { margin:10px 0 0; }
   .series .soon { color:var(--muted); font-size:.85rem; }
@@ -168,7 +171,7 @@ public void A_paid_order_cannot_be_cancelled()
 <p>For those, carry the version to the client. HTTP has this built in: return the stream version as an <code>ETag</code>, require it back as <code>If-Match</code> on the update, and answer <code>412 Precondition Failed</code> when it no longer matches. The client shows &quot;this order was changed by someone else; review the changes&quot; instead of overwriting. Rule of thumb: <strong>retry automatically when the command expresses an intent that can be re-evaluated</strong> (&quot;cancel this order&quot;), <strong>ask the user when it expresses a full replacement of data they saw</strong> (&quot;set the address to what is in this form&quot;).</p>
 <h2>The same idea without hand-written SQL</h2>
 <p>You do not need a custom event store to get this.</p>
-<p><strong>EF Core</strong> supports optimistic concurrency with concurrency tokens. On PostgreSQL, Npgsql can use the built-in <code>xmin</code> system column, which changes on every update, so you do not even need an extra column:</p>
+<p><strong>EF Core</strong> supports optimistic concurrency with concurrency tokens. On PostgreSQL, Npgsql can use the built-in <code>xmin</code> system column, which changes on every update, so you do not even need an extra column (see <a href="https://www.npgsql.org/efcore/modeling/concurrency.html">Npgsql: concurrency tokens</a>):</p>
 <pre><code class="language-csharp">public class Order
 {
     public Guid Id { get; set; }
@@ -203,6 +206,7 @@ public void A_paid_order_cannot_be_cancelled()
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
 
   </article>
+  <aside class="author"><img src="../logo.png" alt="" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure whether two concurrent requests can corrupt your data? I offer a one-week <b>message-processing reliability review</b>: a written report with prioritised fixes, €450 fixed. <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="../en.html">Services</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
     <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>

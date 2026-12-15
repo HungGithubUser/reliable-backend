@@ -37,6 +37,9 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
   .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
   .series ol { margin:10px 0 0; }
   .series .soon { color:var(--muted); font-size:.85rem; }
@@ -101,12 +104,14 @@
     TimeoutException =&gt; true,
     NpgsqlException { IsTransient: true } =&gt; true,
     HttpRequestException { StatusCode: null } =&gt; true,             // connection-level failure
-    HttpRequestException { StatusCode: { } status } =&gt; (int)status is 408 or 429 or &gt;= 500,
-    KafkaException k =&gt; !k.Error.IsFatal,
+    HttpRequestException { StatusCode: { } status } =&gt; (int)status is 408 or 429 or 502 or 503 or 504,
+    KafkaException k =&gt; k.Error.Code is ErrorCode.Local_Transport or ErrorCode.Local_TimedOut
+        or ErrorCode.Local_AllBrokersDown or ErrorCode.LeaderNotAvailable
+        or ErrorCode.NotLeaderForPartition or ErrorCode.RequestTimedOut,
     _ =&gt; false,
 };
 </code></pre>
-<p>Npgsql marks deadlocks, serialization failures and connection drops with <code>IsTransient</code>, which saves you from maintaining a list of SQLSTATE codes. The default branch is <code>false</code> on purpose: an exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.</p>
+<p>Npgsql marks deadlocks, serialization failures and connection drops with <code>IsTransient</code>, which saves you from maintaining a list of SQLSTATE codes. For Kafka, &quot;not fatal&quot; is not the same as &quot;transient&quot;: a message that is too large or a topic you are not authorized for will fail forever, so list the codes that really are temporary. A plain <code>500</code> is also excluded: it is as often a bug as a blip, so retry it only for services you know. The default branch is <code>false</code> on purpose: an exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.</p>
 <p>The consumer in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the example service behind this series, is simpler. It retries every exception a fixed number of times. That is a reasonable starting point for a small service, and a classification function like the one above is the first thing to add as it grows.</p>
 <h2>Question 2: how long to wait</h2>
 <h3>Immediate retries are an attack on your own dependency</h3>
@@ -142,12 +147,13 @@ static TimeSpan Backoff(int attempt, TimeSpan baseDelay, TimeSpan cap)
     return TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * ceiling);
 }
 </code></pre>
-<p>It feels wrong to sometimes retry <em>sooner</em> than plain backoff would, but across a fleet the load becomes a smooth trickle instead of periodic spikes, and total completion time usually improves. The AWS Architecture Blog&#39;s well-known post on exponential backoff and jitter has simulations that make this vivid; it is worth ten minutes of your time. Both reliable-orders loops use plain exponential backoff because the example runs a single instance. In a fleet, add jitter.</p>
+<p>It feels wrong to sometimes retry <em>sooner</em> than plain backoff would, but across a fleet the load becomes a smooth trickle instead of periodic spikes, and total completion time usually improves. Marc Brooker&#39;s post <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">Exponential Backoff And Jitter</a> on the AWS Architecture Blog has simulations that make this vivid, and his Builders&#39; Library article <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Timeouts, retries, and backoff with jitter</a> adds retry budgets and timeouts; both are worth your time. Both reliable-orders loops use plain exponential backoff because the example runs a single instance. In a fleet, add jitter.</p>
 <h3>Don&#39;t write this yourself in HTTP clients</h3>
 <p>For outgoing HTTP calls, .NET has this built in. <code>Microsoft.Extensions.Http.Resilience</code> gives you retries with exponential backoff and jitter, a circuit breaker and timeouts in one line:</p>
 <pre><code class="language-csharp">builder.Services.AddHttpClient&lt;PaymentsClient&gt;()
-    .AddStandardResilienceHandler();
+    .AddStandardResilienceHandler(o =&gt; o.Retry.DisableForUnsafeHttpMethods());
 </code></pre>
+<p>Note the option. By default the standard handler also retries <code>POST</code>, <code>PUT</code> and <code>DELETE</code>. For a payment or refund call, a retry after a lost response can execute it twice. Either disable retries for unsafe methods, as above, or keep them and send an idempotency key the provider honours. And remember the rule further down: if the consumer around this call already retries the whole message, the HTTP client should not retry as well, or a refund can be attempted dozens of times. See the <a href="https://learn.microsoft.com/dotnet/core/resilience/http-resilience">.NET HTTP resilience docs</a> for the defaults.</p>
 <p>For anything else, Polly v8 expresses the same policy as a pipeline:</p>
 <pre><code class="language-csharp">var pipeline = new ResiliencePipelineBuilder()
     .AddRetry(new RetryStrategyOptions
@@ -230,7 +236,7 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
 </ul>
 <h2>Blocking retries vs retry topics</h2>
 <p>Everything above uses <strong>blocking retries</strong>: the consumer retries in place, and the partition waits. That keeps ordering simple and costs a few seconds of delay per failing message, which is fine when failures are rare and brief.</p>
-<p>When a dependency can be down for minutes, blocking retries either stall the partition for minutes or give up too early. The usual answer is <strong>non-blocking retries with retry topics</strong>: on failure, publish the message to <code>orders.retry.1m</code>, commit the original offset, and let a separate consumer process the retry topic after a delay; if it fails again, move it to <code>orders.retry.10m</code>, and finally to the dead-letter topic. Uber&#39;s engineering blog described this design for Kafka, and frameworks such as Spring Kafka ship it as a feature.</p>
+<p>When a dependency can be down for minutes, blocking retries either stall the partition for minutes or give up too early. The usual answer is <strong>non-blocking retries with retry topics</strong>: on failure, publish the message to <code>orders.retry.1m</code>, commit the original offset, and let a separate consumer process the retry topic after a delay; if it fails again, move it to <code>orders.retry.10m</code>, and finally to the dead-letter topic. Uber&#39;s engineering blog described this design in <a href="https://www.uber.com/blog/reliable-reprocessing/">Building Reliable Reprocessing and Dead Letter Queues with Kafka</a>, and frameworks such as Spring Kafka ship it as a feature.</p>
 <p>It solves the stall, and it gives up per-key ordering entirely, because a retried message is processed after newer ones for the same key. Use it for work where each message stands alone (sending notifications, calling a webhook), and keep blocking retries plus per-entity parking for state changes where order matters.</p>
 <h2>Testing failure on purpose</h2>
 <p>Retry and dead-letter code only runs when something breaks, which is why it is so often broken. Test it by breaking things deliberately:</p>
@@ -244,7 +250,7 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
 <ul>
 <li><input disabled="" type="checkbox"> Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent.</li>
 <li><input disabled="" type="checkbox"> Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.</li>
-<li><input disabled="" type="checkbox"> HTTP calls use <code>AddStandardResilienceHandler</code> or a Polly pipeline, not a hand-written loop.</li>
+<li><input disabled="" type="checkbox"> HTTP calls use <code>AddStandardResilienceHandler</code> or a Polly pipeline, not a hand-written loop, with retries disabled for unsafe methods unless an idempotency key is sent.</li>
 <li><input disabled="" type="checkbox"> Only one layer retries a given unit of work; inner layers fail fast.</li>
 <li><input disabled="" type="checkbox"> Every retry loop has a bound on attempts and on total time.</li>
 <li><input disabled="" type="checkbox"> Messages that exhaust their retries go to a dead-letter store with topic, partition, offset, key, headers and the full error.</li>
@@ -256,6 +262,7 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
 
   </article>
+  <aside class="author"><img src="../logo.png" alt="" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure whether your retries amplify outages, or where your failed messages end up? I offer a one-week <b>message-processing reliability review</b>: a written report with prioritised fixes, €450 fixed. <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="../en.html">Services</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
     <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>

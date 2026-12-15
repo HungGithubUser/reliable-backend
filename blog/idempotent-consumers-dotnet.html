@@ -37,6 +37,9 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
   .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
   .series ol { margin:10px 0 0; }
   .series .soon { color:var(--muted); font-size:.85rem; }
@@ -86,7 +89,7 @@ msg A ──► consumer ──► (skip)  ✔ duplicate is harmless
 set status = $2, version = $3
 where order_id = $1 and version &lt; $3;
 </code></pre>
-<p>Duplicates and stale events both update zero rows. This also fixes the ordering trap above, and it needs no extra table. It works well for read models fed by an event-sourced system, where every event already has a stream version. It does not work when messages are not versioned per entity, or when the handler&#39;s effect is not a single row.</p>
+<p>Duplicates and stale events both update zero rows. (If the row may not exist yet when an event arrives, use an upsert with the same version condition; the <a href="kafka-ordering-dotnet.html">ordering article</a> shows why a plain update is not enough.) This also fixes the ordering trap above, and it needs no extra table. It works well for read models fed by an event-sourced system, where every event already has a stream version. It does not work when messages are not versioned per entity, or when the handler&#39;s effect is not a single row.</p>
 <h3>3. A processed-messages table in the same transaction</h3>
 <p>The general solution. Every message carries a unique id. Before applying a message, the consumer records the id in a table, <strong>in the same database transaction as the side effect</strong>:</p>
 <pre><code class="language-sql">create table processed_messages (
@@ -266,6 +269,7 @@ public async Task Projector_applies_a_redelivered_message_only_once()
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
 
   </article>
+  <aside class="author"><img src="../logo.png" alt="" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure whether a redelivered message can charge or email your customers twice? I offer a one-week <b>message-processing reliability review</b>: a written report with prioritised fixes, €450 fixed. <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="../en.html">Services</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
     <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
