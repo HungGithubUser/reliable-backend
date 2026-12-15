@@ -37,6 +37,7 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
   .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
   .author img { border-radius:50%; flex:0 0 56px; }
   .author .cta-line { margin:8px 0 0; }
@@ -72,10 +73,8 @@ await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 <h2>The idea in one sentence</h2>
 <p>Write the outgoing message into a table <strong>in the same database transaction</strong> as the state change, and let a separate background process move rows from that table to the broker.</p>
 <p>Either both the state change and the message are committed, or neither is. The &quot;publish&quot; becomes a plain <code>INSERT</code>.</p>
-<pre><code>request ──► [ BEGIN; insert state; insert outbox row; COMMIT ]
-                                   │
-               relay (background) ─┘──► Kafka ──► consumers
-</code></pre>
+<figure><img src="img/outbox-sequence.svg" alt="Sequence diagram: the order service writes the order and the outbox row in one transaction; a background relay publishes to Kafka and marks the row" loading="lazy"><figcaption>The request only writes to PostgreSQL. Everything that talks to Kafka happens later, in the relay.</figcaption></figure>
+
 <p>All the code below comes from a small open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, which runs the whole flow with tests against real PostgreSQL and Kafka.</p>
 <h2>Step 1: the table</h2>
 <pre><code class="language-sql">create table outbox (

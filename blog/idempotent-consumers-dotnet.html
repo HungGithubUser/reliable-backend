@@ -37,6 +37,7 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
   .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
   .author img { border-radius:50%; flex:0 0 56px; }
   .author .cta-line { margin:8px 0 0; }
@@ -177,6 +178,8 @@ await redis.StringSetAsync($&quot;seen:{messageId}&quot;, &quot;1&quot;, TimeSpa
 <p>Redis is fine as a cache in front of the real check, to avoid a database round trip for obvious duplicates. It cannot <em>be</em> the check, unless the side effect also lives in Redis and both happen in one atomic operation.</p>
 <h2>Commit the offset after, not before</h2>
 <p>Idempotency handles the duplicates that at-least-once delivery produces. It does not help if the consumer loses messages, and the usual way to lose messages is auto-commit. With <code>EnableAutoCommit = true</code>, the Kafka client commits offsets in the background on a timer, whether or not your handler finished. A crash after an auto-commit and before your transaction committed loses the message.</p>
+<figure><img src="img/idempotent-redelivery.svg" alt="Sequence diagram: the consumer applies a message, crashes before committing the offset, receives it again, and skips it because the processed-messages insert affects zero rows" loading="lazy"><figcaption>Committing the offset after the transaction can produce a duplicate. The processed-messages insert turns that duplicate into a no-op.</figcaption></figure>
+
 <p>The consumer in reliable-orders turns auto-commit off and commits each offset only after the handler&#39;s transaction committed:</p>
 <pre><code class="language-csharp">using var consumer = new ConsumerBuilder&lt;string, string&gt;(new ConsumerConfig
 {

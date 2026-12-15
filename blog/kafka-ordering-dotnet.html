@@ -37,6 +37,7 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
   .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
   .author img { border-radius:50%; flex:0 0 56px; }
   .author .cta-line { margin:8px 0 0; }
@@ -64,10 +65,8 @@
 <p>So the practical question is never &quot;is Kafka ordered?&quot;. It is: <strong>which messages need to be ordered relative to each other, and do they always land in the same partition, in the right sequence, and get processed one after another?</strong></p>
 <p>For almost every business system, the answer to the first part is &quot;messages about the same entity&quot;. Events for order 42 must be processed in order. Whether order 42&#39;s events interleave with order 43&#39;s does not matter. That observation is what makes Kafka scale: you only need order <em>per key</em>, and a key maps to one partition.</p>
 <h2>The journey of an ordered message</h2>
-<pre><code> DB transaction ─► outbox ─► relay ─► producer ─► partition ─► consumer ─► handler
-       (1)                    (2)       (3)          (4)          (5)
-</code></pre>
-<p>Order can break at each numbered step.</p>
+<figure><img src="img/ordering-journey.svg" alt="Five stages from database to handler, each with the way it can reorder messages and its fix" loading="lazy"><figcaption>Order can break at each numbered step. The sections below take them one at a time.</figcaption></figure>
+
 <h3>1. Before Kafka: the order you write in</h3>
 <p>If two events are written by two different requests, their &quot;order&quot; is whatever the database decided. With the transactional outbox, the order that matters is the version order of each entity&#39;s events, not the timestamp on the outbox row (<code>created_at default now()</code> is the transaction&#39;s start time, so rows from concurrent transactions can become visible out of timestamp order). In <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the example service behind this series, events are appended with an optimistic version check per order: the database enforces a unique <code>(stream_id, version)</code>, so two concurrent writers cannot both append version 3 of the same order. One of them fails and retries on top of the other&#39;s result. There is exactly one sequence per order, and the outbox rows follow it.</p>
 <p>Without such a check, two concurrent requests can both read version 2, both decide something, and both write. That is not an ordering problem Kafka can fix, because the conflict happened before Kafka saw anything. The next article in this series covers optimistic concurrency in detail.</p>
