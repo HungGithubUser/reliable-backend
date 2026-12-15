@@ -37,6 +37,10 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
@@ -48,6 +52,7 @@
   <h1>Blog</h1>
   <p class="lead">Practical notes on making .NET backends reliable. Every example is runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>.</p>
   <ul class="post-list">
+    <li><a href="retries-dead-letters-dotnet.html"><b>Retries, backoff and dead letters in .NET: failing without losing messages</b></a><br><span class="stack">15 December 2026 · A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with.</span></li>
     <li><a href="idempotent-consumers-dotnet.html"><b>Idempotent consumers in .NET: making at-least-once delivery safe</b></a><br><span class="stack">15 December 2026 · Every reliable message pipeline delivers some messages twice. Here is how to make duplicates harmless in a .NET Kafka consumer, why a Redis &quot;seen&quot; cache is not enough, and where idempotency quietly breaks.</span></li>
     <li><a href="outbox-pattern-dotnet.html"><b>The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</b></a><br><span class="stack">15 December 2026 · Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.</span></li>
   </ul>

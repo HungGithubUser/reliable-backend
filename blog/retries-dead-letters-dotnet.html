@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retries, backoff and dead letters in .NET: failing without losing messages · Reliable Backend</title>
+<meta name="description" content="A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html">
+<meta property="og:title" content="Retries, backoff and dead letters in .NET: failing without losing messages · Reliable Backend">
+<meta property="og:description" content="A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Retries, backoff and dead letters in .NET: failing without losing messages</h1>
+  <p class="meta">Duong Quang Hung · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+<p>Picture a database that has a bad two minutes. A failover, a long vacuum, a noisy neighbour. Every service that talks to it starts seeing timeouts, and every one of them does the responsible thing: it retries. Immediately. Three times. Each retry is another query against a database that is already struggling, so the bad two minutes become a bad twenty, and by the time it recovers, the queues behind it hold an hour of work.</p>
+<p>Nobody wrote a bug. Everybody wrote a retry.</p>
+<p>Retries are the first reliability tool most of us reach for, and they are genuinely necessary: networks drop packets, brokers elect new leaders, pods restart. But a retry is a decision to do more work at the exact moment a system is telling you it cannot cope with the work it has. Done carelessly, retries turn small failures into outages, and they hide messages that will never succeed behind messages that would have.</p>
+<p>This article is about doing it carefully. It is the third in a series on reliable message processing in .NET. The <a href="outbox-pattern-dotnet.html">outbox</a> made publishing safe, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a> made duplicates harmless, and this one is about what happens when processing fails.</p>
+<h2>Three questions every retry must answer</h2>
+<p>Every retry policy, whether it is a <code>for</code> loop or a Polly pipeline, is an answer to three questions:</p>
+<ol>
+<li><strong>Should this failure be retried at all?</strong></li>
+<li><strong>How long should we wait before the next attempt?</strong></li>
+<li><strong>When do we give up, and what happens to the work then?</strong></li>
+</ol>
+<p>Most retry bugs come from answering only the second one.</p>
+<h2>Question 1: transient or permanent?</h2>
+<p>A failure is worth retrying only if a later attempt could succeed without anything else changing. That splits errors into two families:</p>
+<table>
+<thead>
+<tr>
+<th>Transient: retry</th>
+<th>Permanent: do not retry</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Timeouts, connection resets</td>
+<td>Payload cannot be deserialized</td>
+</tr>
+<tr>
+<td>HTTP 503, 429 (respect <code>Retry-After</code>), 502/504</td>
+<td>HTTP 400, 401, 403, 404, 422</td>
+</tr>
+<tr>
+<td>Database deadlock, serialization failure, failover</td>
+<td>Constraint violation from bad data</td>
+</tr>
+<tr>
+<td>Kafka leader election, broker not available</td>
+<td>A referenced entity that will never exist</td>
+</tr>
+<tr>
+<td>Optimistic concurrency conflict (reload, then retry)</td>
+<td>A bug in your handler</td>
+</tr>
+</tbody></table>
+<p>Retrying a permanent failure is not harmless. It burns the retry budget, delays every message behind it, and fills your logs with noise that hides the real problem. A message that fails to deserialize will fail to deserialize on attempt five exactly as it did on attempt one.</p>
+<p>In code, the classification belongs in one place, not scattered through <code>catch</code> blocks:</p>
+<pre><code class="language-csharp">static bool IsTransient(Exception ex) =&gt; ex switch
+{
+    TimeoutException =&gt; true,
+    NpgsqlException { IsTransient: true } =&gt; true,
+    HttpRequestException { StatusCode: null } =&gt; true,             // connection-level failure
+    HttpRequestException { StatusCode: { } status } =&gt; (int)status is 408 or 429 or &gt;= 500,
+    KafkaException k =&gt; !k.Error.IsFatal,
+    _ =&gt; false,
+};
+</code></pre>
+<p>Npgsql marks deadlocks, serialization failures and connection drops with <code>IsTransient</code>, which saves you from maintaining a list of SQLSTATE codes. The default branch is <code>false</code> on purpose: an exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.</p>
+<p>The consumer in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the example service behind this series, is simpler. It retries every exception a fixed number of times. That is a reasonable starting point for a small service, and a classification function like the one above is the first thing to add as it grows.</p>
+<h2>Question 2: how long to wait</h2>
+<h3>Immediate retries are an attack on your own dependency</h3>
+<p>A retry without a delay is useful only for the narrowest failures, like a connection taken from a pool that the server already closed. For anything caused by load or an outage, an immediate retry arrives while the cause is still there, and adds to it.</p>
+<h3>Exponential backoff</h3>
+<p>The standard answer is to double the delay after each failed attempt, up to a cap. The outbox relay in reliable-orders does exactly this while the broker is down:</p>
+<pre><code class="language-csharp">var delay = TimeSpan.FromMilliseconds(200);
+while (!ct.IsCancellationRequested)
+{
+    try
+    {
+        var published = await PublishBatchAsync(BatchSize, ct);
+        delay = TimeSpan.FromMilliseconds(200);
+        if (published &gt; 0) continue; // drain quickly while there is a backlog
+    }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+        log.LogWarning(ex, &quot;Outbox relay failed, retrying in {Delay}&quot;, delay);
+        delay = TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds * 2, 10_000));
+    }
+
+    await Task.Delay(delay, ct);
+}
+</code></pre>
+<p>Two details make this work in practice. The delay <strong>resets after a success</strong>, so one bad minute does not leave the relay sluggish for the rest of the day. And it is <strong>capped</strong> at ten seconds, because an uncapped exponential reaches &quot;retry in four hours&quot; after a dozen failures, which during a long outage means the relay is still asleep after the broker has recovered.</p>
+<h3>Add jitter, because your instances are synchronized</h3>
+<p>Exponential backoff has a flaw that only appears at scale. If fifty instances all fail at the same moment (because the same database failed over), they all wait 200 ms, all retry together, all fail together, all wait 400 ms, and keep arriving as one synchronized wave. The backoff spreads the waves out in time but does nothing to flatten them.</p>
+<p>Jitter randomizes each delay so the retries spread across the window:</p>
+<pre><code class="language-csharp">// &quot;Full jitter&quot;: a random delay between zero and the exponential ceiling.
+static TimeSpan Backoff(int attempt, TimeSpan baseDelay, TimeSpan cap)
+{
+    var ceiling = Math.Min(cap.TotalMilliseconds, baseDelay.TotalMilliseconds * Math.Pow(2, attempt));
+    return TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * ceiling);
+}
+</code></pre>
+<p>It feels wrong to sometimes retry <em>sooner</em> than plain backoff would, but across a fleet the load becomes a smooth trickle instead of periodic spikes, and total completion time usually improves. The AWS Architecture Blog&#39;s well-known post on exponential backoff and jitter has simulations that make this vivid; it is worth ten minutes of your time. Both reliable-orders loops use plain exponential backoff because the example runs a single instance. In a fleet, add jitter.</p>
+<h3>Don&#39;t write this yourself in HTTP clients</h3>
+<p>For outgoing HTTP calls, .NET has this built in. <code>Microsoft.Extensions.Http.Resilience</code> gives you retries with exponential backoff and jitter, a circuit breaker and timeouts in one line:</p>
+<pre><code class="language-csharp">builder.Services.AddHttpClient&lt;PaymentsClient&gt;()
+    .AddStandardResilienceHandler();
+</code></pre>
+<p>For anything else, Polly v8 expresses the same policy as a pipeline:</p>
+<pre><code class="language-csharp">var pipeline = new ResiliencePipelineBuilder()
+    .AddRetry(new RetryStrategyOptions
+    {
+        ShouldHandle = new PredicateBuilder().Handle&lt;Exception&gt;(IsTransient),
+        BackoffType = DelayBackoffType.Exponential,
+        UseJitter = true,
+        MaxRetryAttempts = 4,
+        Delay = TimeSpan.FromMilliseconds(200),
+    })
+    .Build();
+
+await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token), ct);
+</code></pre>
+<p>Hand-written loops are fine for a background service with one obvious failure mode, like the relay. When you need classification, jitter, timeouts and circuit breaking together, use the library.</p>
+<h2>Question 3: when to give up</h2>
+<h3>Retries multiply</h3>
+<p>Here is a trap that catches experienced teams. Service A calls B, which calls C. Each layer retries three times. When C goes down, a single user request becomes 4 × 4 × 4 = 64 calls to C. Add a load balancer that also retries, and the number grows again. Each layer&#39;s policy looks modest; together they are an amplifier aimed at the weakest component.</p>
+<p>The rule that prevents this: <strong>retry at one layer only</strong>, usually the one closest to the user or the one that owns the unit of work. Inner layers fail fast and report. In a message-driven system, that layer is typically the consumer: the handler does not retry its own database calls, the consumer retries the whole message.</p>
+<h3>Bound attempts, and bound time</h3>
+<p>Every retry loop needs a hard stop. For a message consumer, the stop is not just &quot;after N attempts&quot; but also &quot;before this blocks everything behind it&quot;. A Kafka partition is processed in order, so a consumer stuck retrying one message is a consumer not processing any of the thousands queued behind it. The reliable-orders consumer allows five attempts with exponential backoff, a little over three seconds in total, and then stops:</p>
+<pre><code class="language-csharp">for (var attempt = 1; ; attempt++)
+{
+    try
+    {
+        var applied = await projector.HandleAsync(messageId, type, message.Value, ct);
+        if (!applied) log.LogInformation(&quot;Skipped duplicate message {MessageId}&quot;, messageId);
+        return;
+    }
+    catch (Exception ex) when (attempt &lt; MaxAttempts &amp;&amp; !ct.IsCancellationRequested)
+    {
+        log.LogWarning(ex, &quot;Attempt {Attempt} failed for {MessageId}&quot;, attempt, messageId);
+        await Task.Delay(TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempt)), ct);
+    }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+        // A poison message must not block the partition forever: park it and move on.
+        log.LogError(ex, &quot;Dead-lettering {MessageId} after {Attempts} attempts&quot;, messageId, attempt);
+        await InsertDeadLetter(messageId, type, message.Value, ex.Message, ct);
+        return;
+    }
+}
+</code></pre>
+<p>Note what happens to the offset afterwards: the consumer commits it, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. That brings us to the dead-letter store.</p>
+<h2>Dead letters: a parking lot, not a graveyard</h2>
+<p>A dead-letter store is where messages go when retrying has stopped making sense. The name suggests a place where messages die. In a well-run system it is the opposite: a holding area for work that a human or a fix will bring back.</p>
+<h3>What to store</h3>
+<p>The reliable-orders table is deliberately small:</p>
+<pre><code class="language-sql">create table dead_letters (
+    message_id uuid primary key,
+    type       text not null,
+    payload    text not null,
+    error      text not null,
+    failed_at  timestamptz not null default now()
+);
+</code></pre>
+<p>The <code>message_id</code> primary key with <code>on conflict do nothing</code> means that a message redelivered after a crash, and failing again, does not create a second row. That is the idempotency idea from the previous article applied to failure handling.</p>
+<p>In a production system, store enough to answer &quot;what was this, where did it come from, and why did it fail&quot; without opening another tool:</p>
+<ul>
+<li>the original topic, partition and offset, so you can find it in the broker and see what came before and after it;</li>
+<li>the message key (in reliable-orders, the order id), so you can see whether other messages for the same entity are also failing;</li>
+<li>all headers, including correlation and causation ids for tracing;</li>
+<li>the exception type and stack trace, not just the message;</li>
+<li>the number of attempts and the consumer name and version that gave up.</li>
+</ul>
+<h3>Table or topic?</h3>
+<p>You can dead-letter to a database table, as reliable-orders does, or to a Kafka topic, like <code>orders.dlq</code>. A table is easier to query, filter and update, and replaying a row is an ordinary <code>select</code>. A topic keeps everything inside the broker, scales without thinking, and fits naturally with stream tooling. For most .NET teams running a few services, a table next to the consumer&#39;s own data is the most practical choice, because the people who will triage it already know SQL.</p>
+<p>Note that the Kafka client does not dead-letter anything for you. Kafka Connect has a built-in dead-letter-queue setting for connectors, but a plain <code>Confluent.Kafka</code> consumer gets exactly what you write.</p>
+<h3>Ordering: the trade you are making</h3>
+<p>Dead-lettering one message and moving on means later messages for the same entity can be processed while an earlier one is parked. Sometimes that is fine: a read model can catch up when the parked event is replayed, especially with the version check from the previous article. Sometimes it is not: if <code>OrderPaid</code> is parked, <code>OrderShipped</code> should probably not proceed.</p>
+<p>When ordering per entity matters, park the entity, not just the message. Before handling a message, check whether its key already has a dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it.</p>
+<h3>Replay is the feature</h3>
+<p>A dead-letter store without a replay path is a log file with extra steps. The replay can be modest: an admin endpoint or a small console command that reads selected rows, re-publishes them to the original topic (or calls the handler directly), and deletes them on success. Because the consumer is idempotent, replaying a message that partly succeeded before, or replaying the same row twice, is safe. That is a large part of why idempotency is worth its cost.</p>
+<h3>Somebody has to look</h3>
+<p>The most common dead-letter failure is not technical. Messages pile up in a table nobody watches, until a customer asks why an order from three weeks ago never arrived. At minimum:</p>
+<ul>
+<li>an alert when the dead-letter count goes from zero to non-zero, not a dashboard someone might open;</li>
+<li>an owner, by name or by rota, for each consumer&#39;s dead letters;</li>
+<li>a target for how quickly they are triaged, even if it is just &quot;by the next working day&quot;.</li>
+</ul>
+<h2>Blocking retries vs retry topics</h2>
+<p>Everything above uses <strong>blocking retries</strong>: the consumer retries in place, and the partition waits. That keeps ordering simple and costs a few seconds of delay per failing message, which is fine when failures are rare and brief.</p>
+<p>When a dependency can be down for minutes, blocking retries either stall the partition for minutes or give up too early. The usual answer is <strong>non-blocking retries with retry topics</strong>: on failure, publish the message to <code>orders.retry.1m</code>, commit the original offset, and let a separate consumer process the retry topic after a delay; if it fails again, move it to <code>orders.retry.10m</code>, and finally to the dead-letter topic. Uber&#39;s engineering blog described this design for Kafka, and frameworks such as Spring Kafka ship it as a feature.</p>
+<p>It solves the stall, and it gives up per-key ordering entirely, because a retried message is processed after newer ones for the same key. Use it for work where each message stands alone (sending notifications, calling a webhook), and keep blocking retries plus per-entity parking for state changes where order matters.</p>
+<h2>Testing failure on purpose</h2>
+<p>Retry and dead-letter code only runs when something breaks, which is why it is so often broken. Test it by breaking things deliberately:</p>
+<ul>
+<li><strong>A dependency that fails, then recovers.</strong> The reliable-orders test suite runs the outbox relay against a publisher that fails, asserts the rows stay unpublished, then swaps in a healthy publisher and asserts they are published and marked. The same shape works for a consumer handler.</li>
+<li><strong>A message that can never succeed.</strong> Feed the consumer a payload it cannot deserialize and assert that it lands in the dead-letter table, that the offset moves on, and that the next healthy message is processed.</li>
+<li><strong>Replay.</strong> Fix the cause, replay the dead letter, and assert that the effect is applied exactly once, even if you replay twice.</li>
+</ul>
+<p>Running these against real PostgreSQL and Kafka in containers catches the bugs that matter here: transactions that do not roll back, offsets committed too early, a dead-letter insert that fails for the very reason the message failed. A later article in this series covers that test setup in detail.</p>
+<h2>Checklist</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent.</li>
+<li><input disabled="" type="checkbox"> Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.</li>
+<li><input disabled="" type="checkbox"> HTTP calls use <code>AddStandardResilienceHandler</code> or a Polly pipeline, not a hand-written loop.</li>
+<li><input disabled="" type="checkbox"> Only one layer retries a given unit of work; inner layers fail fast.</li>
+<li><input disabled="" type="checkbox"> Every retry loop has a bound on attempts and on total time.</li>
+<li><input disabled="" type="checkbox"> Messages that exhaust their retries go to a dead-letter store with topic, partition, offset, key, headers and the full error.</li>
+<li><input disabled="" type="checkbox"> When per-entity ordering matters, later messages for a parked entity are parked behind it.</li>
+<li><input disabled="" type="checkbox"> There is a tested replay path, safe because consumers are idempotent.</li>
+<li><input disabled="" type="checkbox"> A non-empty dead-letter store pages someone who owns it.</li>
+</ul>
+<p>The code for the relay, the consumer and the dead-letter handling is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
+<p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
+
+  </article>
+  <aside class="series"><b>Series: Reliable message processing in .NET</b><ol><li><a href="outbox-pattern-dotnet.html">The outbox pattern: publishing without losing messages</a></li><li><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a></li><li><b>Retries, backoff and dead letters</b> (you are here)</li><li>Ordering with Kafka: partitions, keys and what &quot;in order&quot; means <span class="soon">coming soon</span></li><li>Optimistic concurrency in event sourcing <span class="soon">coming soon</span></li><li>Testing distributed failure with Testcontainers <span class="soon">coming soon</span></li><li>A reliability review checklist for .NET message processing <span class="soon">coming soon</span></li></ol></aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+</body>
+</html>
