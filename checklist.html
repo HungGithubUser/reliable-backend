@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free PDF: The .NET Message Processing Reliability Checklist · Reliable Backend</title>
+<meta name="description" content="40 checks that catch lost messages, double charges, out-of-order events and silent data corruption in event-driven .NET systems. Free PDF.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/checklist.html">
+<meta property="og:title" content="Free PDF: The .NET Message Processing Reliability Checklist">
+<meta property="og:description" content="40 checks for event-driven .NET systems on Kafka and PostgreSQL.">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="blog/">Blog</a></div>
+  <h1>The .NET Message Processing Reliability Checklist</h1>
+  <p class="lead">40 checks that catch lost messages, double charges, out-of-order events and silent data corruption in event-driven .NET systems built on Kafka and PostgreSQL. Free PDF, no signup.</p>
+  <a class="cta" id="dl" href="dotnet-reliability-checklist.pdf" download>Download the PDF</a>
+  <h2>What is inside</h2>
+  <ul>
+    <li><b>Publishing:</b> transactional outbox, relay behaviour, producer settings.</li>
+    <li><b>Consuming:</b> idempotency in the same transaction, offset commits, idempotency keys downstream.</li>
+    <li><b>Failure handling:</b> transient vs permanent errors, backoff with jitter, dead letters with replay.</li>
+    <li><b>Ordering:</b> keys, partitioners, partition counts, consumer parallelism.</li>
+    <li><b>Concurrency:</b> expected versions, retrying the decision, ETag and If-Match.</li>
+  </ul>
+  <p>Each section links to a full article with runnable code from <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. Score yourself with the guide on page 2.</p>
+  <h2>Want new articles by email?</h2>
+  <p>Email <a href="mailto:hungduong150698@gmail.com?subject=Subscribe%20to%20Reliable%20Backend">hungduong150698@gmail.com</a> with the subject “Subscribe” and you get each new article, about twice a month. No spam, unsubscribe any time by replying.</p>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · <a href="en.html">Services</a> · <a href="blog/">Blog</a></footer>
+</main>
+<script>document.getElementById('dl').addEventListener('click',function(){if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:'checklist-pdf-download',title:'Checklist PDF download',event:true});});</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
