@@ -247,7 +247,7 @@
         if (row.status !== 'Shipped') p.push('status is ' + row.status + ', should be Shipped');
         if (!row.customer) p.push('customer is missing');
       }
-      if (emails !== 1) p.push('the customer got ' + emails + ' payment emails');
+      if (emails === 0) p.push('Paid was dropped (its update found no row), so the customer never got the payment email'); else if (emails !== 1) p.push('the customer got ' + emails + ' payment emails');
       v.className = 'verdict ' + (p.length ? 'bad' : 'ok');
       v.textContent = p.length ? '✖ Wrong: ' + p.join('; ') + '.' : '✔ Correct: the read model shows Shipped with all its data, and exactly one payment email was sent.';
     }
