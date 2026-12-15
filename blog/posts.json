@@ -1,5 +1,11 @@
 [
   {
+    "slug": "fixing-reliability-review-findings",
+    "date": "15 December 2026",
+    "title": "Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds",
+    "description": "Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock."
+  },
+  {
     "slug": "reliability-review-checklist",
     "date": "15 December 2026",
     "title": "How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase",
