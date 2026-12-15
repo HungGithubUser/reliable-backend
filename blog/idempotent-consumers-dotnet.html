@@ -74,6 +74,9 @@ msg A ──► consumer ──► DB      ✔ once
 msg A ──► consumer ──► (skip)  ✔ duplicate is harmless
 </code></pre>
 <p>The consumer&#39;s job is to make the second delivery a no-op. That property is idempotency.</p>
+<blockquote>
+<p><strong>Try it yourself:</strong> the <a href="consumer-simulator.html">interactive consumer simulator</a> redelivers a message after a crash, swaps two events and replays an old one, and shows what four consumer designs do with each.</p>
+</blockquote>
 <h2>Four ways to be idempotent</h2>
 <p>Not every handler needs the same machinery. In rough order of preference:</p>
 <h3>1. Operations that are idempotent by nature</h3>
