@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break it yourself: an interactive outbox pattern simulator · Reliable Backend</title>
+<meta name="description" content="Crash the service, take the broker down, redeliver messages. See exactly how 'save then publish' loses orders, and how the transactional outbox and an idempotent consumer survive it.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html">
+<meta property="og:title" content="Break it yourself: an interactive outbox pattern simulator">
+<meta property="og:description" content="Crash the service, take the broker down, redeliver messages, and watch what happens to your data.">
+<meta property="og:type" content="article">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --ok:#1a7f37; --bad:#c62828; --warn:#b26a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1040px; margin:0 auto; padding:40px 20px 80px; }
+  a { color:var(--accent); }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:24px; display:flex; justify-content:space-between; }
+  .brand a { text-decoration:none; color:inherit; } .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 10px; }
+  p.lead { color:var(--muted); font-size:1.08rem; margin:0 0 22px; max-width:760px; }
+  .modes { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .modes button { border:1px solid var(--line); background:#fff; padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  .modes button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 18px; }
+  .controls button { border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font:inherit; font-weight:600; }
+  .b-next { background:var(--accent); color:#fff; } .b-crash { background:var(--bad); color:#fff; }
+  .b-restart { background:#334155; color:#fff; } .b-reset { background:#e5e7eb; }
+  button:disabled { opacity:.4; cursor:default; }
+  label.tg { display:flex; gap:6px; align-items:center; background:#fff; border:1px solid var(--line); padding:7px 10px; border-radius:8px; font-size:.92rem; cursor:pointer; }
+  .grid { display:grid; grid-template-columns:1.1fr 1fr 1fr 1fr; gap:12px; }
+  @media (max-width:860px){ .grid { grid-template-columns:1fr 1fr; } }
+  @media (max-width:520px){ .grid { grid-template-columns:1fr; } }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; min-height:190px; }
+  .panel h3 { margin:0 0 8px; font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; }
+  .status { font-size:.72rem; padding:1px 7px; border-radius:99px; background:#e8f5e9; color:var(--ok); text-transform:none; letter-spacing:0; }
+  .status.down { background:#fdecea; color:var(--bad); }
+  .row { font:13px/1.4 ui-monospace,Consolas,monospace; background:#f6f8fa; border-radius:6px; padding:5px 8px; margin:5px 0; }
+  .row.new { animation:flash 1s ease-out; }
+  @keyframes flash { from { background:#fff3c4; } to { background:#f6f8fa; } }
+  .muted { color:var(--muted); font-size:.88rem; }
+  .steps { margin:16px 0; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  .steps ol { margin:6px 0 0; padding-left:22px; }
+  .steps li { margin:4px 0; color:var(--muted); }
+  .steps li.done { color:var(--ink); } .steps li.done::marker { color:var(--ok); }
+  .steps li.cur { color:var(--ink); font-weight:600; }
+  .steps li.crashed { color:var(--bad); text-decoration:line-through; }
+  .verdict { margin-top:14px; padding:14px 16px; border-radius:10px; font-weight:600; border:1px solid var(--line); background:#fff; }
+  .verdict.ok { border-color:#b7e1c1; background:#f0faf2; color:var(--ok); }
+  .verdict.bad { border-color:#f5c2c0; background:#fdf2f2; color:var(--bad); }
+  .verdict.warn { border-color:#f3d9a4; background:#fff8ea; color:var(--warn); }
+  .log { margin-top:14px; font:12.5px/1.5 ui-monospace,Consolas,monospace; color:var(--muted); max-height:160px; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .try { margin-top:22px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
+  .try li { margin:5px 0; }
+  footer { margin-top:44px; border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:.95rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <h1>Break it yourself: the outbox pattern, interactive</h1>
+  <p class="lead">An order service saves an order and tells billing about it through Kafka. Pick a strategy, step through it, and press <b>Crash now</b> at the worst possible moment. Then take the broker down, restart the service, and see which strategy keeps the database, Kafka and billing in agreement. The full explanation is in the article <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+
+  <div class="modes" id="modes"></div>
+  <div class="controls">
+    <button class="b-next" id="next">Next step ▶</button>
+    <button class="b-crash" id="crash">💥 Crash now</button>
+    <button class="b-restart" id="restart">↻ Restart service</button>
+    <button class="b-reset" id="reset">Reset</button>
+    <label class="tg"><input type="checkbox" id="brokerDown"> Kafka is down</label>
+    <label class="tg" id="idemWrap"><input type="checkbox" id="idem" checked> Consumer is idempotent</label>
+  </div>
+
+  <div class="grid">
+    <div class="panel"><h3>Order service <span class="status" id="svcStatus">running</span></h3><div id="svc"></div></div>
+    <div class="panel"><h3>PostgreSQL</h3><div id="db"></div></div>
+    <div class="panel"><h3>Kafka topic “orders” <span class="status" id="kStatus">up</span></h3><div id="kafka"></div></div>
+    <div class="panel"><h3>Billing consumer</h3><div id="billing"></div></div>
+  </div>
+
+  <div class="steps"><b id="stepsTitle"></b><ol id="steps"></ol></div>
+  <div class="verdict" id="verdict"></div>
+  <div class="log" id="log"></div>
+
+  <div class="try"><b>Things to try</b>
+    <ul>
+      <li><b>Save, then publish:</b> run step 1, then crash. The order exists, billing never hears about it.</li>
+      <li><b>Save, then publish:</b> tick “Kafka is down” and step through. Same loss, no crash needed.</li>
+      <li><b>Publish, then save:</b> run step 1, then crash. Billing charges for an order that does not exist.</li>
+      <li><b>Outbox:</b> crash anywhere, take Kafka down, restart. Nothing is lost. Crash between “publish” and “mark”, restart, and the message is delivered twice.</li>
+      <li><b>Outbox:</b> do that again with “Consumer is idempotent” unticked. Now the customer is charged twice. That is why the outbox and idempotent consumers come as a pair; see <a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>.</li>
+    </ul>
+  </div>
+
+  <footer>Reliable Backend · Duong Quang Hung · Code for the real thing: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> · Need this reviewed in your system? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script>
+const MODES = {
+  naive: { label: "Save, then publish", steps: [
+    "BEGIN; INSERT order; COMMIT",
+    "Publish OrderPlaced to Kafka",
+    "Return 200 OK to the client" ] },
+  flipped: { label: "Publish, then save", steps: [
+    "Publish OrderPlaced to Kafka",
+    "BEGIN; INSERT order; COMMIT",
+    "Return 200 OK to the client" ] },
+  outbox: { label: "Transactional outbox", steps: [
+    "BEGIN; INSERT order; INSERT outbox row; COMMIT",
+    "Return 200 OK to the client",
+    "Relay: read unpublished outbox rows",
+    "Relay: publish them to Kafka",
+    "Relay: mark rows published; COMMIT" ] },
+};
+const $ = id => document.getElementById(id);
+let mode = "naive", s;
+
+function reset() {
+  s = { step: 0, crashed: false, crashedAt: -1, orders: [], outbox: [], kafka: [], charges: [], processed: new Set(),
+        pending: [], log: [], fresh: new Set(), relayRead: [] };
+  log(`Mode: ${MODES[mode].label}. Order #42 for €99 is coming in.`);
+  render();
+}
+function log(m) { s.log.unshift(m); }
+function brokerDown() { return $("brokerDown").checked; }
+
+function deliverToBilling(msg) {
+  const idem = $("idem").checked;
+  if (idem && s.processed.has(msg.id)) { log(`Billing: message ${msg.id} seen before, skipped (idempotent).`); return; }
+  s.processed.add(msg.id);
+  s.charges.push({ order: msg.order, id: msg.id }); s.fresh.add("c" + s.charges.length);
+  log(`Billing: charged €99 for order #${msg.order} (message ${msg.id}).`);
+}
+function publish(msg) {
+  if (brokerDown()) throw new Error("Kafka unavailable");
+  s.kafka.push(msg); s.fresh.add("k" + s.kafka.length);
+  log(`Kafka: OrderPlaced #${msg.order} appended (message ${msg.id}).`);
+  deliverToBilling(msg);
+}
+
+function runStep() {
+  if (s.crashed) return;
+  const i = s.step, m = mode;
+  try {
+    if (m === "naive") {
+      if (i === 0) { s.orders.push(42); s.fresh.add("o"); log("DB: order #42 committed."); }
+      if (i === 1) publish({ order: 42, id: "m-1" });
+      if (i === 2) log("Client: 200 OK.");
+    } else if (m === "flipped") {
+      if (i === 0) publish({ order: 42, id: "m-1" });
+      if (i === 1) { s.orders.push(42); s.fresh.add("o"); log("DB: order #42 committed."); }
+      if (i === 2) log("Client: 200 OK.");
+    } else {
+      if (i === 0) { s.orders.push(42); s.outbox.push({ id: "m-1", order: 42, published: false }); s.fresh.add("o"); s.fresh.add("x"); log("DB: order #42 AND outbox row m-1 committed in one transaction."); }
+      if (i === 1) log("Client: 200 OK. The request never talked to Kafka.");
+      if (i === 2) { s.relayRead = s.outbox.filter(r => !r.published).map(r => r.id); log(`Relay: found ${s.relayRead.length} unpublished row(s).`); }
+      if (i === 3) { for (const id of s.relayRead) { const r = s.outbox.find(x => x.id === id); publish({ order: r.order, id: r.id }); } }
+      if (i === 4) { for (const id of s.relayRead) s.outbox.find(x => x.id === id).published = true; log("Relay: rows marked published."); }
+    }
+    s.step++;
+  } catch (e) {
+    log(`✖ Step failed: ${e.message}.` + (m === "outbox" ? " Relay backs off and retries later; the row stays unpublished." : " The service logs an error and gives up."));
+    if (m === "outbox") { s.step = 2; }
+    else { s.step++; s.failedStep = i; }
+  }
+  render();
+}
+
+function crash() {
+  if (s.crashed) return;
+  s.crashed = true; s.crashedAt = s.step;
+  log(`💥 Process killed before step ${s.step + 1}. Anything not committed is gone.`);
+  render();
+}
+
+function restart() {
+  if (!s.crashed && s.step < MODES[mode].steps.length && mode !== "outbox") { log("Service restarted (nothing in flight)."); }
+  s.crashed = false;
+  if (mode === "outbox") {
+    log("↻ Service restarted. Relay scans the outbox for unpublished rows.");
+    const rows = s.outbox.filter(r => !r.published);
+    if (!rows.length) log("Relay: nothing to publish.");
+    try {
+      for (const r of rows) publish({ order: r.order, id: r.id });
+      for (const r of rows) r.published = true;
+      if (rows.length) log("Relay: rows marked published.");
+      s.step = MODES.outbox.steps.length;
+    } catch (e) { log(`✖ Relay: ${e.message}. Rows stay in the outbox; it will retry.`); s.step = 2; }
+  } else {
+    log("↻ Service restarted. It has no memory of the request it was handling: nothing is retried.");
+    s.step = MODES[mode].steps.length;
+  }
+  render();
+}
+
+function verdict() {
+  const order = s.orders.includes(42), delivered = s.kafka.length > 0, charges = s.charges.length;
+  const pendingOutbox = s.outbox.some(r => !r.published);
+  if (charges > 1) return ["bad", `Charged ${charges} times for one order. The message was redelivered and the consumer was not idempotent.`];
+  if (!order && charges) return ["bad", "Ghost order: billing charged for an order that does not exist in the database."];
+  if (!order && delivered) return ["bad", "Ghost event: Kafka says order #42 was placed, but the database has no such order."];
+  if (order && !delivered && pendingOutbox) return ["warn", "Not delivered yet, but safe: the message is waiting in the outbox and will be published when the relay runs."];
+  if (order && !delivered && (s.crashed || s.step >= MODES[mode].steps.length || s.failedStep !== undefined)) return ["bad", "Lost event: the order is saved, but billing will never hear about it."];
+  if (order && charges === 1 && s.kafka.length > 1) return ["ok", "Delivered twice, applied once. At-least-once delivery plus an idempotent consumer: correct."];
+  if (order && charges === 1) return ["ok", "Consistent: one order, one event, one charge."];
+  if (!order && !delivered && s.crashed) return ["ok", "Consistent: the crash happened before anything was committed, so nothing exists anywhere. The client got an error and can retry."];
+  return ["", "In progress. Step through, or crash it."];
+}
+
+function rowsHtml(items, prefix) { return items.map((t, i) => `<div class="row${s.fresh.has(prefix + (i + 1)) || s.fresh.has(prefix) ? " new" : ""}">${t}</div>`).join(""); }
+
+function render() {
+  $("modes").innerHTML = Object.entries(MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? "on" : ""}">${v.label}</button>`).join("");
+  document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.m; reset(); });
+  const steps = MODES[mode].steps, done = s.step >= steps.length;
+  $("svcStatus").textContent = s.crashed ? "crashed" : "running"; $("svcStatus").className = "status" + (s.crashed ? " down" : "");
+  $("kStatus").textContent = brokerDown() ? "down" : "up"; $("kStatus").className = "status" + (brokerDown() ? " down" : "");
+  $("svc").innerHTML = s.crashed ? `<div class="muted">Process is dead. Press Restart.</div>` :
+    done ? `<div class="muted">Request finished.</div>` : `<div class="muted">Next:</div><div class="row">${steps[s.step]}</div>`;
+  $("db").innerHTML = `<div class="muted">orders</div>` + (s.orders.length ? rowsHtml(s.orders.map(o => `#${o} · €99 · Placed`), "o") : `<div class="muted">(empty)</div>`) +
+    (mode === "outbox" ? `<div class="muted" style="margin-top:8px">outbox</div>` + (s.outbox.length ? s.outbox.map(r => `<div class="row${s.fresh.has("x") ? " new" : ""}">${r.id} · #${r.order} · ${r.published ? "published ✔" : "<b>unpublished</b>"}</div>`).join("") : `<div class="muted">(empty)</div>`) : "");
+  $("kafka").innerHTML = s.kafka.length ? rowsHtml(s.kafka.map((k, i) => `offset ${i} · OrderPlaced #${k.order} · ${k.id}`), "k") : `<div class="muted">(no messages)</div>`;
+  $("billing").innerHTML = (s.charges.length ? rowsHtml(s.charges.map(c => `charged €99 · #${c.order}`), "c") : `<div class="muted">(no charges)</div>`) +
+    `<div class="muted" style="margin-top:8px">processed ids: ${[...s.processed].join(", ") || "none"}</div>`;
+  $("stepsTitle").textContent = `Steps: ${MODES[mode].label}`;
+  $("steps").innerHTML = steps.map((t, i) => {
+    const c = s.crashed && i >= s.crashedAt ? "crashed" : i < s.step ? "done" : i === s.step ? "cur" : "";
+    return `<li class="${c}">${t}</li>`; }).join("");
+  const [cls, text] = verdict(); $("verdict").className = "verdict " + cls; $("verdict").textContent = text;
+  $("log").innerHTML = s.log.map(l => `<div>${l}</div>`).join("");
+  $("next").disabled = s.crashed || done; $("crash").disabled = s.crashed || done;
+  $("idemWrap").style.display = "flex";
+  s.fresh = new Set();
+}
+
+$("next").onclick = runStep; $("crash").onclick = crash; $("restart").onclick = restart; $("reset").onclick = reset;
+$("brokerDown").onchange = render; $("idem").onchange = render;
+reset();
+</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

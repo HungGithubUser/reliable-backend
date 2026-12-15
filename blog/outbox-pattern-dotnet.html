@@ -62,6 +62,9 @@ await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 <li><strong>You flip the order: publish first, then save.</strong> Now the save fails (a constraint, a deadlock, a timeout) and the rest of the system acts on an order that does not exist.</li>
 <li><strong>You wrap both in a retry.</strong> The publish succeeded but the acknowledgement was lost, so the retry sends it again. Downstream, the customer is charged twice.</li>
 </ol>
+<blockquote>
+<p><strong>Try it yourself:</strong> the <a href="outbox-explainer.html">interactive outbox simulator</a> lets you crash the service and take Kafka down at each step, and shows which of these three bugs you get.</p>
+</blockquote>
 <p>There is no ordering of &quot;save&quot; and &quot;publish&quot; that fixes this, because they are two different systems with no shared transaction. The transactional outbox removes the second system from the request path.</p>
 <h2>The idea in one sentence</h2>
 <p>Write the outgoing message into a table <strong>in the same database transaction</strong> as the state change, and let a separate background process move rows from that table to the broker.</p>
