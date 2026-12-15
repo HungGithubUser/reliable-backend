@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample report: message-processing reliability review · Reliable Backend</title>
+<meta name="description" content="What the €450 reliability review delivers: a real review of an open-source .NET 10 service on Kafka and PostgreSQL, with 7 prioritised findings, a reproduction test, fixes and effort estimates.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/sample-review.html">
+<meta property="og:title" content="Sample report: message-processing reliability review">
+<meta property="og:description" content="7 prioritised findings in a .NET 10 Kafka + PostgreSQL service, one reproduced by a test that stops the service in 15 seconds.">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  h3 { font-size:1.15rem; margin:0 0 6px; }
+  p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:#f0f2f5; padding:1px 5px; border-radius:4px; }
+  pre { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow:auto; font-size:.82rem; line-height:1.5; }
+  pre code { background:none; padding:0; color:inherit; }
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:8px; padding:12px 16px; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8fa; }
+  .sev { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .High { background:var(--high); } .Medium { background:var(--med); } .Low { background:var(--low); }
+  .finding { border:1px solid var(--line); border-radius:10px; background:#fff; padding:18px 20px; margin:18px 0; }
+  .finding dl { display:grid; grid-template-columns:110px 1fr; gap:6px 14px; margin:12px 0 0; font-size:.95rem; }
+  .finding dt { color:var(--muted); font-weight:600; }
+  .finding dd { margin:0; }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
+  .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  @media print { .brand, .cta, footer { display:none; } body { background:#fff; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span>RELIABLE BACKEND</span><a href="en.html">Services</a></div>
+
+  <h1>Sample report: message-processing reliability review</h1>
+  <p class="lead">This is what the one-week, €450 review delivers. To show it with real code, I reviewed my own open-source service the way I review a client's.</p>
+
+  <div class="note"><b>About this sample.</b> The system reviewed is <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the open-source example behind my <a href="blog/">blog series</a>, at commit <code>2e1b411</code>. It was written to demonstrate good practice, and it still has the findings below. Client reports are confidential and never published; this one is public because the code is mine.</div>
+
+  <h2>1. Summary</h2>
+  <p><b>System:</b> .NET 10 order service. ASP.NET Core API, event-sourced orders in PostgreSQL, transactional outbox, Kafka, and a read model built by an idempotent consumer.</p>
+  <p><b>Overall:</b> the foundations are sound. State and messages are written atomically, consumers are idempotent, concurrent writes are rejected by the database, and offsets are committed after processing. The risks are in <b>how the service behaves when a dependency misbehaves</b>, and in what happens <b>once it runs as more than one instance</b>.</p>
+  <table>
+    <tr><th>#</th><th>Finding</th><th>Severity</th><th>Effort</th></tr>
+    <tr><td>F1</td><td>A 15-second database outage stops the whole service (reproduced)</td><td><span class="sev High">High</span></td><td>4 h</td></tr>
+    <tr><td>F2</td><td>With two or more replicas, events of one order can be published out of order</td><td><span class="sev High">High</span></td><td>4 h</td></tr>
+    <tr><td>F3</td><td>A hanging broker keeps a database transaction open for up to 5 minutes</td><td><span class="sev Medium">Medium</span></td><td>4 h</td></tr>
+    <tr><td>F4</td><td>Outages are invisible: no health checks, lag or backlog metrics</td><td><span class="sev Medium">Medium</span></td><td>1 day</td></tr>
+    <tr><td>F5</td><td>Dead letters cannot be replayed</td><td><span class="sev Medium">Medium</span></td><td>4–8 h</td></tr>
+    <tr><td>F6</td><td>Outbox and processed-message tables grow without limit</td><td><span class="sev Low">Low</span></td><td>2 h</td></tr>
+    <tr><td>F7</td><td>Synchronous offset commit per message limits throughput</td><td><span class="sev Low">Low</span></td><td>2 h</td></tr>
+  </table>
+  <p><b>Recommendation:</b> fix F1 and F2 before running more than one instance in production; F3 and F4 in the same sprint. Estimated total for F1–F7: 4–5 days.</p>
+
+  <h2>2. Scope and method</h2>
+  <ul>
+    <li><b>In scope:</b> the write path (API → event store → outbox), the relay, the Kafka producer and consumer, the read-model projector, error handling, tests and configuration.</li>
+    <li><b>Method:</b> code reading against the failure modes that cause lost, duplicated, reordered or stuck messages; running the existing test suite (15 tests, green); and writing a reproduction test for the highest-risk finding.</li>
+    <li><b>Out of scope:</b> security, infrastructure as code, load testing.</li>
+  </ul>
+
+  <h2>3. What is already good</h2>
+  <ul>
+    <li>Events and outbox rows are written in one transaction, so a crash can never publish a change that was not saved, or save one that is never published.</li>
+    <li>The producer uses <code>Acks.All</code> and <code>EnableIdempotence</code>, keyed by order id.</li>
+    <li>A unique <code>(stream_id, version)</code> constraint rejects concurrent decisions; the code reloads and decides again.</li>
+    <li>The projector records processed message ids in the same transaction as its update; duplicates are harmless.</li>
+    <li>Auto-commit is off; offsets are committed after the handler's transaction.</li>
+    <li>Clients choose order ids, so retried requests cannot create duplicates.</li>
+    <li>Integration and fault-injection tests run against real PostgreSQL and Kafka.</li>
+  </ul>
+
+  <h2>4. Findings</h2>
+
+  <div class="finding">
+    <h3>F1. A 15-second database outage stops the whole service <span class="sev High">High</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs#L75-L86"><code>OrderEventsConsumer.cs</code> lines 75–86</a></dd>
+      <dt>What</dt><dd>The consumer treats every exception the same way: four retries over about 3 seconds, then the message is dead-lettered. A database outage is not a bad message, but it is handled as one. Writing the dead letter needs the same database, so that write throws too, inside the <code>catch</code> block. The exception escapes the <code>BackgroundService</code>, and .NET stops the host.</dd>
+      <dt>Impact</dt><dd>A routine database failover or restart takes the API down with it, not just the read model. If the database is only partly unavailable (timeouts, deadlocks under load), healthy messages are parked as dead letters instead, and the read model silently misses them.</dd>
+      <dt>Evidence</dt><dd>Reproduced with the test below: stop PostgreSQL, publish one valid message, wait 15 seconds. The test fails with <i>"The service stopped because the database was unavailable for 15 seconds."</i></dd>
+      <dt>Fix</dt><dd>Separate transient failures from poison messages. Retry transient ones (<code>NpgsqlException { IsTransient: true }</code>, timeouts) indefinitely with capped backoff; blocking the partition is correct while the database is down. Dead-letter only deserialization and domain errors. Make sure no exception can leave the consume loop, and alert on consumer lag.</dd>
+      <dt>Effort</dt><dd>4 hours, including turning the reproduction into a regression test.</dd>
+    </dl>
+<pre><code>[Fact]
+public async Task A_short_database_outage_does_not_stop_the_service()
+{
+    var lifetime = _app.Services.GetRequiredService&lt;IHostApplicationLifetime&gt;();
+
+    await _postgres.StopAsync(); // the database goes away; connections are refused
+    await ProduceValidOrderPlacedAsync(Guid.NewGuid());
+
+    await Task.Delay(TimeSpan.FromSeconds(15));
+
+    Assert.False(lifetime.ApplicationStopping.IsCancellationRequested,
+        "The service stopped because the database was unavailable for 15 seconds");
+}</code></pre>
+  </div>
+
+  <div class="finding">
+    <h3>F2. With two or more replicas, events of one order can be published out of order <span class="sev High">High</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Program.cs#L19"><code>Program.cs</code> line 19</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OutboxRelay.cs#L44-L50"><code>OutboxRelay.cs</code> lines 44–50</a></dd>
+      <dt>What</dt><dd>Every API instance runs its own outbox relay. The relays share the outbox with <code>FOR UPDATE SKIP LOCKED</code>: while instance A holds a batch containing <code>OrderPlaced</code> for order 42, instance B skips it and can publish the later <code>OrderPaid</code> for the same order first.</dd>
+      <dt>Impact</dt><dd>Consumers can receive events of one order out of order. The read model tolerates some of this, but any consumer that does not check versions (billing, e-mail, warehouse) will act on a payment for an order it has not seen yet. The risk appears the day the deployment is scaled to two replicas, and it grows with load.</dd>
+      <dt>Fix</dt><dd>Run one active relay: take a PostgreSQL advisory lock (<code>pg_try_advisory_lock</code>) at the start of each batch and skip the batch if another instance holds it. If one relay is not enough, partition the outbox by key (<code>(hashtext(stream_id::text) &amp; 1) = n</code>), one relay per partition.</dd>
+      <dt>Effort</dt><dd>4 hours, including a test with two relays.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>F3. A hanging broker keeps a database transaction open for up to 5 minutes <span class="sev Medium">Medium</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OutboxRelay.cs#L64-L75"><code>OutboxRelay.cs</code> lines 64–75</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/Kafka.cs#L38-L44"><code>Kafka.cs</code> lines 38–44</a></dd>
+      <dt>What</dt><dd>The relay awaits each Kafka produce while its transaction and row locks are open. The producer does not set <code>MessageTimeoutMs</code>, so the librdkafka default of 300,000 ms applies: if the broker hangs rather than refuses connections, the transaction stays open for up to 5 minutes.</dd>
+      <dt>Impact</dt><dd>One pooled connection is held "idle in transaction", vacuum cannot clean the outbox behind it, and recovery after the broker returns is slower. One broker round trip per message also caps relay throughput.</dd>
+      <dt>Fix</dt><dd>Set <code>MessageTimeoutMs</code> (for example 30 s). Produce the whole batch without awaiting each message, then <code>Flush</code> and check delivery reports before marking rows.</dd>
+      <dt>Effort</dt><dd>4 hours.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>F4. Outages are invisible <span class="sev Medium">Medium</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Program.cs"><code>Program.cs</code></a> (no health checks or metrics registered)</dd>
+      <dt>What</dt><dd>Nothing reports the age of the oldest unpublished outbox row, consumer lag, or the number of dead letters. The relay logs warnings while the broker is down; nobody is told.</dd>
+      <dt>Impact</dt><dd>A stopped relay or consumer is discovered when a customer asks why their order still shows the old status.</dd>
+      <dt>Fix</dt><dd>Add <code>MapHealthChecks</code> for PostgreSQL and Kafka, three metrics (oldest unpublished outbox age, consumer lag, dead-letter count), and alerts: outbox age over 2 minutes, lag growing for 5 minutes, any new dead letter.</dd>
+      <dt>Effort</dt><dd>1 day, depending on the monitoring stack.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>F5. Dead letters cannot be replayed <span class="sev Medium">Medium</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Infrastructure/Schema.cs#L35-L41"><code>Schema.cs</code> lines 35–41</a></dd>
+      <dt>What</dt><dd>Parked messages keep their payload and error, but not their key, topic, partition or offset, and there is no way to send them back after a fix.</dd>
+      <dt>Impact</dt><dd>Every incident ends with someone hand-writing SQL or a script under pressure.</dd>
+      <dt>Fix</dt><dd>Store key and position; add a small replay command that republishes selected dead letters to the topic and marks them replayed. The idempotent consumer makes replaying safe.</dd>
+      <dt>Effort</dt><dd>4–8 hours.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>F6. Outbox and processed-message tables grow without limit <span class="sev Low">Low</span></h3>
+    <dl>
+      <dt>What</dt><dd>Published outbox rows and processed message ids are never deleted.</dd>
+      <dt>Impact</dt><dd>Slowly growing tables and indexes; the relay's query and the projector's insert get slower over months.</dd>
+      <dt>Fix</dt><dd>A scheduled delete: published outbox rows older than 7 days; processed ids older than the longest possible redelivery window plus a margin (for example 14 days).</dd>
+      <dt>Effort</dt><dd>2 hours.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>F7. Synchronous offset commit per message limits throughput <span class="sev Low">Low</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs#L42"><code>OrderEventsConsumer.cs</code> line 42</a></dd>
+      <dt>What</dt><dd><code>consumer.Commit(result)</code> makes a broker round trip for every message.</dd>
+      <dt>Impact</dt><dd>Fine at today's volume; becomes the bottleneck at a few hundred messages per second per partition.</dd>
+      <dt>Fix</dt><dd>Set <code>EnableAutoOffsetStore = false</code>, call <code>StoreOffset(result)</code> after the transaction commits, and let the client commit stored offsets in the background. The commit-after-processing guarantee is kept.</dd>
+      <dt>Effort</dt><dd>2 hours.</dd>
+    </dl>
+  </div>
+
+  <h2>5. Next steps</h2>
+  <p>In a client engagement, this report is followed by a 30-minute walkthrough call. If you want the fixes done, I implement them at €40/hour; for this system the estimate is 4–5 days for F1–F7, or 1 day for F1 and F2 alone.</p>
+
+  <h2>Want this for your system?</h2>
+  <p>One week, €450 fixed, report and walkthrough included. If the report contains nothing worth acting on, you do not pay.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me about a review</a></p>
+
+  <footer>Dương Quang Hưng · Reliable Backend · <a href="en.html">Services</a> · <a href="blog/">Blog</a> · <a href="checklist.html">Free checklist</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
