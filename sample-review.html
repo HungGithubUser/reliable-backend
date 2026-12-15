@@ -46,6 +46,7 @@
   <p class="lead">This is what the one-week, €450 review delivers. To show it with real code, I reviewed my own open-source service the way I review a client's.</p>
 
   <div class="note"><b>About this sample.</b> The system reviewed is <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the open-source example behind my <a href="blog/">blog series</a>, at commit <code>2e1b411</code>. It was written to demonstrate good practice, and it still has the findings below. Client reports are confidential and never published; this one is public because the code is mine.</div>
+  <div class="note" id="update" style="margin-top:12px;border-left-color:#1a7f37"><b>Update:</b> F1, F2 and F3 have since been fixed, each with a test that failed before the fix. How, and why those fixes: <a href="blog/fixing-reliability-review-findings.html">Fixing the findings</a>.</div>
 
   <h2>1. Summary</h2>
   <p><b>System:</b> .NET 10 order service. ASP.NET Core API, event-sourced orders in PostgreSQL, transactional outbox, Kafka, and a read model built by an idempotent consumer.</p>
