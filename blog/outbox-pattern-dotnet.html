@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend</title>
+<meta name="description" content="Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
+<meta property="og:title" content="The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend">
+<meta property="og:description" content="Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</h1>
+  <p class="meta">Duong Quang Hung · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+<p>Most event-driven .NET services I have worked on had this code somewhere:</p>
+<pre><code class="language-csharp">await db.SaveChangesAsync(ct);
+await producer.ProduceAsync(&quot;orders&quot;, message, ct);
+</code></pre>
+<p>It works in every demo and on every developer laptop. In production it eventually does one of three wrong things:</p>
+<ol>
+<li><strong>The save succeeds, the publish fails.</strong> The broker is down for a minute, the pod restarts during a deploy, or the network blips. The order exists, but billing, email and the warehouse never hear about it. Nobody notices until a customer calls.</li>
+<li><strong>You flip the order: publish first, then save.</strong> Now the save fails (a constraint, a deadlock, a timeout) and the rest of the system acts on an order that does not exist.</li>
+<li><strong>You wrap both in a retry.</strong> The publish succeeded but the acknowledgement was lost, so the retry sends it again. Downstream, the customer is charged twice.</li>
+</ol>
+<p>There is no ordering of &quot;save&quot; and &quot;publish&quot; that fixes this, because they are two different systems with no shared transaction. The transactional outbox removes the second system from the request path.</p>
+<h2>The idea in one sentence</h2>
+<p>Write the outgoing message into a table <strong>in the same database transaction</strong> as the state change, and let a separate background process move rows from that table to the broker.</p>
+<p>Either both the state change and the message are committed, or neither is. The &quot;publish&quot; becomes a plain <code>INSERT</code>.</p>
+<pre><code>request ──► [ BEGIN; insert state; insert outbox row; COMMIT ]
+                                   │
+               relay (background) ─┘──► Kafka ──► consumers
+</code></pre>
+<p>All the code below comes from a small open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, which runs the whole flow with tests against real PostgreSQL and Kafka.</p>
+<h2>Step 1: the table</h2>
+<pre><code class="language-sql">create table outbox (
+    id           uuid primary key,          -- the message id consumers deduplicate on
+    stream_id    uuid        not null,      -- the Kafka key, so one order&#39;s events stay in order
+    type         text        not null,
+    payload      jsonb       not null,
+    created_at   timestamptz not null default now(),
+    published_at timestamptz null
+);
+create index outbox_unpublished on outbox (created_at, id) where published_at is null;
+</code></pre>
+<p>The partial index keeps the relay&#39;s query fast, however many published rows pile up.</p>
+<h2>Step 2: write state and message in one transaction</h2>
+<p>The service is event-sourced, so the &quot;state change&quot; is an insert into an <code>events</code> table. The same idea works for an EF Core <code>SaveChanges</code>, as long as both writes share one connection and one transaction.</p>
+<pre><code class="language-csharp">await using var conn = await db.OpenConnectionAsync(ct);
+await using var tx = await conn.BeginTransactionAsync(ct);
+
+foreach (var e in events)
+{
+    version++;
+    await InsertEvent(conn, tx, streamId, version, e, ct);   // unique (stream_id, version)
+    await InsertOutbox(conn, tx, Guid.CreateVersion7(), streamId, e, ct);
+}
+
+await tx.CommitAsync(ct);
+</code></pre>
+<p>If anything throws before <code>CommitAsync</code>, PostgreSQL rolls back both inserts. The repo has a test for exactly that: a concurrent write fails on the version constraint, and afterwards there is still exactly one event and one outbox row.</p>
+<h2>Step 3: the relay</h2>
+<p>A <code>BackgroundService</code> polls for unpublished rows, publishes them, and marks them:</p>
+<pre><code class="language-csharp">var batch = await Query(conn, tx, &quot;&quot;&quot;
+    select id, stream_id, type, payload::text
+    from outbox
+    where published_at is null
+    order by created_at, id
+    limit $1
+    for update skip locked
+    &quot;&quot;&quot;);
+
+foreach (var message in batch)
+    await publisher.PublishAsync(message, ct);   // stops at the first failure
+
+await MarkPublished(conn, tx, batch.Select(m =&gt; m.Id));
+await tx.CommitAsync(ct);
+</code></pre>
+<p>Three details matter here:</p>
+<ul>
+<li><strong><code>FOR UPDATE SKIP LOCKED</code></strong> lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting.</li>
+<li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. Per-order ordering survives a broker outage.</li>
+<li><strong>Mark after publishing, never before.</strong> If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.</li>
+</ul>
+<p>When the broker is down, the relay backs off exponentially (up to 10 s) and the outbox simply grows. Requests keep succeeding, because they never talk to Kafka.</p>
+<p>On the producer side, two settings do a lot of work:</p>
+<pre><code class="language-csharp">new ProducerConfig
+{
+    Acks = Acks.All,            // wait for all in-sync replicas
+    EnableIdempotence = true,   // broker drops the producer&#39;s own retries
+}
+</code></pre>
+<p>and the message key is the order id, so all events of one order land on the same partition, in order.</p>
+<h2>Step 4: accept that it is at-least-once</h2>
+<p>The outbox guarantees that a message is sent <strong>at least</strong> once. The relay crashing after publishing, or a consumer rebalancing before committing its offset, both cause redelivery. So the consumer must make duplicates harmless.</p>
+<p>The simplest robust way: record the message id <strong>in the same transaction</strong> as the consumer&#39;s own side effect.</p>
+<pre><code class="language-csharp">var claimed = await Execute(conn, tx, &quot;&quot;&quot;
+    insert into processed_messages (consumer, message_id) values ($1, $2)
+    on conflict do nothing
+    &quot;&quot;&quot;);
+
+if (claimed == 0) return false;      // seen before: do nothing
+
+await ApplyToReadModel(conn, tx, message);
+await tx.CommitAsync(ct);
+</code></pre>
+<p>and commit the Kafka offset only <strong>after</strong> that transaction committed. A crash at any point means &quot;process again&quot;, which the claim row turns into a no-op. It never means &quot;lost&quot;.</p>
+<h2>Testing it for real</h2>
+<p>Mocks hide exactly the failures this pattern exists for, so the tests run against real PostgreSQL and Kafka with <a href="https://dotnet.testcontainers.org/">Testcontainers</a>:</p>
+<ul>
+<li>the relay fails while the broker is down, the rows stay unpublished, and a later run publishes and marks them</li>
+<li>a redelivered message is applied once</li>
+<li>an end-to-end test sends HTTP commands, including a client retry, and waits until the Kafka-fed read model shows the paid order</li>
+</ul>
+<p>The whole suite runs in about a minute on a GitHub Actions runner.</p>
+<h2>When you do not need this</h2>
+<ul>
+<li>If nothing outside the database cares about the change, skip it.</li>
+<li>If you already use Wolverine, MassTransit or NServiceBus, they ship a battle-tested outbox. Turn it on rather than writing your own. Knowing what it does underneath still helps you debug it.</li>
+<li>If you can tolerate occasionally lost notifications (an analytics ping, say), a plain publish may be fine.</li>
+</ul>
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Latency.</strong> Messages leave after the relay&#39;s next poll (200 ms here). Use PostgreSQL <code>LISTEN/NOTIFY</code> or logical replication (Debezium) if that matters.</li>
+<li><strong>Cleanup.</strong> Published rows need archiving or deleting on a schedule.</li>
+<li><strong>Several relays and strict ordering.</strong> <code>SKIP LOCKED</code> spreads the work, but two relays can then publish events of the same order in parallel. Run one relay, or partition the outbox by key.</li>
+</ul>
+<p>The full code, with a diagram and the consumer side, is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
+<p><em>I help teams make their .NET message processing reliable: reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io">hunggithubuser.github.io</a>.</em></p>
+
+  </article>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+</body>
+</html>
