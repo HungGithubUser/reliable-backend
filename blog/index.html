@@ -37,6 +37,10 @@
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
   .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
   .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
   .series ol { margin:10px 0 0; }
   .series .soon { color:var(--muted); font-size:.85rem; }
@@ -52,6 +56,7 @@
   <h1>Blog</h1>
   <p class="lead">Practical notes on making .NET backends reliable. Every example is runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>.</p>
   <ul class="post-list">
+    <li><a href="testing-distributed-failure-testcontainers.html"><b>Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison</b></a><br><span class="stack">15 December 2026 · Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.</span></li>
     <li><a href="optimistic-concurrency-event-sourcing-dotnet.html"><b>Optimistic concurrency in event sourcing: how two requests both &quot;succeed&quot; and break your data</b></a><br><span class="stack">15 December 2026 · The lost update is the oldest concurrency bug in business software, and event sourcing does not prevent it by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten.</span></li>
     <li><a href="kafka-ordering-dotnet.html"><b>Ordering with Kafka in .NET: partitions, keys and what &quot;in order&quot; really means</b></a><br><span class="stack">15 December 2026 · Kafka promises order, with conditions. Where messages get reordered between your database and your consumer, the .NET partitioner default that surprises Java teams, and how to design so that order matters less.</span></li>
     <li><a href="retries-dead-letters-dotnet.html"><b>Retries, backoff and dead letters in .NET: failing without losing messages</b></a><br><span class="stack">15 December 2026 · A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with.</span></li>
