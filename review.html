@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Message-processing reliability review for .NET: one week, €450 fixed · Reliable Backend</title>
+<meta name="description" content="A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report with reproduced findings. No useful findings, no fee.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/review.html">
+<meta property="og:title" content="Message-processing reliability review for .NET: one week, €450 fixed">
+<meta property="og:description" content="Lost, duplicated and out-of-order messages, found before your customers find them. No useful findings, no fee.">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  h3 { font-size:1.15rem; margin:0 0 6px; }
+  p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:#f0f2f5; padding:1px 5px; border-radius:4px; }
+  pre { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow:auto; font-size:.82rem; line-height:1.5; }
+  pre code { background:none; padding:0; color:inherit; }
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:8px; padding:12px 16px; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8fa; }
+  .sev { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .High { background:var(--high); } .Medium { background:var(--med); } .Low { background:var(--low); }
+  .finding { border:1px solid var(--line); border-radius:10px; background:#fff; padding:18px 20px; margin:18px 0; }
+  .finding dl { display:grid; grid-template-columns:110px 1fr; gap:6px 14px; margin:12px 0 0; font-size:.95rem; }
+  .finding dt { color:var(--muted); font-weight:600; }
+  .finding dd { margin:0; }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
+  .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  @media print { .brand, .cta, footer { display:none; } body { background:#fff; } }
+</style>
+<style>
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:640px){ .grid2 { grid-template-columns:1fr; } }
+  .card { border:1px solid var(--line); border-radius:10px; background:#fff; padding:14px 18px; }
+  .card h3 { font-size:1rem; margin:0 0 6px; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .price { border:2px solid var(--accent); border-radius:12px; background:#fff; padding:20px 22px; margin-top:16px; }
+  .price .big { font-size:1.6rem; font-weight:700; }
+  ol.week li { margin:6px 0; }
+  details { border:1px solid var(--line); border-radius:8px; background:#fff; padding:10px 14px; margin:8px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  details p { margin:8px 0 2px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
+  <h1>Find the messages your .NET system loses, duplicates or reorders, before your customers do</h1>
+  <p class="lead">A one-week, fixed-price review of one service that publishes or consumes messages through Kafka, RabbitMQ, Azure Service Bus or SQS. You get a written report in which every serious finding comes with the scenario that triggers it, and a prioritised list of fixes.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-top">Ask for a review</a> &nbsp; <a href="sample-review.html">See a full sample report</a></p>
+
+  <h2>Signs you need one</h2>
+  <ul>
+    <li>A customer was charged, emailed or shipped to twice, and nobody can say why.</li>
+    <li>Support fixes records by hand after a deploy, a broker restart or a database failover.</li>
+    <li>There is a dead-letter queue, but nobody looks at it, or nobody knows how to replay it.</li>
+    <li>You run more than one instance of a consumer or publisher and assume order is kept.</li>
+    <li>You are about to scale, migrate a broker, or move off .NET Framework, and want to know what breaks first.</li>
+  </ul>
+
+  <h2>What I check</h2>
+  <div class="grid2">
+    <div class="card"><h3>Publishing</h3><p>Can a database commit happen without its message, or a message without its commit? Outbox or not, what happens when the broker hangs?</p></div>
+    <div class="card"><h3>Consuming</h3><p>Is every handler safe to run twice? Where are offsets committed? What happens to a message that fails while the database is down?</p></div>
+    <div class="card"><h3>Ordering</h3><p>Which entities need order, which key carries it, and what two instances or a retry topic do to it.</p></div>
+    <div class="card"><h3>Retries and dead letters</h3><p>Which errors are retried, for how long, and whether a parked message can be found, understood and replayed.</p></div>
+    <div class="card"><h3>Concurrency</h3><p>Lost updates between two requests, optimistic concurrency in event-sourced aggregates, locks held across network calls.</p></div>
+    <div class="card"><h3>Operations</h3><p>Can you see consumer lag, outbox backlog and dead-letter growth before customers notice? Do tables grow forever?</p></div>
+  </div>
+  <p class="muted">The full method, including the searches I run, is public: <a href="blog/reliability-review-checklist.html">How I review a .NET message-processing system</a>.</p>
+
+  <h2>What you get</h2>
+  <ul>
+    <li><b>A written report</b>, like the <a href="sample-review.html">sample</a>: each finding with severity, the exact scenario that triggers it, the code involved, and the smallest fix.</li>
+    <li><b>Reproductions</b> for the serious findings: a failing test against real infrastructure where your setup allows it, otherwise a step-by-step scenario.</li>
+    <li><b>A prioritised fix list</b> your team can pick up directly, estimated in days.</li>
+    <li><b>A 45-minute call</b> to walk through the report and answer questions.</li>
+  </ul>
+
+  <h2>How the week runs</h2>
+  <ol class="week">
+    <li><b>Before:</b> a 20-minute call to pick the service and what worries you. You give read-only access to the repository (or a copy), and the broker and database configuration.</li>
+    <li><b>Days 1–3:</b> I trace every message path through the code: publish, consume, retry, park.</li>
+    <li><b>Day 4:</b> I reproduce the serious findings.</li>
+    <li><b>Day 5:</b> report delivered, then the walkthrough call.</li>
+  </ol>
+  <p>Work happens in Vietnamese evenings, which is your afternoon in Central Europe (about 12:00–17:00 CET), so calls are easy to schedule.</p>
+
+  <div class="price">
+    <div class="big">€450 fixed</div>
+    <p style="margin:6px 0 0"><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay.</p>
+    <p class="muted" style="margin:8px 0 14px">One service, one week. Invoiced after delivery. Want the fixes done too? Fix sprints are €40/hour, scoped from the report.</p>
+    <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-price">Ask for a review</a>
+  </div>
+
+  <h2>Questions</h2>
+  <details><summary>Do you need access to production?</summary><p>No. Read-only access to the code and the configuration is enough. I never need production data or credentials.</p></details>
+  <details><summary>Will you sign an NDA?</summary><p>Yes. Your code stays on your systems or in a copy you give me, and is deleted after the review.</p></details>
+  <details><summary>Which stacks do you cover?</summary><p>.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer.</p></details>
+  <details><summary>Who will do the work?</summary><p>I do, personally. I'm Duong Quang Hung, a senior .NET backend developer (ex-Thoughtworks) based in Ho Chi Minh City. <a href="en.html">More about me</a>.</p></details>
+  <details><summary>Is the sample report a real client?</summary><p>No. It is a review of my own open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, done exactly as I would for you, and the fixes for its top three findings are public too: <a href="blog/fixing-reliability-review-findings.html">how they were fixed</a>.</p></details>
+  <details><summary>Prefer to do it yourselves?</summary><p>Use the free <a href="checklist.html">40-point checklist</a>. It is the same ground, without the reproductions.</p></details>
+
+  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-bottom">Ask for a review</a></p>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
