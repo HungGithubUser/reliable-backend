@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 20:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 21:00:00 GMT</lastBuildDate>
+    <item>
+      <title>Npgsql transient errors in .NET: what IsTransient really covers, and the two retry traps</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 21:00:00 GMT</pubDate>
+      <description>Tested on PostgreSQL 17 with Npgsql 10: deadlocks, serialization failures and killed connections are transient, a server statement_timeout is not, and a retried statement inside an aborted transaction fails with 25P02. Plus the commit that may have succeeded, and how to make retries safe.</description>
+    </item>
     <item>
       <title>RabbitMQ publisher confirms in .NET: what an unconfirmed publish hides, and what confirms really cost</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</link>
