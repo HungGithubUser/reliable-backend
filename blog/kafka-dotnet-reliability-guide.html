@@ -90,6 +90,7 @@
 <ul>
 <li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel handlers</a>: 19 of 20 reservations lost with read-modify-write in EF Core, none with an atomic update.</li>
 <li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: holding a connection across a slow call failed 20 of 30 handlers; making the call outside the connection served all 30.</li>
+<li><a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a>: with a naive claim nearly every job ran 8 times; <code>FOR UPDATE SKIP LOCKED</code> ran each once with all 8 workers busy.</li>
 <li><a href="npgsql-transient-errors-retries-dotnet.html">Which Npgsql errors are transient</a>, and what to retry.</li>
 </ul>
 

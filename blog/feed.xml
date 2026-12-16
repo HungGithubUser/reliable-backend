@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 07:10:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 08:10:00 GMT</lastBuildDate>
+    <item>
+      <title>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 08:10:00 GMT</pubDate>
+      <description>Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.</description>
+    </item>
     <item>
       <title>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</link>
