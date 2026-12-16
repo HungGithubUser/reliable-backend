@@ -121,6 +121,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <li><strong>Hot keys stay serial.</strong> One key with most of the traffic still runs one message at a time; parallelism comes from many keys.</li>
 <li><strong>It is a building block.</strong> In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at what your framework offers first, and at Confluent&#39;s <a href="https://github.com/confluentinc/parallel-consumer">parallel-consumer</a> for Java, which takes the same key-ordered approach much further.</li>
 </ul>
+<p>For a consumer that handles one message at a time, the same rules come down to two settings and a <code>Seek</code>: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>, with tests for what each setting commits.</p>
 <h2>Checklist</h2>
 <ul class="contains-task-list">
 <li><input disabled="" type="checkbox"> Messages of the same key never run concurrently, and run in partition order.</li>

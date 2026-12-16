@@ -200,7 +200,7 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
     }
 }
 </code></pre>
-<p>Note what happens to the offset afterwards: the consumer commits it, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. That brings us to the dead-letter store.</p>
+<p>Note what happens to the offset afterwards: the consumer commits it, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. That brings us to the dead-letter store. (Which offset gets committed, and why a failure must be followed by a <code>Seek</code> rather than the next message: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>.)</p>
 <h2>Timeouts, retry budgets and circuit breakers</h2>
 <p>Backoff decides when to try again. Three more settings decide how much damage the retries can do. I checked the numbers below against <code>Microsoft.Extensions.Http.Resilience</code> 10.x by printing a fresh <code>HttpStandardResilienceOptions</code>, rather than trusting memory or old blog posts.</p>
 <h3>Set timeouts from latency percentiles, not round numbers</h3>

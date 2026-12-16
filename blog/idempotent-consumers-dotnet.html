@@ -66,7 +66,7 @@
 <p>Every messaging system offers you a choice between two delivery guarantees:</p>
 <ul>
 <li><strong>At most once.</strong> Commit the offset first, then process. A crash after the commit loses the message.</li>
-<li><strong>At least once.</strong> Process first, then commit the offset. A crash after processing but before the commit delivers the message again.</li>
+<li><strong>At least once.</strong> Process first, then commit the offset. A crash after processing but before the commit delivers the message again. Note that Confluent.Kafka&#39;s default is neither: it can commit an offset before you processed the message (<a href="kafka-consumer-offset-commit-dotnet.html">tested here</a>).</li>
 </ul>
 <p>There is no third option between &quot;a crash can lose this&quot; and &quot;a crash can repeat this&quot;, because the acknowledgement and the processing happen in two different places, and no network call can make two places change at the same instant. The previous article in this series, on the <a href="outbox-pattern-dotnet.html">transactional outbox</a>, runs into the same wall on the publishing side. The outbox also chooses at-least-once.</p>
 <p>&quot;But Kafka has exactly-once semantics.&quot; It does, and it is real, but read the small print. Kafka transactions make a <em>read from Kafka, write to Kafka</em> step atomic: the consumed offsets and the produced messages commit together. The moment your consumer writes to PostgreSQL, calls a payment API or sends an email, that side effect is outside the Kafka transaction, and you are back to at-least-once.</p>
