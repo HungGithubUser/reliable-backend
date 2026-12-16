@@ -99,6 +99,9 @@
     <li><b>Messages skipped forever</b> by a relay that reads "ids above the last one sent": proven with concurrent transactions on real PostgreSQL, with the two safe alternatives. <a href="blog/outbox-commit-order-postgresql.html">How</a></li>
     <li><b>A message marked done before it was processed</b>: with Confluent.Kafka's defaults a crash can commit an unfinished message, and committing each message instead caps a consumer at 2,400–3,000 messages a second on a local broker. Storing offsets fixes both. <a href="blog/kafka-consumer-offset-commit-dotnet.html">How</a></li>
     <li><b>Events silently dropped</b> by calling Publish after SaveChanges with MassTransit's bus outbox: no error, nothing stored, nothing sent. Reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL, found in a widely copied sample. <a href="blog/evolutionary-architecture-masstransit-outbox-review.html">How</a></li>
+    <li><b>19 of 20 stock reservations lost</b> with no error, by parallel handlers doing read-modify-write with EF Core; an atomic update fixed it without the 84–86 retries a concurrency token needed. Measured on PostgreSQL 17. <a href="blog/ef-core-lost-updates-concurrent-handlers-postgresql.html">How</a></li>
+    <li><b>The same message processed twice</b> by two instances when one handler outran <code>max.poll.interval.ms</code>, and <b>4 of 20 messages skipped</b> by the obvious pause-and-poll fix when it pauses only one partition. <a href="blog/kafka-max-poll-interval-slow-handler-dotnet.html">How</a></li>
+    <li><b>A whole partition stalled</b>, non-transactional messages included, behind one Kafka transaction that never finished, until the broker timed it out. <a href="blog/kafka-transactions-read-committed-dotnet.html">How</a></li>
   </ul>
 
   <h2>How the week runs</h2>
