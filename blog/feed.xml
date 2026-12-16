@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 00:30:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 02:00:00 GMT</lastBuildDate>
+    <item>
+      <title>A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 02:00:00 GMT</pubDate>
+      <description>Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.</description>
+    </item>
     <item>
       <title>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</link>
