@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 18:30:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 20:00:00 GMT</lastBuildDate>
+    <item>
+      <title>RabbitMQ publisher confirms in .NET: what an unconfirmed publish hides, and what confirms really cost</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 20:00:00 GMT</pubDate>
+      <description>Tested on a real broker with RabbitMQ.Client 7: without confirms, 20 publishes to a full queue all succeed and 10 messages vanish; confirms don't catch unroutable messages; awaiting each confirm caps at about 2,500 msg/s, batches of 100 bring it back to 55,000+.</description>
+    </item>
     <item>
       <title>A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</link>
