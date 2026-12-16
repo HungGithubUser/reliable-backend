@@ -1,5 +1,11 @@
 [
   {
+    "slug": "kafka-outbox-relay-linger-ms-dotnet",
+    "date": "16 December 2026",
+    "title": "One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second",
+    "description": "An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining."
+  },
+  {
     "slug": "rabbitmq-dead-letter-queue-dotnet",
     "date": "16 December 2026",
     "title": "RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever",
