@@ -47,13 +47,15 @@
     <li><b>Refund fraud detection</b> (Thoughtworks, Australian energy retailer): led a 5-person backend team; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.</li>
     <li><b>Car booking &amp; cancellation</b> (Ascenda, travel/loyalty platform): traceable event-driven transaction model; reduced the flight payment error rate.</li>
     <li><b>Monolith to microservices</b> (Ansarada, Australian SaaS).</li>
-    <li><b>Open source:</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>: outbox, idempotent Kafka consumers, Testcontainers tests.</li>
+    <li><b>Open source:</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>: outbox with a LISTEN/NOTIFY relay, idempotent and per-key parallel Kafka consumers, dead-letter parking and replay, Testcontainers tests.</li>
   </ul>
   <p class="stack">C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers</p>
 
   <h2>Writing</h2>
   <ul>
-    <li><a href="blog/eshop-messaging-reliability-review.html">Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</a> (new)</li>
+    <li><a href="blog/outbox-commit-order-postgresql.html">The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</a> (new)</li>
+    <li><a href="blog/kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets</a> (new)</li>
+    <li><a href="blog/eshop-messaging-reliability-review.html">Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</a></li>
     <li><a href="blog/outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</a></li>
     <li><a href="checklist.html">Free PDF: The .NET Message Processing Reliability Checklist</a> (40 checks)</li>
     <li><a href="blog/">All articles</a></li>
