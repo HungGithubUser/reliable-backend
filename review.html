@@ -90,6 +90,15 @@
     <li><b>A 45-minute call</b> to walk through the report and answer questions.</li>
   </ul>
 
+  <h2>Typical findings, measured</h2>
+  <p>Problems this review looks for, reproduced and measured on my own open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> (each with tests you can run):</p>
+  <ul>
+    <li><b>170 → 4,000 messages a second</b> from an outbox relay that awaited each publish and so waited out the Kafka producer's 5 ms batching delay every time. One setting fixed it. <a href="blog/kafka-outbox-relay-linger-ms-dotnet.html">How</a></li>
+    <li><b>7.8 s → 0.31 s</b> for 1,000 messages on one partition, with per-key order and committed offsets still correct. <a href="blog/kafka-parallel-consumer-dotnet.html">How</a></li>
+    <li><b>About 100 ms → under 1 ms</b> median publish delay, by waking the relay with LISTEN/NOTIFY instead of polling. <a href="blog/outbox-listen-notify-dotnet.html">How</a></li>
+    <li><b>Messages skipped forever</b> by a relay that reads "ids above the last one sent": proven with concurrent transactions on real PostgreSQL, with the two safe alternatives. <a href="blog/outbox-commit-order-postgresql.html">How</a></li>
+  </ul>
+
   <h2>How the week runs</h2>
   <ol class="week">
     <li><b>Before:</b> a 20-minute call to pick the service and what worries you. You give read-only access to the repository (or a copy), and the broker and database configuration.</li>
