@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 14:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 18:30:00 GMT</lastBuildDate>
+    <item>
+      <title>A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</guid>
+      <pubDate>Wed, 16 Dec 2026 18:30:00 GMT</pubDate>
+      <description>A reliability review of the MassTransit messaging in evolutionary-architecture-by-example. With the bus outbox, Publish after SaveChangesAsync silently drops the event: reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Plus an unregistered consumer, a service without an outbox, and the fixes.</description>
+    </item>
     <item>
       <title>What I would change in modular-monolith-with-ddd's outbox and inbox before production</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html</link>
