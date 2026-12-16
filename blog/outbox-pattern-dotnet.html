@@ -185,7 +185,7 @@ await tx.CommitAsync(ct);
 <h2>Trade-offs</h2>
 <ul>
 <li><strong>Latency.</strong> Messages leave after the relay&#39;s next poll (200 ms here). Use PostgreSQL <code>LISTEN/NOTIFY</code> or logical replication (Debezium) if that matters.</li>
-<li><strong>Cleanup.</strong> Published rows need archiving or deleting on a schedule.</li>
+<li><strong>Cleanup.</strong> Published rows need archiving or deleting on a schedule. The repo&#39;s <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxCleanup.cs">OutboxCleanup</a> deletes rows published more than 7 days ago in batches of 1,000, and never touches unpublished rows: an old unpublished row is something to alert on, not garbage.</li>
 <li><strong>Locks held during network calls.</strong> This relay keeps its transaction, and the row locks, open while it talks to Kafka, one round trip per message. With <code>linger.ms=0</code> that is a few thousand messages a second on a fast network, which covers most services. Pipelining the batch is much faster and keeps locks shorter, but it can reorder one order&#39;s events after a long broker outage (see the measurements above).</li>
 <li><strong>Several relays and strict ordering.</strong> <code>SKIP LOCKED</code> spreads the work, but two relays can then publish events of the same order in parallel. Run one relay, or partition the outbox by key.</li>
 </ul>
