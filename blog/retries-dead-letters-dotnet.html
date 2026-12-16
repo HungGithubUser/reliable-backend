@@ -56,7 +56,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Retries, backoff and dead letters in .NET: failing without losing messages</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 December 2026: per-entity parking and replay, with code) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 December 2026: per-entity parking and replay with code; timeouts, retry budgets and circuit breaker defaults) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>Picture a database that has a bad two minutes. A failover, a long vacuum, a noisy neighbour. Every service that talks to it starts seeing timeouts, and every one of them does the responsible thing: it retries. Immediately. Three times. Each retry is another query against a database that is already struggling, so the bad two minutes become a bad twenty, and by the time it recovers, the queues behind it hold an hour of work.</p>
 <p>Nobody wrote a bug. Everybody wrote a retry.</p>
 <p>Retries are the first reliability tool most of us reach for, and they are genuinely necessary: networks drop packets, brokers elect new leaders, pods restart. But a retry is a decision to do more work at the exact moment a system is telling you it cannot cope with the work it has. Done carelessly, retries turn small failures into outages, and they hide messages that will never succeed behind messages that would have.</p>
@@ -200,6 +200,69 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
 }
 </code></pre>
 <p>Note what happens to the offset afterwards: the consumer commits it, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. That brings us to the dead-letter store.</p>
+<h2>Timeouts, retry budgets and circuit breakers</h2>
+<p>Backoff decides when to try again. Three more settings decide how much damage the retries can do. I checked the numbers below against <code>Microsoft.Extensions.Http.Resilience</code> 10.x by printing a fresh <code>HttpStandardResilienceOptions</code>, rather than trusting memory or old blog posts.</p>
+<h3>Set timeouts from latency percentiles, not round numbers</h3>
+<p>The standard handler gives each attempt <strong>10 seconds</strong> and the whole call, retries included, <strong>30 seconds</strong>, with up to <strong>3 retries</strong>, an exponential base delay of <strong>2 seconds</strong> and jitter. If your dependency normally answers in 80 ms at p99, a 10-second attempt timeout means a stuck connection holds a thread, a socket and the caller&#39;s patience for 10 seconds before the first retry even starts. And when every attempt times out, the 30-second total ends the call after about three attempts, so the fourth attempt you configured never happens.</p>
+<p>A better starting point:</p>
+<ul>
+<li><strong>Attempt timeout</strong>: a little above the dependency&#39;s p99.9 latency under normal load. .NET 8 and later record outgoing calls in the <code>http.client.request.duration</code> histogram, so the number is one dashboard away.</li>
+<li><strong>Total timeout</strong>: whatever your own caller will wait, minus your own work. There is no point retrying after the user has given up.</li>
+<li>Then check that attempts × attempt timeout plus the delays fits inside the total, or decide on purpose that it does not.</li>
+</ul>
+<pre><code class="language-csharp">builder.Services.AddHttpClient&lt;PaymentsClient&gt;()
+    .AddStandardResilienceHandler(o =&gt;
+    {
+        o.AttemptTimeout.Timeout = TimeSpan.FromMilliseconds(800);   // p99.9 is ~500 ms
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(5);     // our own API promises 6 s
+        o.Retry.MaxRetryAttempts = 2;
+        o.Retry.Delay = TimeSpan.FromMilliseconds(200);
+        o.Retry.DisableForUnsafeHttpMethods();
+    });
+</code></pre>
+<p>One rule the package enforces at startup: the circuit breaker&#39;s sampling duration (30 s by default) must be at least twice the attempt timeout. Shortening the attempt timeout is always fine; raise it above 15 s and the app throws an <code>OptionsValidationException</code> until you lengthen <code>CircuitBreaker.SamplingDuration</code> too.</p>
+<h3>A retry budget caps the amplification</h3>
+<p>Even one layer of retries multiplies load at the worst moment. With 3 retries, a dependency that is down receives four times its normal traffic from you, exactly while it is trying to recover. A retry budget limits retries to a fraction of recent requests: in normal times a few failures are retried as usual; during an outage the extra load stays near 10%. Polly has no built-in budget, but it fits in the <code>ShouldHandle</code> predicate:</p>
+<pre><code class="language-csharp">/// Allows retries only while they stay under a fraction of recent requests (plus a small floor).
+public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10, TimeSpan? window = null)
+{
+    private readonly TimeSpan _window = window ?? TimeSpan.FromSeconds(10);
+    private readonly Queue&lt;long&gt; _requests = new(), _retries = new();
+    private readonly Lock _gate = new();
+
+    public void Deposit() { lock (_gate) { Trim(); _requests.Enqueue(Environment.TickCount64); } }
+
+    public bool TryWithdraw()
+    {
+        lock (_gate)
+        {
+            Trim();
+            var allowed = _requests.Count * ratio + minRetriesPerSecond * _window.TotalSeconds;
+            if (_retries.Count + 1 &gt; allowed) return false;
+            _retries.Enqueue(Environment.TickCount64);
+            return true;
+        }
+    }
+
+    private void Trim()
+    {
+        var cutoff = Environment.TickCount64 - (long)_window.TotalMilliseconds;
+        while (_requests.TryPeek(out var t) &amp;&amp; t &lt; cutoff) _requests.Dequeue();
+        while (_retries.TryPeek(out var t) &amp;&amp; t &lt; cutoff) _retries.Dequeue();
+    }
+}
+
+// Deposit once per request; withdraw once per retry.
+.AddRetry(new RetryStrategyOptions
+{
+    MaxRetryAttempts = 3,
+    ShouldHandle = args =&gt; ValueTask.FromResult(IsTransient(args.Outcome.Exception) &amp;&amp; budget.TryWithdraw()),
+})
+</code></pre>
+<p>In a quick run against a dependency that always fails, 1,000 requests with 3 retries made <strong>4,000</strong> calls without the budget and <strong>1,100</strong> with a 10% budget (floor set to zero for the test). The floor (<code>minRetriesPerSecond</code>) keeps retries working for low-traffic clients, where 10% of almost nothing would be nothing. The idea comes from Marc Brooker&#39;s <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Timeouts, retries, and backoff with jitter</a>; gRPC and Finagle have similar budgets built in.</p>
+<h3>Know when your circuit breaker can open</h3>
+<p>The standard handler&#39;s breaker opens when at least <strong>10%</strong> of calls fail within a <strong>30-second</strong> window, but only once that window holds at least <strong>100</strong> calls, and then stays open for <strong>5 seconds</strong>. The minimum is the part people miss: a client that sends fewer than about 3 requests a second never reaches 100 calls in 30 seconds, so its breaker never opens, however broken the dependency is. That is reasonable for a high-traffic client and useless for a nightly job or a low-volume integration. For those, lower <code>MinimumThroughput</code> (for example to 10) and accept that a short burst of failures can open it, or rely on the retry budget and timeouts instead.</p>
+<p>A circuit breaker and a message consumer also need to agree on what &quot;open&quot; means. When the breaker rejects a call, the handler throws <code>BrokenCircuitException</code>. Classify it as transient so the consumer waits and tries again; do not let it dead-letter perfectly good messages just because a dependency had a bad minute.</p>
 <h2>Dead letters: a parking lot, not a graveyard</h2>
 <p class="muted">Using RabbitMQ? The setup in .NET, delayed retries with a TTL queue, and two traps I confirmed on a real broker are in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</p>
 <p>A dead-letter store is where messages go when retrying has stopped making sense. The name suggests a place where messages die. In a well-run system it is the opposite: a holding area for work that a human or a fix will bring back.</p>
@@ -281,6 +344,8 @@ POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the
 <li><input disabled="" type="checkbox"> Every retry loop has a bound on attempts and on total time.</li>
 <li><input disabled="" type="checkbox"> Messages that exhaust their retries go to a dead-letter store with topic, partition, offset, key, headers and the full error.</li>
 <li><input disabled="" type="checkbox"> When per-entity ordering matters, later messages for a parked entity are parked behind it.</li>
+<li><input disabled="" type="checkbox"> Attempt and total timeouts come from measured latency and the caller&#39;s deadline, not the defaults.</li>
+<li><input disabled="" type="checkbox"> Retries are capped by a budget, and the circuit breaker&#39;s minimum throughput fits the client&#39;s real traffic.</li>
 <li><input disabled="" type="checkbox"> There is a tested replay path, safe because consumers are idempotent.</li>
 <li><input disabled="" type="checkbox"> A non-empty dead-letter store pages someone who owns it.</li>
 </ul>
