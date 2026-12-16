@@ -201,6 +201,7 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
 </code></pre>
 <p>Note what happens to the offset afterwards: the consumer commits it, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. That brings us to the dead-letter store.</p>
 <h2>Dead letters: a parking lot, not a graveyard</h2>
+<p class="muted">Using RabbitMQ? The setup in .NET, delayed retries with a TTL queue, and two traps I confirmed on a real broker are in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</p>
 <p>A dead-letter store is where messages go when retrying has stopped making sense. The name suggests a place where messages die. In a well-run system it is the opposite: a holding area for work that a human or a fix will bring back.</p>
 <h3>What to store</h3>
 <p>The reliable-orders table is deliberately small:</p>

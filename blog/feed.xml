@@ -8,6 +8,13 @@
     <language>en</language>
     <lastBuildDate>Wed, 16 Dec 2026 08:00:00 GMT</lastBuildDate>
     <item>
+      <title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 08:00:00 GMT</pubDate>
+      <description>How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit.</description>
+    </item>
+    <item>
       <title>Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html</guid>

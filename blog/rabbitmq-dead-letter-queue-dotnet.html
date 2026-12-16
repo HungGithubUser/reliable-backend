@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever · Reliable Backend</title>
+<meta name="description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever">
+<meta property="og:description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1</p>
+
+<p class="lead">When a RabbitMQ consumer in .NET fails to process a message, it has three choices: ack it (the message is gone), requeue it (it comes straight back), or reject it to a dead-letter queue (it is parked where someone can see it). Only the third one is safe by default. This post sets it up with RabbitMQ.Client 7, adds delayed retries, and shows two traps I confirmed against a real broker before writing this.</p>
+
+<p>Everything below was run against RabbitMQ 4.4.2 in Docker with a small .NET 10 console app. Where a result surprised me, I say so, because one of them contradicts what I expected.</p>
+
+<h2>The three outcomes of a failed message</h2>
+<ul>
+<li><b>Ack anyway.</b> The message leaves the queue and is lost. Microsoft's eShop sample does this today, with a comment saying a real app should use a dead-letter exchange; I wrote about it in <a href="eshop-messaging-reliability-review.html">four messaging bugs in eShop</a>.</li>
+<li><b>Nack with <code>requeue: true</code>.</b> The message goes back on the queue and is delivered again immediately. Fine for a one-off blip, terrible for a message that will never succeed (more on that below).</li>
+<li><b>Nack with <code>requeue: false</code></b> on a queue that has a dead-letter exchange. The broker moves the message to a dead-letter queue (DLQ), with a header saying where it came from and why.</li>
+</ul>
+
+<h2>Setting up a dead-letter queue</h2>
+<p>You need a dead-letter exchange, a queue bound to it, and two arguments on the work queue:</p>
+<pre><code>await channel.ExchangeDeclareAsync("demo.dlx", "direct", durable: true);
+await channel.QueueDeclareAsync("orders.dlq", durable: true, exclusive: false, autoDelete: false);
+await channel.QueueBindAsync("orders.dlq", "demo.dlx", routingKey: "orders");
+
+await channel.QueueDeclareAsync("orders", durable: true, exclusive: false, autoDelete: false,
+    arguments: new Dictionary&lt;string, object?&gt;
+    {
+        ["x-dead-letter-exchange"] = "demo.dlx",
+        ["x-dead-letter-routing-key"] = "orders"
+    });</code></pre>
+<p>Then ack only after the handler succeeded, and reject without requeue when it throws:</p>
+<pre><code>try
+{
+    await ProcessEvent(eventName, message);
+    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);
+}
+catch (Exception ex)
+{
+    logger.LogWarning(ex, "Processing failed, dead-lettering {EventName}", eventName);
+    await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
+}</code></pre>
+<p>When I published a message, fetched it and rejected it this way, it showed up in <code>orders.dlq</code> with an <code>x-death</code> header: <code>queue=orders reason=rejected count=1</code>. That header is your audit trail. It tells whoever looks at the DLQ which queue the message failed in and why.</p>
+
+<h2>Trap 1: you can't add dead-lettering to an existing queue</h2>
+<p>If the queue already exists without those arguments, declaring it again with them does not update it. RabbitMQ refuses and closes the channel:</p>
+<pre><code>406 PRECONDITION_FAILED - inequivalent arg 'x-dead-letter-exchange' for queue 'legacy'
+in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is none</code></pre>
+<p>In a service that declares its queue at startup, that means the consumer never starts after you deploy the fix. Three ways out:</p>
+<ul>
+<li><b>Use a policy instead of queue arguments</b> (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything: <code>rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx"}' --apply-to queues</code>. Leave the code's queue arguments as they were.</li>
+<li><b>Move to a new queue name</b> (<code>orders.v2</code>) with the arguments, drain the old one, then delete it.</li>
+<li><b>Delete and recreate</b> the queue. Only acceptable in development, since any messages in it are lost.</li>
+</ul>
+
+<h2>Trap 2: requeue: true is a hot loop, and the delivery limit didn't stop it</h2>
+<p>This is the result I did not expect. Quorum queues have a delivery limit (<code>x-delivery-limit</code>) that is supposed to dead-letter a message after it has been redelivered too often. I set it to 3 and wrote a consumer that nacks every message with <code>requeue: true</code>, the way many "retry on failure" handlers do:</p>
+<pre><code>consumer.ReceivedAsync += async (_, ea) =&gt;
+{
+    deliveries++;
+    await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true);
+};</code></pre>
+<p>In two seconds the same message was delivered <b>993 times</b>, and nothing reached the dead-letter queue. On RabbitMQ 4.4.2, an explicit <code>requeue: true</code> from the consumer was not counted against the limit in my test.</p>
+<p>The limit did work for the other kind of failure: a consumer that takes the message and then dies before acking (I closed the channel without an ack). After the fourth delivery, the message went to the DLQ as it should.</p>
+<p>So the delivery limit protects you from consumers that crash, not from consumers that requeue in a loop. A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. The fix is to stop using <code>requeue: true</code> for anything except a deliberate single retry, and to let the broker count attempts for you instead, which is the next section.</p>
+
+<h2>Delayed retries with a wait queue</h2>
+<p>For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". RabbitMQ can do that with a wait queue that has a message TTL and dead-letters back to the work queue:</p>
+<pre><code>// work queue: rejected messages go to the retry exchange
+await channel.QueueDeclareAsync("work", durable: true, exclusive: false, autoDelete: false,
+    arguments: new Dictionary&lt;string, object?&gt; { ["x-dead-letter-exchange"] = "work.retry" });
+await channel.QueueBindAsync("work", "work.main", "work");
+
+// wait queue: holds a message for 1 s, then dead-letters it back to the work queue
+await channel.QueueDeclareAsync("work.wait-1s", durable: true, exclusive: false, autoDelete: false,
+    arguments: new Dictionary&lt;string, object?&gt;
+    {
+        ["x-message-ttl"] = 1000,
+        ["x-dead-letter-exchange"] = "work.main"
+    });
+await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
+<p>Now a <code>BasicNackAsync(requeue: false)</code> sends the message on a one-second detour. In my run, attempts two and three arrived 1,099 ms and 1,102 ms after the previous rejection, and the <code>x-death</code> header counted them: <code>queue=work reason=rejected count=2</code> on the third attempt.</p>
+<p>That count is what makes a retry limit possible. Read it in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again:</p>
+<pre><code>static long RejectedCount(IReadOnlyBasicProperties props, string queue)
+{
+    if (props.Headers?.TryGetValue("x-death", out var raw) != true || raw is not IList&lt;object&gt; deaths)
+        return 0;
+
+    return deaths.Cast&lt;IDictionary&lt;string, object?&gt;&gt;()
+        .Where(d =&gt; Encoding.UTF8.GetString((byte[])d["queue"]!) == queue
+                 &amp;&amp; Encoding.UTF8.GetString((byte[])d["reason"]!) == "rejected")
+        .Sum(d =&gt; (long)d["count"]!);
+}</code></pre>
+<p>Note that header strings arrive as <code>byte[]</code> in RabbitMQ.Client, not <code>string</code>. That one costs an hour the first time.</p>
+<p>Two refinements: classify errors first (a deserialization failure will never succeed, so park it straight away, don't retry it), and use several wait queues (1 s, 10 s, 60 s) if you want backoff. I covered how to tell transient from permanent errors in <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>, with Kafka examples; the decisions are the same for RabbitMQ.</p>
+
+<h2>Test it like any other behaviour</h2>
+<p>Dead-lettering is easy to break by accident, for example by moving the ack outside a <code>try</code>. A unit test against a fake channel catches that. This is the shape of the test I wrote for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:</p>
+<pre><code>await harness.DeliverAsync(nameof(OrderStatusChangedToPaidIntegrationEvent),
+    RabbitMQHarness.Serialize(PaidEvent));
+
+var calls = harness.ConsumerChannelCalls();
+Assert.DoesNotContain("BasicAckAsync", calls);
+Assert.Contains(calls, c =&gt; c is "BasicNackAsync" or "BasicRejectAsync");</code></pre>
+<p>The full test, and a fake channel that records broker calls, are in <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a>. For the broker-level behaviour (TTL, x-death, delivery limits), test against a real RabbitMQ in a container, as in <a href="testing-distributed-failure-testcontainers.html">testing distributed failure with Testcontainers</a>. Trap 2 is a good reason: no fake would have shown it.</p>
+
+<h2>Checklist</h2>
+<ul>
+<li>Ack only after the handler succeeded; never ack in a <code>finally</code> or after a <code>catch</code>.</li>
+<li>Every work queue has a dead-letter exchange, set by policy where the queue already exists.</li>
+<li>No unconditional <code>requeue: true</code>. Retries go through a wait queue with a TTL.</li>
+<li>Handlers read the <code>x-death</code> count and park a message after a fixed number of attempts.</li>
+<li>Permanent errors (bad payload, validation) are parked at once, not retried.</li>
+<li>Someone looks at the DLQ: an alert on its length, and a documented way to replay from it.</li>
+</ul>
+  </article>
+  <aside class="author"><img src="../logo.png" alt="" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

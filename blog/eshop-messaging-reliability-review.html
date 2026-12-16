@@ -84,7 +84,7 @@ await _consumerChannel.BasicAckAsync(eventArgs.DeliveryTag, multiple: false);</c
 
 <p><b>The test</b> runs eShop's real consumer against a fake channel, makes the handler throw, and asserts the message was not acked. It fails: the delivery tag is acked once.</p>
 
-<p><b>The fix:</b> ack only on success. Send transient failures to a retry queue with a delay; send permanent ones (bad JSON, validation) to a parking queue with <code>BasicNackAsync(requeue: false)</code> and a dead-letter exchange. Then someone can see them and replay them.</p>
+<p><b>The fix:</b> ack only on success. Send transient failures to a retry queue with a delay; send permanent ones (bad JSON, validation) to a parking queue with <code>BasicNackAsync(requeue: false)</code> and a dead-letter exchange. Then someone can see them and replay them. The setup, with delayed retries and two traps, is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</p>
 
 <h2>2. The outbox writes the event, but nothing ever re-sends it</h2>
 
