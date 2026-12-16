@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 22:45:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 22:50:00 GMT</lastBuildDate>
+    <item>
+      <title>When an outbox publish fails: mark it done, stop, or retry and park (tested)</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 22:50:00 GMT</pubDate>
+      <description>Outbox relay strategies against a transient failure, a poison message and a broker outage, on PostgreSQL 17 with MassTransit in-memory: marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.</description>
+    </item>
     <item>
       <title>EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html</link>
