@@ -64,6 +64,7 @@
 <ul>
 <li><a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>: saving to the database and publishing are two writes, and without an outbox one of them can be lost. A plain ASP.NET Core, Npgsql and Confluent.Kafka implementation, with tests.</li>
 <li><a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, because sequence order is not commit order in PostgreSQL. Three fixes, each tested.</li>
+<li><a href="postgresql-advisory-lock-leader-election-dotnet.html">One relay at a time with an advisory lock</a>: a lock taken on a pooled connection outlived its using block, and a leader that lost its lock connection kept publishing next to the new one.</li>
 <li><a href="kafka-outbox-relay-linger-ms-dotnet.html">From 170 to 4,000 messages a second with one line</a>: awaiting each <code>ProduceAsync</code> pays the 5 ms default <code>linger.ms</code> per message.</li>
 <li><a href="outbox-listen-notify-dotnet.html">Polling vs LISTEN/NOTIFY</a>: 108 ms median publish delay with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the throughput cost.</li>
 <li><a href="outbox-polling-vs-debezium-dotnet.html">Polling relay vs Debezium</a>: what each costs a .NET team to run.</li>

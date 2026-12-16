@@ -106,7 +106,7 @@ jobs per worker: 50 each</code></pre>
 <ul>
 <li>If the worker process crashes, the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.</li>
 <li>If the machine disappears or the network is cut, the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.</li>
-<li>Set <code>tcp_keepalives_idle</code> on the server or <code>Keepalive</code> in the Npgsql connection string.</li>
+<li>Set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code> (or <code>tcp_user_timeout</code>) on the server. Client-side keepalive does not help the server notice a client that has vanished.</li>
 <li>Set <code>idle_in_transaction_session_timeout</code> to end sessions that sit idle inside an open transaction.</li>
 </ul></li>
 <li><strong>For long jobs, claim with a lease and commit before doing the work.</strong> In that case the claim itself must still use SKIP LOCKED:
