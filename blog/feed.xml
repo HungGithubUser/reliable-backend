@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 05:15:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 06:00:00 GMT</lastBuildDate>
+    <item>
+      <title>A new Kafka consumer group in .NET skips messages by default: auto.offset.reset, tested</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 06:00:00 GMT</pubDate>
+      <description>Tested with Confluent.Kafka 2.16: with the default auto.offset.reset (latest), a new consumer group skipped all 10 existing messages, and even 10 written after it was told it owns the partition but before it looked up where to start. With earliest it got all 30.</description>
+    </item>
     <item>
       <title>Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</link>
