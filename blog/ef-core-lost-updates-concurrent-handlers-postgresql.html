@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL · Reliable Backend</title>
+<meta name="description" content="Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84-86 conflicts in a forced worst-case burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL">
+<meta property="og:description" content="Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84-86 conflicts in a forced worst-case burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL","description":"Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84-86 conflicts in a forced worst-case burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs">the tests</a></p>
+<p>A burst of <code>OrderPlaced</code> messages arrives, a consumer processes them in parallel, and each handler reserves stock for the same popular product with the usual EF Core code: load the row, subtract, <code>SaveChangesAsync</code>. Every handler succeeds, nothing is logged, and the stock count is wrong. I measured how wrong, and what the fixes cost, with EF Core 10 and Npgsql against real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs">three tests</a>. The concept, and how it applies to event sourcing, is in <a href="optimistic-concurrency-event-sourcing-dotnet.html">optimistic concurrency in event sourcing</a>; this post is the measurement.</p>
+<p>The setup: one product with quantity 100, twenty handlers each reserving one unit. A <code>Barrier</code> makes all twenty read the row before any of them writes, so the overlap is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers.</p>
+
+<h2>Without a concurrency token: 19 of 20 reservations disappear</h2>
+<pre><code class="language-csharp">var stock = await db.Stock.SingleAsync(s =&gt; s.Id == id);
+stock.Quantity -= 1;
+await db.SaveChangesAsync();</code></pre>
+<p>All twenty handlers read 100, all twenty write 99, and all twenty <code>SaveChangesAsync</code> calls succeed. The final quantity is <strong>99 instead of 80</strong>: 19 reservations lost, with no exception anywhere. EF Core's <code>UPDATE</code> sets the new value it calculated; it has no way to know the value it read is stale. Same result in both runs.</p>
+
+<h2>With xmin as concurrency token: correct, but 84–86 conflicts for 20 updates</h2>
+<pre><code class="language-csharp">public class Stock
+{
+    public int Id { get; set; }
+    public int Quantity { get; set; }
+
+    [Timestamp]
+    public uint Version { get; set; } // mapped to PostgreSQL's xmin system column
+}</code></pre>
+<p>With a <code>uint</code> marked <code>[Timestamp]</code>, Npgsql <a href="https://www.npgsql.org/efcore/modeling/concurrency.html">maps it to PostgreSQL's <code>xmin</code></a>, a system column holding the id of the transaction that wrote the current row version, so it changes with every committed update and no extra column is needed. EF Core adds the version it read to the <code>WHERE</code> clause, and when no row matches, <code>SaveChangesAsync</code> throws <code>DbUpdateConcurrencyException</code>. Each handler catches it, loads the row again with a new <code>DbContext</code>, and retries.</p>
+<p>The final quantity is <strong>80</strong>, every reservation applied. But it took <strong>84 and 86 conflicts</strong> (two runs) to apply 20 updates, and each conflict costs a failed <code>UPDATE</code> plus a new <code>SELECT</code>. That number is a worst case made by the test: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20. As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order edited by its own customer, and gets costly for hot rows such as a popular product's stock, a counter or a balance. (The test's retry loop has no limit, for brevity; real code needs one.)</p>
+<p>The retry has to repeat the read and the decision, not just the save: rerunning <code>SaveChangesAsync</code> with the same entity fails again, because it still carries the version it read. And it needs a limit, so a handler under heavy contention eventually gives up and lets the message go to <a href="retries-dead-letters-dotnet.html">the retry and dead-letter path</a>.</p>
+
+<h2>With an atomic update: correct, no conflicts, no retries</h2>
+<pre><code class="language-csharp">var updated = await db.Stock
+    .Where(s =&gt; s.Id == id &amp;&amp; s.Quantity &gt; 0)          // the business rule, checked by the database
+    .ExecuteUpdateAsync(u =&gt; u.SetProperty(s =&gt; s.Quantity, s =&gt; s.Quantity - 1));
+
+if (updated == 0)
+    return ReservationResult.OutOfStock; // reject the reservation</code></pre>
+<p>This sends one statement, roughly <code>UPDATE stock SET quantity = quantity - 1 WHERE id = @id AND quantity &gt; 0</code>. Under PostgreSQL's default READ COMMITTED isolation, a concurrent <code>UPDATE</code> waits for the row lock and then re-checks the <code>WHERE</code> clause against the row as the previous writer left it, so handlers queue for a moment instead of overwriting each other, and the stock rule is checked against the current value. (Under REPEATABLE READ or SERIALIZABLE the same statement raises a serialization failure instead.) Final quantity <strong>80</strong>, zero conflicts, zero retries, one round trip per handler. The rule "never below zero" moves into the <code>WHERE</code> clause, and the affected row count tells the handler whether it won.</p>
+<p>The limit: it only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity, several rows or domain logic, the concurrency token with a retry is the right tool.</p>
+<p>Two other options, not tested here: lock the row with <code>SELECT ... FOR UPDATE</code> (through <code>FromSql</code>, EF Core has no LINQ operator for it) inside a short transaction, keeping in mind the lock is held until commit and several rows must always be locked in the same order to avoid deadlocks; or avoid the concurrency altogether by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer.</p>
+
+<h2>Which one to use</h2>
+<table>
+<thead><tr><th>Approach (20 concurrent handlers, 1 row)</th><th>Final quantity</th><th>Conflicts</th></tr></thead>
+<tbody>
+<tr><td>Read, modify, <code>SaveChangesAsync</code></td><td>99 (19 lost)</td><td>none reported</td></tr>
+<tr><td><code>[Timestamp]</code> xmin token + retry</td><td>80</td><td>84–86 (forced worst case)</td></tr>
+<tr><td><code>ExecuteUpdateAsync</code> with the rule in <code>WHERE</code></td><td>80</td><td>0</td></tr>
+</tbody>
+</table>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Every entity that concurrent handlers can modify has a concurrency token, is changed with a single atomic statement, or is only ever handled by one handler at a time per key.</li>
+<li><input disabled="" type="checkbox"> On <code>DbUpdateConcurrencyException</code> the handler reloads and decides again, with a retry limit.</li>
+<li><input disabled="" type="checkbox"> Counters, stock and balances use atomic updates, with the business rule in the <code>WHERE</code> clause.</li>
+<li><input disabled="" type="checkbox"> A test overlaps two handlers against a real database; a test that never overlaps them cannot show any of this.</li>
+</ul>
+<p>The same handlers also have to cope with the same message arriving twice: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=lostupdates">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

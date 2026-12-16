@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 23:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 23:45:00 GMT</lastBuildDate>
+    <item>
+      <title>Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html</guid>
+      <pubDate>Wed, 16 Dec 2026 23:45:00 GMT</pubDate>
+      <description>Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84-86 conflicts in a forced worst-case burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.</description>
+    </item>
     <item>
       <title>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</link>
