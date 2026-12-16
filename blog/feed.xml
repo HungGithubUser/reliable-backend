@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 02:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 03:30:00 GMT</lastBuildDate>
+    <item>
+      <title>RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 03:30:00 GMT</pubDate>
+      <description>Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.</description>
+    </item>
     <item>
       <title>A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html</link>

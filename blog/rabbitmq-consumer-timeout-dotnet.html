@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error · Reliable Backend</title>
+<meta name="description" content="Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error">
+<meta property="og:description" content="Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error","description":"Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs">the test</a></p>
+<p>Kafka has <a href="kafka-max-poll-interval-slow-handler-dotnet.html"><code>max.poll.interval.ms</code></a>; RabbitMQ has the delivery acknowledgement timeout, usually called the consumer timeout. If a consumer holds a message without acknowledging it for longer than the timeout, the broker takes the message back and gives it to another consumer. The default is 30 minutes, so most teams never see it until the day a report job or a batch import runs long. I tested what happens with RabbitMQ.Client 7.3.1 on two broker versions, RabbitMQ 4.1 and 4.4, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs">one test</a> that ran three times on each version with the same timings. The two versions behave very differently.</p>
+
+<h2>The test</h2>
+<p>A quorum queue declared with <code>x-consumer-timeout</code> of 5 seconds, three messages, and two consumers on the same connection. The slow consumer (prefetch 1, manual acks) takes order-1 and holds it, standing in for a handler that is still working. The other consumer acks everything immediately; it gets order-2 and order-3 straight away. Then we wait for order-1 to show up at the other consumer, and the slow consumer acks it late.</p>
+<pre><code class="language-csharp">await channel.QueueDeclareAsync(queue, durable: true, exclusive: false, autoDelete: false, new Dictionary&lt;string, object?&gt;
+{
+    ["x-queue-type"] = "quorum",
+    ["x-consumer-timeout"] = 5000,   // milliseconds; per-queue since RabbitMQ 3.12
+});</code></pre>
+
+<h2>RabbitMQ 4.4: on time, consumer cancelled, and the late ack raises no error</h2>
+<pre><code>  0.1s slow got order-1, starts working
+  5.0s other got order-1 redelivered=True
+  5.0s slow consumer unregistered, channel open: True
+  6.1s slow acks late: no error (channel still open)</code></pre>
+<p>About five seconds after the slow consumer received order-1, the broker returned it to the queue and the other consumer received it with <code>Redelivered = true</code>. At the same moment the slow consumer's <code>UnregisteredAsync</code> event fired while its channel stayed open, and the test never cancels it itself, so this was the broker cancelling the consumer. That matches <a href="https://www.rabbitmq.com/docs/consumers">the current documentation</a>: the consumer is cancelled if the client supports consumer cancel notifications, otherwise its channel is closed.</p>
+<p>The dangerous part is the end: <strong>the slow handler's late ack produced no error</strong>, and the channel was still open a second later. AMQP acks get no reply, so the test cannot tell whether the broker applied or discarded it; either way, the handler finished, acked, and as far as its own code could tell, everything worked, while the same order had already been processed by the other consumer. Unless the application handles the cancellation, nothing tells it that this message was handled twice, and a cancelled consumer gets no further deliveries: if it was the instance's only consumer on that queue, the instance keeps running but stops consuming (by definition of a cancel; the test did not wait to observe it).</p>
+
+<h2>RabbitMQ 4.1: checked once a minute, and the whole channel closes</h2>
+<pre><code>  0.0s slow got order-1, starts working
+ 60.0s slow channel closed: 406 PRECONDITION_FAILED - delivery acknowledgement on channel 1 timed out. Timeout value used: 5000 ms.
+ 60.0s slow consumer unregistered, channel open: False
+ 60.0s other got order-1 redelivered=True
+ 60.0s slow acks late: AlreadyClosedException</code></pre>
+<p>Same test, same 5-second timeout, on RabbitMQ 4.1: the broker acted 60.0 seconds after the channel opened in every run, not after 5. The <a href="https://www.rabbitmq.com/docs/3.13/consumers">older documentation</a> explains it: whether the timeout should be enforced is evaluated at one minute intervals, and values below one minute are not supported (below five minutes not recommended). So my 5-second value is outside what that behaviour supports; with a realistic value the point is that the timeout can fire up to a minute after it expires. It closed the whole channel with <code>406 PRECONDITION_FAILED</code>, which by AMQP semantics ends every consumer on that channel (the test had one), and the late ack failed with <code>AlreadyClosedException</code>. The unregistered event fired here too, but because the channel shut down, not because of a cancel.</p>
+<p>The current docs also say that from RabbitMQ 4.3 the delivery acknowledgement timeout is supported only by quorum queues, so <strong>classic queues on 4.3 and later have no consumer timeout at all</strong>. I tested only quorum queues, and only versions 4.1 and 4.4, so where exactly between them the behaviour changed I did not measure.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Know which version and queue type you run</strong>, because the symptom differs completely: a closed channel and an exception on the late ack on 4.1, a cancelled consumer and a late ack with no error on 4.4, and no timeout at all for classic queues on 4.3 and later.</li>
+<li><strong>Handle consumer cancellation.</strong> In RabbitMQ.Client 7, subscribe to the consumer's <code>UnregisteredAsync</code> event (and <code>ChannelShutdownAsync</code> for the channel), log it as an error, and either re-subscribe or let the instance restart. Otherwise a long handler can leave an instance running but consuming nothing, on either version: RabbitMQ.Client's automatic recovery restores lost connections, not channels the broker closed or consumers it cancelled.</li>
+<li><strong>Set the timeout deliberately.</strong> Measure your slowest legitimate handler and set the timeout well above it for that queue, rather than raising the global default for everything. A <code>consumer-timeout</code> policy can be changed on existing queues; the <code>x-consumer-timeout</code> argument is fixed when the queue is declared. Quorum queues also support a per-consumer timeout. The docs' advice is the same: increase it for consumers that legitimately need longer.</li>
+<li><strong>Keep handlers idempotent</strong>, because a timeout is one more way for a message to be processed twice, and on 4.4 the slow instance will not notice unless it handles cancellation.</li>
+</ul>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> The slowest handler per queue is known and well below that queue's consumer timeout.</li>
+<li><input disabled="" type="checkbox"> Consumer cancellation and channel shutdown are logged and alerted on, and the consumer re-subscribes or the process restarts.</li>
+<li><input disabled="" type="checkbox"> Handlers are idempotent.</li>
+<li><input disabled="" type="checkbox"> Long-running work is not done while holding a delivery: if it takes minutes, accept the message, record the job, ack, and do the work outside the consumer.</li>
+</ul>
+<p>Related: <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>, <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>, and <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqtimeout">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
