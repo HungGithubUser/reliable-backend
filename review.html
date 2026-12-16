@@ -32,10 +32,11 @@
   .finding dt { color:var(--muted); font-weight:600; }
   .finding dd { margin:0; }
   .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .cta2 { display:inline-block; border:2px solid var(--accent); color:var(--accent); padding:8px 16px; border-radius:8px; text-decoration:none; font-weight:600; margin-left:8px; }
   .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
   .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
   footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
-  @media print { .brand, .cta, footer { display:none; } body { background:#fff; } }
+  @media print { .brand, .cta, .cta2, footer { display:none; } body { background:#fff; } }
 </style>
 <style>
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -59,7 +60,7 @@
   <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
   <h1>Find the messages your .NET system loses, duplicates or reorders, before your customers do</h1>
   <p class="lead">A one-week, fixed-price review of one service that publishes or consumes messages through Kafka, RabbitMQ, Azure Service Bus or SQS. You get a written report in which every serious finding comes with the scenario that triggers it, and a prioritised list of fixes.</p>
-  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-top">Ask for a review</a> &nbsp; <a href="sample-review.html">See a full sample report</a> · <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="review/eshop-sample">Sample on Microsoft's eShop, with failing tests</a></p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-top">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a> &nbsp; <a href="sample-review.html">See a full sample report</a> · <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="review/eshop-sample">Sample on Microsoft's eShop, with failing tests</a></p>
 
   <h2>Signs you need one</h2>
   <ul>
@@ -111,7 +112,7 @@
     <p style="margin:6px 0 0"><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay.</p>
     <p class="muted" style="margin:8px 0 14px">One service, one week. Invoiced after delivery. Want the fixes done too? Fix sprints are €40/hour, scoped from the report.</p>
     <p class="muted" style="margin:-6px 0 14px">Not sure yet? Start with the <b>€180 consumer check</b> above.</p>
-    <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-price">Ask for a review</a>
+    <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-price">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a>
   </div>
 
   <h2>Questions</h2>
@@ -122,7 +123,7 @@
   <details><summary>Is the sample report a real client?</summary><p>No. It is a review of my own open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, done exactly as I would for you, and the fixes for its top three findings are public too: <a href="blog/fixing-reliability-review-findings.html">how they were fixed</a>. A second sample reviews the messaging code of Microsoft&#39;s <a href="https://github.com/HungGithubUser/eshop-reliability-review">eShop</a>; its findings and tests were shared with the eShop team in <a href="https://github.com/dotnet/eShop/issues/1134">dotnet/eShop#1134</a>.</p></details>
   <details><summary>Prefer to do it yourselves?</summary><p>Use the free <a href="checklist.html">40-point checklist</a>. It is the same ground, without the reproductions.</p></details>
 
-  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-bottom">Ask for a review</a></p>
+  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-bottom">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a></p>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
 </main>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
