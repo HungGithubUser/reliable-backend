@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 06:45:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 07:10:00 GMT</lastBuildDate>
+    <item>
+      <title>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</guid>
+      <pubDate>Thu, 17 Dec 2026 07:10:00 GMT</pubDate>
+      <description>A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.</description>
+    </item>
     <item>
       <title>Kafka in .NET, tested: where messages get lost, duplicated or stuck</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html</link>
