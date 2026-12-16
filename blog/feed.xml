@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 04:15:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 05:15:00 GMT</lastBuildDate>
+    <item>
+      <title>Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 05:15:00 GMT</pubDate>
+      <description>Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).</description>
+    </item>
     <item>
       <title>&quot;The connection pool has been exhausted&quot;: Npgsql and parallel .NET message handlers, measured</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html</link>
