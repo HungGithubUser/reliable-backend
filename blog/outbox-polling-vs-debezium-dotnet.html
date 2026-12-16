@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbox relay in .NET: polling vs Debezium, and when each is worth it · Reliable Backend</title>
+<meta name="description" content="A polling relay in your .NET service or Debezium reading the PostgreSQL WAL: latency, commit order, WAL retention, snapshots, failover slots and what each costs a .NET team to run, with a checklist.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Outbox relay in .NET: polling vs Debezium, and when each is worth it">
+<meta property="og:description" content="A polling relay in your .NET service or Debezium reading the PostgreSQL WAL: latency, commit order, WAL retention, snapshots, failover slots and what each costs a .NET team to run, with a checklist.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay in .NET: polling vs Debezium, and when each is worth it","description":"A polling relay in your .NET service or Debezium reading the PostgreSQL WAL: latency, commit order, WAL retention, snapshots, failover slots and what each costs a .NET team to run, with a checklist.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Outbox relay in .NET: polling vs Debezium, and when each is worth it</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · PostgreSQL, Debezium 3.x docs, Confluent.Kafka · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a></p>
+<p>Every outbox has the same second half: something must read the rows your transactions wrote and publish them to the broker. In .NET you have two real options. A <strong>polling relay</strong> is a background service in your app that queries the outbox table. <strong>Debezium</strong> is a Kafka Connect connector that reads PostgreSQL's write-ahead log and turns outbox inserts into Kafka messages. Both are correct when done right. They fail in different places, and they cost different teams different amounts of work. This is the comparison I wish I had had, written from running the polling side in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> and from the Debezium documentation (version 3.x) for the other side.</p>
+
+<h2>The short answer</h2>
+<table>
+<thead><tr><th></th><th>Polling relay in your service</th><th>Debezium (PostgreSQL connector + Outbox Event Router)</th></tr></thead>
+<tbody>
+<tr><td>Runs where</td><td>Inside your .NET service, a <code>BackgroundService</code></td><td>Kafka Connect cluster (or Debezium Server), Java</td></tr>
+<tr><td>Latency</td><td>Half the poll interval on average; under 1 ms with LISTEN/NOTIFY (<a href="outbox-listen-notify-dotnet.html">measured</a>)</td><td>Low: changes are streamed from the WAL as they commit</td></tr>
+<tr><td>Commit-order gap</td><td>Avoid it yourself: read <em>unpublished</em> rows, never "id &gt; last seen" (<a href="outbox-commit-order-postgresql.html">why</a>)</td><td>None: the WAL is read in commit order</td></tr>
+<tr><td>Writes per event</td><td>Insert, mark published, delete later</td><td>Insert (and optionally delete)</td></tr>
+<tr><td>New failure mode</td><td>A slow relay builds a backlog in the table</td><td>A stopped connector makes the replication slot retain WAL until the disk fills</td></tr>
+<tr><td>Who can debug it</td><td>Any .NET developer on the team</td><td>Someone who knows Kafka Connect, replication slots and SMTs</td></tr>
+</tbody>
+</table>
+<p>If your team already runs Kafka Connect, Debezium is usually the better relay. If it does not, a polling relay with the right query and LISTEN/NOTIFY gives you most of the benefit for a fraction of the operational surface. The rest of this article is the detail behind that.</p>
+
+<h2>What Debezium actually does for an outbox</h2>
+<p>The PostgreSQL connector uses logical decoding, normally with the <code>pgoutput</code> plugin that ships with PostgreSQL 10 and later. On managed PostgreSQL (RDS, Cloud SQL) the docs tell you to set <code>plugin.name</code> to <code>pgoutput</code> explicitly. The connector holds a <strong>replication slot</strong>: PostgreSQL keeps every WAL segment the slot has not confirmed yet.</p>
+<p>On top of the raw change stream sits the <strong>Outbox Event Router</strong>, a single message transform. By default it expects an outbox table with the columns <code>id</code>, <code>aggregatetype</code>, <code>aggregateid</code>, <code>type</code> and <code>payload</code>, and it:</p>
+<ul>
+<li>routes each row to a topic named after its aggregate type: <code>outbox.event.${routedByValue}</code>, so an <code>aggregatetype</code> of <code>order</code> lands in <code>outbox.event.order</code>;</li>
+<li>uses <code>aggregateid</code> as the Kafka message key, so all events of one order go to one partition and stay in order;</li>
+<li>puts the row's <code>id</code> in a message header named <code>id</code>, which your consumers can use for deduplication;</li>
+<li>filters out <code>DELETE</code> operations on the outbox table, so deleting the rows does not produce messages.</li>
+</ul>
+<p>That last point allows a pattern a polling relay cannot use: insert the outbox row and delete it again in the same transaction, or soon after. The WAL still carries the insert, Debezium still publishes it, and the table stays empty. With polling, a row must live until the relay has seen it.</p>
+
+<h2>Where each one fails</h2>
+<h3>The polling relay</h3>
+<ul>
+<li><strong>Skipped rows.</strong> A relay that remembers the highest id it published loses rows that commit out of id order. This is the most common outbox bug I find, and it never throws. The fix is to select unpublished rows (<code>where published_at is null ... for update skip locked</code>), which reliable-orders does, with a test that commits two transactions out of order on a real PostgreSQL.</li>
+<li><strong>Latency or load.</strong> Poll every 200 ms and the median message waits about 100 ms; poll every 10 ms and you run a query 100 times a second on an empty table. LISTEN/NOTIFY fixes this, at the price of serializing commits that fire the trigger; I measured that cost <a href="outbox-listen-notify-dotnet.html">here</a>.</li>
+<li><strong>Throughput.</strong> A relay that awaits each Kafka publish waits out librdkafka's 5 ms <code>linger.ms</code> per message: 170 messages a second until I set <code>LingerMs = 0</code>, then about 4,000 (<a href="kafka-outbox-relay-linger-ms-dotnet.html">measured</a>). Debezium produces in batches by design.</li>
+<li><strong>Table bloat.</strong> Marking rows published is an update, and cleanup is a delete: dead tuples that autovacuum must keep up with. A partial index on unpublished rows keeps the relay's query fast regardless.</li>
+</ul>
+<h3>Debezium</h3>
+<ul>
+<li><strong>WAL retention.</strong> The docs are explicit: replication slots retain all WAL entries Debezium needs, even during Debezium outages. A connector that is stopped over a weekend keeps PostgreSQL from recycling WAL, and the database's disk is what fills, not Kafka's. Alert on slot lag (<code>pg_replication_slots</code>), and on PostgreSQL 13 and later consider <code>max_slot_wal_keep_size</code>, which invalidates the slot instead of filling the disk, after which you must recover the missed events yourself.</li>
+<li><strong>A quiet outbox in a busy database.</strong> If the outbox sees little traffic while other tables see a lot, the slot's confirmed position can lag and WAL piles up. Debezium's heartbeat settings exist for this; check them if your outbox is low-volume.</li>
+<li><strong>The initial snapshot.</strong> The default <code>snapshot.mode</code> is <code>initial</code>: on first start the connector reads the existing rows of captured tables. For an outbox that can mean republishing old events. <code>no_data</code> skips the snapshot; the docs say to use it only when everything you need is still in the WAL.</li>
+<li><strong>Failover.</strong> Logical replication slots historically lived only on the primary, so a failover lost the slot and its position. PostgreSQL 17 added failover slots; Debezium supports them with <code>slot.failover=true</code>, plus <code>synchronized_standby_slots</code> on the primary. On older versions, plan what happens after a failover before you need to.</li>
+<li><strong>Duplicates still happen.</strong> Kafka Connect records its position periodically, so after a crash some events are read again. Your consumers must be idempotent either way; Debezium just gives you the <code>id</code> header to deduplicate on.</li>
+</ul>
+
+<h2>What it costs a .NET team</h2>
+<p>The technical comparison is close. The deciding factor is usually operational. Debezium means a Kafka Connect cluster (or Debezium Server, which runs it standalone), its configuration and offset storage, connector upgrades, and JVM tuning, plus someone on call who understands replication slots. Debezium's embedded engine is a Java library, so a .NET service cannot host it in-process the way a Java service can.</p>
+<p>A polling relay is about 150 lines of C# (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a>) in your own repository, deployed with the service, visible in your traces and logs, and testable with Testcontainers like the rest of your code. When it breaks, the person who gets paged can read it.</p>
+
+<h2>How to choose</h2>
+<ul>
+<li><strong>Choose Debezium</strong> if you already run Kafka Connect, if several services need the same change stream, if you need very low latency at high write concurrency, or if your outbox write rate is high enough that update-and-delete churn matters.</li>
+<li><strong>Choose a polling relay</strong> if you are a .NET team without Kafka Connect, your write rate is moderate (most services), and you want the relay to be code your team owns. Use the unpublished-rows query, LISTEN/NOTIFY for latency, a dedicated producer with <code>LingerMs = 0</code> or pipelining, and alerts on the oldest unpublished row.</li>
+<li><strong>Either way</strong>, make consumers idempotent, keep one aggregate's events in order with the message key, and test what happens when the broker or the relay is down for an hour.</li>
+</ul>
+<p>Switching later is not a rewrite: both read the same outbox table. If you start with polling and outgrow it, Debezium can take over the table, as long as the columns match what the Outbox Event Router expects (or you configure its field names).</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Your relay reads unpublished rows or the WAL, never "id &gt; last seen".</li>
+<li><input disabled="" type="checkbox"> With Debezium: an alert on replication slot lag, and a decision on <code>max_slot_wal_keep_size</code>.</li>
+<li><input disabled="" type="checkbox"> With Debezium: <code>snapshot.mode</code> chosen on purpose, and a plan for failover on your PostgreSQL version.</li>
+<li><input disabled="" type="checkbox"> With polling: you measured relay throughput and latency, and it drains your worst plausible backlog in minutes.</li>
+<li><input disabled="" type="checkbox"> Consumers deduplicate, on the outbox id or a per-aggregate version.</li>
+<li><input disabled="" type="checkbox"> Someone on the team can debug the relay you chose at 3 a.m.</li>
+</ul>
+<p>The polling relay used throughout this article, with the table design and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

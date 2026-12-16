@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 08:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 12:00:00 GMT</lastBuildDate>
+    <item>
+      <title>Outbox relay in .NET: polling vs Debezium, and when each is worth it</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 GMT</pubDate>
+      <description>A polling relay in your .NET service or Debezium reading the PostgreSQL WAL: latency, commit order, WAL retention, snapshots, failover slots and what each costs a .NET team to run, with a checklist.</description>
+    </item>
     <item>
       <title>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</link>

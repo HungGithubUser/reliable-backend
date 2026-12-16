@@ -114,7 +114,7 @@ while (!ct.IsCancellationRequested)
 <ul>
 <li><strong>Moderate write concurrency</strong>, which is most services (at 1 and 8 writers I could not measure a clear cost): LISTEN/NOTIFY. Sub-millisecond relay latency, no busy polling, a fallback for safety. It is the default in reliable-orders.</li>
 <li><strong>Many concurrent writers close to your database&#39;s limit</strong>: drop the trigger and poll (<code>Outbox:ListenForNotifications=false</code>). A 50 ms poll on a partial index of unpublished rows is cheap, and by the same arithmetic as the 200 ms row it should give a median of about 25 ms.</li>
-<li><strong>You need both</strong>: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate.</li>
+<li><strong>You need both</strong>: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate. The trade-offs in detail: <a href="outbox-polling-vs-debezium-dotnet.html">polling vs Debezium</a>.</li>
 </ul>
 <p>Whichever you choose, the relay must still ask for unpublished rows, not for rows newer than the last one it saw. A notification tells the relay <em>when</em> to look, not <em>what</em> is there. Why that matters: <a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>.</p>
 <h2>Checklist</h2>
