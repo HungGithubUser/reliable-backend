@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured · Reliable Backend</title>
+<meta name="description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured">
+<meta property="og:description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayLatencyTests.cs">RelayLatencyTests.cs</a></p>
+<p>A polling outbox relay adds, on average, half its polling interval to every message: a row committed just after a poll waits for the next one. Poll faster and you query an empty table all day; poll slower and every event is late. PostgreSQL has a built-in way out, <code>LISTEN</code>/<code>NOTIFY</code>: the database tells the relay that something was committed. I added it to the reliable-orders relay and measured both sides of the trade: how much latency it removes, and what it costs the transactions that write to the outbox.</p>
+<h2>The result</h2>
+<p>Commit-to-publish latency, 50 rows per run committed at random moments, three runs each (PostgreSQL 17 in Docker on a 16-core Windows machine with WSL 2):</p>
+<table>
+<thead><tr><th>Relay waits by</th><th>Median</th><th>p95</th></tr></thead>
+<tbody>
+<tr><td>Polling every 200 ms</td><td>99–114 ms</td><td>192–201 ms</td></tr>
+<tr><td>LISTEN/NOTIFY</td><td>0.6–0.7 ms</td><td>1.0–1.3 ms</td></tr>
+</tbody>
+</table>
+<p>The polling numbers are what the arithmetic predicts: a median of about half the interval, a worst case of about the whole interval. With notifications, the relay starts its query within a millisecond of the commit. (In the first run, one row in each mode took 2.95 s, the same delay with and without notifications, so it was the machine and not the relay; the other two runs had no such outlier.)</p>
+<h2>The trigger</h2>
+<p>The notification comes from a statement-level trigger on the outbox table, so no application code has to remember to send it:</p>
+<pre><code class="language-sql">create or replace function outbox_notify() returns trigger language plpgsql as $$
+begin
+    perform pg_notify('outbox', '');
+    return null;
+end $$;
+
+create or replace trigger outbox_notify
+    after insert on outbox for each statement execute function outbox_notify();
+</code></pre>
+<p>Three properties of <code>NOTIFY</code> make this safe. It is <strong>transactional</strong>: the notification is delivered when the inserting transaction commits, and never if it rolls back, so the relay is not woken for rows it cannot see yet (a test inserts a row, rolls back, and checks nothing is published). Identical notifications within one transaction are <strong>collapsed</strong> into one. And the payload is empty on purpose: the notification only says &quot;look&quot;, the relay still reads the table, so nothing depends on notifications being complete.</p>
+<h2>The listening relay</h2>
+<p>The relay keeps one dedicated connection that has run <code>LISTEN outbox</code>, and when a poll finds nothing, it waits on that connection instead of sleeping:</p>
+<pre><code class="language-csharp">if (_options.ListenForNotifications) await ListenAsync(ct);   // before the first poll
+while (!ct.IsCancellationRequested)
+{
+    var published = await PublishBatchAsync(BatchSize, ct);
+    if (published &gt; 0) continue;                 // drain the backlog first
+    await _listener.WaitAsync(idleWait, ct);     // a notification, or the fallback poll after 5 s
+}
+</code></pre>
+<p>Three details make it robust:</p>
+<ul>
+<li><strong>Listen before the first poll.</strong> Then a commit can never fall between &quot;the table was empty&quot; and &quot;now I am listening&quot;. Notifications that arrive while a batch is being published are queued on the connection, and the next <code>WaitAsync</code> returns at once.</li>
+<li><strong>Keep the fallback poll.</strong> If the listening connection drops, notifications sent while it was down are gone. The relay reconnects and, in the meantime, still polls every 5 seconds, so a lost notification makes a message late, never lost.</li>
+<li><strong>Back off without listening.</strong> When Kafka is down, the relay sleeps with exponential backoff and ignores notifications. Otherwise every committed order would wake it into another failing publish.</li>
+</ul>
+<p>The test <code>A_listening_relay_publishes_a_new_row_long_before_its_next_poll</code> sets the fallback poll to 10 seconds and checks that every row is published within one.</p>
+<h2>The cost: NOTIFY serializes commits</h2>
+<p>This is the part that is easy to miss. In PostgreSQL 17&#39;s <code>async.c</code>, <code>PreCommit_Notify</code> takes an exclusive lock and holds it until after the commit, so that notifications enter the queue in commit order. The lock is on &quot;database 0&quot;, shared by the whole server, so <strong>commits of transactions that sent a notification happen one at a time</strong>. With an outbox trigger, that is every business transaction.</p>
+<p>I measured it with 8,000 single-row insert transactions, on a table with and without the trigger, alternating which runs first:</p>
+<table>
+<thead><tr><th>Concurrent writers</th><th>Without trigger</th><th>With NOTIFY trigger</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>2,900–4,500 commits/s</td><td>3,800–4,600 commits/s</td></tr>
+<tr><td>8</td><td>11,300–25,000 commits/s</td><td>14,300–16,700 commits/s</td></tr>
+<tr><td>32</td><td>36,000–43,000 commits/s</td><td>16,800–18,500 commits/s</td></tr>
+</tbody>
+</table>
+<p>One writer sees no consistent difference. Eight writers were too noisy on my machine to call either way. At 32 concurrent writers, the trigger cut commit throughput by more than half, and a serialized step does not get faster with more cores. Real transactions do more work than a single-row insert, so the serialized part is a smaller share of their time, but the ceiling is still there.</p>
+<h2>Which one to use</h2>
+<ul>
+<li><strong>Moderate write concurrency</strong>, which is most services (at 1 and 8 writers I could not measure a clear cost): LISTEN/NOTIFY. Sub-millisecond relay latency, no busy polling, a fallback for safety. It is the default in reliable-orders.</li>
+<li><strong>Many concurrent writers close to your database&#39;s limit</strong>: drop the trigger and poll (<code>Outbox:ListenForNotifications=false</code>). A 50 ms poll on a partial index of unpublished rows is cheap, and by the same arithmetic as the 200 ms row it should give a median of about 25 ms.</li>
+<li><strong>You need both</strong>: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate.</li>
+</ul>
+<p>Whichever you choose, the relay must still ask for unpublished rows, not for rows newer than the last one it saw. A notification tells the relay <em>when</em> to look, not <em>what</em> is there. Why that matters: <a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>.</p>
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> You know your relay&#39;s commit-to-publish latency, and it is not just &quot;half the polling interval&quot; by accident.</li>
+<li><input disabled="" type="checkbox"> If you use LISTEN/NOTIFY, the relay listens before its first poll and keeps a fallback poll.</li>
+<li><input disabled="" type="checkbox"> The notification payload carries nothing the relay depends on; the table is the source of truth.</li>
+<li><input disabled="" type="checkbox"> You measured commit throughput with the trigger at your real write concurrency.</li>
+<li><input disabled="" type="checkbox"> The relay ignores notifications while it is backing off from a broker outage.</li>
+</ul>
+<p>The full relay, with batching, ordering and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

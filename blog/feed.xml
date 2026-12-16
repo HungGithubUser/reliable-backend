@@ -8,6 +8,13 @@
     <language>en</language>
     <lastBuildDate>Wed, 16 Dec 2026 08:00:00 GMT</lastBuildDate>
     <item>
+      <title>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 08:00:00 GMT</pubDate>
+      <description>A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.</description>
+    </item>
+    <item>
       <title>The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html</guid>
