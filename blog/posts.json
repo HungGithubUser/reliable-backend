@@ -1,5 +1,11 @@
 [
   {
+    "slug": "outbox-commit-order-postgresql",
+    "date": "16 December 2026",
+    "title": "The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL",
+    "description": "A relay or projection that reads \"id > last seen id\" loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17."
+  },
+  {
     "slug": "kafka-parallel-consumer-dotnet",
     "date": "16 December 2026",
     "title": "Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets",

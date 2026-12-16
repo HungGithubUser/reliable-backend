@@ -121,11 +121,12 @@ foreach (var message in batch)
 await MarkPublished(conn, tx, batch.Select(m =&gt; m.Id));
 await tx.CommitAsync(ct);
 </code></pre>
-<p>Three details matter here:</p>
+<p>Four details matter here:</p>
 <ul>
 <li><strong><code>FOR UPDATE SKIP LOCKED</code></strong> lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It is a safety net for an accidental second instance, not a scaling strategy: two relays can publish events of the same order in parallel, which breaks per-order ordering (see the trade-offs below).</li>
 <li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage.</li>
 <li><strong>Mark after publishing, never before.</strong> If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.</li>
+<li><strong>Ask for unpublished rows, never for rows newer than the last one.</strong> Ids are handed out at insert but rows appear at commit, so a relay that remembers the highest id it published skips rows that commit late, silently. Details and tests: <a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>.</li>
 </ul>
 <p>When the broker is down, the relay backs off exponentially (up to 10 s) and the outbox simply grows. Requests keep succeeding, because they never talk to Kafka.</p>
 <p>On the producer side, two settings do a lot of work:</p>
