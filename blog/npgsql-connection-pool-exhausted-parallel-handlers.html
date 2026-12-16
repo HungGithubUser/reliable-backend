@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>"The connection pool has been exhausted": Npgsql and parallel .NET message handlers, measured · Reliable Backend</title>
+<meta name="description" content="30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="&quot;The connection pool has been exhausted&quot;: Npgsql and parallel .NET message handlers, measured">
+<meta property="og:description" content="30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"\"The connection pool has been exhausted\": Npgsql and parallel .NET message handlers, measured","description":"30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>"The connection pool has been exhausted": Npgsql and parallel .NET message handlers, measured</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs">the tests</a></p>
+<p>A consumer that processes messages in parallel works fine in testing, then under a burst in production a large share of handlers fail with <em>"The connection pool has been exhausted"</em>. Often the cause is not the pool size but what the handlers do while they hold a connection. I measured it with Npgsql against real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs">three tests</a> that each ran twice with identical results. The handlers are 30 concurrent tasks standing in for a consumer with 30-way parallelism, and the code below is illustrative: in the tests the database work is a <code>select 1</code> and the slow call is a delay.</p>
+
+<h2>The setup</h2>
+<p>Thirty handlers run at once, against a pool with <code>Max Pool Size=10</code> and <code>Timeout=3</code>. Each handler needs the database briefly (one query inside a transaction) and also makes a slow call that takes 5 seconds, standing in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where the slow call happens. Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool rather than opening connections (more on that below).</p>
+
+<h2>Holding the connection across the slow call: 20 of 30 fail after 3 seconds</h2>
+<pre><code class="language-csharp">await using var conn = await db.OpenConnectionAsync();
+await using var tx = await conn.BeginTransactionAsync();
+await SaveSomething(conn, tx);
+await paymentApi.ChargeAsync(order);     // 5 s, while holding the connection and the transaction
+await tx.CommitAsync();</code></pre>
+<p>The first ten handlers get a connection and keep it for five seconds. The other twenty wait for one, and after 3.0 seconds, the <code>Timeout</code>, all twenty fail:</p>
+<pre><code>10 succeeded, 20 failed at 3.0 s
+NpgsqlException (inner TimeoutException): "The connection pool has been exhausted, either raise 'Max Pool Size'
+(currently 10) or 'Timeout' (currently 3 seconds) in your connection string."</code></pre>
+<p>The ten that got a connection did one trivial query each. All the time went to the slow call, while ten connections, each with an open transaction, would have been sitting idle in transaction.</p>
+<p>A detail that makes this worse: the test asserts that these exceptions have <code>IsTransient = true</code>, because the inner exception is a <code>TimeoutException</code> (<a href="npgsql-transient-errors-retries-dotnet.html">Npgsql marks those as transient</a>). A retry policy, or EF Core's retrying execution strategy if you enabled it, will therefore retry them. With a backoff that can even succeed once the first wave finishes, but under sustained load each retry is one more waiter on a full pool. I did not measure retries here.</p>
+
+<h2>Making the slow call outside the connection: 30 of 30 in 5 seconds</h2>
+<pre><code class="language-csharp">var receipt = await paymentApi.ChargeAsync(order, idempotencyKey: order.Id);  // the slow call first, holding nothing
+
+await using var conn = await db.OpenConnectionAsync();
+await using var tx = await conn.BeginTransactionAsync();
+await SaveSomething(conn, tx, receipt);
+await tx.CommitAsync();</code></pre>
+<p>Same thirty handlers, same pool of ten: <strong>all 30 succeeded, all done after 5.0 seconds</strong>, the length of the slow call. Each handler needs a connection only briefly (the 5.0 s total implies a few milliseconds each), so ten connections serve thirty handlers without anyone waiting long. The pool was never the bottleneck; holding connections during I/O was.</p>
+<p>Moving the call out of the transaction changes what happens on failure: the charge can succeed and the database write fail afterwards. That is a real design question, and the usual answers are an idempotency key on the external call, as in the snippet, so a redelivered message can retry it safely, or a different flow that records the intent first and calls the API from <a href="outbox-pattern-dotnet.html">an outbox</a>. Keeping the transaction open across the call does not solve it anyway: a commit can fail after the charge just the same.</p>
+
+<h2>Limiting concurrency to the pool size: no errors, three times slower</h2>
+<pre><code class="language-csharp">await limit.WaitAsync();          // SemaphoreSlim(10)
+try { /* the first version: connection held across the slow call */ }
+finally { limit.Release(); }</code></pre>
+<p>Keeping the original handler but letting only ten run at once: <strong>30 of 30 succeeded, all done after 15.0 seconds</strong>, three waves of ten, five seconds each. No errors, because no handler waits for the pool any more; it waits for the semaphore, without a timeout. That unbounded wait has its own risk: it can outlast a broker's message lock or visibility timeout and cause redeliveries. It is the right fix when a handler genuinely needs the connection the whole time and nothing else in the process shares the pool, and in message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.</p>
+<p>Raising <code>Max Pool Size</code> is the other obvious fix. It works until the sum over all instances, plus migrations, admin tools and other clients, reaches PostgreSQL's <code>max_connections</code> (100 by default, a few reserved for superusers; managed services set their own). And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.</p>
+
+<h2>A side finding: Timeout also covers opening connections</h2>
+<p>The first version of these tests did not warm the pool, and even handlers that held nothing failed. In a debug run, ten connections opened at once from cold all failed after about 3.3 seconds with <em>"The operation has timed out"</em>; with thirty, after a warmer start, the first opens took 1.3 seconds. That is this Docker-on-Windows environment, not a typical connection setup time. Npgsql's <code>Timeout</code> is the time to wait while trying to establish a connection, and it applies whether the wait is for a free pooled connection or for opening a new one. The lesson that carries over: if opening connections is slow where you run, for example over TLS to a remote database, a short <code>Timeout</code> can fail requests at a cold start (a deploy, a scale-out) that the pool could serve once warm. Measure your own connection setup time before choosing a short timeout.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.</li>
+<li><input disabled="" type="checkbox"> Consumer concurrency per instance is at or below its pool size, if handlers must hold connections.</li>
+<li><input disabled="" type="checkbox"> Pool size times instances, plus other clients, stays below PostgreSQL's <code>max_connections</code>.</li>
+<li><input disabled="" type="checkbox"> You know whether your retry policy retries pool-exhausted errors (they are flagged transient), and it backs off.</li>
+<li><input disabled="" type="checkbox"> <code>Timeout</code> leaves room for opening connections at startup.</li>
+</ul>
+<p>Related: <a href="npgsql-transient-errors-retries-dotnet.html">which Npgsql errors are transient</a> and <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">lost updates in parallel message handlers</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=npgsqlpool">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

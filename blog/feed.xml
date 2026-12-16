@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 03:30:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 04:15:00 GMT</lastBuildDate>
+    <item>
+      <title>&quot;The connection pool has been exhausted&quot;: Npgsql and parallel .NET message handlers, measured</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html</guid>
+      <pubDate>Thu, 17 Dec 2026 04:15:00 GMT</pubDate>
+      <description>30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.</description>
+    </item>
     <item>
       <title>RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html</link>
