@@ -1,5 +1,11 @@
 [
   {
+    "slug": "eshop-messaging-reliability-review",
+    "date": "16 December 2026",
+    "title": "Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop",
+    "description": "A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix."
+  },
+  {
     "slug": "fixing-reliability-review-findings",
     "date": "15 December 2026",
     "title": "Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds",
