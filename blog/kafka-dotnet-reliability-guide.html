@@ -82,6 +82,7 @@
 <li><a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">A new consumer group skips messages by default</a>: with <code>auto.offset.reset</code> left at <code>latest</code>, a new group skipped everything written before it looked up its start offset.</li>
 <li><a href="kafka-max-poll-interval-slow-handler-dotnet.html">A slow handler gets the same message processed twice</a>: a handler that outran <code>max.poll.interval.ms</code> lost its partition to a second instance; pausing the whole assignment fixed it, pausing one partition skipped 4 of 20 messages.</li>
 <li><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">Cooperative-sticky rebalancing</a>: what changes in your handlers, and why a rolling switch from the eager default leaves the new pods idle.</li>
+<li><a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">BackgroundService consumers</a>: one unhandled exception stopped the whole host with exit code 0, and a message being handled at shutdown was left uncommitted when <code>ShutdownTimeout</code> ran out first.</li>
 <li><a href="kafka-parallel-consumer-dotnet.html">Per-key parallel consumers</a>: running different keys in parallel while each key stays in order and only safe offsets are committed.</li>
 <li><a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>: every reliable pipeline delivers some messages twice, so the handler has to make duplicates harmless.</li>
 </ul>

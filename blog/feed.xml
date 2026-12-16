@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 08:10:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 09:30:00 GMT</lastBuildDate>
+    <item>
+      <title>BackgroundService message consumers in .NET 10: exceptions, startup and graceful shutdown, tested</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 09:30:00 GMT</pubDate>
+      <description>Tested on .NET 10: one unhandled exception stopped the whole host with exit code 0, blocking before the first await no longer delays startup, and a Kafka consumer stopped mid-message was left uncommitted and still in its group when ShutdownTimeout ran out before the handler finished.</description>
+    </item>
     <item>
       <title>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</link>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BackgroundService message consumers in .NET 10: exceptions, startup and graceful shutdown, tested · Reliable Backend</title>
+<meta name="description" content="Tested on .NET 10: one unhandled exception stopped the whole host with exit code 0, blocking before the first await no longer delays startup, and a Kafka consumer stopped mid-message was left uncommitted and still in its group when ShutdownTimeout ran out before the handler finished.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="BackgroundService message consumers in .NET 10: exceptions, startup and graceful shutdown, tested">
+<meta property="og:description" content="Tested on .NET 10: one unhandled exception stopped the whole host with exit code 0, blocking before the first await no longer delays startup, and a Kafka consumer stopped mid-message was left uncommitted and still in its group when ShutdownTimeout ran out before the handler finished.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"BackgroundService message consumers in .NET 10: exceptions, startup and graceful shutdown, tested","description":"Tested on .NET 10: one unhandled exception stopped the whole host with exit code 0, blocking before the first await no longer delays startup, and a Kafka consumer stopped mid-message was left uncommitted and still in its group when ShutdownTimeout ran out before the handler finished.","url":"https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>BackgroundService message consumers in .NET 10: exceptions, startup and graceful shutdown, tested</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs">the tests</a></p>
+<p>Many .NET message consumers run as a <code>BackgroundService</code>: a loop in <code>ExecuteAsync</code> that reads a message, handles it and commits it. The host around that loop decides three things that matter for reliability:</p>
+<ul>
+<li>what happens when the loop throws;</li>
+<li>whether a blocking call at the top of the loop holds up startup;</li>
+<li>what happens to the message being handled when the service is told to stop.</li>
+</ul>
+<p>I tested all three on .NET 10 (runtime 10.0.16), in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs">one test class</a>. The exception and startup tests use plain hosted services. The shutdown test uses a Confluent.Kafka consumer on a real broker. Every result below was the same in each run, which is to be expected, since most of the timings come from fixed delays in the test.</p>
+
+<h2>The defaults</h2>
+<pre><code>ShutdownTimeout default: 30 s
+BackgroundServiceExceptionBehavior default: StopHost</code></pre>
+
+<h2>An unhandled exception stops the whole host, with exit code 0</h2>
+<p>The test host runs two services. A heartbeat ticks every 100 ms, and a second service throws one second after starting. The host is started with <code>RunAsync</code>, as a normal <code>Program.cs</code> would. A small logger provider captures errors, and the test reads <code>Environment.ExitCode</code> after the run.</p>
+<pre><code>StopHost (default): host began stopping at 1.0 s and the run ended
+                    heartbeat: 10-11 ticks (the first second), then none
+                    logged: Error BackgroundServiceFaulted, Critical BackgroundServiceStoppingHost
+                    Environment.ExitCode: 0
+Ignore:             host kept running; the failed service's task is Faulted
+                    heartbeat kept ticking (15-16 at 1.5 s, 30 at 3 s)
+                    logged: Error BackgroundServiceFaulted, once
+                    Environment.ExitCode: 0</code></pre>
+<p>With the default, one consumer's bug stops the whole host. The healthy heartbeat stops too: not because it failed, but because the host cancels every service's token when it shuts down.</p>
+<p>That is usually what you want, with one catch the test shows: <strong>the exit code is still 0</strong>.</p>
+<ul>
+<li>A Kubernetes Deployment restarts the container anyway, because its restart policy is <code>Always</code>.</li>
+<li>A Kubernetes Job, <code>restartPolicy: OnFailure</code>, or systemd's <code>Restart=on-failure</code> sees a clean exit and does not restart it.</li>
+<li>A dashboard shows "Completed", not "Error".</li>
+</ul>
+<p>If anything depends on the exit code, set it yourself: catch the fatal exception in the loop, set <code>Environment.ExitCode = 1</code>, and rethrow.</p>
+<p>With <code>Ignore</code> the exception is logged once, and that is all. Nothing restarts the consumer, the process keeps running, and its health checks will presumably stay green unless one of them looks at the consumer. After the one log line, the only sign is a growing consumer lag. Before .NET 6 this was the default, and back then the exception was not even logged (see Microsoft's <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling">.NET 6 breaking change note</a>).</p>
+<p>What to do:</p>
+<ul>
+<li>Catch exceptions per message inside the loop, and send the failed message to a retry or <a href="retries-dead-letters-dotnet.html">dead-letter</a> path. Only infrastructure failures should escape the loop.</li>
+<li>Keep <code>StopHost</code> and make sure a fatal error exits non-zero.</li>
+<li>If you use <code>Ignore</code>, a health check has to watch each consumer's <code>ExecuteTask</code>, or the time of its last successful poll.</li>
+</ul>
+
+<h2>Blocking before the first await no longer blocks startup in .NET 10</h2>
+<p>A classic Kafka bug: <code>ExecuteAsync</code> starts with <code>consumer.Consume(stoppingToken)</code>, a blocking call, before any <code>await</code>. In older versions, the code before the first await ran during host startup. A consumer with nothing to read therefore held up every service registered after it, including the web server.</p>
+<p>The test service blocks for 3 seconds before its first await:</p>
+<pre><code>host.StartAsync took 0.00 s; the service registered after it started at 0.00 s</code></pre>
+<p>On .NET 10 startup is not held up. This is a deliberate change, documented as <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task">"BackgroundService runs all of ExecuteAsync as a Task"</a>. Before it, the synchronous part ran on the main thread and blocked other services from starting. I did not rerun the test on an older runtime.</p>
+<p>If your service still targets .NET 8 or 9, make <code>await Task.Yield()</code> the very first line of <code>ExecuteAsync</code>, before building the consumer or calling <code>Subscribe</code>, which can block too. Alternatively, wrap the loop in <code>Task.Run</code>.</p>
+<p>Either way, a blocking <code>Consume</code> occupies a thread-pool thread while it waits. That is fine for one consumer. If you run many, give each one a dedicated thread instead, with <code>TaskCreationOptions.LongRunning</code> or <code>new Thread</code>.</p>
+
+<h2>Shutdown while a message is being handled</h2>
+<p>A Kafka consumer in a <code>BackgroundService</code> receives one message. It handles it for 8 seconds, awaiting the handler inside the loop, then commits it. One second into the handling, the test calls <code>host.StopAsync()</code>. In an app started with <code>Run</code>, that is what a SIGTERM from Kubernetes triggers. I ran three variants.</p>
+
+<h3>The handler ignores the stopping token, ShutdownTimeout 3 s</h3>
+<pre><code>StopAsync called at 1.0 s, returned at 4.0 s
+handler finished: not yet; offset committed: no
+(the abandoned loop finished the handler at 8.0 s, committed, and only then closed the consumer)</code></pre>
+<p>The host waits up to <code>ShutdownTimeout</code> and then stops anyway. The loop is not stopped, only left behind. When <code>StopAsync</code> returned, the message had not been committed, and the consumer had not been closed either.</p>
+<p>In a real process, <code>Main</code> returns at that point and the process exits, so two things go wrong:</p>
+<ul>
+<li>The handler dies partway through, and the next instance gets the same message again from the committed offset. That is a duplicate at best, or work left half done, which is why handlers <a href="idempotent-consumers-dotnet.html">have to be idempotent</a> anyway.</li>
+<li>Because the consumer never closed, it never left the group. The partition waits for the session timeout (45 s by default in librdkafka) before anyone else gets it.</li>
+</ul>
+<p>In the test the process kept running, so the abandoned loop went on to commit at 8 s. In production, whether that happens depends on how quickly the process exits.</p>
+
+<h3>The handler ignores the token, ShutdownTimeout 15 s</h3>
+<pre><code>StopAsync called at 1.0 s, returned at 8.0 s
+handler finished at 8.0 s; offset committed: yes (group offset 1)</code></pre>
+<p>With enough time, the host waits for the service's <code>ExecuteAsync</code> task to complete. Here that includes the handler, because the loop awaits it, commits, and then exits on the cancelled token. Work that is not awaited inside that task is not waited for: fire-and-forget handlers, or messages handed to a <code>Channel</code> with its own workers. Here the message was committed and nothing would be redelivered.</p>
+<p>The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy.</p>
+
+<h3>The handler stops on the token</h3>
+<pre><code>StopAsync called at 1.0 s, returned at 1.0 s
+handler cancelled at 1.0 s; offset committed: no; consumer closed at 1.0 s</code></pre>
+<p>Passing <code>stoppingToken</code> into the handler gives the fastest shutdown, but it throws away the work in progress. The message is not committed, so the next instance handles it again from the start. That is right for an idempotent handler and for work that is safe to cancel.</p>
+<p>For a handler with side effects, cancelling halfway can be worse than finishing. The middle ground, which I did not test here:</p>
+<ul>
+<li>When <code>stoppingToken</code> fires, stop calling <code>Consume</code>.</li>
+<li>Give the current handler its own <code>CancellationTokenSource</code> with a budget well below <code>ShutdownTimeout</code>.</li>
+<li>Commit, close the consumer and return.</li>
+</ul>
+<p>The handler must not get <code>stoppingToken</code> itself, or the "finish" part never happens.</p>
+
+<h2>The Kubernetes catch</h2>
+<p>Kubernetes gives a terminating pod a grace period, <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/">by default 30 seconds</a>, before it sends SIGKILL. The clock starts when the pod is marked for termination. A <code>preStop</code> hook runs inside that period, and SIGTERM comes only after it.</p>
+<p>The host's <code>ShutdownTimeout</code> starts at SIGTERM, so it always has less than the full grace period. A 10-second <code>preStop</code> sleep leaves about 20 seconds before SIGKILL, less than the default 30-second <code>ShutdownTimeout</code>.</p>
+<p>Make <code>terminationGracePeriodSeconds</code> at least the <code>preStop</code> time plus <code>ShutdownTimeout</code> plus a margin. Make sure the consumer is closed even when the shutdown timeout is hit; as the 3-second variant shows, the timeout can leave it open.</p>
+<p>One exception: with static membership (<code>group.instance.id</code>), closing does not leave the group at all. The partition waits for the session timeout by design.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Exceptions are caught per message inside the consumer loop; only infrastructure failures reach the host.</li>
+<li><input disabled="" type="checkbox"> A faulted consumer either stops the host with a non-zero exit code, or a health check notices it.</li>
+<li><input disabled="" type="checkbox"> On .NET 8 or 9, the first line of <code>ExecuteAsync</code> yields before anything blocking.</li>
+<li><input disabled="" type="checkbox"> Every handler is awaited inside <code>ExecuteAsync</code>, with a deliberate shutdown policy: finish within a budget and commit, or cancel and rely on idempotency.</li>
+<li><input disabled="" type="checkbox"> The consumer is closed on shutdown, even when <code>ShutdownTimeout</code> is hit.</li>
+<li><input disabled="" type="checkbox"> <code>terminationGracePeriodSeconds</code> is at least the <code>preStop</code> time plus <code>ShutdownTimeout</code>, and <code>ShutdownTimeout</code> is longer than the slowest handler.</li>
+</ul>
+<p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=bgservice">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
