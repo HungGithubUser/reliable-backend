@@ -1,5 +1,11 @@
 [
   {
+    "slug": "kafka-parallel-consumer-dotnet",
+    "date": "16 December 2026",
+    "title": "Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets",
+    "description": "A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker."
+  },
+  {
     "slug": "kafka-outbox-relay-linger-ms-dotnet",
     "date": "16 December 2026",
     "title": "One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second",
