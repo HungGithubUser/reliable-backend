@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET · Reliable Backend</title>
+<meta name="description" content="Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET">
+<meta property="og:description" content="Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET","description":"Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">the tests</a></p>
+<p>A consumer process dies: a deploy, an out-of-memory kill, a node drained. What happens to the messages it had already received depends on two settings in <code>BasicConsumeAsync</code> and <code>BasicQosAsync</code>: whether you acknowledge manually, and the prefetch. I tested both on a real broker with RabbitMQ.Client 7.3.1 and RabbitMQ 4.1, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">two tests</a>, with ten messages in a queue and a "crash" simulated by closing the consumer's own connection without acknowledging. A killed process drops the TCP connection instead of closing it politely; the broker requeues the same way, but only once it notices. Results were identical over two runs.</p>
+
+<h2>Manual acks: nothing lost, and the redelivered ones say so</h2>
+<pre><code class="language-csharp">await channel.BasicQosAsync(0, prefetchCount: 5, global: false);
+consumer.ReceivedAsync += async (_, ea) =&gt;
+{
+    await HandleAsync(ea);
+    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false); // only after the work is done
+};
+await channel.BasicConsumeAsync(queue, autoAck: false, consumer);</code></pre>
+<p>The first consumer acknowledges its first two deliveries and then stops acknowledging, standing in for a handler that dies mid-work. With a prefetch of 5 the broker keeps exactly five unacknowledged messages in flight: it delivered 7 in total (2 acked, 5 held) and no more. Then the channel closes.</p>
+<p>A second consumer then receives <strong>8 messages: the 5 the first one was holding, plus the 3 it never got</strong>, and exactly those 5 (the test compares the message ids) arrive with <code>Redelivered = true</code>. Nothing is lost. RabbitMQ's documentation <a href="https://www.rabbitmq.com/docs/confirms">describes this</a>: any delivery that was not acked is requeued when its channel or connection closes. In a real crash the broker first has to notice the connection is gone, which takes a heartbeat timeout or a TCP error, so the requeue is not instant.</p>
+<p>The price is duplicates: some of those 5 may have been fully processed, with only the ack missing. <code>Redelivered</code> is a hint, not proof; the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be <a href="idempotent-consumers-dotnet.html">idempotent</a>, and <code>Redelivered = true</code> is a good moment to log or check more carefully.</p>
+
+<h2>autoAck: the broker pushes everything, and a crash loses it</h2>
+<pre><code class="language-csharp">await channel.BasicConsumeAsync(queue, autoAck: true, consumer); // fire and forget</code></pre>
+<p>Same ten messages, same prefetch of 5, but with <code>autoAck: true</code>. The first consumer receives <strong>all 10</strong>, despite the prefetch of 5: with automatic acknowledgements there is no limit on unacknowledged messages, because nothing is unacknowledged; in RabbitMQ's words, <a href="https://www.rabbitmq.com/docs/confirms">"there is no such limit by definition"</a>. Then its connection closes.</p>
+<p>The second consumer receives <strong>nothing</strong>. In automatic mode a message counts as delivered as soon as it is sent, so the broker had already removed all ten from the queue. <strong>Whatever the handler had not finished is gone</strong>: if it had completed two, the other eight existed only in the dead process's memory, and nothing on the broker side reports the loss. The docs call automatic acknowledgement unsafe for that reason, and recommend it only for consumers that can process deliveries efficiently and at a steady rate.</p>
+<p>It is also why autoAck can overload a consumer: the broker sends as fast as it can, and a slow handler builds an in-memory backlog. Every message in that backlog is a message a crash loses.</p>
+
+<h2>Choosing a prefetch</h2>
+<p>With manual acks, the prefetch is the upper bound on how many messages a crash sends back per consumer (a process with several consumers returns up to that many times the prefetch), and so on how many duplicates it can produce. A lower value means fewer redeliveries and less memory per consumer; a higher value keeps the consumer busy while acks travel back. RabbitMQ's <a href="https://www.rabbitmq.com/docs/confirms">guidance</a> is that values from 100 to 300 usually give optimal throughput without much risk of overwhelming consumers, that 1 is the most conservative, and that the right value is found by trial for each workload. A prefetch of 0 means unlimited: nothing is lost with manual acks, but a consumer can pile up a large in-memory backlog, and a crash then redelivers all of it at once. <a href="https://www.rabbitmq.com/docs/consumer-prefetch">Quorum queues cap the prefetch at 2,000</a> (the tests use a classic queue).</p>
+<p>One RabbitMQ-specific detail: the prefetch applies to each consumer separately, not to the whole channel, which is what <code>global: false</code> asks for anyway; the per-channel mode is deprecated, and disabled by default from RabbitMQ 4.3.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Consumers use <code>autoAck: false</code>, unless losing messages is acceptable, and ack only after the work, including database commits, is done.</li>
+<li><input disabled="" type="checkbox"> A prefetch is set explicitly, not left at 0 (unlimited), and chosen with the crash redelivery count in mind.</li>
+<li><input disabled="" type="checkbox"> Handlers are idempotent, because a crash redelivers up to <em>prefetch</em> messages per consumer that may already be processed.</li>
+<li><input disabled="" type="checkbox"> Messages that fail repeatedly go to a dead-letter queue instead of being requeued forever.</li>
+</ul>
+<p>That last point, and how to retry with a delay, is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>; the publishing side is in <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqprefetch">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

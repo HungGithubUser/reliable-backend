@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 23:45:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 00:30:00 GMT</lastBuildDate>
+    <item>
+      <title>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 00:30:00 GMT</pubDate>
+      <description>Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.</description>
+    </item>
     <item>
       <title>Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html</link>
