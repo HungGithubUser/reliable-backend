@@ -56,7 +56,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 December 2026: measured relay throughput) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>Most event-driven .NET services I have worked on had this code somewhere:</p>
 <pre><code class="language-csharp">await db.SaveChangesAsync(ct);
 await producer.ProduceAsync(&quot;orders&quot;, message, ct);
@@ -133,9 +133,27 @@ await tx.CommitAsync(ct);
 {
     Acks = Acks.All,            // wait for all in-sync replicas
     EnableIdempotence = true,   // broker drops the producer&#39;s own retries
+    LingerMs = 0,               // this relay awaits every message: don&#39;t wait 5 ms to fill a batch
 }
 </code></pre>
-<p>and the message key is the order id, so all events of one order land on the same partition, in order.</p>
+<p>and the message key is the order id, so all events of one order land on the same partition, in order. <code>LingerMs = 0</code> looks like a detail; the next section shows it is the biggest number in this article.</p>
+<h2>How fast is this relay? Measured</h2>
+<p>I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a real Kafka broker with <code>acks=all</code> and the idempotent producer, two runs per setting. Kafka and PostgreSQL ran in local Docker containers on a 16-core machine, so the network round trip was well under a millisecond. The benchmark is in the repo (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>), so you can run it on your own hardware.</p>
+<table>
+<thead><tr><th>Relay</th><th>linger.ms</th><th>Throughput</th></tr></thead>
+<tbody>
+<tr><td>Await every message</td><td>5 (librdkafka default)</td><td>169–176 msg/s</td></tr>
+<tr><td>Await every message</td><td>0</td><td>3,700–4,500 msg/s</td></tr>
+<tr><td>Pipelined, batch of 100</td><td>5</td><td>12,200–13,100 msg/s</td></tr>
+<tr><td>Pipelined, batch of 500</td><td>5</td><td>41,200–46,100 msg/s</td></tr>
+</tbody>
+</table>
+<p>Two things surprised me:</p>
+<ul>
+<li><strong>The default costs 5 ms per message.</strong> librdkafka waits up to <code>linger.ms</code> (5 ms by default since 1.5) to fill a batch. A relay that awaits each <code>ProduceAsync</code> never has a second message to add, so it waits the full 5 ms every time: 10,000 messages took almost a minute. Setting <code>LingerMs = 0</code> made it about 20 times faster and changed nothing about ordering or delivery. If your outbox relay awaits each message, this is a one-line fix.</li>
+<li><strong>Pipelining is faster again, but it is not free.</strong> Queuing the whole batch with <code>ProduceAsync</code> and then awaiting all delivery reports lets librdkafka pack many messages into one request: 3 to 10 times faster than the tuned sequential relay. The idempotent producer keeps per-partition order with several requests in flight, and a test checks that on a real broker. The catch is the broker outage: if Kafka is unreachable for longer than <code>message.timeout.ms</code>, message N of an order can time out while N+1, queued a moment later, still gets through once the broker is back. The relay then publishes N again, after N+1. librdkafka&#39;s <code>enable.gapless.guarantee</code> setting sounds like the cure, but its own documentation says timeouts are not covered.</li>
+</ul>
+<p>So the relay in the repo awaits every message with <code>linger.ms=0</code> by default, and pipelining is a switch (<code>Kafka:PipelinedPublish</code>) for systems whose consumers can handle that rare reordering, for example because they check a per-order version. On a real network the sequential numbers fall with the round trip (at 1 ms, expect well under 1,000 msg/s), while pipelining barely notices it. That is the point where the switch starts to pay off.</p>
 <h2>Step 4: accept that it is at-least-once</h2>
 <p>The outbox guarantees that a message is sent <strong>at least</strong> once. The relay crashing after publishing, or a consumer rebalancing before committing its offset, both cause redelivery. So the consumer must make duplicates harmless.</p>
 <p>The simplest robust way: record the message id <strong>in the same transaction</strong> as the consumer&#39;s own side effect.</p>
@@ -168,13 +186,14 @@ await tx.CommitAsync(ct);
 <ul>
 <li><strong>Latency.</strong> Messages leave after the relay&#39;s next poll (200 ms here). Use PostgreSQL <code>LISTEN/NOTIFY</code> or logical replication (Debezium) if that matters.</li>
 <li><strong>Cleanup.</strong> Published rows need archiving or deleting on a schedule.</li>
-<li><strong>Locks held during network calls.</strong> This relay keeps its transaction, and the row locks, open while it talks to Kafka, one round trip per message. That is simple and fine for modest volumes. For higher throughput, produce the whole batch without awaiting each message (<code>Produce</code> with a delivery handler, then <code>Flush</code>), and keep the batch small so locks stay short.</li>
+<li><strong>Locks held during network calls.</strong> This relay keeps its transaction, and the row locks, open while it talks to Kafka, one round trip per message. With <code>linger.ms=0</code> that is a few thousand messages a second on a fast network, which covers most services. Pipelining the batch is much faster and keeps locks shorter, but it can reorder one order&#39;s events after a long broker outage (see the measurements above).</li>
 <li><strong>Several relays and strict ordering.</strong> <code>SKIP LOCKED</code> spreads the work, but two relays can then publish events of the same order in parallel. Run one relay, or partition the outbox by key.</li>
 </ul>
 <h2>Checklist</h2>
 <ul>
 <li><input disabled="" type="checkbox"> State change and outgoing message are written in <strong>one database transaction</strong>; nothing calls the broker inside a request.</li>
 <li><input disabled="" type="checkbox"> The relay publishes in order, stops at the first failure, and marks rows only after publishing.</li>
+<li><input disabled="" type="checkbox"> A relay that awaits each message sets <code>linger.ms=0</code>; a pipelined relay has consumers that tolerate reordering after a broker timeout.</li>
 <li><input disabled="" type="checkbox"> The relay backs off while the broker is down, and an alert fires if the oldest unpublished row is older than a few minutes.</li>
 <li><input disabled="" type="checkbox"> Producers use <code>Acks = Acks.All</code> and <code>EnableIdempotence = true</code>; the message key is the entity id.</li>
 <li><input disabled="" type="checkbox"> Only one relay publishes a given key at a time.</li>
