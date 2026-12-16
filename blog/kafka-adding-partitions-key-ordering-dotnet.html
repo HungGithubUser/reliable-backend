@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's · Reliable Backend</title>
+<meta name="description" content="Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's">
+<meta property="og:description" content="Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's","description":"Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">the tests</a></p>
+<p>Kafka keeps messages in order per partition, and a producer sends every message with the same key to the same partition. That is the whole basis of "all events for order 42 are processed in order". It holds only while the key-to-partition mapping never changes, and two ordinary things change it: adding partitions to a topic, and producing from more than one client library. I measured both on a real broker with Confluent.Kafka 2.16, using 1,000 keys (<code>order-1</code> to <code>order-1000</code>), in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">three tests</a>. The numbers were identical over two runs.</p>
+
+<h2>Adding partitions moves half the keys</h2>
+<p>The topic starts with 3 partitions. The test produces every key once and records its partition, raises the topic to 6 partitions with <code>CreatePartitionsAsync</code>, and produces the same keys again from a new producer: <strong>508 of the 1,000 keys land on a different partition.</strong></p>
+<p>That is the expected result of hashing: the partition is the key's hash modulo the partition count, so changing the count changes the answer for many keys: about half here, because the count doubled and a key on partition p either stays or moves to p+3. What it means for ordering: say order 42's earlier events sit in partition 1, its new events go to partition 4. Different consumers, or the same consumer at different positions, read those partitions independently, so the new <code>OrderShipped</code> can be processed before the old <code>OrderPaid</code> that is still waiting in partition 1's backlog.</p>
+
+<h2>Until the next metadata refresh, two copies of one service disagree</h2>
+<p>The second test keeps a producer running across the change. Right after the topic goes to 6 partitions, that producer still sends every key to its old partition (0 of 1,000 moved), while a newly started producer uses the new mapping. <strong>The two disagree on 508 keys.</strong> A running producer only learns about new partitions when it refreshes topic metadata, which librdkafka does every <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">5 minutes by default</a> (<code>topic.metadata.refresh.interval.ms = 300000</code>).</p>
+<p>The test samples once, about a second after the change, so it shows the old mapping is still in use, not how long it lasts; the interval says until the next refresh, which can also come earlier, for example after a leader change. In a deployment with several replicas, that is a window in which two live instances of the same service write one key to two partitions, interleaved, and even a single producer switches partitions mid-stream when it refreshes.</p>
+
+<h2>librdkafka and the Java producer put the same key in different places</h2>
+<p>The third test produces the same keys to a 6-partition topic twice: once with Confluent.Kafka's default partitioner, once with <code>Partitioner.Murmur2Random</code>. They disagree on <strong>839 of the 1,000 keys</strong>. Both producers in the test are Confluent.Kafka; that <code>Murmur2Random</code> matches the Java producer is what librdkafka documents, not something I measured against a Java client.</p>
+<p>librdkafka, which Confluent.Kafka wraps (as do the Python, Go and Node clients built on it), defaults to <code>consistent_random</code>, a CRC32 hash of the key. The Java producer hashes with murmur2; librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> describes <code>murmur2_random</code> as "functionally equivalent to the default partitioner in the Java Producer". So if a Java service, Kafka Streams, ksqlDB or a Kafka Connect source writes to the same topic as a .NET service, or two topics are expected to be co-partitioned by key across languages, the same key ends up on different partitions and per-key order between them is gone. A .NET producer that has to agree with Java producers should set:</p>
+<pre><code class="language-csharp">var config = new ProducerConfig
+{
+    BootstrapServers = "...",
+    Partitioner = Partitioner.Murmur2Random, // same placement as the Java producer's default
+};</code></pre>
+<p>The partitioner hashes the serialized key bytes, so this only lines up if both sides also serialize the key identically: a Java producer using an Avro or JSON Schema Registry serializer (which adds a magic byte and schema id) will still place keys differently. Changing the partitioner of an existing producer is itself a remapping, 839 keys in this test, so it needs the same care as adding partitions.</p>
+
+<h2>Changing the mapping safely</h2>
+<ul>
+<li><strong>Avoid it:</strong> create topics with enough partitions for the expected consumer parallelism from the start. Some headroom is cheap; each partition still costs broker resources and rebalance time, so stay within reason.</li>
+<li><strong>If you must add partitions:</strong> stop the producers gracefully (flush, so no retries are pending), let the consumers drain until the lag is zero on every partition, add the partitions, and <strong>wait until the consumer group owns the new partitions</strong> before starting the producers again, all of them, so no old instance keeps the old mapping. The wait matters: consumers also find new partitions only on their metadata refresh, the new partitions have no committed offset, and librdkafka's <code>auto.offset.reset</code> defaults to <code>largest</code>, so messages written there before the group picks them up are skipped without an error. Setting <code>auto.offset.reset = earliest</code> on the consumers closes that gap too.</li>
+<li><strong>If you cannot stop producing:</strong> create a new topic with the new partition count, switch every producer to it, and have consumers start on the new topic only once every producer has switched and the old topic is drained. That needs an explicit cut-over signal, and new messages wait during the switch, so it trades a producer stop for consumer latency rather than avoiding the cost.</li>
+<li><strong>Consumers that must tolerate it anyway</strong> can check a per-key version or sequence number and park an event that arrives ahead of its predecessor, the same defence as against <a href="outbox-commit-order-postgresql.html">relay reordering</a>.</li>
+</ul>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Every producer of a topic uses the same partitioner and the same key serialization; librdkafka-based producers that share topics with Java use <code>Murmur2Random</code>.</li>
+<li><input disabled="" type="checkbox"> Producers that rely on per-key order set <code>enable.idempotence = true</code>: librdkafka defaults to false with up to 1,000,000 requests in flight, and its reference says idempotence keeps the original produce order.</li>
+<li><input disabled="" type="checkbox"> Partition counts are chosen up front, and adding partitions is a planned stop-drain-start, not a quick admin command.</li>
+<li><input disabled="" type="checkbox"> Consumers that rely on per-key order can detect an event that arrives before its predecessor.</li>
+</ul>
+<p>Keeping that per-key order while still processing in parallel is in <a href="kafka-parallel-consumer-dotnet.html">the parallel consumer post</a>, and what a consumer group does when members come and go in <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">cooperative-sticky rebalancing</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=partitionkeys">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

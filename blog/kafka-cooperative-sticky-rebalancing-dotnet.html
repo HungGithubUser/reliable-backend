@@ -92,6 +92,7 @@
 <h2>On newer brokers: group.protocol=consumer</h2>
 <p>librdkafka also supports the new consumer group protocol from KIP-848 (<code>group.protocol=consumer</code>), where the broker computes assignments and rebalances are incremental by design. It needs a broker that supports it; with it, <code>partition.assignment.strategy</code> is not used and <code>group.remote.assignor</code> replaces it. The <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> says the default is still <code>classic</code> but will change in later releases, so the incremental handler model above is worth getting right now either way. I have not tested the new protocol here.</p>
 
+<p>Rebalances move partitions between consumers; changing the partition count moves keys between partitions, which is a bigger change: <a href="kafka-adding-partitions-key-ordering-dotnet.html">adding Kafka partitions breaks per-key ordering</a>.</p>
 <h2>Checklist</h2>
 <ul class="contains-task-list">
 <li><input disabled="" type="checkbox"> Rebalance handlers treat their lists as changes (add, remove), not as the full assignment, and accept an empty list.</li>

@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 22:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 23:00:00 GMT</lastBuildDate>
+    <item>
+      <title>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</guid>
+      <pubDate>Wed, 16 Dec 2026 23:00:00 GMT</pubDate>
+      <description>Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.</description>
+    </item>
     <item>
       <title>Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html</link>
