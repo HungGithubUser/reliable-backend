@@ -6,6 +6,7 @@
 <title>Blog · Reliable Backend</title>
 <meta name="description" content="Practical articles on reliable .NET backends: outbox, idempotency, Kafka, PostgreSQL, testing.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Blog · Reliable Backend">
 <meta property="og:description" content="Practical articles on reliable .NET backends: outbox, idempotency, Kafka, PostgreSQL, testing.">
 <meta property="og:type" content="article">
@@ -54,7 +55,7 @@
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <h1>Blog</h1>
-  <p class="lead">Practical notes on making .NET backends reliable. Every example is runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>.</p>
+  <p class="lead">Practical notes on making .NET backends reliable. Every example is runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. Follow new posts by <a href="feed.xml">RSS</a>.</p>
   <ul class="post-list">
     <li><a href="eshop-messaging-reliability-review.html"><b>Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</b></a><br><span class="stack">16 December 2026 · A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.</span></li>
     <li><a href="fixing-reliability-review-findings.html"><b>Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds</b></a><br><span class="stack">15 December 2026 · Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock.</span></li>
