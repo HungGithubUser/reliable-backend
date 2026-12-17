@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 04:20:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 04:23:00 GMT</lastBuildDate>
+    <item>
+      <title>Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 04:23:00 GMT</pubDate>
+      <description>Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1, measured with Testcontainers. A killed worker's job ran again after the invisibility timeout (30 min by default), and graceful shutdown re-ran it at once. With sliding invisibility off (the Hangfire.PostgreSql default), a job running longer than the invisibility timeout (30 min by default; 10 s in the test) was started a second time while still running.</description>
+    </item>
     <item>
       <title>Kafka consumer shutdown in .NET, tested: without Close() the partition stalled 44 s; a SIGKILL under auto-commit lost a message</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html</link>

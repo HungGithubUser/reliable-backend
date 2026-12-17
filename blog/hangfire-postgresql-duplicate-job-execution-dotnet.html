@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured · Reliable Backend</title>
+<meta name="description" content="Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1, measured with Testcontainers. A killed worker's job ran again after the invisibility timeout (30 min by default), and graceful shutdown re-ran it at once. With sliding invisibility off (the Hangfire.PostgreSql default), a job running longer than the invisibility timeout (30 min by default; 10 s in the test) was started a second time while still running.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured">
+<meta property="og:description" content="Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1, measured with Testcontainers. A killed worker's job ran again after the invisibility timeout (30 min by default), and graceful shutdown re-ran it at once. With sliding invisibility off (the Hangfire.PostgreSql default), a job running longer than the invisibility timeout (30 min by default; 10 s in the test) was started a second time while still running.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured","description":"Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1, measured with Testcontainers. A killed worker's job ran again after the invisibility timeout (30 min by default), and graceful shutdown re-ran it at once. With sliding invisibility off (the Hangfire.PostgreSql default), a job running longer than the invisibility timeout (30 min by default; 10 s in the test) was started a second time while still running.","url":"https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Hangfire.Tests/HangfireDuplicateExecutionTests.cs">a PostgreSQL Testcontainers test</a></p>
+<p>A Hangfire job sends an e-mail, then the process dies. Does the job run again? On which server, and how long after? And what about a job that is just slow, or a deploy that stops the app halfway through a job?</p>
+<p>Hangfire is upfront about this. Its docs tell you to make jobs reentrant, because an interrupted job will be run again, and its source says "at least once". I wanted to see what "at least" means in practice, so I counted. I used Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on PostgreSQL 17, and four situations: a killed worker process, a job slower than the invisibility timeout, a graceful shutdown, and a job that throws.</p>
+<p>I built a job queue by hand in <a href="postgresql-job-queue-skip-locked-dotnet.html">a PostgreSQL job queue with SKIP LOCKED</a>. Hangfire.PostgreSql uses the same <code>FOR UPDATE SKIP LOCKED</code> trick, so this is the same question for a library many teams already run.</p>
+
+<h2>What the docs say</h2>
+<ul>
+<li>Jobs must be safe to run again: "Reentrancy means that a method can be interrupted in the middle of its execution and then safely called again. The interruption can be caused by many different things (i.e. exceptions, server shut-down), and Hangfire will attempt to retry processing many times." The example is an e-mail job that checks whether it was already sent. (<a href="https://docs.hangfire.io/en/latest/best-practices.html">Hangfire best practices</a>)</li>
+<li>Crashes: "Hangfire can handle even unexpected process terminations, and will retry interrupted jobs automatically." (<a href="https://docs.hangfire.io/en/latest/background-processing/processing-background-jobs.html">processing background jobs</a>)</li>
+<li>Shutdown: cancellation tokens tell a job "when a shutdown request was initiated, or job performance was aborted. In the former case the job will be automatically put back to the beginning of its queue, allowing Hangfire to process it after restart." (<a href="https://docs.hangfire.io/en/latest/background-methods/using-cancellation-tokens.html">using cancellation tokens</a>)</li>
+<li>Exceptions: <code>AutomaticRetryAttribute</code> "is applied globally to all methods and have 10 retry attempts by default". (<a href="https://docs.hangfire.io/en/latest/background-processing/dealing-with-exceptions.html">dealing with exceptions</a>)</li>
+<li>The source says it plainly. In <a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/Worker.cs"><code>Worker.cs</code></a>, once a job is in the Processing state: "there are no guarantees that it was performed. We need to re-queue it even it was performed to guarantee that it was performed AT LEAST once."</li>
+</ul>
+<p>So Hangfire is honest about this. The question is how often, and how fast, the "again" happens.</p>
+
+<h2>How Hangfire.PostgreSql hands out a job</h2>
+<p>Each enqueued job is a row in <code>hangfire.jobqueue</code>. A worker takes one with an <code>UPDATE ... SET fetchedat = NOW()</code> on a row picked with <code>FOR UPDATE SKIP LOCKED</code>. Which rows can it pick? From <a href="https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlJobQueue.cs"><code>PostgreSqlJobQueue.cs</code></a> (simplified):</p>
+<pre><code>WHERE "queue" = ANY (@Queues)
+AND ("fetchedat" IS NULL OR "fetchedat" &lt; NOW() + INTERVAL '-{InvisibilityTimeout} SECONDS')</code></pre>
+<p>So a fetched row becomes visible again once <code>fetchedat</code> is older than <code>InvisibilityTimeout</code>. I found nothing else in either source that hands it back after a crash. The server watchdog only deletes dead servers' rows from the <code>server</code> table (<code>RemoveTimedOutServers</code> in <a href="https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlConnection.cs"><code>PostgreSqlConnection.cs</code></a>).</p>
+<p>The defaults, from <a href="https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs"><code>PostgreSqlStorageOptions.cs</code></a>: <code>InvisibilityTimeout</code> 30 minutes, <code>QueuePollInterval</code> 15 seconds, <code>UseSlidingInvisibilityTimeout</code> <strong>false</strong>.</p>
+<p>That last default differs from Hangfire's own SQL Server storage. In Hangfire.SqlServer 1.8.25, <code>SlidingInvisibilityTimeout</code> is set to 5 minutes by default, so it is on (<a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.SqlServer/SqlServerStorageOptions.cs"><code>SqlServerStorageOptions.cs</code></a>), and its old <code>InvisibilityTimeout</code> is marked obsolete. Hangfire.PostgreSql leaves sliding off.</p>
+<p>With <code>UseSlidingInvisibilityTimeout = true</code>, a background process refreshes <code>fetchedat</code> for every running job, every <code>InvisibilityTimeout / 5</code> (<a href="https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlFetchedJob.cs"><code>PostgreSqlFetchedJob.cs</code></a>, <a href="https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlHeartbeatProcess.cs"><code>PostgreSqlHeartbeatProcess.cs</code></a>). The option's comment warns that it does not work with <code>IsLightweightServer</code>, because that server does not run the storage's background processes.</p>
+<p>One more detail matters. A worker that fetches a job accepts it if its state is Enqueued, Scheduled <em>or Processing</em> (<code>EligibleWorkerStates</code> in <code>Worker.cs</code>). A job that is still running somewhere else is in Processing, so a second worker will start it.</p>
+
+<h2>The setup</h2>
+<p>Each job writes one row to an <code>executions</code> table as its first statement. That row is the side effect: think of the e-mail or the payment. Rows are never deleted, so the number of rows is the number of times the job body ran. The job then waits, ignoring or honouring the <code>CancellationToken</code> Hangfire passes in:</p>
+<pre><code>public static async Task Hold(string key, int firstHoldSeconds, int laterHoldSeconds,
+    bool honourToken, PerformContext context, CancellationToken token)
+{
+    var (id, number) = await Effects.StartAsync(key, ServerName(context)); // the side effect
+    var hold = TimeSpan.FromSeconds(number == 1 ? firstHoldSeconds : laterHoldSeconds);
+    if (honourToken) await Task.Delay(hold, token);
+    else await Task.Delay(hold);
+    ...
+}
+
+var options = new PostgreSqlStorageOptions
+{
+    QueuePollInterval = TimeSpan.FromSeconds(1),       // default 15 s
+    InvisibilityTimeout = TimeSpan.FromSeconds(10),    // default 30 min
+    UseSlidingInvisibilityTimeout = sliding,           // default false
+};</code></pre>
+<p>Each server runs in a generic host with <code>AddHangfire</code> and <code>AddHangfireServer</code> (Hangfire.NetCore 1.8.25) and has one worker. To keep the test short, I shortened three settings, and say so wherever it matters: <code>QueuePollInterval</code> 1 s, <code>SchedulePollingInterval</code> 1 s (default 15 s), and <code>InvisibilityTimeout</code> 10 s in scenarios 1 and 2. Scenarios 3 and 4 keep the 30-minute default.</p>
+<ol>
+<li><strong>Killed worker.</strong> Server A runs in a child process. While the job runs, 3 seconds after its side effect, the test kills A with SIGKILL and starts server B. With sliding off and on.</li>
+<li><strong>Slow job, healthy servers.</strong> The job takes 25 s, longer than the 10 s timeout. A runs it; B is idle. Sliding off and on, and sliding off with a job that honours its token. Watched until the job is done, or until 70 s have passed since B started.</li>
+<li><strong>Graceful shutdown.</strong> <code>IHost.StopAsync()</code> while a job that honours its token runs, then a restart.</li>
+<li><strong>A job that throws</strong> every time, with <code>[AutomaticRetry(Attempts = 3, DelaysInSeconds = new[] { 2, 4, 6 })]</code>. And five jobs with no attribute, to read the delay the default picks.</li>
+</ol>
+<p>All 7 cases passed twice in a row with the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Hangfire.Tests/HangfireDuplicateExecutionTests.cs">the test</a>. Each run took about 3.3 minutes. The numbers below are from those two runs.</p>
+
+<h2>The results</h2>
+<table>
+<thead><tr><th>Scenario</th><th>Setting</th><th>Side effects</th><th>Second run started</th><th>End state</th></tr></thead>
+<tbody>
+<tr><td>Worker killed mid-job</td><td>sliding off, timeout 10 s (default 30 min)</td><td><strong>2</strong></td><td>8.8 s and 7.0 s after the kill (11.9 s and 10.1 s after the first run started)</td><td>Succeeded, by B</td></tr>
+<tr><td>Worker killed mid-job</td><td>sliding on, timeout 10 s (default 30 min)</td><td><strong>2</strong></td><td>10.0 s after the kill, in both runs</td><td>Succeeded, by B</td></tr>
+<tr><td>25 s job, ignores token</td><td>sliding off, timeout 10 s (default 30 min)</td><td><strong>2, overlapping</strong></td><td>10.1 s after the first, while it was still running</td><td>Succeeded, while the second copy still ran for 12.9 s and 10.1 s more</td></tr>
+<tr><td>25 s job, honours token</td><td>sliding off, timeout 10 s (default 30 min)</td><td><strong>8 in each run</strong>, never finished</td><td>a new run every 10.1 to 11.9 s, each cancelling the one before</td><td>Processing, when the test stopped it</td></tr>
+<tr><td>25 s job, ignores token</td><td>sliding on, timeout 10 s (default 30 min)</td><td><strong>1</strong></td><td>never</td><td>Succeeded</td></tr>
+<tr><td>Graceful <code>StopAsync</code>, then restart</td><td>30-min timeout, sliding off (polling 1 s)</td><td><strong>2</strong></td><td>within 0.1 s of the restart, in both runs</td><td>Succeeded</td></tr>
+<tr><td>Throws, 3 retries of 2, 4, 6 s</td><td><code>SchedulePollingInterval</code> 1 s</td><td><strong>4</strong></td><td>gaps 1.97, 4.01, 6.02 s and 1.96, 6.85, 6.02 s</td><td>Failed</td></tr>
+</tbody>
+</table>
+<p>The slow job that honours its token, as the test prints it (second run, shortened):</p>
+<pre><code>Long job: UseSlidingInvisibilityTimeout=False, InvisibilityTimeout 10.0 s, job holds 25 s
+  and honours its CancellationToken; servers A and B, one worker each
+  B started at 0.1 s; watched until 74.3 s (t0 = enqueue), 74.2 s after B started: 8 runs;
+    queue row, fetchedat set (invisible); state Processing
+  run 1 on a: started 0.0 s, ended 15.0 s (cancelled), token cancelled at 15.0 s
+  run 2 on b: started 10.2 s, ended 26.5 s (cancelled), token cancelled at 26.5 s
+  run 3 on a: started 21.0 s, ended 36.4 s (cancelled), token cancelled at 36.4 s
+  run 4 on b: started 31.5 s, ended 46.5 s (cancelled), token cancelled at 46.5 s
+  run 5 on a: started 42.4 s, ended 56.4 s (cancelled), token cancelled at 56.4 s
+  run 6 on b: started 52.5 s, ended 64.2 s (cancelled), token cancelled at 64.2 s
+  run 7 on a: started 63.1 s, ended 74.1 s (cancelled), token cancelled at 74.1 s
+  run 8 on b: started 73.2 s, ended 74.8 s (cancelled), token cancelled at 74.8 s
+  history: Enqueued 0.0 s, Processing(a) 0.0 s, Processing(b) 10.1 s, Processing(a) 21.0 s,
+    Processing(b) 31.5 s, Processing(a) 42.4 s, Processing(b) 52.5 s, Processing(a) 63.1 s,
+    Processing(b) 73.2 s</code></pre>
+
+<h2>1. A killed worker: the job runs again, after the invisibility timeout</h2>
+<p>A was killed 3 seconds into the job, after its side effect. Sampled at the kill, the job was in Processing and its queue row still had <code>fetchedat</code> set, so it was invisible to other workers. Nothing happened until the invisibility timeout ran out. Then B fetched the job, ran it from the start and marked it Succeeded. Two side effects in every run.</p>
+<p>With sliding off, the clock starts at the fetch, not at the kill. The second run started 11.9 s and 10.1 s after the first run started, which was 8.8 s and 7.0 s after the kill. With sliding on, the clock starts at the last keep-alive, so the second run started 10.0 s after the kill in both runs.</p>
+<p>No warning or error was logged by Hangfire on B. The only trace is the state history: <code>Processing(a)</code>, then <code>Processing(b)</code>.</p>
+<p>The setting that decides "how long" is <code>InvisibilityTimeout</code>. I measured with 10 seconds. The default is 30 minutes, and the SQL above is the same, so with defaults a crashed job should wait up to 30 minutes plus the queue poll interval before it runs again. I did not wait 30 minutes to check.</p>
+
+<h2>2. A slow job with sliding off: started again while it is still running</h2>
+<p>This is the one that surprised me. Nothing crashed. Two healthy servers, a 25-second job, a 10-second invisibility timeout, sliding off (the default).</p>
+<p>After 10.1 s, B fetched the job and started it, while A was still running it. Two copies of the job body ran at the same time. Then it got stranger:</p>
+<ul>
+<li>A's token was cancelled at 15.0 s, in both runs. Hangfire's cancellation watcher checks every 5 s (<code>CancellationCheckInterval</code>) whether the job's state still belongs to this server and worker (<a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/ServerJobCancellationToken.cs"><code>ServerJobCancellationToken.cs</code></a>). It now said <code>Processing(b)</code>, so A's run was aborted.</li>
+<li><strong>A job that ignores its token</strong> kept going. A finished at 25.0 s and 27.3 s, and Hangfire marked the job Succeeded. It could, because when a run ends, <code>Worker.cs</code> only expects the job to be in a state named Processing; it does not check which server that Processing belongs to (the check is by name in <a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/States/BackgroundJobStateChanger.cs"><code>BackgroundJobStateChanger.cs</code></a>). B's copy was still running and finished 12.9 s and 10.1 s later. So the dashboard showed Succeeded while a copy was still running. Two side effects.</li>
+<li><strong>A job that honours its token</strong> never finished. Every 10.1 to 11.9 seconds the other server fetched it again and started a new run, and the watcher cancelled the previous one 0.9 to 5.5 seconds later. 8 runs in each test run. The test stops watching once 70 s have passed after B started; its last check ended 78.7 s and 74.2 s after B started (78.8 s and 74.3 s after the enqueue). Each new run wrote its side effect again. As long as each run takes longer than the timeout, it is restarted and cancelled forever.</li>
+</ul>
+<p>With sliding on, the keep-alive kept the row invisible. One run, Succeeded, no second fetch, in both runs.</p>
+<p>Each server here had one worker, so at most two copies could run at once. With more idle workers there would be more copies: the row becomes visible again one timeout after the latest fetch, and any idle worker can take it. Another worker on the same server is enough; it does not need to be another server. I did not measure that.</p>
+<p>The 10-second timeout makes this easy to see. With the default 30 minutes, the same SQL means a job that runs longer than 30 minutes on a healthy server should be started a second time. I did not run a 30-minute job.</p>
+
+<h2>3. Graceful shutdown: cancelled, re-queued at once, run again on restart</h2>
+<p><code>StopAsync()</code> returned after 0.5 s. The job's token was cancelled 0.5 s after <code>StopAsync()</code> was called, in both runs. That matches the source: the hosted service (<a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.NetCore/BackgroundJobServerHostedService.cs"><code>BackgroundJobServerHostedService.cs</code></a>) calls <code>SendStop()</code>, which cancels the "stopped" token after <code>StopTimeout</code>, 500 ms by default (<a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/BackgroundProcessingServer.cs"><code>BackgroundProcessingServer.cs</code></a>, <a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/BackgroundProcessingServerOptions.cs"><code>BackgroundProcessingServerOptions.cs</code></a>), and the job's token is linked to that one.</p>
+<p>Hangfire logged: "Worker stop requested while processing background job '1'. It will be re-queued." After the stop, the job was still in the Processing state, but its queue row had <code>fetchedat</code> set back to NULL. So the 30-minute timeout did not matter. While no server was up, nothing ran. When the app started again, the job ran again within 0.1 s of the restart, from the start, and succeeded. Two side effects.</p>
+<p>So a deploy that stops a job halfway runs it again. That is what the docs promise, and it is the right behaviour. It just means the job body runs twice.</p>
+
+<h2>4. Retries: Attempts = 3 means 4 runs</h2>
+<p>With <code>Attempts = 3</code> the job ran 4 times: the first run and 3 retries. Then it went to Failed. Each retry is a new run from the start, so 4 side effects.</p>
+<p>The gaps were 1.97, 4.01 and 6.02 s in one run, and 1.96, 6.85 and 6.02 s in the other, for delays of 2, 4 and 6 s. Two things explain the spread. The scheduled time is stored as whole Unix seconds (<code>JobHelper.ToTimestamp</code>, used by <a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/States/ScheduledState.cs"><code>ScheduledState.cs</code></a>), so a retry can come slightly early, as the 1.97 s and 1.96 s show. And the scheduler only polls every <code>SchedulePollingInterval</code>, so it can come later. I set that to 1 s, and still saw one retry 2.85 s late. With the 15-second default it can be later still. Because of the early retries, the test only asserts that each gap is at least the delay minus 1 s; it sets no upper bound.</p>
+<p>The defaults, from <a href="https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/AutomaticRetryAttribute.cs"><code>AutomaticRetryAttribute.cs</code></a>: <code>DefaultRetryAttempts = 10</code>, and the delay for attempt <em>n</em> is <code>(n - 1)^4 + 15 + random.Next(30) * n</code> seconds. For the first retry that is 15 to 44 seconds. The five jobs with no attribute were scheduled 18, 28, 39, 18 and 26 s out in one run, and 35, 30, 21, 32 and 28 s in the other, each with the reason "Retry attempt 1 of 10". By the formula, all ten retries take about 4.3 to 4.7 hours in total, and by the same source a job that keeps failing runs 11 times.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Make every job idempotent.</strong> Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done, keyed by something stable such as an order id, and check it first. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>; the same pattern works for jobs.</li>
+<li><strong>Turn on <code>UseSlidingInvisibilityTimeout</code></strong> with Hangfire.PostgreSql. It is off by default, unlike in Hangfire.SqlServer. With it on, a slow job on a healthy server ran once; with it off, a job longer than the invisibility timeout (30 min by default) was started again while it was still running. It does not help with <code>IsLightweightServer</code>.</li>
+<li><strong>Then lower <code>InvisibilityTimeout</code>.</strong> With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.</li>
+<li><strong>If you keep sliding off, keep the timeout far above your longest job.</strong> Otherwise you get two copies at once, or more with more idle workers. A job that honours its token is worse off: as long as each run takes longer than the timeout, it is restarted and cancelled forever.</li>
+<li><strong>Take a <code>CancellationToken</code> and pass it on.</strong> On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one has no way to hear about the shutdown; <code>BackgroundJobServerOptions.ShutdownTimeout</code> is 15 s by default. I did not test that case.</li>
+<li><strong>Do not trust "Succeeded" as "nothing is running" when a job outlives the invisibility timeout.</strong> In scenario 2, the job was Succeeded while a second copy ran for 10 to 13 more seconds.</li>
+<li><strong>Set retries per job.</strong> The default is 10 retries over 4.3 to 4.7 hours. For a job with a side effect that cannot be made idempotent, <code>[AutomaticRetry(Attempts = 0)]</code> stops the retries, as the docs show. That does not stop the crash and shutdown re-runs above.</li>
+</ul>
+<p>The same applies to your own background workers: see <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">BackgroundService exceptions and shutdown</a>.</p>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li>Hangfire.Core and Hangfire.NetCore 1.8.25, Hangfire.PostgreSql 1.21.1, Npgsql 10.0.2, PostgreSQL 17, one database. Other storages (SQL Server, Redis) have their own fetch logic, and I did not test them.</li>
+<li>The default timings. I used a 10 s <code>InvisibilityTimeout</code> and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.</li>
+<li><code>UseNativeDatabaseTransactions = false</code>, which uses a different fetch query (<code>Dequeue_UpdateCount</code>), and <code>EnableLongPolling</code>.</li>
+<li>A job that ignores its token during a graceful shutdown, and what happens when <code>ShutdownTimeout</code> or the host's own shutdown timeout runs out.</li>
+<li>One worker per server and one job at a time.</li>
+<li>Recurring jobs, continuations, batches, and the <code>DisableConcurrentExecution</code> filter.</li>
+<li>A database outage or a network split between a server and PostgreSQL, where the keep-alive cannot reach the database.</li>
+<li>Two runs of the final test. The timings vary from run to run; the counts did not.</li>
+</ul>
+<p>More: <a href="postgresql-job-queue-skip-locked-dotnet.html">a PostgreSQL job queue with SKIP LOCKED</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a> and <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">BackgroundService exceptions and shutdown</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-hangfire#free" data-goatcounter-click="free/freelook-hangfire">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
