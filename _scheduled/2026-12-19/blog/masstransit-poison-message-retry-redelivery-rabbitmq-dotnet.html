@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MassTransit poison messages on RabbitMQ: in-memory retry holds the consumer, redelivery multiplies handler calls, and without the delayed-exchange plugin the endpoint stalls · Reliable Backend</title>
+<meta name="description" content="Measured with MassTransit 8.5.13 on RabbitMQ 4.1: the defaults send a failing message to the _error queue after one call. At concurrency 1, Interval(3, 1 s) delayed every message behind it by at least 3 s. Delayed redelivery plus retry ran the handler 6 times but kept the queue moving. Without the plugin the endpoint stopped consuming.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="MassTransit poison messages on RabbitMQ: in-memory retry holds the consumer, redelivery multiplies handler calls, and without the delayed-exchange plugin the endpoint stalls">
+<meta property="og:description" content="Measured with MassTransit 8.5.13 on RabbitMQ 4.1: the defaults send a failing message to the _error queue after one call. At concurrency 1, Interval(3, 1 s) delayed every message behind it by at least 3 s. Delayed redelivery plus retry ran the handler 6 times but kept the queue moving. Without the plugin the endpoint stopped consuming.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit poison messages on RabbitMQ: in-memory retry holds the consumer, redelivery multiplies handler calls, and without the delayed-exchange plugin the endpoint stalls","description":"Measured with MassTransit 8.5.13 on RabbitMQ 4.1: the defaults send a failing message to the _error queue after one call. At concurrency 1, Interval(3, 1 s) delayed every message behind it by at least 3 s. Delayed redelivery plus retry ran the handler 6 times but kept the queue moving. Without the plugin the endpoint stopped consuming.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>MassTransit poison messages on RabbitMQ: in-memory retry holds the consumer, redelivery multiplies handler calls, and without the delayed-exchange plugin the endpoint stalls</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs">a RabbitMQ Testcontainers test</a></p>
+<p>A message comes in and the handler throws. Every time. Maybe the payload is bad, maybe it points at a row that does not exist. What does MassTransit do with it on RabbitMQ? How many times does your handler run, where does the message end up, and what happens to the messages behind it while it is being retried?</p>
+<p>I measured it with MassTransit 8.5.13 against a real RabbitMQ 4.1 container: the defaults, in-memory retry, the two kinds of redelivery, and exception filters. Same setup as the <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">broker restart test</a>.</p>
+
+<h2>The setup</h2>
+<p>Each case gets its own receive endpoint with <code>ConcurrentMessageLimit = 1</code>, so one message is handled at a time. Three messages are published one after the other, in this order:</p>
+<ol>
+<li><strong>P, poison:</strong> the handler always throws <code>InvalidOperationException</code> (<code>ArgumentException</code> in the Ignore case).</li>
+<li><strong>T, transient:</strong> the handler throws on its first two calls, then succeeds.</li>
+<li><strong>O, ok:</strong> the handler never throws.</li>
+</ol>
+<p>The test records every handler call with its time, <code>context.GetRetryAttempt()</code> and the <code>MT-Redelivery-Count</code> header. While it runs, <code>rabbitmqctl list_queues</code> samples the queue's ready and unacked counts. The sample times are when each <code>rabbitmqctl</code> call started, and a call takes a few hundred milliseconds. The test polls the <code>&lt;queue&gt;_error</code> queue every 50 ms with RabbitMQ.Client. At the end, every message in the error queue is read with <code>basic.get</code> so its headers can be printed. All times are seconds after the first publish.</p>
+<p>The cases:</p>
+<ul>
+<li><strong>Defaults:</strong> nothing configured.</li>
+<li><strong>Interval:</strong> <code>UseMessageRetry(r =&gt; r.Interval(3, TimeSpan.FromSeconds(1)))</code>.</li>
+<li><strong>Exponential:</strong> <code>r.Exponential(4, 200 ms, 3 s, 400 ms)</code> (retry limit, minimum, maximum, delta).</li>
+<li><strong>Interval + Ignore:</strong> the Interval policy plus <code>r.Ignore&lt;ArgumentException&gt;()</code>; P throws <code>ArgumentException</code>.</li>
+<li><strong>Interval + Handle:</strong> the Interval policy plus <code>r.Handle&lt;TimeoutException&gt;()</code>, so only <code>TimeoutException</code> is retried.</li>
+<li><strong>Delayed redelivery:</strong> <code>UseDelayedRedelivery(r =&gt; r.Intervals(1 s, 2 s))</code> plus <code>UseMessageRetry(r =&gt; r.Immediate(1))</code>.</li>
+<li><strong>Scheduled redelivery:</strong> the same, with <code>UseScheduledRedelivery</code> and the delayed message scheduler (<code>AddDelayedMessageScheduler()</code>, <code>UseDelayedMessageScheduler()</code>).</li>
+<li><strong>Delayed redelivery, no plugin:</strong> the delayed redelivery case on a stock RabbitMQ.</li>
+</ul>
+<p>Redelivery on RabbitMQ needs the <code>rabbitmq_delayed_message_exchange</code> plugin. The <code>rabbitmq:4.1-alpine</code> image does not include it. The test downloads version 4.1.0 from the plugin's GitHub release, checks its SHA-256, and enables it on a second container. The release publishes no checksum, so the hash is the one I got on the first download (17 December 2026), and the test needs network access to GitHub. The no-plugin case runs on a plain container.</p>
+<p>The final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs">the test</a> ran twice, and the whole class took about 2 minutes each time. Earlier versions with the same configuration ran five more times with the same call counts and error queue contents (apart from the no-plugin case, which an earlier version watched for only 12 s), except one early run where a bus left running by a failed case added two calls to another case. That was a bug in the test, fixed since.</p>
+
+<h2>The results</h2>
+<table>
+<thead><tr><th></th><th>P calls</th><th>P in error queue at</th><th>T (transient)</th><th>O handled at</th><th>Queue during retries</th></tr></thead>
+<tbody>
+<tr><td>Defaults</td><td>1</td><td>0.1 s</td><td><strong>1 call, error queue</strong></td><td>0.0 s</td><td>0 ready, 0 unacked</td></tr>
+<tr><td>Interval(3, 1 s)</td><td>4</td><td>3.0 s</td><td>3 calls, succeeded at 5.0 s</td><td><strong>5.0 s</strong></td><td><strong>0 ready, 3 unacked</strong></td></tr>
+<tr><td>Exponential(4, ...)</td><td>5</td><td>6.9 to 7.1 s</td><td>3 calls, succeeded at 8.5 to 8.9 s</td><td><strong>8.5 to 8.9 s</strong></td><td><strong>0 ready, 3 unacked</strong></td></tr>
+<tr><td>Interval + Ignore&lt;ArgumentException&gt;</td><td>1</td><td>0.1 s</td><td>3 calls, succeeded at 2.0 s</td><td>2.0 s</td><td>0 ready, 2 unacked</td></tr>
+<tr><td>Interval + Handle&lt;TimeoutException&gt;</td><td>1</td><td>0.1 s</td><td><strong>1 call, error queue</strong></td><td>0.0 s</td><td>0 ready, 0 unacked</td></tr>
+<tr><td>Delayed redelivery (1 s, 2 s) + Immediate(1)</td><td><strong>6</strong></td><td>3.1 s</td><td>3 calls, succeeded at 1.0 s</td><td>0.0 s</td><td>0 ready, 0 unacked</td></tr>
+<tr><td>Scheduled redelivery (1 s, 2 s) + Immediate(1)</td><td><strong>6</strong></td><td>3.3 s</td><td>3 calls, succeeded at 1.1 to 1.2 s</td><td>0.1 to 0.2 s</td><td>0 ready, 0 to 1 unacked</td></tr>
+<tr><td>Delayed redelivery, no plugin</td><td>2, then 2 more at 21.0 s</td><td><strong>never</strong></td><td><strong>never handled</strong></td><td><strong>never handled</strong></td><td>3 ready, 0 unacked</td></tr>
+</tbody>
+</table>
+<p>Ranges are over the two final runs. The default prefetch was 32 in every case (<code>rabbitmqctl list_consumers</code>), although only one message was handled at a time. One run of the Interval case, as the test prints it, shortened:</p>
+<pre><code>Case RetryInterval3x1s (queue mpm-RetryInterval3x1s, prefetch mpm-RetryInterval3x1s 32):
+  calls:          P=4 T=3 O=1
+  call timeline:  P@0.0s r0 d0; P@1.0s r1 d0; P@2.0s r2 d0; P@3.0s r3 d0;
+                  T@3.0s r0 d0; T@4.0s r1 d0; T@5.0s r2 d0; O@5.0s r0 d0
+  succeeded:      O@5.0s, T@5.0s
+  error queue:    1 [P@3.0s] settled@8.1s
+  queue samples:  ready/unacked 0/3@0.0s, 0/2@2.7s, 0/0@4.8s</code></pre>
+
+<h2>1. Defaults: one call, then the error queue, with the exception in the headers</h2>
+<p>With nothing configured, the handler ran once. The message was in <code>mpm-Defaults_error</code> 0.1 seconds after the publish. MassTransit created that queue and an exchange of the same name the first time it needed them. The docs say the same: <a href="https://masstransit.massient.com/documentation/concepts/exceptions">"The message is moved to the _error queue (prefixed by the queue name)."</a> In the code, that is the <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs#L24"><code>ErrorTransportFilter</code></a>.</p>
+<p>The transient message T also went to the error queue after one call. With no retry, there is no difference between a bad message and a database that was busy for a second.</p>
+<p>The moved message carried 17 headers:</p>
+<ul>
+<li><code>MT-Reason</code>: <code>fault</code>.</li>
+<li><code>MT-Fault-ExceptionType</code> (<code>System.InvalidOperationException</code>), <code>MT-Fault-Message</code> (the exception message, <code>P always fails</code>), <code>MT-Fault-StackTrace</code> (1,444 characters here), <code>MT-Fault-Timestamp</code>.</li>
+<li><code>MT-Fault-ConsumerType</code>, <code>MT-Fault-MessageType</code>, <code>MT-Fault-InputAddress</code> (the queue it failed on).</li>
+<li><code>MT-Host-MachineName</code>, <code>MT-Host-ProcessName</code>, <code>MT-Host-ProcessId</code>, <code>MT-Host-Assembly</code>, <code>MT-Host-AssemblyVersion</code>, <code>MT-Host-FrameworkVersion</code>, <code>MT-Host-MassTransitVersion</code> (<code>8.5.13.0</code>), <code>MT-Host-OperatingSystemVersion</code>.</li>
+<li><code>x-dotnet-pub-seq-no</code>, a RabbitMQ.Client header.</li>
+</ul>
+<p>There was no retry count header. The broker also had a <code>MassTransit:Fault--...Work--</code> exchange, which is where MassTransit would publish <code>Fault&lt;Work&gt;</code>. Nothing was subscribed to it in this test.</p>
+
+<h2>2. In-memory retry holds the message, and the messages behind it</h2>
+<p>With <code>Interval(3, 1 s)</code>, P was called 4 times: at 0.0, 1.0, 2.0 and 3.0 seconds. Then it went to the error queue, at 3.0 seconds, with <code>MT-Fault-RetryCount: 3</code>.</p>
+<p>While that happened, nothing else ran. T started at 3.0 seconds, right after P gave up. T then took its own 2 seconds of retries and succeeded on its third call at 5.0 seconds. O, which never fails, was handled at 5.0 seconds instead of 0.0.</p>
+<p>The queue shows why. During P's retries it had 0 ready and 3 unacked. All three messages had been delivered to the consumer, because the prefetch was 32. They sat unacked in the client, waiting for the one concurrency slot that P was holding. MassTransit's default prefetch is the larger of 16 and twice the processor count (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Configuration/Configuration/TransportConfiguration.cs#L63">source</a>); the test machine has 16 logical processors, hence 32. Setting <code>ConcurrentMessageLimit</code> did not lower it.</p>
+<p>The docs say it plainly: <a href="https://masstransit.massient.com/documentation/configuration/middleware/retry">"MassTransit retry filters execute in memory and maintain a lock on the message."</a> On RabbitMQ the lock is the unacked delivery. The retry delay is a wait inside the consumer, and the slot is taken for the whole of it.</p>
+<p><code>Exponential(4, 200 ms, 3 s, 400 ms)</code> gave 5 calls. The last one came at 7.0 and 6.8 seconds in the two final runs, and between 5.8 and 7.6 seconds over all eight runs that printed it. The delays are random on purpose: each interval is the minimum plus 2^n times a random value between 0.8 and 1.2 times the delta, capped at the maximum, and each wait is then multiplied by a jitter between 0.75 and 1.25 (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/RetryPolicies/ExponentialRetryPolicy.cs#L58-L77">source</a>). Again T and O waited for all of it. The queue showed 0 ready and 3 unacked. <code>MT-Fault-RetryCount</code> was 4.</p>
+<p>With a concurrency of 1, one poison message stopped the endpoint for the length of its retry policy. With a higher concurrency I would expect it to take one slot instead of all of them, holding that slot for the sum of its intervals; I did not measure that here.</p>
+
+<h2>3. Ignore and Handle: what is not retried goes straight to the error queue</h2>
+<p>With <code>r.Ignore&lt;ArgumentException&gt;()</code>, P threw <code>ArgumentException</code>, was called once, and was in the error queue at 0.1 seconds. It had no <code>MT-Fault-RetryCount</code> header. T, which throws <code>InvalidOperationException</code>, still got its retries and succeeded on its third call at 2.0 seconds.</p>
+<p>The other direction is easy to get wrong. With <code>r.Handle&lt;TimeoutException&gt;()</code>, only <code>TimeoutException</code> is retried. P and T both threw <code>InvalidOperationException</code>. Both were called once and both went to the error queue at 0.1 seconds, the same as with no retry at all. A Handle list that misses the exception your transient failure actually throws turns the retry policy off for it.</p>
+<p>The docs warn against mixing the two in one policy: <a href="https://masstransit.massient.com/documentation/configuration/middleware/retry">"combining them has unpredictable effects"</a>. I did not test a mix.</p>
+
+<h2>4. Redelivery: the calls multiply, but the slot is free</h2>
+<p>Redelivery takes the message out of the queue and puts it back later. With <code>UseDelayedRedelivery(Intervals(1 s, 2 s))</code> and <code>UseMessageRetry(Immediate(1))</code>, P was called 6 times: (1 call + 1 retry) times (1 delivery + 2 redeliveries). Twice at 0.0 seconds, twice at 1.0 (<code>MT-Redelivery-Count</code> 1), twice at 3.0 (count 2). Then it went to the error queue at 3.1 seconds.</p>
+<p>The difference from in-memory retry is what happened around it. O was handled at 0.0 seconds. T failed twice at 0.0, was redelivered, and succeeded at 1.0 seconds, on its first redelivery. The queue sample showed 0 ready and 0 unacked: during the delays, the message was in the delayed exchange, not in the queue and not in the consumer. Nothing waited behind P.</p>
+<p>How it works on RabbitMQ: MassTransit sends the same message back to the endpoint's input address with a delay (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/DelayedMessageRedeliveryContext.cs#L33-L35">source</a>). For a send with a delay, it sets an <code>x-delay</code> header and publishes to a <code>&lt;queue&gt;_delay</code> exchange instead (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Transports/MassTransit.RabbitMqTransport/RabbitMqTransport/RabbitMqSendTransportContext.cs#L146-L153">source</a>). In the test, that exchange had type <code>x-delayed-message</code> and was bound to the queue's exchange.</p>
+<p>The message in the error queue had 20 headers: the 17 above, plus <code>MT-Redelivery-Count: 2</code>, <code>x-delay</code> and <code>MT-Fault-RetryCount</code>. That last one was 2, the same as the redelivery count, although the in-memory retry limit was 1. In the source, the <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/RedeliveryRetryFilter.cs#L82-L89">redelivery filter</a> stores its own retry context on the message, so the header most likely counts redeliveries here. So with redelivery, do not read <code>MT-Fault-RetryCount</code> as "how often the retry filter ran". <code>MT-Fault-RedeliveryCount</code> is defined in MassTransit's <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit.Abstractions/MessageHeaders.cs">header names</a>, but I found nothing that sets it, and it was not there in any case.</p>
+<p>Each redelivery runs the whole retry policy again. The redelivery docs' own example, <code>Immediate(5)</code> inside three redeliveries, is described as <a href="https://masstransit.massient.com/documentation/configuration/middleware/redelivery">"a total of 15 retry attempts (on top of the initial four attempts prior to the retry/redelivery filters taking control)"</a>. By the count measured here, it is (1 + 5) times (1 + 3) = 24 handler calls for one poison message. (The docs quotes in this post are from the current v9 docs at masstransit.massient.com; the v8 docs say the same.)</p>
+
+<h2>5. Scheduled redelivery: same counts, a new MessageId every time</h2>
+<p><code>UseScheduledRedelivery</code> with the delayed message scheduler gave the same picture: 6 calls for P, T succeeded on its first redelivery, O was handled at once, and P was in the error queue at 3.3 seconds. On RabbitMQ the delayed scheduler uses the same delayed exchange.</p>
+<p>One difference. With delayed redelivery, all 6 calls for P saw the same <code>MessageId</code>. With scheduled redelivery, every redelivery had a new one: 3 different MessageIds for one message. The error queue copy also had <code>MT-Scheduling-TokenId</code> and <code>MT-OriginalMessageId</code> (22 headers). If you deduplicate, log or trace by <code>MessageId</code>, scheduled redelivery makes one message look like three.</p>
+<p>The docs prefer the delayed kind: <a href="https://masstransit.massient.com/documentation/configuration/middleware/redelivery">"In most cases, however, using UseDelayedRedelivery (as configured above) is preferred to avoid overloading the scheduler with delayed redeliveries that typically have short redelivery times."</a></p>
+
+<h2>6. Without the plugin, delayed redelivery stops the endpoint</h2>
+<p>The docs say: <a href="https://masstransit.massient.com/documentation/configuration/middleware/redelivery">"When using UseDelayedRedelivery on RabbitMQ, the delayed-exchange plug-in is required."</a> Here is what happens if it is missing. The configuration is accepted and the bus starts normally.</p>
+<ul>
+<li>P was called twice at 0.0 seconds (the call and the immediate retry).</li>
+<li>MassTransit then tried to declare the <code>x-delayed-message</code> exchange. RabbitMQ refused with 406 <code>PRECONDITION_FAILED - unknown exchange type</code>. MassTransit logged it as an error (<code>S-FAULT</code>, <code>OperationInterruptedException</code>).</li>
+<li>The channel closed. P went back to the queue. The queue showed 3 ready and 0 unacked, and stayed like that.</li>
+<li>At 21.0 seconds, in all six runs that watched that long, P was delivered again, with the redelivered flag set. Same two calls, same 406. So it is a repeating cycle, not a one-off stop. I did not find what sets the interval of about 21 s; presumably MassTransit restarting the receive transport, but I have not confirmed it.</li>
+<li>T and O were never handled in the 32 seconds the test watched. At the end there were 0 consumers on the queue. No error queue was ever created. <code>StopAsync</code> returned only when its 5-second cancellation token ran out.</li>
+</ul>
+<p>So a missing plugin does not just break redelivery for the bad message. The endpoint stops working, and the poison message comes back to break it again. All it logged was an error for the failed send, and nothing ever reached the error queue.</p>
+<p>The plugin itself has its own caveat. Its README now starts with <a href="https://github.com/rabbitmq/rabbitmq-delayed-message-exchange#readme">"Team RabbitMQ no longer maintains this project."</a> It stores delayed messages in Mnesia "with a single disk replica on the current node", and Mnesia was removed from RabbitMQ in the 4.3.0 development cycle. The README points to message delivery delay in quorum queues from RabbitMQ 4.4 instead. I tested the plugin on 4.1 only.</p>
+
+<h2>What it means</h2>
+<ul>
+<li><strong>The default is one try.</strong> A transient failure goes to the error queue just like a bad message. The headers tell you why, including the stack trace.</li>
+<li><strong>In-memory retry is for short waits.</strong> The message stays unacked and keeps its concurrency slot for the sum of the intervals. Everything prefetched behind it waits.</li>
+<li><strong>Redelivery frees the slot, but multiplies the calls.</strong> Each redelivery runs the full retry policy again. Total handler calls are (1 + retries) times (1 + redeliveries).</li>
+<li><strong>Exception filters decide what gets retried at all.</strong> <code>Handle</code> is an allow list. Anything not on it gets one call.</li>
+<li><strong>In MassTransit 8, delayed redelivery on RabbitMQ depends on a plugin that is no longer maintained (its repository is archived).</strong> Without it, the bus starts normally and the endpoint stops draining; the only signal is an error log on each attempt, not a startup failure. In this test (concurrency 1, classic queue) no other message was handled in the 32 s I watched. MassTransit v9 adds <code>UseQueueBasedDelayedRedelivery</code>, which uses delay queues instead of the plugin; it is not in 8.5.13 and I have not tested it.</li>
+</ul>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Configure a short in-memory retry for transient failures.</strong> In this test, <code>Interval(3, 1 s)</code> was enough for T to succeed on its third call. Keep the total to seconds, not minutes, and remember it is per message, per slot.</li>
+<li><strong>Use <code>Ignore</code> for exceptions that will never succeed.</strong> Validation errors, <code>ArgumentException</code>, deserialization problems. They then go to the error queue in a tenth of a second instead of holding a slot.</li>
+<li><strong>Be careful with <code>Handle</code>.</strong> Write down which exceptions your transient failures actually throw (database timeouts, HTTP 503 wrappers) and test that they are on the list.</li>
+<li><strong>Use redelivery for longer waits, and count the calls.</strong> Multiply retries by redeliveries before you ship the policy, and make the handler <a href="idempotent-consumers-dotnet.html">idempotent</a>: with these settings it can run 6 times or more for one message.</li>
+<li><strong>Check that the plugin is there before you use delayed redelivery.</strong> <code>rabbitmq-plugins list</code> on every node, or a startup check that the <code>x-delayed-message</code> exchange type exists. A missing plugin showed up only as an error log line and a queue that stopped draining. If you are on RabbitMQ 4.4 or later, look at quorum queue delivery delay first; I have not tested how MassTransit works with it.</li>
+<li><strong>Prefer delayed over scheduled redelivery if you track by <code>MessageId</code>.</strong> Scheduled redelivery gave each redelivery a new one.</li>
+<li><strong>Watch the error queue.</strong> Alert on its depth. <code>MT-Fault-ExceptionType</code>, <code>MT-Fault-Message</code> and <code>MT-Host-MachineName</code> tell you what failed and where, so you can fix the cause and move the messages back. More on that in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</li>
+</ul>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li>One version set: MassTransit 8.5.13, RabbitMQ 4.1 (classic durable queues), delayed-exchange plugin 4.1.0. One consumer instance with a concurrency of 1, three messages per case. Two runs of the final test.</li>
+<li>Concurrency above 1. I expect a poison message to hold one slot instead of all of them, but I did not measure it.</li>
+<li>Retry intervals longer than a few seconds, or ones that run into RabbitMQ's <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a>.</li>
+<li>Quorum queues. Their <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">delivery limit</a> counts broker redeliveries. I did not check whether MassTransit's redelivery, which publishes a new copy, counts towards it. Quorum queue delivery delay on RabbitMQ 4.4 is not tested either.</li>
+<li>Anything on the <code>Fault&lt;T&gt;</code> side: I saw the exchange but did not consume the fault events.</li>
+<li>The transactional outbox or inbox together with retry and redelivery.</li>
+<li>A RabbitMQ cluster, and what happens to delayed messages when the node holding them goes away.</li>
+<li>How long the stalled endpoint in the no-plugin case keeps cycling. I watched it for 32 seconds.</li>
+</ul>
+<p>More about the general patterns in <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters in .NET</a>. Related tests: <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">a RabbitMQ restart in the middle of a message</a> and <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>. See also <a href="rabbitmq-dotnet-reliability-guide.html">the RabbitMQ .NET reliability guide</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=mtpoison">the .NET message processing reliability checklist</a>.</p>
+<p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-masstransit-poison-message-r#free" data-goatcounter-click="free/freelook-masstransit-poison-message-r">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

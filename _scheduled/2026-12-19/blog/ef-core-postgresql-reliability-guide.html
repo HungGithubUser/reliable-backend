@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EF Core and PostgreSQL reliability in .NET: what the tests showed · Reliable Backend</title>
+<meta name="description" content="A guide to EF Core, Npgsql and PostgreSQL reliability in .NET: lost updates and concurrency, retries and transient errors, connection pools and restarts, and queues, locks and the outbox on Postgres. Each measured claim is backed by tests against a real PostgreSQL.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="EF Core and PostgreSQL reliability in .NET: what the tests showed">
+<meta property="og:description" content="A guide to EF Core, Npgsql and PostgreSQL reliability in .NET: lost updates and concurrency, retries and transient errors, connection pools and restarts, and queues, locks and the outbox on Postgres. Each measured claim is backed by tests against a real PostgreSQL.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core and PostgreSQL reliability in .NET: what the tests showed","description":"A guide to EF Core, Npgsql and PostgreSQL reliability in .NET: lost updates and concurrency, retries and transient errors, connection pools and restarts, and queues, locks and the outbox on Postgres. Each measured claim is backed by tests against a real PostgreSQL.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>EF Core and PostgreSQL reliability in .NET: what the tests showed</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · A guide to the EF Core, Npgsql and PostgreSQL articles on this site · <a href="https://github.com/HungGithubUser/reliable-orders">the tests</a></p>
+<p>The database behind a message handler fails in its own ways: two handlers overwrite each other, a retry writes a row twice, a restart empties the connection pool. I tested these with EF Core and Npgsql against a real PostgreSQL, and this page groups the articles by the question they answer. Articles that make a measured claim link the tests behind them, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. The summaries below repeat what each article measured, under the conditions it states; the details and limits are in the articles.</p>
+
+<h2>Start here</h2>
+<ol>
+<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel message handlers</a>: read-modify-write in EF Core silently loses updates, and what to use instead.</li>
+<li><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EnableRetryOnFailure against a frozen PostgreSQL</a>: a retry that inserts the same row twice and reports success.</li>
+<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: why parallel handlers run out of connections, and the fix that served all 30.</li>
+</ol>
+
+<h2>Lost updates and concurrency</h2>
+<ul>
+<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel .NET message handlers</a>: twenty concurrent handlers reserving stock with EF Core on PostgreSQL 17. Without a concurrency token 19 of 20 updates vanished silently; an xmin token with retries was correct but hit 84–86 conflicts in a forced worst-case burst; <code>ExecuteUpdateAsync</code> with the rule in WHERE was correct with none.</li>
+<li><a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html">EF Core with SERIALIZABLE on PostgreSQL</a>: with Npgsql EF Core 10, 20 concurrent read-modify-write handlers on one row. Read committed lost updates; repeatable read and serializable failed with 40001 instead. Wrapping the whole unit in the retrying execution strategy gave the right total; retrying only the write still lost 19 updates, even at serializable.</li>
+<li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a>: event sourcing does not prevent the lost update by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten.</li>
+</ul>
+
+<h2>Retries and transient errors</h2>
+<ul>
+<li><a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors</a>: on PostgreSQL 17 with Npgsql 10, deadlocks, serialization failures and killed connections are transient, a server <code>statement_timeout</code> is not, and a retried statement inside an aborted transaction fails with 25P02.</li>
+<li><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EnableRetryOnFailure against a frozen PostgreSQL</a>: with Npgsql EF Core 10, when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. <code>ExecuteInTransaction</code> with <code>verifySucceeded</code> got it right.</li>
+<li><a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EnableRetryOnFailure with an outbox transaction</a>: on PostgreSQL 17 with a real dropped connection, the retrying strategy refused explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.</li>
+<li><a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql when PostgreSQL stops answering</a>: with default settings a command against a frozen PostgreSQL 17 failed after Command Timeout plus twice Timeout (60 s), because of the cancel request. A COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.</li>
+</ul>
+
+<h2>Connection pools and restarts</h2>
+<ul>
+<li><a href="npgsql-connection-pool-after-postgresql-restart.html">The Npgsql pool after a PostgreSQL restart</a>: with Npgsql 10, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's <code>EnableRetryOnFailure</code> hid every failure for these reads.</li>
+<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: 30 parallel handlers, a pool of 10, a 5 s API call. Holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s.</li>
+<li><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">Npgsql through PgBouncer transaction pooling</a>: with PgBouncer 1.26.1 in transaction mode, two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with <code>max_prepared_statements=0</code> a prepared command returned another client's result.</li>
+</ul>
+
+<h2>Queues, locks and the outbox on Postgres</h2>
+<ul>
+<li><a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a>: eight workers claiming 400 short jobs. A naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; <code>FOR UPDATE SKIP LOCKED</code> ran each once with every worker busy, 8 times faster.</li>
+<li><a href="postgresql-advisory-lock-leader-election-dotnet.html">Leader election with an advisory lock</a>: a lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.</li>
+<li><a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, with no error, because sequence order is not commit order in PostgreSQL. Three fixes, each proven with tests on PostgreSQL 17.</li>
+</ul>
+
+<h2>What to check in your own code</h2>
+<ul>
+<li>Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause; other entities that concurrent handlers modify have a concurrency token.</li>
+<li>Under repeatable read or serializable, or with an explicit transaction under <code>EnableRetryOnFailure</code>, the whole unit is retried (begin, read, decide, write, commit) with a new DbContext per attempt, and nothing is read before the retried block.</li>
+<li>Inserts are not trusted to <code>EnableRetryOnFailure</code> alone: rows have a client-generated or unique business key, or the write uses <code>ExecuteInTransaction</code> with <code>verifySucceeded</code>.</li>
+<li>A failed or timed-out COMMIT is treated as unknown, not failed, and retried transactions are idempotent.</li>
+<li>Transient errors are retried with backoff, and the retry budget is longer than a restart; one immediate retry is not enough.</li>
+<li>No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.</li>
+<li>Work is claimed from a table with <code>FOR UPDATE SKIP LOCKED</code>, and a session advisory lock lives on a dedicated connection, never a pooled one and never through PgBouncer in transaction mode.</li>
+<li>The outbox relay selects unpublished rows, not "id &gt; last seen id", and there is an alert on the oldest unpublished row.</li>
+</ul>
+
+<h2>Checking your own service</h2>
+<p>The questions behind all of these, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=efcorehub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=efcorehub">the reliability review</a>. The messaging side is in <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability in .NET</a>, <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-efcore-guide#free" data-goatcounter-click="free/freelook-efcore-guide">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

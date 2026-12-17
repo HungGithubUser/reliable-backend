@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MassTransit Publish when RabbitMQ goes away: it waits, a cancelled publish may still arrive, and one success can deliver twice · Reliable Backend</title>
+<meta name="description" content="Tested with MassTransit 8.5 and RabbitMQ 4.1 across a restart and a frozen broker: Publish without a token never threw (pending 150+ s when frozen); a publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts; with a 10 s heartbeat one completed publish was delivered twice.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="MassTransit Publish when RabbitMQ goes away: it waits, a cancelled publish may still arrive, and one success can deliver twice">
+<meta property="og:description" content="Tested with MassTransit 8.5 and RabbitMQ 4.1 across a restart and a frozen broker: Publish without a token never threw (pending 150+ s when frozen); a publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts; with a 10 s heartbeat one completed publish was delivered twice.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit Publish when RabbitMQ goes away: it waits, a cancelled publish may still arrive, and one success can deliver twice","description":"Tested with MassTransit 8.5 and RabbitMQ 4.1 across a restart and a frozen broker: Publish without a token never threw (pending 150+ s when frozen); a publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts; with a 10 s heartbeat one completed publish was delivered twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>MassTransit Publish when RabbitMQ goes away: it waits, a cancelled publish may still arrive, and one success can deliver twice</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs">a RabbitMQ Testcontainers test</a></p>
+<p>An outbox relay, or any code that publishes after a database commit, has to decide what a failed publish means. The <a href="outbox-publish-failure-strategies-dotnet.html">strategies I tested earlier</a> assumed two things: a failure shows up as an exception, and a failed publish was not delivered. With MassTransit on RabbitMQ, neither held when the broker went away.</p>
+<p>The test runs MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. Three outages:</p>
+<ul>
+<li><strong>Broker restart:</strong> <code>rabbitmqctl stop_app</code>, then <code>start_app</code> 10 seconds later. This stops the RabbitMQ application while its Erlang node keeps running, and closes all connections.</li>
+<li><strong>Broker frozen:</strong> <code>docker pause</code>. The TCP connection stays open and nothing answers, as in a hung VM or some network partitions.</li>
+<li><strong>Broker frozen, 10-second heartbeat:</strong> the same freeze, with <code>h.Heartbeat(10)</code> on the host. The default heartbeat is 60 seconds.</li>
+</ul>
+<p>During each outage, two publishes start at the same moment: one without a cancellation token, and one with a 5-second token. A consumer records what arrives. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs">The test</a> is in reliable-orders. Each scenario ran four times with the new test, and the plain frozen case five more times with an earlier version.</p>
+
+<h2>The results</h2>
+<table>
+<thead><tr><th></th><th>Publish, no token</th><th>Publish, 5 s token</th></tr></thead>
+<tbody>
+<tr><td>Broker restart (10 s)</td><td>Waited, completed after the restart (13.0 to 20.7 s). Delivered once.</td><td>Cancelled at 5.0 s. Not delivered (0 of 4).</td></tr>
+<tr><td>Broker frozen</td><td>Still pending at 150 s, no exception. Completed the moment the broker resumed. Delivered once.</td><td>Cancelled at 5.0 s. <strong>Delivered anyway</strong> (4 of 4).</td></tr>
+<tr><td>Frozen, 10 s heartbeat</td><td>Still pending at 60 s, no exception. <strong>Delivered twice</strong> (4 of 4).</td><td>Cancelled at 5.0 s. Delivered in 1 of 4 runs.</td></tr>
+</tbody>
+</table>
+
+<h2>1. Without a token, Publish waits for the broker</h2>
+<p>In no scenario did a publish without a token throw.</p>
+<ul>
+<li>Across the restart, it waited and went through once the broker was back. That is helpful.</li>
+<li>Against a frozen broker, it waited for at least 150 seconds, the longest window I ran.</li>
+<li>With a 10-second heartbeat, it still had not failed after 60 seconds.</li>
+</ul>
+<p>MassTransit has no publish timeout of its own. Its RabbitMQ host settings cover the connection, not a publish. Its own tests bound a publish by passing a <code>CancellationToken</code>, and that is the tool to use. The underlying RabbitMQ client's heartbeat should eventually declare a silent connection dead. As the 10-second case shows, that did not make the publish fail; it went on waiting for a new connection.</p>
+<p>A relay that publishes inside a database transaction (as in the <a href="eshop-modular-monoliths-outbox-review.html">EshopModularMonoliths review</a>) holds its transaction, its row locks and a pooled connection for as long as that lasts.</p>
+
+<h2>2. A cancelled publish may or may not be delivered</h2>
+<p>The 5-second publish was cancelled in every run. Whether its message arrived depended on the outage:</p>
+<ul>
+<li>always, after the plain freeze;</li>
+<li>once in four runs, with the 10-second heartbeat;</li>
+<li>never, across the restart.</li>
+</ul>
+<p>When the broker is frozen, the client has already written the message to the socket, and the broker's network stack accepts the bytes. When the broker resumes, it reads them. AMQP has no way to take a published message back, so cancelling only stops the caller from waiting for the confirmation. It cannot unsend.</p>
+<p>So a cancelled or timed-out publish means <em>unknown</em>, not <em>failed</em>. A relay that retries it may deliver it twice. One that marks it as failed (<a href="outbox-publish-failure-strategies-dotnet.html">strategy 1</a>) may record a failure for a message that was delivered.</p>
+
+<h2>3. A publish that "completed" once was delivered twice</h2>
+<p>With the 10-second heartbeat, the publish without a token completed once, after the broker resumed. Its message reached the consumer twice in all four runs. In at least one run neither copy was flagged as a broker redelivery. So the message was published twice, most likely once on the old connection and again after MassTransit reconnected. The caller saw a single successful <code>Publish</code>.</p>
+<p>This is ordinary at-least-once behaviour, but it is worth seeing once: duplicates do not need a crash or a retry in your code.</p>
+
+<h2>What to do in a relay or publisher</h2>
+<ul>
+<li><strong>Always pass a token with a deadline</strong> to <code>Publish</code>, for example a <code>CancellationTokenSource</code> with a 10-second timeout linked to the host's stopping token. A cancellation at shutdown is just as "unknown" as one from the timeout.</li>
+<li><strong>Treat cancellation and timeouts as "maybe delivered".</strong> Retry the same message with the same id, and make consumers <a href="idempotent-consumers-dotnet.html">idempotent</a>. The test produced duplicates without any retry of mine.</li>
+<li><strong>Do not count these as message failures.</strong> They are broker-level failures. In a retry-then-park relay, counting them parks healthy messages, as <a href="outbox-publish-failure-strategies-dotnet.html">that post measured</a>.</li>
+<li><strong>Keep database transactions short.</strong> If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease, longer than the publish deadline, avoids that.</li>
+<li><strong>Alert on the age of the oldest unpublished row.</strong> A hung publish produces no error to alert on.</li>
+</ul>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li>One version pair (MassTransit 8.5.13, RabbitMQ 4.1). I did not run the default 60-second heartbeat past 150 seconds.</li>
+<li><code>docker pause</code> keeps the TCP connection accepting bytes. A partition that drops packets behaves differently for writes; in that case, a cancelled publish is less likely to have reached the broker.</li>
+<li>Publisher confirms are on by default in MassTransit's RabbitMQ transport. With them off, a publish can "complete" without the broker having the message. See <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a>.</li>
+<li>Delivery order is not measured. MassTransit consumers run concurrently by default, so the order the test's consumer recorded says nothing about queue order.</li>
+</ul>
+<p>The database side of the same problem, a COMMIT that times out and commits anyway, is in <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql when PostgreSQL stops answering</a>. More: <a href="rabbitmq-dotnet-reliability-guide.html">the RabbitMQ .NET reliability guide</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqoutage">the .NET message processing reliability checklist</a>.</p>
+<p>The Kafka version of this test: <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">Confluent.Kafka ProduceAsync when the broker freezes</a>.</p>
+<p>The consumer side: <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">a MassTransit consumer when RabbitMQ goes away mid-message</a> (measured: the handler runs twice if the connection closes before the ack).</p>
+<p>The same broker outage with Wolverine instead of MassTransit: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">durable outbox vs Inline vs Buffered</a>, measured.</p>
+<p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-masstransit-rabbitmq-publish#free" data-goatcounter-click="free/freelook-masstransit-rabbitmq-publish">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

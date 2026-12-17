@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL · Reliable Backend</title>
+<meta name="description" content="A relay or projection that reads &quot;id > last seen id&quot; loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL">
+<meta property="og:description" content="A relay or projection that reads &quot;id > last seen id&quot; loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL","description":"A relay or projection that reads \"id > last seen id\" loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested on PostgreSQL 17 · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs">CommitOrderTests.cs</a></p>
+<p>Here is an outbox relay that looks correct, passes every test you are likely to write for it, and loses messages in production:</p>
+<pre><code class="language-sql">-- remember the highest id published so far, then ask for anything newer
+select id, type, payload from outbox where id &gt; @lastPublishedId order by id limit 100;
+</code></pre>
+<p>The same pattern shows up in projections that read an events table by its global position, in change feeds built on an <code>updated_at</code> or a <code>bigserial</code> column, and in sync jobs that keep a &quot;last seen id&quot;. It never throws. The lost row is still in the table, and nothing points at it.</p>
+<h2>Why it loses rows</h2>
+<p>A sequence (<code>bigserial</code>, <code>identity</code>) hands out a number when the row is <strong>inserted</strong>. The row becomes visible to other sessions when its transaction <strong>commits</strong>. Those two orders are not the same:</p>
+<ol>
+<li>Transaction A inserts an outbox row and gets id 1. It still has work to do, so it has not committed.</li>
+<li>Transaction B inserts a row, gets id 2, and commits.</li>
+<li>The relay asks for <code>id &gt; 0</code>. It sees only id 2, publishes it, and remembers 2.</li>
+<li>A commits. Id 1 is now visible, but the relay only ever asks for <code>id &gt; 2</code>.</li>
+</ol>
+<p>Id 1 is never published. The first test in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs">CommitOrderTests.cs</a> does exactly this with two real connections to PostgreSQL 17, and the relay publishes <code>[2]</code>. In production the window is the time between a transaction&#39;s insert and its commit: usually milliseconds, longer under load, during a slow external call inside the transaction, or when a lock wait stalls the commit. Lower traffic makes it rarer, not impossible, which is why it so often turns up only after go-live.</p>
+<p><code>created_at</code> does not help either. In PostgreSQL, <code>now()</code> is the start time of the transaction, so a long transaction writes an <em>older</em> timestamp than rows that committed before it.</p>
+<h2>Fix 1: ask for unpublished rows, not newer rows</h2>
+<p>The relay in reliable-orders does not keep a watermark at all. It marks each row when it is published and asks for rows that are not marked:</p>
+<pre><code class="language-sql">select id, stream_id, type, payload from outbox
+where published_at is null
+order by created_at, id
+limit 100
+for update skip locked;
+</code></pre>
+<p>A row that commits late is simply picked up by the next poll (test <code>Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing</code>). This is the simplest fix, and the one I would choose for an outbox: you need a published marker for cleanup and monitoring anyway, and a partial index on unpublished rows keeps the query cheap however large the table grows.</p>
+<p>It does give up one thing: rows that commit late are published late, so the outbox is no longer read in id order. For messages about <em>different</em> orders that does not matter. For messages about the <em>same</em> order it would, so a test checks that it cannot happen: two transactions appending to the same order collide on the unique <code>(stream_id, version)</code> constraint, the second one waits until the first commits and then fails. Events of one order therefore always commit in sequence, and the outbox rows written in the same transactions do too. If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.</p>
+<h2>Fix 2: a watermark that is safe</h2>
+<p>Sometimes a watermark is what you want: a reader that cannot write to the table, a projection over an events table, many independent consumers each with their own position. Then the watermark must only pass rows that can no longer be joined by a late commit. PostgreSQL 13 and later expose what you need. Store the id of the inserting transaction on each row, and read only rows from transactions older than every transaction still running:</p>
+<pre><code class="language-sql">alter table outbox add column tx xid8 not null default pg_current_xact_id();
+
+select tx, id, type, payload from outbox
+where (tx, id) &gt; (@lastTx, @lastId)
+  and tx &lt; pg_snapshot_xmin(pg_current_snapshot())
+order by tx, id
+limit 100;
+</code></pre>
+<p><code>pg_snapshot_xmin</code> is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair <code>(tx, id)</code> of the last row read.</p>
+<p>Both halves matter. Two tests use a nasty interleaving: an <em>older</em> transaction takes the <em>higher</em> id and commits while a younger one, holding the lower id, is still open. With the xmin filter but a watermark on the id alone, the reader publishes id 2, remembers 2, and loses id 1 again. Ordered and remembered by <code>(tx, id)</code>, it publishes both. (Comparing <code>xid8</code> to a parameter is awkward from .NET; the test casts it with <code>tx::text::numeric</code>.)</p>
+<p>The price is latency: one long-running write transaction anywhere in the database holds every reader back until it ends. Alert on transaction age (<code>pg_stat_activity.xact_start</code>) if you go this way; a forgotten open transaction in a psql session will stall your pipeline.</p>
+<h2>Fix 3: read the write-ahead log</h2>
+<p>Change data capture (Debezium, or PostgreSQL logical replication directly) reads changes from the write-ahead log in commit order, so it has no visibility gap at all. It also brings a connector to run, a replication slot that retains WAL while the connector is down, and more moving parts to monitor. It is worth it when you already run Kafka Connect or need very low latency; for most .NET services, polling with Fix 1 is enough (the full comparison: <a href="outbox-polling-vs-debezium-dotnet.html">polling vs Debezium</a>).</p>
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> No reader asks for &quot;id &gt; last seen&quot; or &quot;timestamp &gt; last seen&quot; on rows written by concurrent transactions.</li>
+<li><input disabled="" type="checkbox"> The outbox relay selects unpublished rows, or its watermark is <code>(xid8, id)</code> with a <code>pg_snapshot_xmin</code> filter.</li>
+<li><input disabled="" type="checkbox"> Writes to one entity are serialized (a unique version, or a row lock), so its messages commit in order.</li>
+<li><input disabled="" type="checkbox"> There is an alert on long-running transactions, and on the oldest unpublished outbox row.</li>
+<li><input disabled="" type="checkbox"> There is a test with two open transactions that commit out of id order. Single-connection tests cannot find this bug.</li>
+</ul>
+<p>The relay itself, with the table design and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+<p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-outbox-commit-order-postgres#free" data-goatcounter-click="free/freelook-outbox-commit-order-postgres">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured · Reliable Backend</title>
+<meta name="description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured">
+<meta property="og:description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">the test</a></p>
+<p>A table with a <code>done</code> flag and a few background workers is often the simplest job queue a .NET service can have. It needs no extra infrastructure, and jobs are written in the same transaction as the data they belong to. Whether it works depends on one clause in the query that claims the next job. I measured three ways of claiming with Npgsql on real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">one test</a> with three variants.</p>
+
+<h2>The setup</h2>
+<p>There is a table of 400 jobs and eight workers. Each worker loops:</p>
+<ol>
+<li>Open a transaction.</li>
+<li>Select the next unfinished job.</li>
+<li>Do the job.</li>
+<li>Mark it done and commit.</li>
+<li>Stop when the select returns nothing.</li>
+</ol>
+<p>The work happens inside the transaction, which is what keeps a claimed job locked while it runs. Here the "job" is a 5 ms <code>Task.Delay</code>, so it costs the database nothing. The only difference between the variants is the select.</p>
+<p>The test also counts how many jobs each worker ran. It checks that no worker stopped while jobs were still pending, and in no run did one.</p>
+<p>One thing matters for the timing: all eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others. The duplicates below depend on workers actually overlapping. A test that does not make them overlap can pass against a broken queue.</p>
+<p>The numbers below come from the runs with warm connections, six in all. Their results were close to identical every time.</p>
+
+<h2>Naive select, then update: nearly every job ran eight times</h2>
+<pre><code class="language-sql">select id from jobs where not done order by id limit 1;
+-- work
+update jobs set done = true where id = @id;</code></pre>
+<pre><code>3,178 to 3,196 executions of 400 jobs, 3.24 s
+jobs per worker: 396 to 400 each</code></pre>
+<p>A plain <code>select</code> takes no lock, so nothing stops the other workers from reading a row while one worker is busy with it. A worker cannot run the same job twice, because after it commits, its own next select no longer sees that job. So no job can run more than eight times. The maximum is 3,200 executions, and the runs got within 4 to 22 of it. Each worker ran almost all 400 jobs, so nearly every job ran eight times. In a real system that would be eight emails, eight charges or eight shipments.</p>
+<p>A stricter isolation level does not fix this. Under REPEATABLE READ the extra updates would fail with a serialization error, but only after the work had already run.</p>
+
+<h2>FOR UPDATE: once each, one at a time, and some workers never get a job</h2>
+<pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update;</code></pre>
+<pre><code>400 executions of 400 jobs, 3.20 s
+jobs per worker, one run: 67, 0, 59, 0, 0, 108, 101, 65
+another run:              53, 0, 73, 0, 122, 0, 57, 95
+a third run:              44, 128, 0, 0, 0, 28, 106, 94</code></pre>
+<p>Each job ran once, but the eight workers worked as if they were one. They all want the same first row, so one gets the lock and the other seven wait for it. When the winner commits, PostgreSQL rechecks the row for each waiter, sees it no longer matches <code>not done</code>, and moves on to the next row. Every waiter now wants that next row, so they wait again.</p>
+<p>The run took 3.20 s, eight times longer than the next variant. With eight workers kept busy that equals the jobs running one after another, at about 8 ms each (the 5 ms job plus the database round trips). I worked that 8 ms out from the SKIP LOCKED run; I did not time a single worker separately.</p>
+<p>The per-worker counts show something else. In all three runs where I counted, three of the eight workers never got a single job. Waiting for a row lock is not a fair queue: a worker that wakes up and moves on to the next row competes for it again with the others. Adding workers to this queue adds no throughput, only waiting.</p>
+
+<h2>FOR UPDATE SKIP LOCKED: once each, all workers busy</h2>
+<pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update skip locked;</code></pre>
+<pre><code>400 executions of 400 jobs, 0.40 s
+jobs per worker: 50 each</code></pre>
+<p><code>SKIP LOCKED</code> makes the query skip rows that another transaction has locked, instead of waiting for them. Each worker takes the next free row, nobody waits, and the eight workers really run in parallel. Each ran exactly 50 jobs, and the whole queue took 0.40 seconds.</p>
+<p>The speed-up is eight times because there were eight workers and the jobs did no database work. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.</p>
+
+<h2>Things to know before using it</h2>
+<ul>
+<li><strong>The lock lasts as long as the transaction.</strong> If a job takes minutes, the worker holds a connection and an open transaction for minutes (see <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">connection pool exhaustion</a>).
+<ul>
+<li>If the worker process crashes, the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.</li>
+<li>If the machine disappears or the network is cut, the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.</li>
+<li>Set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code> (or <code>tcp_user_timeout</code>) on the server. Client-side keepalive does not help the server notice a client that has vanished.</li>
+<li>Set <code>idle_in_transaction_session_timeout</code> to end sessions that sit idle inside an open transaction.</li>
+</ul></li>
+<li><strong>For long jobs, claim with a lease and commit before doing the work.</strong> In that case the claim itself must still use SKIP LOCKED:
+<pre><code class="language-sql">update jobs set locked_until = now() + interval '5 minutes'
+where id = (select id from jobs
+            where not done and (locked_until is null or locked_until &lt; now())
+            order by id limit 1
+            for update skip locked)
+returning id;</code></pre>
+Two common versions of this query are unsafe.
+<ul>
+<li>Without <code>for update skip locked</code> in the subquery, two workers can pick the same id and both claim it.</li>
+<li>Repeating the condition in the outer <code>where</code> leaves the second worker with zero rows. A loop like the one above would read that as "queue empty" and stop.</li>
+</ul>
+A lease also means a slow worker whose lease runs out can see its job taken over and run twice. I did not test this variant here.</li>
+<li><strong>Order is only roughly kept.</strong> With SKIP LOCKED, workers start jobs in roughly id order, and one slow job does not hold up the ones after it. If jobs for the same entity must run in order, the queue needs a key and a rule for it, as <a href="kafka-ordering-dotnet.html">partitions in Kafka</a> provide.</li>
+<li><strong>Index and vacuum.</strong> The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as <code>create index on jobs (id) where not done</code>.
+<ul>
+<li>Every finished job, and with leases every claim too, updates a row and leaves a dead copy behind, so autovacuum has to keep up on a busy queue table.</li>
+<li>Delete or archive finished jobs.</li>
+</ul></li>
+<li><strong>"Once" means once per committed claim.</strong> Each job here committed exactly once in a run without failures. If a job calls an external API and the transaction then fails, the job runs again, so external effects still need an idempotency key.</li>
+</ul>
+<p>The same clause is what lets a polling <a href="outbox-pattern-dotnet.html">outbox relay</a> run safely on several instances. The outbox has an extra ordering concern, covered in <a href="outbox-commit-order-postgresql.html">sequence ids and commit order</a>.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Every query that claims work from a table uses <code>FOR UPDATE SKIP LOCKED</code>, either directly or inside a claiming update.</li>
+<li><input disabled="" type="checkbox"> A claim that returns nothing is treated as "queue empty" only if the claim skips locked rows.</li>
+<li><input disabled="" type="checkbox"> Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.</li>
+<li><input disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code>).</li>
+<li><input disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
+</ul>
+<p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgqueue">the .NET message processing reliability checklist</a>.</p>
+<p>The same SKIP LOCKED queue inside a library: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">when a Hangfire job runs twice on PostgreSQL, measured</a>.</p>
+<p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-postgresql-job-queue-skip-lo#free" data-goatcounter-click="free/freelook-postgresql-job-queue-skip-lo">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
