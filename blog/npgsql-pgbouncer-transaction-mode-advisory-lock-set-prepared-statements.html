@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result · Reliable Backend</title>
+<meta name="description" content="Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with max_prepared_statements=0 a prepared command returned another client's result.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result">
+<meta property="og:description" content="Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with max_prepared_statements=0 a prepared command returned another client's result.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result","description":"Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with max_prepared_statements=0 a prepared command returned another client's result.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs">a PostgreSQL + PgBouncer Testcontainers test</a></p>
+<p>PgBouncer in transaction pooling mode gives your app a server connection for one transaction, then hands it to the next client. That is why teams use it: a few PostgreSQL connections can serve many app instances. It also means anything that lives on the session, not the transaction, goes to whoever gets that server connection next.</p>
+<p>PgBouncer's docs say this plainly. Its <a href="https://www.pgbouncer.org/features.html">SQL feature map</a> marks <code>SET/RESET</code>, <code>LISTEN</code>, <code>PREPARE / DEALLOCATE</code> and session-level advisory locks as "Never" for transaction pooling, and says transaction pooling "breaks client expectations of the server <em>by design</em>". I wanted to see what that looks like from Npgsql: what fails loudly, what fails silently, and what works.</p>
+<p>The test uses <code>postgres:17-alpine</code> (PostgreSQL 17.12), <code>edoburu/pgbouncer:v1.26.1-p1</code> (<code>SHOW VERSION</code> on the admin console: PgBouncer 1.26.1), and Npgsql 10.0.2, which comes with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1. PgBouncer runs with <code>pool_mode = transaction</code> on a Testcontainers network. Each scenario gets its own database alias with a pool of 1 or 2 server connections, so sharing is forced and easy to see. Every command also selects <code>pg_backend_pid()</code>, so the output shows which server connection ran it. Each "instance" is its own <code>NpgsqlDataSource</code>, standing in for a separate app instance. Lock holders are read from <code>pg_locks</code> over a direct connection that bypasses PgBouncer. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs">The test</a> is in reliable-orders.</p>
+<p>The final version ran three times. The results were the same in all three runs, except the automatic preparation counts, which I give per run. The outputs below are from the third run; only the backend pids differ between runs.</p>
+<p>One setting to know up front: every scenario except section 4 ran with <code>No Reset On Close=true</code>, the setting Npgsql's docs ask for with PgBouncer. Section 4 compares it with the default.</p>
+
+<h2>The results</h2>
+<table>
+<tr><th>Feature</th><th>What happened</th><th>Loud or silent</th></tr>
+<tr><td>Session advisory lock, pool of 1</td><td>Two instances both got the same lock</td><td>Silent</td></tr>
+<tr><td>Session advisory lock, pool of 2</td><td>Unlock ran on the other server connection, returned <code>false</code>; the lock stayed held</td><td>A warning only</td></tr>
+<tr><td><code>SET statement_timeout</code></td><td>Another instance inherited it; its 2-second query was cancelled after 1.2 s</td><td>Silent, then an error somewhere else</td></tr>
+<tr><td>Npgsql default reset on close</td><td>One instance's reset wiped another instance's setting and released its advisory lock</td><td>Silent</td></tr>
+<tr><td>Explicit <code>Prepare()</code>, <code>max_prepared_statements=0</code></td><td>42P05 "already exists"; with a pool of 2, an instance got another instance's query result</td><td>Loud, and silent</td></tr>
+<tr><td>Automatic preparation, <code>max_prepared_statements=0</code></td><td>3 of 8 connections failed every command with 42P05; in one run a 4th returned another instance's result for all its 150 commands</td><td>Both</td></tr>
+<tr><td>Prepared statements, <code>max_prepared_statements=200</code></td><td>All correct</td><td>Works</td></tr>
+<tr><td><code>LISTEN</code></td><td>The notification never arrived</td><td>Silent</td></tr>
+<tr><td><code>pg_advisory_xact_lock</code></td><td>Worked: the second instance waited, then got it</td><td>Works</td></tr>
+<tr><td><code>SET LOCAL</code></td><td>Worked: gone after the transaction</td><td>Works</td></tr>
+</table>
+
+<h2>1. A session advisory lock: two instances both "hold" it</h2>
+<pre><code>A try_lock=True pid=92; B try_lock=True pid=92; holders=92; direct try_lock=False
+after both app connections closed, holders=92
+unlock#1=True pid=92 holders=92; unlock#2=True pid=92 holders=none</code></pre>
+<p>With one server connection, instance A took <code>pg_try_advisory_lock</code> and instance B took the same lock a moment later. Both got <code>true</code>. Both commands ran on server connection 92, and to PostgreSQL that is one session. A session that already holds an advisory lock gets it again; the <a href="https://www.postgresql.org/docs/17/explicit-locking.html">PostgreSQL docs</a> say a lock "can be acquired multiple times by its owning process". So the mutual exclusion you wanted between A and B is gone, and nothing tells you.</p>
+<p>A client that bypasses PgBouncer could not take the lock. Closing both app connections did not release it either: the server connection stayed open in PgBouncer's pool, and the lock with it. Because the lock was taken twice, it took two unlocks to free it.</p>
+
+<h2>2. The unlock runs on another server connection</h2>
+<pre><code>A lock=True pid=89; C in transaction pid=89; A unlock=False pid=90;
+notice=[WARNING 01000 you don't own a lock of type ExclusiveLock]; holders after unlock=89
+after C commits, B try_lock=True pid=89; holders=89</code></pre>
+<p>With two server connections, A took the lock on 89. Another request, C, then started a transaction and got 89. When A sent its unlock, PgBouncer ran it on 90. There was nothing to unlock there, so it returned <code>false</code> with a server warning, which Npgsql passes to the <code>Notice</code> event and nothing else. The lock stayed held by 89, with no client holding it. When C committed, B landed on 89 and got the lock without waiting.</p>
+<p>This is the case <a href="postgresql-advisory-lock-leader-election-dotnet.html">the advisory lock leader election post</a> warns about. A leader that thinks it released the lock has not, and the next instance on that server connection becomes a second leader.</p>
+
+<h2>3. <code>SET</code> leaks to the next client</h2>
+<pre><code>A set statement_timeout and search_path on pid=72; B sees statement_timeout=1234ms search_path=tenant_a, public pid=72
+B runs pg_sleep(2): 57014 canceling statement due to statement timeout after 1.2 s</code></pre>
+<p>Instance A ran <code>SET statement_timeout = '1234ms'</code> and <code>SET search_path = tenant_a, public</code> outside a transaction. Instance B then ran on the same server connection and saw both. B's 2-second query was cancelled after 1.2 seconds with 57014, a timeout B never set. A <code>search_path</code> that leaks is worse: B's unqualified table names resolve in A's schema.</p>
+<p><code>SET LOCAL</code> worked. Inside A's transaction <code>statement_timeout</code> was <code>1234ms</code>; after A committed, B saw <code>0</code> on the same server connection.</p>
+<p>Passing the setting at connect time does not work either. <code>Options=-c statement_timeout=1234</code> in the Npgsql connection string failed to connect: <code>08P01: unsupported startup parameter in options: statement_timeout</code>. PgBouncer has <code>track_extra_parameters</code> and <code>ignore_startup_parameters</code> for startup parameters; I did not test them.</p>
+
+<h2>4. Npgsql's default reset hits other clients</h2>
+<pre><code>No Reset On Close=False: Y set statement_timeout=4321ms and took lock=True on pid=84, holders=84;
+  X reopens: X sees statement_timeout=0 pid=84; holders now=none; Y sees statement_timeout=0
+No Reset On Close=True:  Y set statement_timeout=4321ms and took lock=True on pid=86, holders=86;
+  X reopens: X sees statement_timeout=4321ms pid=86; holders now=86; Y sees statement_timeout=4321ms</code></pre>
+<p>By default Npgsql resets a pooled connection. Its <a href="https://www.npgsql.org/doc/compatibility.html">compatibility docs</a> say the reset is <code>DISCARD ALL</code>, run when a connection goes back to Npgsql's pool, and PostgreSQL's docs say <code>DISCARD ALL</code> includes <code>RESET ALL</code>, <code>DEALLOCATE ALL</code>, <code>UNLISTEN *</code> and <code>pg_advisory_unlock_all()</code>. Through PgBouncer, that reset runs on whatever server connection it lands on. In the test, X closed its connection before Y set anything, yet Y's state was wiped, so the reset reached the server with X's next command, not at close.</p>
+<p>In the test, instance Y set a timeout and took an advisory lock on server connection 84. Instance X, with the default <code>No Reset On Close=false</code>, reopened a connection from its own pool and ran one query, also on 84. Afterwards Y's setting was back to <code>0</code> and Y's lock was gone. Y was not told. With <code>No Reset On Close=true</code> on X, Y's lock and setting survived, but X now saw Y's timeout: <code>statement_timeout=4321ms</code>. That is the leak from section 3. Npgsql's own docs describe the setting as improving performance "at the cost of leaking state". Neither value is safe: the default wipes other clients' state, and <code>true</code> lets yours reach them.</p>
+<p>So the default does not clean up your session state. It deletes some other client's. The <a href="https://www.npgsql.org/doc/compatibility.html">Npgsql compatibility page</a> says that with Npgsql pooling on and PgBouncer in transaction or statement mode, "you need to specify <code>No Reset On Close=true</code>", because the reset "makes no sense in these modes". The test shows it is more than wasted work.</p>
+
+<h2>5. Prepared statements: errors, and another client's result</h2>
+<p>Npgsql tracks prepared statements per physical connection, and as the error showed, an explicit <code>Prepare()</code> is named <code>_p1</code> on each. Two instances both start at <code>_p1</code>. With <code>max_prepared_statements=0</code>, PgBouncer passes those names straight to PostgreSQL, where they collide.</p>
+<pre><code>max_prepared_statements=0: A prepare+run -&gt; A:x:78; B prepare+run -&gt; error 42P05 prepared statement "_p1" already exists</code></pre>
+<p>With one server connection, B's <code>Prepare()</code> failed with 42P05, because A's <code>_p1</code> was already there. That one is loud. The next case is not.</p>
+<pre><code>max_prepared_statements=0: C pins pid=75; A prepare+run -&gt; A:x:76; D pins pid=76;
+  B prepare+run -&gt; B:x:75; B runs its prepared command again -&gt; A:x:76</code></pre>
+<p>With two server connections, I steered the commands with two other clients holding transactions open. A prepared its query as <code>_p1</code> on 76. B prepared a different query, also as <code>_p1</code>, on 75. Then B ran its command again and landed on 76. Npgsql thought <code>_p1</code> was already prepared, so it sent no new Parse, and PostgreSQL ran A's <code>_p1</code> with B's parameter. B got back <code>A:x:76</code>: A's query, A's data, no error. The two queries had the same parameter types and the same result shape, one text column, so nothing failed to decode; that is what made it silent.</p>
+<p>Npgsql's automatic preparation (<code>Max Auto Prepare=10;Auto Prepare Min Usages=2</code>) does the same thing under load. Four instances with two workers each ran 1,200 commands against a pool of 2:</p>
+<table>
+<tr><th>Run</th><th><code>max_prepared_statements=0</code></th><th><code>max_prepared_statements=200</code></th></tr>
+<tr><td>1</td><td>600 ok, 450 errors 42P05, <strong>150 wrong results</strong></td><td>1,200 ok</td></tr>
+<tr><td>2</td><td>749 ok, 451 errors 42P05</td><td>1,200 ok</td></tr>
+<tr><td>3</td><td>750 ok, 450 errors 42P05</td><td>1,200 ok</td></tr>
+</table>
+<p>Each worker ran 150 commands, and the counts are whole workers: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance&#39;s result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.</p>
+<p>The wrong results appeared in one run of three. That is the problem with them: a test run can pass while production returns another tenant's row.</p>
+<p>With <code>max_prepared_statements=200</code>, every prepared case was correct, in both the steered test and under load. PgBouncer 1.21 added this "support for protocol-level named prepared statements". Its <a href="https://www.pgbouncer.org/config.html#max_prepared_statements">config docs</a> say that with a non-zero value, PgBouncer "tracks protocol-level named prepared statements", and that with 0, "prepared statement support for transaction and statement pooling is disabled". The default is 200 since PgBouncer 1.24.0; before that it was 0, and older images and configs may still run with 0. I set both values explicitly; check what your PgBouncer version and your config file actually use. SQL-level <code>PREPARE</code> and <code>EXECUTE</code> are not covered: the docs say they "are forwarded straight to Postgres".</p>
+
+<h2>6. <code>LISTEN</code>: the notification never arrives</h2>
+<pre><code>A listened on pid=91; NOTIFY sent directly; A WaitAsync(2 s) returned False, A notifications=0;
+then B query pid=91, A query pid=91; A got [], B got []</code></pre>
+<p>A ran <code>LISTEN orders_ch</code> through PgBouncer, on server connection 91. A direct connection sent <code>NOTIFY orders_ch</code>. A waited 2 seconds and got nothing. Then B and A each ran a query on 91. Neither got the notification. A listener through transaction pooling hears nothing, and does not fail. If your outbox relay or cache invalidation uses <code>LISTEN</code>, as in <a href="outbox-listen-notify-dotnet.html">the LISTEN/NOTIFY outbox relay post</a>, connect it straight to PostgreSQL.</p>
+
+<h2>7. What works: a transaction-scoped advisory lock</h2>
+<pre><code>A try_xact_lock=True pid=87; B try_xact_lock=False pid=88;
+B blocking xact_lock still waiting after 1 s=True, got it 1.0 s after asking (A committed at 1 s) on pid=88;
+holders=88; after B commits holders=none</code></pre>
+<p><code>pg_advisory_xact_lock</code> lives as long as the transaction, and a transaction keeps its server connection in transaction mode. A took the lock inside a transaction. B, in its own transaction on another server connection, could not take it. B's blocking call waited until A committed, then got it. After B committed, nobody held it. No leak, no second holder.</p>
+<p>The cost is that the lock holds a server connection for as long as you hold the lock. With a pool of 2, two long lock holders block every other client. Keep the work inside the lock short. A long-lived lock, such as leader election, needs its own direct connection instead.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Create no session state through transaction pooling.</strong> No session advisory locks, no plain <code>SET</code>, no <code>LISTEN</code>. That is the only setup in this test where nothing leaked. For leader election and listeners, use a direct connection or a session-mode pool.</li>
+<li><strong>Then choose <code>No Reset On Close</code> knowing what it does.</strong> Npgsql's docs ask for <code>true</code> with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest <code>Pooling=false</code>, letting PgBouncer do all the pooling; I did not test that.</li>
+<li><strong>Set <code>max_prepared_statements</code> to a non-zero value</strong> if anything prepares statements, including Npgsql's <code>Max Auto Prepare</code>. With 0, the test got 42P05 errors and, in one run, another client's results. Check the value your PgBouncer actually runs with.</li>
+<li><strong>Upgrade to PgBouncer 1.26.2 or later.</strong> Its <a href="https://www.pgbouncer.org/changelog.html">changelog</a> (released 15 December 2026) lists CVE-2026-145681, a double free after an out-of-memory error while handling a Parse message, when <code>max_prepared_statements</code> is enabled, in 1.21.0 through 1.26.1, along with other security fixes. The image I tested was 1.26.1, the newest edoburu tag available when I ran it.</li>
+<li><strong>Use <code>SET LOCAL</code> inside a transaction</strong>, never plain <code>SET</code>. Or put the setting on the role or database with <code>ALTER ROLE ... SET</code>, so every server connection has it (I did not test this).</li>
+<li><strong>Use <code>pg_advisory_xact_lock</code></strong> for short mutual exclusion through PgBouncer.</li>
+<li><strong>Run EF Core migrations over a direct connection</strong>, not through the transaction-mode pool. I did not test migrations through PgBouncer.</li>
+<li><strong>Connect listeners straight to PostgreSQL.</strong> <code>LISTEN</code> through transaction pooling heard nothing.</li>
+<li>EF Core goes through the same Npgsql connection, so the connection string settings above apply to it too. For the other side of pool sizing, see <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">the Npgsql pool exhaustion test</a>, and for what Npgsql retries, <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a>.</li>
+</ul>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li>EF Core itself. The test uses Npgsql directly; I did not run EF Core migrations or <code>DbContext</code> queries through PgBouncer.</li>
+<li>Statement pooling and session pooling. PgBouncer's feature map marks all of these as working in session pooling; I did not run it.</li>
+<li><code>Pooling=false</code> in Npgsql, which the Npgsql docs suggest as an option with PgBouncer. Every instance here used Npgsql's pool.</li>
+<li>SQL-level <code>PREPARE</code>/<code>EXECUTE</code>, <code>WITH HOLD</code> cursors, temp tables and <code>track_extra_parameters</code>.</li>
+<li>Why the notification was lost. I saw that no client got it, not what PgBouncer did with it.</li>
+<li>That Npgsql's reset was <code>DISCARD ALL</code> comes from its docs. I saw its effect, not the statement.</li>
+<li>Real load. Pools of 1 and 2 make sharing certain. With a bigger pool the same things happen less often, which makes them harder to find, not safe.</li>
+<li>One machine, Docker on WSL2.</li>
+</ul>
+<p>More: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgbouncer">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

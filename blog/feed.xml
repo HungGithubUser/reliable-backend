@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 00:57:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 01:03:00 GMT</lastBuildDate>
+    <item>
+      <title>Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html</guid>
+      <pubDate>Thu, 17 Dec 2026 01:03:00 GMT</pubDate>
+      <description>Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with max_prepared_statements=0 a prepared command returned another client's result.</description>
+    </item>
     <item>
       <title>Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html</link>
