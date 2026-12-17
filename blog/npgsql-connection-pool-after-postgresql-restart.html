@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection · Reliable Backend</title>
+<meta name="description" content="Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection">
+<meta property="og:description" content="Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection","description":"Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs">a PostgreSQL Testcontainers test</a></p>
+<p>A .NET service has a warm Npgsql connection pool. PostgreSQL restarts: a failover, a minor version upgrade, a container that was moved. The server is back half a second later. What happens to the connections that were sitting idle in the pool?</p>
+<p>Npgsql does not make a round trip to the server before it hands out an idle connection. So the first request after the restart gets a dead connection. What surprised me is what happens next: Npgsql then empties the whole pool, so with requests one at a time a service loses exactly one request. A busy one loses one request for every connection that was taken from the pool before that first failure.</p>
+<p>I measured it with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs">a Testcontainers test</a> in reliable-orders: Npgsql 10.0.2 (pulled in by Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1), EF Core 10.0.4, <code>postgres:17-alpine</code>. Each scenario opens 10 connections, uses them, and closes them, so the pool holds 10 idle connections. Then PostgreSQL restarts (<code>docker stop</code> and <code>docker start</code> of the same container, on the same host port across the restart), and the test sends 20 requests: open, <code>SELECT 1</code> (or an EF query), close. I ran the final test five times; the last two runs also label whether the open or the query threw. The pass/fail counts of the 20-request scenarios were the same in all five runs; the counts during the restart varied a little, and the times below are ranges over the five runs.</p>
+
+<h2>How the restart looks from the client</h2>
+<p>The <code>postgres</code> image stops with SIGINT, which is PostgreSQL's <a href="https://www.postgresql.org/docs/17/server-shutdown.html">fast shutdown</a>: the server "disallows new connections and sends all existing server processes SIGTERM". Each backend tells its client goodbye with error 57P01, <code>admin_shutdown</code>, and exits. A client that is idle does not read that message. It stays in the socket until the next request reads it.</p>
+<p>In the test, the restart took 0.5 to 0.8 seconds, from <code>docker stop</code> until a new connection succeeded. A small, empty database restarts fast. A real one takes longer, but the pool behaves the same once the server is back.</p>
+
+<h2>The results</h2>
+<table>
+<tr><th>Scenario (10 idle connections before)</th><th>Failed of the next 20 requests</th><th>Error</th></tr>
+<tr><td>Restart, requests one at a time</td><td><strong>1</strong> (the first)</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td>Restart, wait 3 s, then one at a time</td><td>1 (the first)</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td>Restart, first 10 requests at once</td><td><strong>10</strong> (all 10 of the burst)</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td><code>pg_terminate_backend</code> on all 10, one at a time</td><td>1</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td><code>pg_terminate_backend</code> on all 10, 10 at once</td><td>10</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td><code>kill -9</code> of one backend, one at a time</td><td>1</td><td><code>NpgsqlException</code> &lt;- <code>EndOfStreamException</code>, no SqlState</td></tr>
+<tr><td>Restart, then <code>NpgsqlConnection.ClearPool</code></td><td>0</td><td></td></tr>
+<tr><td>Restart, <code>Connection Idle Lifetime=2;Connection Pruning Interval=1</code></td><td>1 right away, 0 after 3 s</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td>Restart, <code>Connection Lifetime=2</code></td><td>1 right away, 0 after 3 s</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td>Restart, <code>Keepalive=1</code></td><td>1 right away, 0 after 3 s</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td>Restart, <code>Tcp Keepalive=true</code>, after 3 s</td><td>1</td><td><code>PostgresException</code> 57P01</td></tr>
+<tr><td>EF Core, no retry strategy</td><td>1</td><td><code>InvalidOperationException</code> &lt;- <code>PostgresException</code> 57P01</td></tr>
+<tr><td>EF Core, <code>EnableRetryOnFailure()</code></td><td><strong>0</strong> (1 hidden retry)</td><td></td></tr>
+</table>
+<p>Every error was marked transient (<code>IsTransient</code> was true), and every failed request failed fast, in 0 to 6 milliseconds. Nothing waited for a timeout.</p>
+
+<h2>1. Npgsql hands out a dead connection, and Open succeeds</h2>
+<p>In the two runs that label which step threw, <code>OpenAsync</code> succeeded and the query failed, in every scenario. That matches the source. When Npgsql takes an idle connection from the pool, it checks two things only: whether the connection is already marked broken, and whether it is older than <code>Connection Lifetime</code> (<a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/PoolingDataSource.cs#L216-L239"><code>CheckIdleConnector</code> in PoolingDataSource.cs</a>). There is no round trip to the server. A connection is marked broken while idle only by the <code>Keepalive</code> feature, as a comment in that method says.</p>
+<p>Waiting does not help by itself. With the default settings and 3 seconds of quiet after the restart, the first request still failed. Nothing had looked at the idle connections in the meantime.</p>
+
+<h2>2. One failure empties the whole pool</h2>
+<p>With requests one at a time, only the first of 20 failed. Without the clear, requests 2 to 10 would have got the other dead connections from the pool too; they did not.</p>
+<p>That is in <a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/Internal/NpgsqlConnector.cs#L2486-L2497">NpgsqlConnector.Break</a>. When a connection breaks with a transient <code>NpgsqlException</code>, or with a <code>PostgresException</code> that Npgsql counts as a critical failure, it marks the database offline and calls <code>DataSource.Clear()</code>. 57P01 is on the <a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/PostgresErrorCodes.cs#L468-L477">critical list</a>, next to 57P02 (crash shutdown), 57P03 (cannot connect now), and the classes 53, 58, F0 and XX. <a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/PoolingDataSource.cs#L331-L350"><code>Clear</code></a> closes the idle connections and bumps a counter, so connections that are in use are closed when they come back.</p>
+<p>Both cases go through the transient branch: 57P01 is a <code>PostgresException</code>, which is an <code>NpgsqlException</code> with <code>IsTransient</code> true. The critical list matters for codes that are not transient. The <code>kill -9</code> case looked different on the client. It got no 57P01, only an end of stream: <code>NpgsqlException</code> wrapping <code>EndOfStreamException</code>, with no SqlState. Npgsql marks that transient because the inner exception is an <code>IOException</code> (<a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlException.cs#L45-L46">NpgsqlException.IsTransient</a>), so it cleared the pool too, and again 1 of 20 failed.</p>
+
+<h2>3. A busy service loses one request per connection in use</h2>
+<p>Clearing the pool only saves requests that have not taken a connection yet. In the burst case, 10 requests each opened a connection, all 10 got a dead one from the pool, and then all 10 ran their query. All 10 failed with 57P01. The 10 requests after them all succeeded.</p>
+<p>So the cost of a restart is not one request. It is about as many requests as took a pooled connection before the first failure cleared the pool. I measured the worst case: the test holds all 10 connections open until every request has one, then sends the queries, and all 10 failed.</p>
+
+<h2>4. The pool settings help only if they act before the next request</h2>
+<p>From the <a href="https://www.npgsql.org/doc/connection-string-parameters.html">connection string parameters</a> page:</p>
+<ul>
+<li><code>Connection Idle Lifetime</code>: "The time (in seconds) to wait before closing idle connections in the pool if the count of all connections exceeds <code>Minimum Pool Size</code>." Default 300.</li>
+<li><code>Connection Pruning Interval</code>: "How many seconds the pool waits before attempting to prune idle connections that are beyond idle lifetime". Default 10.</li>
+<li><code>Connection Lifetime</code>: "Connections which have exceeded this value will be destroyed instead of returned from the pool." Default 3600 (1 hour) since 9.0.</li>
+<li><code>Keepalive</code>: "The number of seconds of connection inactivity before Npgsql sends a keepalive query." Default 0 (disabled). The <a href="https://www.npgsql.org/doc/keepalive.html">keepalive page</a> says it makes Npgsql "initiate periodic ping roundtrips" and is "by default disabled".</li>
+<li><code>Tcp Keepalive</code>: "Whether to use TCP keepalive with system defaults if overrides isn't specified." Default false.</li>
+</ul>
+<p>I set each one to 1 or 2 seconds. Idle lifetime and keepalive act on timers in the background; connection lifetime is checked by age when a connection is taken from the pool or returned. When the requests came right after the restart, 0.5 to 0.8 seconds after the connections were last used, none of them had fired yet, and the first request failed as before. When the requests came 3 seconds later, idle lifetime, connection lifetime and keepalive had each removed the dead connections, and all 20 succeeded.</p>
+<p>That is the catch. With the defaults, idle connections live 300 seconds, any connection lives an hour, and keepalive is off. A service that gets traffic every second will hit the dead connection long before any of these fire. Setting them that low to cover a restart means closing and reopening connections all day.</p>
+<p><code>Tcp Keepalive=true</code> changed nothing. It uses the operating system's settings, and on Linux those wait far longer than 3 seconds before the first probe. It also detects an unreachable peer, not a server that closed the connection politely.</p>
+<p><code>NpgsqlConnection.ClearPool</code> right after the restart gave 0 failures. But you have to know the restart happened. If you know, for example because your platform tells you about a planned failover, it works. Otherwise Npgsql does the same thing for you after the first failure.</p>
+
+<h2>5. EF Core's <code>EnableRetryOnFailure</code> hides it completely</h2>
+<p>Without a retry strategy, EF's first query after the restart threw <code>InvalidOperationException</code> ("An exception has been raised that is likely due to a transient failure."), wrapping the 57P01. EF's Npgsql provider does that wrapping for any error it considers transient (<a href="https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs#L48-L50">NpgsqlExecutionStrategy</a>).</p>
+<p>With <code>EnableRetryOnFailure()</code> and its defaults, all 20 queries succeeded. An interceptor counted 21 commands for 20 requests and 1 failed command, the 57P01. The retry went out at once: EF's first retry has no delay, because the delay formula starts at 2^0 &minus; 1 = 0 (<a href="https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore/Storage/ExecutionStrategy.cs#L427-L443"><code>GetNextDelay</code></a>). The retry got a new connection, because the pool had been cleared. The first request took 136 to 200 milliseconds, against under 10 for a normal one; I did not look into where that time went.</p>
+<p>EF retries this because the provider's check is simply "<code>NpgsqlException</code> with <code>IsTransient</code>, or a <code>TimeoutException</code>" (<a href="https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs#L17-L18">NpgsqlTransientExceptionDetector</a>), and <code>PostgresException.IsTransient</code> is true for 57P01, 57P02 and 57P03, among others (<a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/PostgresException.cs#L205-L237">PostgresException.cs</a>).</p>
+<p>A query is safe to retry. For a write sent on a dead pooled connection, as in this test, the failed attempt never reached the new server, so a retry is probably safe too; I only sent reads. It is not safe for a write whose COMMIT was in flight when the server went down and whose reply was lost. And with <code>EnableRetryOnFailure</code>, a transaction you start yourself must run inside <code>CreateExecutionStrategy().Execute</code>, or EF throws. That is different from a timeout on a frozen server, where the first attempt may still run, as in <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EF Core retries against a frozen PostgreSQL</a>.</p>
+
+<h2>6. Requests during the restart</h2>
+<p>A third test sends one request every 100 milliseconds, starting 1 second before <code>docker stop</code> and ending 2 seconds after the server accepts connections again (at 1.5 to 1.7 seconds).</p>
+<table>
+<tr><th>Client</th><th>Requests</th><th>Failed</th><th>Slowest request</th></tr>
+<tr><td>Npgsql</td><td>35 to 36</td><td>4 to 6</td><td>5 to 9 ms</td></tr>
+<tr><td>EF Core, no retry</td><td>35 to 36</td><td>4 to 6</td><td>5 to 13 ms</td></tr>
+<tr><td>EF Core, <code>EnableRetryOnFailure()</code></td><td>24 to 27</td><td><strong>0</strong></td><td>1034 to 1104 ms</td></tr>
+</table>
+<p>Without retries, the failures were one 57P01 (the request that found the dead pooled connection) followed by 3 to 5 failed opens: <code>NpgsqlException</code> wrapping a <code>SocketException</code>, while nothing listened on the port. Once, in an earlier version of the test, one open got 57P03, <code>cannot_connect_now</code>, instead: the server was listening but still starting. In the five final runs, 57P03 showed up only once, in the EF retry case below. All of these were transient, and none took longer than 13 milliseconds. The failures stopped by the time the server accepted connections again.</p>
+<p>With <code>EnableRetryOnFailure()</code>, no request failed. The interceptor saw 2 failures in each run: the 57P01, then one failed open (a <code>SocketException</code>, or 57P03 in one run). EF's first retry is immediate and hits the server while it is down; the second waits about a second, and by then the server was back. So the slowest request took about a second, and fewer requests went out in the same time.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Expect one failed request per busy connection after a restart, even with a healthy pool.</strong> The errors are fast and transient: 57P01, or an <code>NpgsqlException</code> with an <code>IOException</code> inside.</li>
+<li><strong>Retry transient errors with a backoff, at least for reads.</strong> With EF Core, <code>EnableRetryOnFailure()</code> turned every failure in this test into a success. During the restart, its first, immediate retry failed in all five runs, and the second, about a second later, succeeded; one immediate retry is not enough. With plain Npgsql, retry on <code>NpgsqlException { IsTransient: true }</code>. See <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a> for what counts as transient and when a write is safe to repeat.</li>
+<li><strong>Do not lower the pool lifetimes to cover restarts.</strong> They only help when they fire between the restart and the next request, and with real traffic they rarely do.</li>
+<li><strong>Call <code>NpgsqlConnection.ClearPool</code> (or <code>ClearAllPools</code>) when you know a failover happened</strong>, if your platform tells you. It avoided every failure here.</li>
+<li><strong>Turn on <code>Keepalive</code> if connections sit idle for long and something in between may drop them.</strong> It is the only setting that checks idle connections. It marks a connection broken at its next ping, so it helps only if a ping happens between the break and the next request. <code>Tcp Keepalive Time</code> and <code>Tcp Keepalive Interval</code> tune the TCP variant.</li>
+<li>Keep your retry budget longer than your restart. EF's defaults (6 retries, up to 30 seconds between them) covered a half-second restart easily. If retries end before the server is back, the request fails anyway; see <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql against a frozen PostgreSQL</a> for how the timeouts add up, and <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">a pool exhausted by parallel handlers</a> for what slow requests do to the pool.</li>
+</ul>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li>A restart that takes longer than a second, such as a managed database failover. The pool behaves the same once the server is back, but more requests fail during the outage, and retries may run out.</li>
+<li>A server that disappears without closing connections, such as a network partition, a host that loses power, or many managed failovers. There the client gets no 57P01 and no end of stream; it waits for a timeout instead, and <code>Tcp Keepalive</code> may matter.</li>
+<li>A failover to a different host, DNS changes, multiple hosts in the connection string, or a proxy such as PgBouncer between the client and the server.</li>
+<li><code>Minimum Pool Size</code> above 0. The docs say idle pruning stops at that size. <code>Clear</code> closes all idle connections regardless, so I expect the same one failure, but I did not test it.</li>
+<li>Requests inside an explicit transaction, and writes in general. A transaction that started before the restart is gone; I only sent single queries.</li>
+<li>Multiplexing (<code>Multiplexing=true</code>), which uses the pool differently.</li>
+<li>Where the extra 136 to 200 milliseconds of EF's retried request went.</li>
+<li>One machine, Docker on WSL2, a tiny database, five runs. The counts of the 20-request scenarios were the same in every run; the counts during the restart and the times varied a little. The test asserts the failure counts, not the error types or timings, which come from its output.</li>
+</ul>
+<p>More: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgrestart">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 01:03:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 01:20:00 GMT</lastBuildDate>
+    <item>
+      <title>The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html</guid>
+      <pubDate>Thu, 17 Dec 2026 01:20:00 GMT</pubDate>
+      <description>Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.</description>
+    </item>
     <item>
       <title>Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html</link>
