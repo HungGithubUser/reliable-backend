@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Npgsql transient errors in .NET: what IsTransient really covers, and the two retry traps · Reliable Backend</title>
+<meta name="description" content="Tested on PostgreSQL 17 with Npgsql 10: deadlocks, serialization failures and killed connections are transient, a server statement_timeout is not, and a retried statement inside an aborted transaction fails with 25P02. Plus the commit that may have succeeded, and how to make retries safe.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Npgsql transient errors in .NET: what IsTransient really covers, and the two retry traps">
+<meta property="og:description" content="Tested on PostgreSQL 17 with Npgsql 10: deadlocks, serialization failures and killed connections are transient, a server statement_timeout is not, and a retried statement inside an aborted transaction fails with 25P02. Plus the commit that may have succeeded, and how to make retries safe.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql transient errors in .NET: what IsTransient really covers, and the two retry traps","description":"Tested on PostgreSQL 17 with Npgsql 10: deadlocks, serialization failures and killed connections are transient, a server statement_timeout is not, and a retried statement inside an aborted transaction fails with 25P02. Plus the commit that may have succeeded, and how to make retries safe.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Npgsql transient errors in .NET: what IsTransient really covers, and the two retry traps</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs">the tests</a></p>
+<p>Every .NET service on PostgreSQL ends up with a retry somewhere, usually a Polly policy or EF Core's <code>EnableRetryOnFailure</code>, and both decide what to retry with one property: <code>NpgsqlException.IsTransient</code>. I tested what it says for the failures a service actually meets, on real PostgreSQL 17 with Npgsql 10, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs">six tests</a>. Two of the results are easy to miss, and two traps sit right next to the retry.</p>
+
+<h2>What IsTransient says, tested</h2>
+<table>
+<thead><tr><th>Failure</th><th>What Npgsql throws</th><th>IsTransient</th></tr></thead>
+<tbody>
+<tr><td>Deadlock</td><td><code>PostgresException</code> 40P01</td><td>true</td></tr>
+<tr><td>Serialization failure (SERIALIZABLE write skew)</td><td><code>PostgresException</code> 40001, on commit</td><td>true</td></tr>
+<tr><td>Connection killed mid-transaction (<code>pg_terminate_backend</code>, as in a restart or failover)</td><td><code>PostgresException</code> 57P01 admin_shutdown</td><td>true</td></tr>
+<tr><td>Npgsql's <code>CommandTimeout</code> expires</td><td><code>NpgsqlException</code> wrapping <code>TimeoutException</code></td><td>true</td></tr>
+<tr><td>PostgreSQL's <code>statement_timeout</code> expires</td><td><code>PostgresException</code> 57014 query_canceled</td><td><strong>false</strong></td></tr>
+<tr><td>Unique violation</td><td><code>PostgresException</code> 23505</td><td>false</td></tr>
+<tr><td>Any statement after an error in the same transaction</td><td><code>PostgresException</code> 25P02 in_failed_sql_transaction</td><td><strong>false</strong></td></tr>
+</tbody>
+</table>
+<p>The rules are short enough to read in the source. A <code>PostgresException</code> is transient for a <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238">fixed list of SQLSTATE codes</a>: deadlocks, serialization failures, lock timeouts, resource limits, shutdowns and connection errors. Any other <code>NpgsqlException</code> is transient when it <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46">wraps an <code>IOException</code>, <code>SocketException</code> or <code>TimeoutException</code></a>. EF Core's Npgsql provider retries on exactly that, <a href="https://github.com/npgsql/efcore.pg/blob/v11.0.0/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs">plus a bare <code>TimeoutException</code></a>.</p>
+<p><strong>The two timeouts disagree.</strong> The same slow query is retried when the client gives up (<code>CommandTimeout</code>) and not retried when the server gives up (<code>statement_timeout</code>, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. But if you set <code>statement_timeout</code> to protect the database, know that it also switches retries off for those queries.</p>
+
+<h2>Trap 1: retry the transaction, not the statement</h2>
+<p>The deadlock test aborts one of two transactions with 40P01, transient. The obvious fix, a retry around the command that failed, then runs the same <code>UPDATE</code> again on the same connection, and gets 25P02: <em>current transaction is aborted, commands ignored until end of transaction block</em>. Not transient, so the retry policy gives up, and the log shows the 25P02, not the deadlock that caused it.</p>
+<p>In PostgreSQL an error ends the transaction. Everything it did is gone, so the only thing that can be retried is the whole unit of work: open a transaction, redo every step, commit. With EF Core that means putting the transaction inside the execution strategy, as the <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency">EF Core docs</a> describe; the strategy then invokes the whole delegate again:</p>
+<pre><code class="language-csharp">var strategy = db.Database.CreateExecutionStrategy();
+await strategy.ExecuteAsync(async () =>
+{
+    await using var tx = await db.Database.BeginTransactionAsync();
+    // load, decide, change: everything, because a retry starts again from here
+    await db.SaveChangesAsync();
+    await tx.CommitAsync();
+});</code></pre>
+<p>With plain Npgsql and Polly the shape is the same: the policy wraps a method that opens the connection, begins the transaction and commits, never a single command inside it. The killed-connection test shows why that is safe: after a 57P01 nothing from the transaction is in the table.</p>
+
+<h2>Trap 2: a failed commit may have committed</h2>
+<p>There is one moment where "the transaction was rolled back" is not guaranteed: the connection breaks after the server committed but before the client got the answer. The client sees a transient error and cannot know the outcome. The <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency">EF Core docs</a> say it directly: by default the execution strategy retries as if the transaction was rolled back, which can insert a second row or apply a second payment.</p>
+<p>The fix is to make the transaction safe to run twice. Give the row a key the caller chooses (an order id, a message id, an idempotency key from the request) instead of one the database generates, and let the second attempt find it:</p>
+<pre><code class="language-sql">insert into orders (id, customer_id, total) values (@id, @customer, @total)
+on conflict (id) do nothing;</code></pre>
+<p>The last test runs the same keyed transaction twice, as a retry after an unknown commit would, and ends with exactly one row. The same idea protects message handlers, where a redelivered message is the same problem: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Retries decide on <code>IsTransient</code> (or EF Core's strategy), not on a hand-made list of messages.</li>
+<li><input disabled="" type="checkbox"> The retried unit is the whole transaction, never a statement inside one.</li>
+<li><input disabled="" type="checkbox"> Writes that can be retried are keyed by the caller, so a second attempt after an unknown commit is a no-op.</li>
+<li><input disabled="" type="checkbox"> Retries are bounded, with backoff, and the last failure is logged with the original error.</li>
+<li><input disabled="" type="checkbox"> Someone has decided whether <code>statement_timeout</code> failures should be retried.</li>
+</ul>
+<p>What the service does when the database is down for longer than a retry covers is tested in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DatabaseOutageTests.cs">DatabaseOutageTests</a>; why the outbox makes that safe is in <a href="outbox-pattern-dotnet.html">the outbox pattern in .NET</a>. All 40 checks on one page: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=npgsqltransient">the .NET message processing reliability checklist</a>.</p>
+<p>One transient error you can cause yourself: pool exhaustion from handlers that hold connections during slow calls, measured in <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>.</p>
+<p>The same rule with EF Core's retrying execution strategy, and the change tracker trap that comes with it: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EnableRetryOnFailure with an outbox transaction</a>.</p>
+<p>Related: <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql when PostgreSQL stops answering</a>. A COMMIT that timed out on the client, marked transient, was committed on the server.</p>
+<p>Measured: <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">what a retried SaveChanges did when PostgreSQL froze mid-insert</a>.</p>
+<p>Measured: <a href="npgsql-connection-pool-after-postgresql-restart.html">the Npgsql pool after a PostgreSQL restart</a> (one failed request when quiet, one per busy connection).</p>
+<p>Measured: <a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html">the 40001 serialization failure under REPEATABLE READ and SERIALIZABLE with EF Core's retrying execution strategy</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-npgsql-transient-errors-retr#free" data-goatcounter-click="free/freelook-npgsql-transient-errors-retr">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
