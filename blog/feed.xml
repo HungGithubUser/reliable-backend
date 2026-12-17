@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 03:40:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 04:07:00 GMT</lastBuildDate>
+    <item>
+      <title>Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 04:07:00 GMT</pubDate>
+      <description>Tested with StackExchange.Redis 3.5.15 on Redis 8.12.2: an unacked message stays in the dead consumer's pending list until XAUTOCLAIM, delivery counts grow without limit with no dead-letter, and a slow consumer's XACK can return 1 after another consumer claimed it.</description>
+    </item>
     <item>
       <title>Wolverine's durable outbox when RabbitMQ is down: 200 of 200 delivered, and what Inline and Buffered sending lose</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html</link>
