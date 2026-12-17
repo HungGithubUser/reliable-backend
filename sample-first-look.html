@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a free first look reply looks like: an example · Reliable Backend</title>
+<meta name="description" content="An example of the short written reply you get from a free first look: the failure cases in one .NET Kafka consumer, each linked to a published, tested post.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/sample-first-look.html">
+<meta property="og:title" content="What a free first look reply looks like: an example">
+<meta property="og:description" content="An example of the short written reply you get from a free first look: the failure cases in one .NET Kafka consumer, each linked to a published, tested post.">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  h3 { font-size:1.15rem; margin:0 0 6px; }
+  p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:#f0f2f5; padding:1px 5px; border-radius:4px; }
+  pre { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow:auto; font-size:.82rem; line-height:1.5; }
+  pre code { background:none; padding:0; color:inherit; }
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:8px; padding:12px 16px; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8fa; }
+  .sev { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .High { background:var(--high); } .Medium { background:var(--med); } .Low { background:var(--low); }
+  .finding { border:1px solid var(--line); border-radius:10px; background:#fff; padding:18px 20px; margin:18px 0; }
+  .finding dl { display:grid; grid-template-columns:110px 1fr; gap:6px 14px; margin:12px 0 0; font-size:.95rem; }
+  .finding dt { color:var(--muted); font-weight:600; }
+  .finding dd { margin:0; }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .cta2 { display:inline-block; border:2px solid var(--accent); color:var(--accent); padding:8px 16px; border-radius:8px; text-decoration:none; font-weight:600; margin-left:8px; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
+  .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  @media print { .brand, .cta, .cta2, footer { display:none; } body { background:#fff; } }
+</style>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<main>
+  <p><a href="review.html#free">← Free first look</a></p>
+  <h1>What a free first look reply looks like: an example</h1>
+  <p>This is the kind of reply a free first look gets. I wrote it for one consumer in my own sample service: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">OrderEventsConsumer.cs</a> in reliable-orders, as it was before the fixes described in the <a href="sample-review.html">sample report</a>. It is not a client reply; I have no client replies to show yet.</p>
+  <p>A real reply is about this long, comes by e-mail within 3 working days, and covers only the code you sent.</p>
+
+  <div class="price" style="text-align:left">
+  <p><b>Subject:</b> Re: Free first look</p>
+  <p>Hi,</p>
+  <p>Thanks for sending OrderEventsConsumer.cs. It reads order events from Kafka and updates the read model in PostgreSQL. Here is what I see.</p>
+  <p><b>Already right</b></p>
+  <ul>
+    <li>Offsets are committed after the read model is updated, so a crash replays a message instead of losing it. (<a href="blog/kafka-consumer-offset-commit-dotnet.html">Why that matters, tested</a>.)</li>
+    <li>The handler records processed message ids in the same transaction, so a replay does not apply an event twice. (<a href="blog/idempotent-consumers-dotnet.html">Idempotent consumers, tested</a>.)</li>
+  </ul>
+  <p><b>What I would look at first</b></p>
+  <ol>
+    <li><b>A short database outage stops the service.</b> Every exception gets the same four quick retries and then a dead letter, and writing the dead letter needs the database too. A routine failover is treated like a bad message. In the full review I reproduced this with a 15-second outage. (<a href="blog/npgsql-transient-errors-retries-dotnet.html">Which Npgsql errors are transient, tested</a>; <a href="blog/retries-dead-letters-dotnet.html">retries and dead letters</a>.)</li>
+    <li><b>Dead letters cannot be replayed.</b> They are stored, but nothing puts them back, so every one is a manual fix in production.</li>
+    <li><b>The processed-message table grows forever.</b> Nothing deletes old ids. That is fine for months, then it is not. (<a href="blog/idempotent-consumers-dotnet.html">Retention, in the idempotent consumers post</a>.)</li>
+    <li><b>One synchronous commit per message caps throughput.</b> Committing every offset synchronously is safe but slow; storing offsets and committing on an interval keeps the safety. (<a href="blog/kafka-consumer-offset-commit-dotnet.html">Measured in the offsets post</a>.)</li>
+  </ol>
+  <p>If you want to go further, the <a href="review.html#pricing">consumer check</a> turns the first point into a failing test and a fix. If not, I hope the list is useful on its own.</p>
+  <p>Duong Quang Hung</p>
+  </div>
+
+  <h2>Want one for your code?</h2>
+  <p>Send one consumer, handler or outbox relay. Only send code you are allowed to share, or a trimmed copy without names and secrets. Free, up to 4 a month.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other)%20with%20(MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other).%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20(only%20code%20we%20may%20share).%0AWhat%20worries%20us%3A%20%0A" data-goatcounter-click="review/cta-free-sample">Ask for a free first look</a></p>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
+</main>
+</body>
+</html>
