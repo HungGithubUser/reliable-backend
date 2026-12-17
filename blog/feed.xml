@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 01:20:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 01:36:00 GMT</lastBuildDate>
+    <item>
+      <title>RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without a fault or _error entry</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 01:36:00 GMT</pubDate>
+      <description>Measured on RabbitMQ 4.1.8 and 4.4.2: a consumer that closes its channel, aborts its connection or rejects with requeue gets the message 21 times, then it is dropped, or dead-lettered with reason delivery_limit. Nack with requeue counted on 4.1 but looped forever on 4.4. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no _error entry.</description>
+    </item>
     <item>
       <title>The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html</link>

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever · Reliable Backend</title>
-<meta name="description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit.">
+<title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+ · Reliable Backend</title>
+<meta name="description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever">
-<meta property="og:description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit.">
+<meta property="og:title" content="RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+">
+<meta property="og:description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html">
 <style>
@@ -50,13 +50,13 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever","description":"How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+","description":"How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever</h1>
+  <h1>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+</h1>
   <p class="meta">Duong Quang Hung · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1</p>
 
 <p class="lead">When a RabbitMQ consumer in .NET fails to process a message, it has three choices: ack it (the message is gone), requeue it (it comes straight back), or reject it to a dead-letter queue (it is parked where someone can see it). Only the third one is safe by default. This post sets it up with RabbitMQ.Client 7, adds delayed retries, and shows two traps I confirmed against a real broker before writing this.</p>
@@ -106,16 +106,16 @@ in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is non
 <li><b>Delete and recreate</b> the queue. Only acceptable in development, since any messages in it are lost.</li>
 </ul>
 
-<h2>Trap 2: requeue: true is a hot loop, and the delivery limit didn't stop it</h2>
+<h2>Trap 2: nack with requeue: true is a hot loop, and the delivery limit didn't stop it</h2>
 <p>This is the result I did not expect. Quorum queues have a delivery limit (<code>x-delivery-limit</code>) that is supposed to dead-letter a message after it has been redelivered too often. I set it to 3 and wrote a consumer that nacks every message with <code>requeue: true</code>, the way many "retry on failure" handlers do:</p>
 <pre><code>consumer.ReceivedAsync += async (_, ea) =&gt;
 {
     deliveries++;
     await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true);
 };</code></pre>
-<p>In two seconds the same message was delivered <b>993 times</b>, and nothing reached the dead-letter queue. On RabbitMQ 4.4.2, an explicit <code>requeue: true</code> from the consumer was not counted against the limit in my test.</p>
+<p>In two seconds the same message was delivered <b>993 times</b>, and nothing reached the dead-letter queue. On RabbitMQ 4.4.2, a <code>BasicNack</code> with <code>requeue: true</code> from the consumer was not counted against the limit in my test.</p>
 <p>The limit did work for the other kind of failure: a consumer that takes the message and then dies before acking (I closed the channel without an ack). After the fourth delivery, the message went to the DLQ as it should.</p>
-<p>So the delivery limit protects you from consumers that crash, not from consumers that requeue in a loop. A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. The fix is to stop using <code>requeue: true</code> for anything except a deliberate single retry, and to let the broker count attempts for you instead, which is the next section.</p>
+<p>So on 4.3 and later the delivery limit protects you from consumers that crash, not from consumers that nack with requeue in a loop. (Update, 17 December 2026: a <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">follow-up test</a> showed that <code>BasicReject</code> with requeue is still counted on 4.4.2, and that nack with requeue was counted on 4.1.8. The RabbitMQ docs describe the 4.3 change and recommend reject over nack.) A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. The fix is to stop using <code>requeue: true</code> for anything except a deliberate single retry, and to let the broker count attempts for you instead, which is the next section.</p>
 
 <h2>Delayed retries with a wait queue</h2>
 <p>For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". RabbitMQ can do that with a wait queue that has a message TTL and dead-letters back to the work queue:</p>
