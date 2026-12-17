@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 00:24:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 00:39:00 GMT</lastBuildDate>
+    <item>
+      <title>MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 00:39:00 GMT</pubDate>
+      <description>Measured with MassTransit 8.5.13 on RabbitMQ 4.1: when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in this test.</description>
+    </item>
     <item>
       <title>Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html</link>
