@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 04:07:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 04:20:00 GMT</lastBuildDate>
+    <item>
+      <title>Kafka consumer shutdown in .NET, tested: without Close() the partition stalled 44 s; a SIGKILL under auto-commit lost a message</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 04:20:00 GMT</pubDate>
+      <description>A Confluent.Kafka consumer in a .NET 10 BackgroundService, sent real SIGTERM and SIGKILL. Without Close(), the partition waited 44–47 s for the session timeout, and with StoreOffset the next consumer got the message again even after a clean exit. When SIGKILL came mid-handler, auto-commit had already committed the message (lost), while StoreOffset and Commit ran it twice.</description>
+    </item>
     <item>
       <title>Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html</link>
