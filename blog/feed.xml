@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 16 Dec 2026 23:43:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 00:06:00 GMT</lastBuildDate>
+    <item>
+      <title>Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 00:06:00 GMT</pubDate>
+      <description>Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.</description>
+    </item>
     <item>
       <title>Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html</link>
