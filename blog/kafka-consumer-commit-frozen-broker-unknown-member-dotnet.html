@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved · Reliable Backend</title>
+<meta name="description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: Commit blocked for the full 20, 60 or 90 s freeze. After freezes longer than the session timeout it either threw UnknownMemberId, with the offset sometimes saved and sometimes not (message processed twice), or returned normally and the group stalled another 45 s.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved">
+<meta property="og:description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: Commit blocked for the full 20, 60 or 90 s freeze. After freezes longer than the session timeout it either threw UnknownMemberId, with the offset sometimes saved and sometimes not (message processed twice), or returned normally and the group stalled another 45 s.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved","description":"Tested with Confluent.Kafka 2.16 against a frozen broker: Commit blocked for the full 20, 60 or 90 s freeze. After freezes longer than the session timeout it either threw UnknownMemberId, with the offset sometimes saved and sometimes not (message processed twice), or returned normally and the group stalled another 45 s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaConsumerFrozenBrokerTests.cs">a Kafka Testcontainers test</a></p>
+<p>Most Kafka consumers in .NET follow the same loop: consume a message, handle it, commit its offset. I wrote about <a href="kafka-consumer-offset-commit-dotnet.html">when to commit</a> and about <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a handler that is too slow</a>. This post looks at the other side: the broker stops answering while the consumer commits. What does <code>Commit</code> do? Does the consumer get the message again? Does it recover by itself?</p>
+<p>Short answer from my test: <code>Commit</code> does not time out. It blocked for the whole freeze: 20, 60 or 90 seconds. After a freeze longer than the session timeout, it sometimes returned normally and sometimes threw <code>UnknownMemberId</code>. The exception did not tell me whether the offset was saved. In some runs it was. In others it was not, and the message was processed again.</p>
+
+<h2>The setup</h2>
+<p>The test runs Confluent.Kafka 2.16.0 (native librdkafka 2.16.0, as the test logs) on .NET 10 against a real broker: the <code>confluentinc/cp-kafka:7.7.1</code> image, one broker, a topic with one partition. Each test gets its own broker.</p>
+<p>The consumer uses <code>EnableAutoCommit = false</code> and calls <code>Commit(result)</code> after each message. Session timeout, heartbeat interval, socket timeout and max poll interval are not set, so librdkafka's defaults apply. The test produces 10 messages. When the consumer has processed offset 3, the test freezes the broker with <code>docker pause</code>, and the consumer calls <code>Commit</code> for offset 3. The TCP connections stay open and nothing answers, as in a hung VM or a network partition. Then the test unpauses the broker and watches for up to 75 seconds.</p>
+<p>Four variants:</p>
+<ul>
+<li><strong>20-second freeze:</strong> shorter than the session timeout.</li>
+<li><strong>60-second freeze:</strong> longer than the session timeout, and equal to the default request timeout.</li>
+<li><strong>90-second freeze:</strong> longer than both.</li>
+<li><strong>60-second freeze, two consumers:</strong> a second consumer B in the same group. With one partition, B owns nothing until the group rebalances.</li>
+</ul>
+<p>With a single broker, the group coordinator is frozen too. So the second consumer cannot take over during the freeze: there is nobody to run the rebalance. This test cannot show a takeover while the broker is down. It can only show what happens after it comes back.</p>
+<p><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaConsumerFrozenBrokerTests.cs">The test</a> is in reliable-orders. I ran it five times. Between runs I changed only which outcomes the assertions accept, not what the test does or measures. In runs 2 and 3 the 90-second variant failed, because I had asserted that it always throws and always processes a message twice; I then relaxed the assertions to accept both outcomes. The test asserts the outcomes and the Commit times; the stalls, error-handler calls and takeovers below are read from its output, not asserted. The 20-second variant gave the same result every time. The longer freezes did not, and the tables below show each run.</p>
+
+<h2>The defaults, from the docs</h2>
+<p>From <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">librdkafka's CONFIGURATION.md at v2.16.0</a>:</p>
+<ul>
+<li><code>session.timeout.ms</code>: default 45000. "If no hearts are received by the broker for a group member within the session timeout, the broker will remove the consumer from the group and trigger a rebalance."</li>
+<li><code>heartbeat.interval.ms</code>: default 3000.</li>
+<li><code>socket.timeout.ms</code>: default 60000. "Default timeout for network requests."</li>
+<li><code>max.poll.interval.ms</code>: default 300000. Not reached here: the longest blocked call was about 90 seconds.</li>
+<li><code>enable.auto.commit</code>: default <code>true</code>. The test sets it to <code>false</code>.</li>
+</ul>
+<p>And from <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Impl/SafeKafkaHandle.cs">Confluent.Kafka's source at v2.16.0</a>, this is how <code>Commit</code> waits for the result:</p>
+<pre><code>// Wait for commit to finish
+IntPtr rkev = Librdkafka.queue_poll(cQueue, -1/*infinite*/);</code></pre>
+<p>There is no timeout parameter on <code>Commit</code>. The XML docs say it throws <code>KafkaException</code> "if the request failed" and <code>TopicPartitionOffsetException</code> if the result is in error.</p>
+
+<h2>20-second freeze: Commit waits, then succeeds</h2>
+<pre><code>t+0.0 s   broker paused; A calls Commit for offset 3
+t+20.0 s  A Commit(offset 3) returned after 20.0 s
+t+20.0 s  A processed offsets 4 to 9
+          processed count per offset: 0:1, 1:1, 2:1, 3:1, 4:1, 5:1, 6:1, 7:1, 8:1, 9:1
+          committed offset of the group at the end: 10</code></pre>
+<p>Same result in all five runs. <code>Commit</code> blocked for exactly the length of the freeze and then returned normally. No partition was lost, no message was processed twice, and the consumer went on by itself. The consumer's thread was stuck for 20 seconds, but nothing else went wrong.</p>
+
+<h2>Longer freezes: the session times out during the freeze</h2>
+<p>librdkafka's log showed the same start in every 60- and 90-second run. This is from a 90-second run:</p>
+<pre><code>t+43.8 s  SESSTMOUT: Consumer group session timed out (in join-state steady) after 45032 ms
+          without a successful response from the group coordinator ...: revoking assignment and rejoining group
+t+46.9 s  REQTMOUT: Timed out HeartbeatRequest in flight (after 45051ms, timeout #0):
+          possibly held back by preceeding OffsetCommitRequest with timeout in 13146ms
+t+56.9 s  COORD: marking the coordinator (1) dead: Local: Broker transport failure: OffsetCommitRequest failed
+t+56.9 s  COMMIT: OffsetCommit for 1 partition(s) ...: manual: returned: Local: Operation in progress
+t+90.0 s  COORD: marking the coordinator (1) dead: Local: Broker transport failure: OffsetCommitRequest failed
+t+90.0 s  HEARTBEAT: heartbeat error response ...: Broker: Unknown member
+t+90.1 s  COMMIT: OffsetCommit for 1 partition(s) ...: manual: returned: Broker: Unknown member</code></pre>
+<p>(Times count from the freeze. The session-timeout line said 45021 to 45033 ms across runs and consumers.) So the client gave up on its group membership after about 45 seconds, as the default <code>session.timeout.ms</code> says. librdkafka's INTRODUCTION.md says the same: "In the classic protocol, the client stopped fetching when session timeout expired." The commit was not given up: "Operation in progress" means librdkafka kept it and retried it until the broker came back.</p>
+<p>The application did not hear about the lost session at that moment. Consumer A's thread was inside <code>Commit</code>, and the partitions-lost handler "may execute as a side-effect of the Consumer.Consume/Close/Dispose call (on the same thread)", as <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/ConsumerBuilder.cs">its XML docs</a> say. So A's lost handler ran only after <code>Commit</code> came back. In the 20- and 60-second variants the error handler was never called. In every 90-second run it was called once, at t+90.1 s, after the freeze was over: <code>Local_AllBrokersDown fatal=False "1/1 brokers are down"</code>.</p>
+
+<h3>What Commit returned, and what happened next</h3>
+<table>
+<tr><th>Run</th><th>Variant</th><th>Commit of offset 3</th><th>First message after the unpause</th><th>Offset 3 processed</th></tr>
+<tr><td>1</td><td>60 s</td><td>returned after 60.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+<tr><td>2</td><td>60 s</td><td>threw after 60.1 s</td><td>offset 3, by A, 0.1 s after the unpause</td><td><strong>twice</strong></td></tr>
+<tr><td>3</td><td>60 s</td><td>threw after 60.1 s</td><td>offset 4, by A, 0.1 s after the unpause</td><td>once</td></tr>
+<tr><td>4</td><td>60 s</td><td>returned after 60.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+<tr><td>5</td><td>60 s</td><td>threw after 60.1 s</td><td>offset 3, by A, 0.1 s after the unpause</td><td><strong>twice</strong></td></tr>
+<tr><td>1</td><td>90 s</td><td>threw after 90.1 s</td><td>offset 3, by A, 0.1 s after the unpause</td><td><strong>twice</strong></td></tr>
+<tr><td>2</td><td>90 s</td><td>returned after 90.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+<tr><td>3</td><td>90 s</td><td>threw after 90.1 s</td><td>offset 4, by A, 0.1 s after the unpause</td><td>once</td></tr>
+<tr><td>4</td><td>90 s</td><td>returned after 90.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+<tr><td>5</td><td>90 s</td><td>threw after 90.1 s</td><td>offset 4, by A, 0.1 s after the unpause</td><td>once</td></tr>
+<tr><td>1</td><td>60 s, two consumers</td><td>threw after 60.1 s</td><td>offset 3, by B, at the unpause</td><td><strong>twice</strong></td></tr>
+<tr><td>2</td><td>60 s, two consumers</td><td>returned after 60.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+<tr><td>3</td><td>60 s, two consumers</td><td>threw after 60.1 s</td><td>offset 3, by B, at the unpause</td><td><strong>twice</strong></td></tr>
+<tr><td>4</td><td>60 s, two consumers</td><td>returned after 60.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+<tr><td>5</td><td>60 s, two consumers</td><td>returned after 60.1 s</td><td>offset 4, by A, 45.1 s after the unpause</td><td>once</td></tr>
+</table>
+<p>Every time it threw, the exception was the same: <code>KafkaException</code> with <code>Error.Code=UnknownMemberId</code>, <code>IsFatal=False</code>, "Broker: Unknown member".</p>
+<p>Four things stand out.</p>
+<ul>
+<li><strong><code>Commit</code> blocked for the whole freeze every time.</strong> 60.1 s for a 60-second freeze, 90.1 s for a 90-second freeze. The 60-second request timeout did not end it.</li>
+<li><strong>A longer freeze did not make the result predictable.</strong> I added the 90-second variant because 60 seconds equals <code>socket.timeout.ms</code>, and I expected a race there. But 90 seconds gave the same mix: <code>Commit</code> threw in three runs and returned normally in two.</li>
+<li><strong><code>UnknownMemberId</code> does not tell you whether the offset was saved.</strong> Look at the rows where <code>Commit</code> threw. When the consumer resumed at offset 4, the broker had stored the commit, even though <code>Commit</code> threw. When it resumed at offset 3, the commit had not been stored, and message 3 was processed a second time. Both happened after the same exception, at 60 and at 90 seconds.</li>
+<li><strong>When <code>Commit</code> returned normally, the group stalled for 45.1 seconds.</strong> No message was processed twice in those runs, but nothing was processed at all until 45.1 s after the unpause.</li>
+</ul>
+<p>This is the consumer-side twin of what I found for <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">ProduceAsync on a frozen broker</a>: an error does not mean the write did not happen.</p>
+<p>In every run all 10 messages were processed at least once and the group's committed offset ended at 10. No message was lost. Only offset 3 was ever processed twice.</p>
+
+<h3>Recovery</h3>
+<p>The consumer recovered by itself in every run, with no restart and no code to rebuild it. When <code>Commit</code> threw, processing started again 0.1 s after the unpause or sooner. When it returned normally, the first message came 45.1 s after the unpause. At that moment the broker log shows the old member being removed:</p>
+<pre><code>INFO [GroupCoordinator 1]: Member consumer-a-... in group g has failed, removing it from the group</code></pre>
+<p>45 seconds is the session timeout. Kafka's source gives a likely reason, which the test does not prove. In the broker's <a href="https://github.com/apache/kafka/blob/3.7/core/src/main/scala/kafka/coordinator/group/GroupCoordinator.scala">GroupCoordinator</a> (Kafka 3.7, the version in this image), an accepted offset commit counts as a heartbeat. The commit, sent before the freeze with the old member id, was accepted after the unpause, and that renewed the old member's session for another 45 seconds. librdkafka had already dropped that member id at its own session timeout and rejoined as a new member, so the broker waited for the old one to expire ("Member ... has failed, removing it from the group") before it finished the rebalance. In the runs where Commit threw, the broker had removed the old member first, so the commit was rejected and the rebalance did not wait. So a 60-second outage stopped processing for about 105 seconds (A was assigned the partition again at t+105.1 s), and a 90-second outage for about 135 seconds (t+135.1 s).</p>
+
+<h3>The second consumer during the freeze</h3>
+<pre><code>t+43.9 s  B lost []
+          B while the broker was frozen: 240 Consume(250 ms) calls, all returned null, longest 0.25 s</code></pre>
+<p>B kept calling <code>Consume</code>. Each call returned <code>null</code> on time; none threw. The count was 240 in all five runs. B's own session timed out at t+43.8 to t+43.9 s, like A's. It could not take the partition while the broker was frozen. In the two runs where A's <code>Commit</code> threw, B got the partition right at the unpause and started at offset 3. In the three runs where it returned normally, A got the partition back after 45.1 s and B stayed idle.</p>
+
+<h2>What this means</h2>
+<ul>
+<li><strong><code>Commit</code> has no timeout parameter, and in my test it blocked for the whole freeze, up to 90 seconds,</strong> past the 60-second request timeout. librdkafka has internal limits, so a much longer outage may end in an error instead; I did not test that. Your consumer thread stops with it. A health check that only looks at whether the process is alive will not see this.</li>
+<li><strong>A failed commit is not a lost commit.</strong> After <code>UnknownMemberId</code> the offset may or may not be saved. Do not try to "undo" anything based on the exception.</li>
+<li><strong>A successful commit after a long freeze is not the end either.</strong> In the runs where <code>Commit</code> returned normally, the group stalled for another 45 seconds.</li>
+<li><strong>Your handler can see the same message twice</strong>, and the exception you get does not tell you whether it will. This is plain at-least-once delivery: the handler must be idempotent.</li>
+<li><strong>Your code is barely told.</strong> The error handler stayed silent through 20- and 60-second freezes, and after 90 seconds it reported "1/1 brokers are down" only once the broker was back. The clearest signals were a <code>SESSTMOUT</code> warning in the log and the partitions-lost handler, which ran only after <code>Commit</code> returned. (<code>SESSTMOUT</code> is logged as a warning by default; the COMMIT, COORD and HEARTBEAT lines above appear only because the test sets <code>Debug = "cgrp"</code>.)</li>
+<li><strong>The duplicate can run on two consumers at once.</strong> In the two-consumer runs where Commit threw, B processed message 3 at t+60.0 s while A was still inside <code>Commit</code>, which threw at t+60.1 s.</li>
+</ul>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Make the handler idempotent.</strong> Record processed message IDs in the same transaction as the handler's writes, with a unique constraint or an insert-if-absent rather than check-then-insert, because the two copies can run at the same time. I tested that in <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
+<li><strong>Treat a <code>KafkaException</code> from <code>Commit</code> as "unknown", not "failed".</strong> Log it and carry on with the next <code>Consume</code>, unless <code>e.Error.IsFatal</code>. Do not reprocess the message yourself, and do not crash the consumer. After <code>UnknownMemberId</code> the consumer has lost its partitions, so drop any batched work for them. In every run the consumer recovered by itself.</li>
+<li><strong>Consider keeping <code>Commit</code> off the consume thread.</strong> With <code>EnableAutoCommit = true</code>, <code>EnableAutoOffsetStore = false</code> and <code>StoreOffset</code> after each message, librdkafka commits in the background and no call of yours blocks. I did not test that during a freeze. <a href="kafka-consumer-offset-commit-dotnet.html">The offset commit post</a> compares the options.</li>
+<li><strong>Watch for it.</strong> Send librdkafka's log to your logger (<code>SetLogHandler</code>) and alert on <code>SESSTMOUT</code>. Track the time since the last processed message per partition, so a consumer stuck in <code>Commit</code>, or a group stalled after one, shows up.</li>
+<li><strong>Run more than one broker in production.</strong> With one broker, the group coordinator goes down with it, and no other consumer can take over until it is back. With several, the coordinator is still one broker at a time; if it freezes, the group waits until coordination moves to another broker.</li>
+</ul>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li><strong>One broker.</strong> With several brokers, a frozen broker that is the group coordinator, or only the partition leader, behaves differently. The coordinator can move, and another consumer can take over during the outage. I did not test that.</li>
+<li><strong>Three freeze lengths.</strong> 20, 60 and 90 seconds. I did not look for the point between 20 and 60 seconds where the behaviour changes, or test freezes longer than 90 seconds.</li>
+<li><strong>Five runs, one machine.</strong> Docker in WSL2. That is enough to show that both outcomes happen, not how often each one does. I also do not know what decides between them.</li>
+<li><strong>The classic group protocol and eager rebalancing</strong>, the defaults. I did not test <code>group.protocol=consumer</code> (KIP-848) or the cooperative-sticky assignor. librdkafka's docs say session timeouts work differently under KIP-848.</li>
+<li><strong>A freeze right before <code>Commit</code> only.</strong> I did not freeze the broker while a fetch was in flight, while a handler was running a long time, or during <code>Close</code>.</li>
+<li><strong>Manual synchronous commit only.</strong> Not auto-commit, <code>StoreOffset</code>, or a commit of many offsets at once.</li>
+</ul>
+<p>More: <a href="kafka-dotnet-reliability-guide.html">the Kafka .NET reliability guide</a>, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">max.poll.interval.ms and a slow handler</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kcfrozen">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
