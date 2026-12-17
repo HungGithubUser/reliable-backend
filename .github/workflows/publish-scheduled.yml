@@ -1,0 +1,65 @@
+# Publishes posts on their date without anyone's laptop being on.
+# Stage files under _scheduled/YYYY-MM-DD/<same path as on the site>. Jekyll does not serve
+# folders that start with "_", so staged files stay offline until their date (ICT, UTC+7).
+# Each run copies every due folder over the site in date order, removes it, commits,
+# rebuilds Pages and submits the changed URLs to IndexNow.
+name: Publish scheduled posts
+on:
+  schedule:
+    - cron: "17 0 * * *"   # 07:17 ICT; GitHub may start it later
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: publish-scheduled
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move due folders into place
+        id: move
+        run: |
+          today=$(TZ=Asia/Ho_Chi_Minh date +%F)
+          changed=""
+          for d in $(ls -d _scheduled/*/ 2>/dev/null | sort); do
+            day=$(basename "$d")
+            [[ "$day" > "$today" ]] && continue
+            echo "Publishing $day"
+            files=$(cd "$d" && find . -type f | sed 's|^\./||')
+            cp -r "$d". .
+            git rm -r -q "$d"
+            changed="$changed $files"
+          done
+          if [ -z "$changed" ]; then echo "Nothing due."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish scheduled posts due $today"
+          git push -q
+          echo "changed=$(echo $changed | tr ' ' '\n' | grep -E '\.html$|\.xml$' | sort -u | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+      - name: Rebuild Pages
+        if: steps.move.outputs.changed != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+      - name: Wait for the new files to be live, then IndexNow
+        if: steps.move.outputs.changed != ''
+        run: |
+          base=https://hunggithubuser.github.io/reliable-backend
+          key=$(ls *.txt | grep -E '^[0-9a-f]{32}\.txt$' | head -1 | sed 's/\.txt$//')
+          for i in $(seq 1 30); do
+            ok=1
+            for f in ${{ steps.move.outputs.changed }}; do
+              live=$(curl -s "$base/$f" | git hash-object --stdin)
+              [ "$live" = "$(git hash-object "$f")" ] || ok=0
+            done
+            [ $ok = 1 ] && break
+            sleep 20
+          done
+          [ $ok = 1 ] || { echo "Files not live after 10 min"; exit 1; }
+          urls=$(for f in ${{ steps.move.outputs.changed }}; do echo "$base/$f"; done | sed 's|/index.html$|/|' | jq -R . | jq -s -c .)
+          curl -s -o /dev/null -w "IndexNow HTTP %{http_code}\n" -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" \
+            --data "{\"host\":\"hunggithubuser.github.io\",\"key\":\"$key\",\"keyLocation\":\"$base/$key.txt\",\"urlList\":$urls}"
