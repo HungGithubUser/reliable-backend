@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 00:39:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 00:46:00 GMT</lastBuildDate>
+    <item>
+      <title>EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html</guid>
+      <pubDate>Thu, 17 Dec 2026 00:46:00 GMT</pubDate>
+      <description>Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.</description>
+    </item>
     <item>
       <title>MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html</link>
