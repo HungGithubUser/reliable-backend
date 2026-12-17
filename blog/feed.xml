@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 03:12:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 03:20:00 GMT</lastBuildDate>
+    <item>
+      <title>Azure Service Bus peek-lock in .NET: with lock renewal off, a slow handler ran 10 times and was dead-lettered</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 03:20:00 GMT</pubDate>
+      <description>With lock renewal off, an 8-second handler on a 5-second Service Bus lock ran 10 times (two at once with MaxConcurrentCalls 4) and could never complete; the message was dead-lettered as MaxDeliveryCountExceeded. With the default 5-minute renewal it ran once. Measured with Azure.Messaging.ServiceBus 7.21 and the emulator.</description>
+    </item>
     <item>
       <title>MassTransit poison messages on RabbitMQ: in-memory retry holds the consumer, redelivery multiplies handler calls, and without the delayed-exchange plugin the endpoint stalls</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html</link>
