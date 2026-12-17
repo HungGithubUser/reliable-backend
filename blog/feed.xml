@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 03:31:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 03:40:00 GMT</lastBuildDate>
+    <item>
+      <title>Wolverine's durable outbox when RabbitMQ is down: 200 of 200 delivered, and what Inline and Buffered sending lose</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html</guid>
+      <pubDate>Thu, 17 Dec 2026 03:40:00 GMT</pubDate>
+      <description>Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.</description>
+    </item>
     <item>
       <title>HttpClient AddStandardResilienceHandler and POST: an order per attempt, and a timeout for orders that were created</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html</link>
