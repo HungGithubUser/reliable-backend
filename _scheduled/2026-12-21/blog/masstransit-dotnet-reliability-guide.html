@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MassTransit reliability in .NET: what the tests showed · Reliable Backend</title>
+<meta name="description" content="A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="MassTransit reliability in .NET: what the tests showed">
+<meta property="og:description" content="A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>MassTransit reliability in .NET: what the tests showed</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · A guide to the MassTransit articles on this site · <a href="https://github.com/HungGithubUser/reliable-orders">the tests</a></p>
+<p>I wanted to know what MassTransit actually does when RabbitMQ restarts, a consumer is cut off mid-message or a message keeps failing, so I tested it. This page groups those articles by the question they answer, with Wolverine's durable outbox as a comparison. Articles that make a measured claim link the tests behind them, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. The summaries below repeat what each article measured, under the conditions it states; the details and limits are in the articles.</p>
+
+<h2>Start here</h2>
+<ol>
+<li><a href="evolutionary-architecture-masstransit-outbox-review.html">Publish after SaveChanges with the bus outbox</a>: the event is silently dropped. The fix is to swap two lines.</li>
+<li><a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">A RabbitMQ restart mid-message runs the handler twice</a>: what that means for your side effects.</li>
+<li><a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">Poison messages, retry and redelivery</a>: how a retry policy holds up the queue or multiplies handler calls.</li>
+</ol>
+
+<h2>Publishing when the broker is down, and the outbox</h2>
+<ul>
+<li><a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>: with MassTransit 8.5 and RabbitMQ 4.1, Publish without a token never threw (pending 150+ s when the broker was frozen). A publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts, and with a 10 s heartbeat one completed publish was delivered twice.</li>
+<li><a href="evolutionary-architecture-masstransit-outbox-review.html">A MassTransit outbox bug worth checking for</a>: with the bus outbox, Publish after <code>SaveChangesAsync</code> silently drops the event, reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Found in evolutionary-architecture-by-example, with an unregistered consumer and a service without an outbox.</li>
+<li><a href="outbox-publish-failure-strategies-dotnet.html">When an outbox publish fails: mark it done, stop, or retry and park</a>: on PostgreSQL 17 with MassTransit in-memory, marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.</li>
+<li><a href="eshop-modular-monoliths-outbox-review.html">EshopModularMonoliths' outbox, reviewed</a>: a hand-written outbox that publishes through MassTransit. On PostgreSQL 17, one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times.</li>
+<li>For comparison, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine's durable outbox when RabbitMQ is down</a>: with WolverineFx 7.1.1, during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5 s. Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 3 background retries.</li>
+</ul>
+
+<h2>Consumer crashes and redelivery</h2>
+<ul>
+<li><a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">MassTransit consumer, RabbitMQ outage mid-message</a>: with MassTransit 8.5.13 on RabbitMQ 4.1, when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in that test.</li>
+</ul>
+
+<h2>Retries, poison messages and dead letters</h2>
+<ul>
+<li><a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">MassTransit poison messages on RabbitMQ</a>: with MassTransit 8.5.13 on RabbitMQ 4.1, the defaults sent a failing message to the <code>_error</code> queue after one call. At concurrency 1, <code>Interval(3, 1 s)</code> delayed every message behind it by at least 3 s; delayed redelivery plus retry ran the handler 6 times but kept the queue moving; without the delayed-exchange plugin the endpoint stopped consuming.</li>
+<li><a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">The quorum queue delivery limit</a>: on RabbitMQ 4.1.8 and 4.4.2, a message whose consumer closes its channel, aborts its connection or rejects with requeue is delivered 21 times, then dropped, or dead-lettered with reason <code>delivery_limit</code>. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no <code>_error</code> entry.</li>
+</ul>
+
+<h2>The inbox and duplicates</h2>
+<ul>
+<li><a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">MassTransit EF Core inbox, measured</a>: on RabbitMQ and PostgreSQL, a redelivery, or the same MessageId sent 3 times, called the consumer once. After the duplicate detection window (30 min by default, 3 s in the test), or with a new MessageId, it ran twice.</li>
+<li><a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">MassTransit EF Core inbox, concurrent duplicates</a>: two or three copies of one MessageId at the same time ran the consumer once, but without a retry each losing copy failed with 23505 or 40001 and went to _error.</li>
+<li><a href="idempotent-consumers-dotnet.html">Idempotent consumers in .NET</a>: every reliable pipeline delivers some messages twice, so the handler has to make duplicates harmless. If you turn on MassTransit's inbox, check whether it stores the processed id in the same transaction as your handler's writes.</li>
+</ul>
+
+<h2>What to check in your own code</h2>
+<ul>
+<li>Every <code>Publish</code> gets a token with a deadline, and a cancellation or timeout is treated as "maybe delivered": retry the same message with the same id.</li>
+<li>With the bus outbox, every publish outside a consumer happens before the <code>SaveChangesAsync</code> that should carry it, and every service that changes state and publishes uses the outbox.</li>
+<li>Side effects are idempotent: a unique constraint on a processed-message key, written in the same transaction as the side effect, and the message id passed as the idempotency key to external APIs that take one.</li>
+<li>In-memory retry is short, seconds not minutes; exceptions that will never succeed are on <code>Ignore</code>; and you have multiplied retries by redeliveries before shipping the policy.</li>
+<li>The delayed-exchange plugin is checked on every node, or at startup, before you rely on delayed redelivery.</li>
+<li>Every quorum queue has a dead-letter exchange: <code>_error</code> catches exceptions, not a consumer that dies or loses its connection before the ack.</li>
+<li>The inbox's <code>DuplicateDetectionWindow</code> is set from your real redelivery horizon, and a business key with a unique constraint covers retries that come with a new MessageId.</li>
+<li>There are alerts on the error queue depth and on the age of the oldest unpublished outbox row.</li>
+</ul>
+
+<h2>Checking your own service</h2>
+<p>The questions behind all of these, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=masstransithub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransithub">the reliability review</a>. The broker side is in <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>, and the database side in <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability in .NET</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-masstransit-guide#free" data-goatcounter-click="free/freelook-masstransit-guide">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
