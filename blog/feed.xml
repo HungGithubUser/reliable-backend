@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 17 Dec 2026 04:23:00 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 18 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <item>
+      <title>EF Core with SERIALIZABLE on PostgreSQL: 40001 instead of lost updates, and retries that work only if they repeat the read</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html</guid>
+      <pubDate>Fri, 18 Dec 2026 00:17:00 GMT</pubDate>
+      <description>Tested with Npgsql EF Core 10 on PostgreSQL 17, 20 concurrent read-modify-write handlers on one row. Read committed lost updates; repeatable read and serializable failed with 40001 instead. Wrapping the whole unit in the retrying execution strategy gave the right total; retrying only the write still lost 19 updates, even at serializable.</description>
+    </item>
     <item>
       <title>Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html</link>
