@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RabbitMQ.Client 7: what happens to a message when your async handler throws · Reliable Backend</title>
+<meta name="description" content="Tested with RabbitMQ.Client 7.3.1 on 4.1: a throwing handler leaves the message unacked, the channel open, and prefetch 1 stalls the consumer.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="RabbitMQ.Client 7: what happens to a message when your async handler throws">
+<meta property="og:description" content="Tested with RabbitMQ.Client 7.3.1 on 4.1: a throwing handler leaves the message unacked, the channel open, and prefetch 1 stalls the consumer.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ.Client 7: what happens to a message when your async handler throws","description":"Tested with RabbitMQ.Client 7.3.1 on 4.1: a throwing handler leaves the message unacked, the channel open, and prefetch 1 stalls the consumer.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>RabbitMQ.Client 7: what happens to a message when your async handler throws</h1>
+  <p class="meta">Duong Quang Hung · 23 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs">a RabbitMQ 4.1 Testcontainers test</a></p>
+<p>In RabbitMQ.Client 7 you write an <code>AsyncEventingBasicConsumer</code>, subscribe to <code>ReceivedAsync</code>, and consume with <code>autoAck: false</code>. Then one message makes your handler throw. Does the broker retry it? Does it go to a dead-letter queue? Does the consumer stop? I tested this with RabbitMQ.Client 7.3.1 against <code>rabbitmq:4.1-alpine</code> in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs">five tests (12 cases)</a> on a classic queue, and the answer is the least helpful one: nothing happens. The message sits unacknowledged, and it keeps sitting there until the channel closes, or until the broker’s consumer timeout (30 minutes by default) steps in.</p>
+
+<h2>What happens when the handler throws</h2>
+<p>Five seconds after the throw, in every run, with the handler throwing and no ack or nack in it:</p>
+<ul>
+<li>The message is <strong>unacked</strong>: <code>rabbitmqctl list_queues</code> shows <code>messages_ready = 0</code> and <code>messages_unacknowledged = 1</code>.</li>
+<li>It is <strong>not requeued and not redelivered</strong> while the channel stays open: one delivery in the 5-second window.</li>
+<li>The <strong>channel stays open</strong>; there is no <code>ChannelShutdownAsync</code> event.</li>
+<li><code>CallbackExceptionAsync</code> fires <strong>once, on the channel</strong>, with the <code>InvalidOperationException</code> and the handler's message. The connection's <code>CallbackExceptionAsync</code> did not fire.</li>
+<li>When the <strong>channel or the connection closes</strong>, the message goes back to ready (unacked 1 to 0, ready 0 to 1). A new consumer then receives it with <code>Redelivered = true</code>.</li>
+</ul>
+<p>So an exception in the handler is not a negative acknowledgement. From the broker's side the consumer is still working on the message.</p>
+
+<h2>The test</h2>
+<p>The tests start a RabbitMQ container with Testcontainers, publish persistent messages to a durable queue, and attach a consumer whose handler throws for any message id starting with <code>poison</code> and acks the others. Queue counts come from <code>rabbitmqctl list_queues</code> run inside the container.</p>
+<pre><code>consumer.ReceivedAsync += async (_, ea) =&gt;
+{
+    try
+    {
+        await HandleAsync(ea, ea.CancellationToken);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Handler failed for {MessageId}", ea.BasicProperties.MessageId);
+        try
+        {
+            // to the DLX if the queue has one; no token here, a cancelled one would skip the nack
+            await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
+        }
+        catch (Exception nackEx)
+        {
+            // channel already closed: the broker requeues the message anyway
+            logger.LogWarning(nackEx, "Nack failed for {MessageId}", ea.BasicProperties.MessageId);
+        }
+        return;
+    }
+    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the try: never nack after an ack
+};</code></pre>
+<p>The channel also subscribes to <code>CallbackExceptionAsync</code> and <code>ChannelShutdownAsync</code> so the test can count them:</p>
+<pre><code>rig.Channel.CallbackExceptionAsync += (_, e) =&gt; { rig.CallbackEvents.Enqueue(e.Exception.GetType().Name + ": " + e.Exception.Message); return Task.CompletedTask; };</code></pre>
+
+<h2>The prefetch consequence</h2>
+<p>An unacked message counts against the consumer's prefetch limit (one consumer per channel here, <code>BasicQosAsync</code> with <code>global: false</code>), so the stuck message takes a slot until the channel closes. What that does depends on the prefetch value:</p>
+<table>
+<tr><th>Prefetch</th><th>Queue</th><th>Result after 5 s</th></tr>
+<tr><td>1</td><td>poison first, then 2 ok messages</td><td>Only the poison message was delivered. ready = 2, unacked = 1. The consumer is stalled. After closing the channel: ready = 3, unacked = 0.</td></tr>
+<tr><td>3</td><td>poison, then 5 ok messages</td><td>All 5 ok messages were handled. The poison message holds one slot (unacked = 1).</td></tr>
+<tr><td>10</td><td>poison, then 2 ok messages</td><td>Both ok messages were delivered and handled. The poison message stays unacked.</td></tr>
+</table>
+<p>With prefetch 1, one poison message stops the consumer: for the 5 seconds I watched there was no error and no further delivery, and the process looks healthy. Only closing the channel freed it. With a larger prefetch the queue keeps moving, which hides the problem; each further poison message takes one more slot, so a consumer with prefetch 3 would be fully stalled after three of them. I did not test more than one poison message, so that last step follows from the slot behaviour above and is not a measurement.</p>
+
+<h2>Dispatch concurrency made no difference here</h2>
+<p>RabbitMQ.Client 7 lets you set how many handler invocations run at once through <code>ConsumerDispatchConcurrency</code>, passed in <code>CreateChannelOptions</code>. I ran every test with 1 and with 4. The results were identical in both: same counts, same single callback exception, same behaviour on close. Each scenario had one throwing message, so this says nothing about several handlers throwing in parallel.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Catch inside the handler and settle the message yourself.</strong> On failure, call <code>BasicNackAsync(deliveryTag, multiple: false, requeue: false)</code>, or <code>BasicRejectAsync(deliveryTag, requeue: false)</code>. With <code>requeue: false</code> and a dead-letter exchange configured on the queue, the message is dead-lettered instead of dropped; see <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</li>
+<li><strong>Do not use <code>CallbackExceptionAsync</code> as error handling.</strong> It is a good place to log, because it fires once per throw and carries the exception, but by then the message is already stuck. Logging there does not release it.</li>
+<li><strong>Watch unacked, not only ready.</strong> A queue with <code>ready = 0</code> and a constant <code>unacked</code> number is what a stuck handler looks like from the outside.</li>
+<li><strong>Keep handlers idempotent.</strong> Closing the channel (or the consumer timeout) releases the stuck message, and then it comes back with <code>Redelivered = true</code>, possibly to a consumer that has seen it before. See <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>.</li>
+</ul>
+<p>A sketch of the handler shape (not part of the test file, and I did not run it):</p>
+<pre><code>consumer.ReceivedAsync += async (_, ea) =&gt;
+{
+    try
+    {
+        await HandleAsync(ea);
+        await channel.BasicAckAsync(ea.DeliveryTag, false);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Handler failed for {MessageId}", ea.BasicProperties.MessageId);
+        await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false);   // to the DLX if the queue has one
+    }
+};</code></pre>
+<p>Decide what a transient failure should do before you copy this. A nack with <code>requeue: true</code> puts the message straight back and can loop on a message that will never succeed, so a delayed retry path or a retry count is usually safer than a bare requeue. Quorum queues differ here: they count redeliveries and enforce a delivery limit, which bounds such a loop; see <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the quorum queue delivery limit post</a>.</p>
+
+<h2>Where this meets the consumer timeout</h2>
+<p>RabbitMQ also has a delivery acknowledgement timeout, <code>consumer_timeout</code>, 30 minutes by default, so with default settings the stuck message is not stuck forever: when the timeout fires, the broker gives the message back and it is delivered again; a handler that throws every time then holds it for another 30 minutes. My tests watched 5 seconds on a classic queue and cannot see that. What I did measure, on a quorum queue with a 5-second <code>x-consumer-timeout</code> and a slow handler: RabbitMQ 4.4 cancelled the consumer and redelivered, and 4.1 closed the whole channel with <code>PRECONDITION_FAILED</code> after up to a minute. Both are in <a href="rabbitmq-consumer-timeout-dotnet.html">the consumer timeout post</a>. From RabbitMQ 4.3 the docs say the delivery timeout is supported only on quorum queues, so check your broker version and queue type. Either way, the timeout should not be the thing that finds the bug.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Every <code>ReceivedAsync</code> handler has a try/catch that acks, nacks or rejects the message on every path, acks outside the try, and survives the nack itself failing.</li>
+<li><input disabled="" type="checkbox"> Queues that receive failed messages have a dead-letter exchange, and something looks at what lands there.</li>
+<li><input disabled="" type="checkbox"> <code>CallbackExceptionAsync</code> on the channel is logged, as a second line of defence.</li>
+<li><input disabled="" type="checkbox"> Alerts exist for unacked messages that stay above zero while ready is zero.</li>
+<li><input disabled="" type="checkbox"> The prefetch value is chosen knowing that a stuck message takes a slot until the channel closes.</li>
+<li><input disabled="" type="checkbox"> Handlers are idempotent.</li>
+</ul>
+
+<h2>Test it yourself</h2>
+<p>The tests are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs"><code>HandlerExceptionTests.cs</code></a>. You need Docker and the .NET SDK; the file starts <code>rabbitmq:4.1-alpine</code> through Testcontainers and uses RabbitMQ.Client 7.3.1. The five tests, each run with dispatch concurrency 1 and 4, are:</p>
+<ul>
+<li><code>A_throwing_handler_leaves_the_message_unacked_and_it_is_not_redelivered_while_the_channel_stays_open</code></li>
+<li><code>After_a_throw_the_same_consumer_still_receives_and_handles_later_messages</code></li>
+<li><code>With_prefetch_1_one_throwing_message_blocks_every_later_message_until_the_channel_closes</code></li>
+<li><code>With_prefetch_3_a_throwing_message_holds_one_slot_and_the_others_still_flow</code></li>
+<li><code>Closing_the_channel_or_connection_requeues_the_unacked_message_flagged_Redelivered</code> (run for both a channel close and a connection close)</li>
+</ul>
+<p>I ran the final version of the suite three times and every run was green (12 of 12 each time). Each test prints its counts, so you can see the numbers above for yourself. Only RabbitMQ 4.1 and classic queues were tested.</p>
+<p>Related: <a href="rabbitmq-consumer-timeout-dotnet.html">RabbitMQ consumer timeout in .NET</a>, <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>, <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>, and the <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ .NET reliability guide</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqhandlerthrow">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-rabbitmq-async-consumer-exce#free" data-goatcounter-click="free/freelook-rabbitmq-async-consumer-exce">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
