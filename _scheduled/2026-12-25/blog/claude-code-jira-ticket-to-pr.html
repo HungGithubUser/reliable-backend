@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code + Jira: from ticket to a green PR, with a human on every outward step · Reliable Backend</title>
+<meta name="description" content="A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Claude Code + Jira: from ticket to a green PR, with a human on every outward step">
+<meta property="og:description" content="A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to a green PR, with a human on every outward step","description":"A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Claude Code + Jira: from ticket to a green PR, with a human on every outward step</h1>
+  <p class="meta">Duong Quang Hung · 25 December 2026 · Example code: <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> (19 unit tests, Node 20+)</p>
+<p>AI coding agents are fast at the part you can check: writing code and running tests locally. The risky part is what happens outside your machine: pushing a branch, opening a pull request, commenting on it, merging it. Those steps are visible to other people and hard to take back. This post walks through a small example repo that sets up Claude Code to take a Jira ticket to a green PR, with a human approving every outward step. I have not run the full loop against a real Jira project and a real PR yet; the Limits section says what is and is not checked. The code is at <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a>. It is five files that matter: a skill, a settings file, a Jira script, its tests and a README.</p>
+<h2>The flow</h2>
+<pre><code>ticket → branch → failing tests → implementation → PR → CI / review loop → human merges
+</code></pre>
+<p>Everything up to the push happens on your machine, apart from the read-only Jira request. After that, the agent works on the PR but never has the last word: it asks before each push and comment, and it is told never to merge. The next sections cover the skill, the script and the settings.</p>
+<h2>The skill: one file, ten steps</h2>
+<p>The workflow lives in <code>.claude/skills/ticket-to-pr/SKILL.md</code>. It is plain instructions, and you start it with <code>/ticket-to-pr DEMO-123</code>. The rules sit at the top, before the steps (line breaks changed for width):</p>
+<pre><code class="language-markdown">- Never run `gh pr merge`. Merging is the human's job.
+- Ask the human and wait for a yes before: `git push`, `gh pr create`,
+  `gh pr comment`, replying to review threads, or anything irreversible
+  (force push, deleting branches, rewriting history).
+- Never write tokens or credentials to a file or print them. Jira credentials
+  live in environment variables only.
+</code></pre>
+<p>The steps then follow the flow above. Two of them are worth quoting because they shape the result. Step 2 makes the agent restate the acceptance criteria and ask instead of guessing when they are ambiguous. Step 4 reads (line breaks changed for width):</p>
+<pre><code class="language-markdown">4. **Write failing tests first.** One test per acceptance criterion at least.
+   Run the test command and confirm the new tests fail for the right reason.
+   Show the human the failure.
+</code></pre>
+<p>A test that has never failed proves nothing, and &quot;for the right reason&quot; is the part an agent tends to skip. Step 5 asks for the smallest change that makes the tests pass, without refactoring unrelated code, which keeps the diff reviewable.</p>
+<h3>Why <code>disable-model-invocation: true</code></h3>
+<p>The skill's front matter sets <code>disable-model-invocation: true</code>. Without it, Claude can decide on its own that a request like &quot;implement DEMO-123&quot; matches the skill and start it; with it, the skill runs only when you type the slash command.</p>
+<h2>Reading the ticket: why ADF becomes Markdown</h2>
+<p>Step 1 runs <code>node scripts/jira-ticket.mjs &lt;KEY&gt;</code>. The script calls the Jira Cloud REST API v3 and prints the issue as Markdown: key, summary, type, status, priority, labels and description. It has no dependencies and needs Node 20 or later.</p>
+<p>The conversion is there because API v3 returns the description as Atlassian Document Format (ADF), a nested JSON tree of nodes and marks. Markdown is compact and readable for both the model and you, and much shorter than the ADF tree. The entry point is small; it delegates to a few mutually recursive helpers:</p>
+<pre><code class="language-javascript">export function adfToMarkdown(doc) {
+  if (!doc || !Array.isArray(doc.content)) return '';
+  return blocks(doc.content);
+}
+</code></pre>
+<p>It handles paragraphs, headings, bullet and ordered lists (nested too), code blocks, bold, italic, code and link marks, and hard breaks. Mentions become their display text, emoji their text or short name, inline cards their URL, and media <code>[attachment]</code>. Panels and blockquotes keep their paragraphs (blockquotes with a <code>&gt; </code> prefix), tables become Markdown tables with the first row as header, and rules become <code>---</code>. Unknown nodes with children are converted as blocks; unknown leaf nodes become empty. Credentials come from <code>JIRA_BASE_URL</code>, <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code>. The script reads them at runtime and never prints them. If any is missing it exits with a message, and the skill says to stop and tell the human instead of improvising.</p>
+<h2>The permissions: allow, ask, deny</h2>
+<p>The skill's rules are instructions, and an instruction can be ignored or misread. <code>.claude/settings.json</code> adds a second layer that Claude Code enforces. It has three lists.</p>
+<p><strong>Allow</strong>, with no prompt: the commands that only read or only change the local working copy.</p>
+<p>(line breaks changed for width)</p>
+<pre><code class="language-json">"allow": [
+  "Bash(node scripts/jira-ticket.mjs *)",
+  "Bash(node --test *)",
+  "Bash(npm test *)",
+  "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)",
+  "Bash(git switch -c *)", "Bash(git add *)", "Bash(git commit *)",
+  "Bash(gh pr checks *)", "Bash(gh pr view *)",
+  "Bash(gh api repos/*/pulls/*/comments)",
+  "Bash(gh api repos/*/pulls/*/reviews)"
+]
+</code></pre>
+<p><strong>Ask</strong>, a prompt every time: <code>git push</code>, <code>gh pr create</code> and <code>gh pr comment</code>. These are the outward steps.</p>
+<p><strong>Deny</strong>, never: <code>gh pr merge</code> in two spellings, <code>gh api *merge*</code>, and force pushes in several forms (<code>-f</code>, <code>--force</code>). The pattern <code>git push *+*</code> denies any <code>+</code> in a push command, which also blocks branch names containing <code>+</code>.</p>
+<p>Now the caveat, which the README also states: pattern rules on Bash arguments are a guardrail, not a guarantee. They match on the text of the command. An unusual spelling, a wrapper script, an alias or a different tool that reaches the same API can slip past a pattern, and if one does, the deny list does not stop a merge. If merging must be impossible, that belongs in the repository itself: branch protection that requires review. Also, with plain <code>gh auth login</code> the agent acts as you; for a hard guarantee, use a separate fine-grained token via <code>GH_TOKEN</code> without merge permission. Prompting differs by permission mode; check the <a href="https://code.claude.com/docs/en/permissions">permissions docs</a> for yours.</p>
+<h2>The PR, and waiting for CI</h2>
+<p>At step 8 the agent asks for approval, pushes, and opens the PR with <code>gh pr create</code>. The title starts with the ticket key. The body links the ticket and lists each acceptance criterion with the test that covers it, so the reviewer starts from the same list the agent worked from.</p>
+<p>Step 9 is the loop. CI is watched with:</p>
+<pre><code class="language-bash">gh pr checks --watch --fail-fast
+</code></pre>
+<p><code>--watch</code> blocks and refreshes until the checks finish, and <code>--fail-fast</code> returns as soon as one fails, so the agent can read the failing log without waiting for the slow jobs. With <code>--watch</code> it waits and exits 0 only if all checks pass, non-zero if any fail. Without it, a pending run exits 8, a failure 1, and a PR whose CI hasn't started yet can exit 1 with &quot;no checks reported&quot;. If CI outlasts your shell tool's timeout, run it in the background or re-run it. For a failing check, the skill says: read the log, fix locally, run the tests, commit, then ask before pushing.</p>
+<h2>Review comments: two places to look</h2>
+<p>This is a detail that is easy to get wrong. <code>gh pr view --comments</code> shows the conversation and the review summaries. It does not show <em>inline</em> comments, the ones attached to a line of the diff. Those are a separate resource in the GitHub API, so the skill reads them explicitly:</p>
+<pre><code class="language-bash">gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/comments    # inline comments
+gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and states
+</code></pre>
+<p>Note that <code>gh api</code> returns 30 items per page unless you add <code>--paginate</code>, which the allow pattern won't match, so it prompts. Without these calls, an agent can report &quot;no comments&quot; on a PR that has five line-level requests. For each comment the skill has the agent propose the code change and a draft reply for the human. A reply is posted only after approval. If the same failure survives three attempts, the agent stops and reports instead of looping. When checks are green and every comment is addressed, step 10 summarises the change and tells you the PR is ready for you to merge. The REST calls list comments but don't say whether a thread is resolved, so the agent addresses every comment and you check the threads before merging.</p>
+<h2>Limits</h2>
+<ul>
+<li><strong>I have not run the full loop against a real Jira project and a real PR yet.</strong> The converter has 19 unit tests (<code>node --test</code>), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.</li>
+<li>Jira Cloud only: API v3 with Basic auth and an API token. Self-hosted Jira differs.</li>
+<li>Read-only: the script does not transition tickets or comment on them.</li>
+<li>Written for GitHub and <code>gh</code>. Another host needs a different PR step.</li>
+<li>The skill is a set of instructions. You still read the diff and the tests.</li>
+</ul>
+<h2>Try it</h2>
+<ol>
+<li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them.</li>
+<li>Set the three <code>JIRA_*</code> environment variables. Never put them in a file in the repo, and use a token for an account with read access only.</li>
+<li>Check the script with a key from your own Jira, then run <code>/ticket-to-pr KEY</code>.</li>
+</ol>
+<p>If a team wants this set up for its own repo and CI, I offer paid help: <a href="https://hunggithubuser.github.io/reliable-backend/en.html">hunggithubuser.github.io/reliable-backend</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-claude-code-jira-ticket-to-p#free" data-goatcounter-click="free/freelook-claude-code-jira-ticket-to-p">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
