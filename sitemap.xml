@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://hunggithubuser.github.io/reliable-backend/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/en.html</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html</loc><lastmod>2026-12-17</lastmod></url>
@@ -28,6 +29,8 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html</loc><lastmod>2026-12-17</lastmod></url>
@@ -59,6 +62,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/checklist.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-review.html</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-first-look.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html</loc><lastmod>2026-12-15</lastmod></url>
