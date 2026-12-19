@@ -7,6 +7,7 @@ name: Publish scheduled posts
 on:
   schedule:
     - cron: "17 0 * * *"   # 07:17 ICT; GitHub may start it later
+    - cron: "47 3 * * *"   # 10:47 ICT backup: GitHub sometimes skips or delays scheduled runs
   workflow_dispatch:
 permissions:
   contents: write
