@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages · Reliable Backend</title>
+<meta name="description" content="Tested with Azure.Messaging.ServiceBus 7.21.0: a slow handler can stall a session, and with two processors m1 runs twice and out of order.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Azure Service Bus session lock lost in .NET: stalls and out-of-order messages">
+<meta property="og:description" content="Tested with Azure.Messaging.ServiceBus 7.21.0: a slow handler can stall a session, and with two processors m1 runs twice and out of order.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Azure Service Bus session lock lost in .NET: stalls and out-of-order messages","description":"Tested with Azure.Messaging.ServiceBus 7.21.0: a slow handler can stall a session, and with two processors m1 runs twice and out of order.","url":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html","datePublished":"2026-12-27","dateModified":"2026-12-27","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</h1>
+  <p class="meta">Duong Quang Hung · 27 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">an Azure Service Bus emulator Testcontainers test</a></p>
+<p>You use sessions in Azure Service Bus because you want messages for one key, an order or a customer, handled in order. The session lock is what makes that promise work: one receiver holds the session, and nobody else gets its messages. So what happens when your handler is slower than the lock? I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">five tests</a>. The short version: with auto-renewal off, the session stalled for the 30 s I watched; with two processors, a message was applied twice and the stale copy landed after the newer ones. The double apply needs renewal turned off or failing. A guard in the handler fixes the second problem. All timings below (5.1 s, 8.5 s, 6.0 s) are from the emulator.</p>
+
+<h2>The setup</h2>
+<p>Every test uses a queue with <code>RequiresSession</code> true, a lock duration of 5 s and <code>MaxDeliveryCount</code> 10. One session, <code>s1</code>, holds three messages: m1, m2, m3, in that order. The handler of m1 works 8 s on its first delivery, which is longer than the lock. Every other delivery works 0.3 s. All five tests passed in 4 of 4 runs.</p>
+<p>The processor is a <code>ServiceBusSessionProcessor</code> with one session and one call at a time, so order is the only thing in play:</p>
+<pre><code>var p = client.CreateSessionProcessor(queue, new ServiceBusSessionProcessorOptions
+{
+    MaxConcurrentSessions = 1,
+    MaxConcurrentCallsPerSession = 1,
+    AutoCompleteMessages = false,
+    MaxAutoLockRenewalDuration = renewal,
+    SessionIdleTimeout = TimeSpan.FromSeconds(3),
+});</code></pre>
+<p>The handler subscribes to <code>SessionLockLostAsync</code>, does its work, applies a side effect, and then completes the message. The test records whether the complete worked.</p>
+
+<h2>Case 1: no auto-renewal, one processor</h2>
+<p>I set <code>MaxAutoLockRenewalDuration</code> to <code>TimeSpan.Zero</code>. Results:</p>
+<ul>
+<li><code>SessionLockLostAsync</code> fired at about 5.1 s.</li>
+<li><code>CompleteMessageAsync</code> at 8 s threw <strong><code>ObjectDisposedException</code></strong>, not a <code>ServiceBusException</code> with <code>SessionLockLost</code>.</li>
+<li>m1's side effect was applied once.</li>
+<li>For the 30 s I watched, m1 was <strong>not redelivered</strong> and m2 and m3 were <strong>never processed</strong>. <code>ProcessErrorAsync</code> kept getting <code>Receive: ObjectDisposedException</code>.</li>
+</ul>
+<p>That is a stuck session, for the 30 s we watched. I did not watch longer, so I cannot say whether it ever recovers on its own. What I can say is that nothing in the handler shows it: no handler exception, only <code>ProcessErrorAsync</code> noise with the same disposed-object message.</p>
+<pre><code>var rec = Assert.Single(s.Recs);
+Assert.Equal(("m1", 1, "applied", "ObjectDisposedException"), (rec.Body, rec.Dc, rec.SideEffect, rec.Complete));
+Assert.Single(s.LockLost);
+Assert.Equal(new[] { "m1" }, s.Commits);
+Assert.NotEmpty(s.Errors);
+Assert.All(s.Errors, e =&gt; Assert.StartsWith("A Receive: ObjectDisposedException", e));</code></pre>
+
+<h2>Case 2: default renewal</h2>
+<p>With the default <code>MaxAutoLockRenewalDuration</code> of 5 minutes (the test asserts that value on a fresh options object), the same 8 s handler is fine. m1 had <code>DeliveryCount</code> 1 and completed at about 8.5 s, then m2 and m3 followed in order. No lock-lost event and no errors.</p>
+<p>Excerpts from the test:</p>
+<pre><code>var options = new ServiceBusSessionProcessorOptions();
+Assert.Equal(TimeSpan.FromMinutes(5), options.MaxAutoLockRenewalDuration);  // the default, untouched
+...
+Assert.Equal(Bodies, s.Commits);
+Assert.Empty(s.LockLost);
+Assert.Empty(s.Errors);</code></pre>
+<p>So the default protects you. The danger is in turning it off, or in setting it shorter than your slowest handler.</p>
+
+<h2>Case 3: two processors, order breaks</h2>
+<p>Now run two processors on the same queue, both with renewal off. Processor A starts and takes the session. B starts one second later. Timeline from the run:</p>
+<ul>
+<li>A loses the session lock at about 5.1 s.</li>
+<li>B acquires the session at about 5.1 s and processes m1 (<code>DeliveryCount</code> 2), m2 and m3, all done by about 6.0 s.</li>
+<li>A is still inside its first m1. It finishes at 8 s, and its complete throws <code>ObjectDisposedException</code>.</li>
+</ul>
+<p>Why case 1 stalls and case 3 does not: A's own receive loop is dead (<code>ObjectDisposedException</code>), while the broker hands the session to another receiver. In case 3 that receiver is B. What happens to A afterwards was not tested.</p>
+<p>The side effects, in the order they happened: <strong>m1, m2, m3, m1</strong>. m1 was applied twice, and the stale m1 landed after m3. If m1 was "set the address" and m3 was "change the address again", your data now holds the old address.</p>
+<pre><code>Assert.Equal(new[] { "m1", "m2", "m3", "m1" }, s.Commits);    // m1 twice, the second time after m3: order broken</code></pre>
+<p>Nothing was wrong with the broker here. It did what it promises: it gave the session to B once A's lock was gone. A was told: <code>SessionLockLostAsync</code> fired at about 5.1 s. But the handler ignored it and kept working. The tests' handler does not react to the event, so A went on to apply its side effect.</p>
+
+<h2>Case 4: the fix in the handler</h2>
+<p>The broker cannot stop a slow handler from finishing its work, so the handler has to protect the side effect. The test keeps the last applied sequence number per session. <code>seq</code> is a per-session counter the sender stamps in <code>ApplicationProperties["seq"]</code>. Do not use the broker's <code>message.SequenceNumber</code> for this: it is not a gap-free per-session counter. In a real system the last applied number is stored with the side effect, in the same transaction.</p>
+<pre><code>lock (gate)
+{
+    // Check and write happen under one lock: in production, one conditional update.
+    if (guard &amp;&amp; seq &lt;= lastSeq) effect = $"skipped duplicate (seq {seq}, last applied {lastSeq})";
+    else if (guard &amp;&amp; seq &gt; lastSeq + 1) throw new InvalidOperationException($"gap: seq {seq} after {lastSeq}; abandon, do not skip");
+    else { lastSeq = seq; Commits.Enqueue(body); effect = "applied"; }
+}</code></pre>
+<p>With the guard on, the same two-processor run ended with m1, m2, m3 applied exactly once and in order. A's stale m1 was skipped, and its complete still threw <code>ObjectDisposedException</code>, which is fine: the message was already completed by B.</p>
+<pre><code>Assert.Equal(Bodies, s.Commits);                              // each message applied once, in order
+Assert.StartsWith("skipped", a1.SideEffect);                   // the stale first delivery of m1 was recognised and dropped
+Assert.Equal("ObjectDisposedException", a1.Complete);</code></pre>
+<p>The test uses an in-memory lock and a counter, so treat it as the shape of the fix, not as production code. Skip (and complete) only duplicates, where <code>seq</code> is at most the last applied. On a gap, where <code>seq</code> is more than last + 1, abandon or alert and never skip, or a message after a dead-lettered one is silently lost. The check and the write must be atomic, for example one conditional <code>UPDATE ... WHERE last_seq = @expected</code> in the same transaction as the side effect. Otherwise A's stale m1 and B's redelivered m1 can both pass.</p>
+
+<h2>Case 5: a plain session receiver</h2>
+<p>Without the processor, with a <code>ServiceBusSessionReceiver</code>, I received m1, waited 6 s (the 5 s lock plus one), and then tried to settle it. Both <code>CompleteMessageAsync</code> and <code>RenewSessionLockAsync</code> threw <code>ObjectDisposedException</code>. The receiver was closed (observed) once the lock expired, so you cannot renew a lock that is already gone. A new receiver got the session back with m1 first, <code>DeliveryCount</code> 2.</p>
+<pre><code>var ex = await Assert.ThrowsAnyAsync&lt;Exception&gt;(() =&gt; receiver.CompleteMessageAsync(m1));
+var renew = await Assert.ThrowsAnyAsync&lt;Exception&gt;(() =&gt; receiver.RenewSessionLockAsync());
+Assert.IsType&lt;ObjectDisposedException&gt;(ex);
+Assert.IsType&lt;ObjectDisposedException&gt;(renew);</code></pre>
+
+<h2>A caveat about the emulator</h2>
+<p>All of this ran on the emulator. The error was <code>ObjectDisposedException</code> every time. I did not test real Azure, where the same situation may surface as a <code>ServiceBusException</code> with <code>Reason</code> equal to <code>SessionLockLost</code>. Catch both. The test file does this in its complete call:</p>
+<pre><code>try { await args.CompleteMessageAsync(args.Message); complete = "ok"; }
+catch (ServiceBusException e) { complete = $"ServiceBusException Reason={e.Reason}"; }
+catch (Exception e) { complete = e.GetType().Name; }</code></pre>
+<p>Microsoft says <a href="https://learn.microsoft.com/azure/service-bus-messaging/overview-emulator">the emulator is for local development and testing only</a>, so do not read the timings above as a statement about the cloud service.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Keep <code>MaxAutoLockRenewalDuration</code> longer than your worst handler time.</strong> The default is 5 minutes; set it longer than the worst handler time (<code>Timeout.InfiniteTimeSpan</code> is allowed). Do not set it to zero.</li>
+<li><strong>Assume renewal can still fail.</strong> A network problem or a process pause can lose the lock even with renewal on (general knowledge, not tested here), and case 3 shows what follows.</li>
+<li><strong>Make the handler idempotent and order-aware.</strong> Store a per-session sequence or version in the same transaction as the side effect. Skip only duplicates; on a gap, abandon or alert.</li>
+<li><strong>Handle both exception types</strong> when you complete a message: <code>ServiceBusException</code> (check <code>Reason</code>) and <code>ObjectDisposedException</code>. A failed complete after the side effect means the message will come back, so the idempotent handler is what makes that safe.</li>
+<li><strong>Log <code>SessionLockLostAsync</code> and watch <code>ProcessErrorAsync</code>.</strong> In case 1 they were the only signs of a stalled session. Microsoft's docs note renewal can briefly continue after completion and produce a few false lock-lost signals, so treat the event as a signal to stop, not proof of a duplicate.</li>
+<li><strong>Stop work when the lock is lost.</strong> Use the <code>SessionLockLostAsync</code> event (or <code>args.CancellationToken</code>) to stop before side effects. The tests' handler does not do this.</li>
+<li><strong>Alert on a session that stops moving.</strong> A queue with messages and nobody completing them is the outside view of case 1.</li>
+</ul>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> <code>MaxAutoLockRenewalDuration</code> is longer than the slowest handler, and not zero.</li>
+<li><input disabled="" type="checkbox"> Handlers store a per-session sequence or version with the side effect and skip stale or repeated messages.</li>
+<li><input disabled="" type="checkbox"> Complete handles both <code>ServiceBusException</code> and <code>ObjectDisposedException</code>.</li>
+<li><input disabled="" type="checkbox"> <code>SessionLockLostAsync</code> and <code>ProcessErrorAsync</code> are logged.</li>
+<li><input disabled="" type="checkbox"> Something alerts when messages wait in a session queue and none are completed.</li>
+</ul>
+
+<h2>Test it yourself</h2>
+<p>The tests are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs"><code>ServiceBusSessionLockLostTests.cs</code></a>. You need the .NET 10 SDK and Docker. The file starts the emulator 2.0.1 through Testcontainers.ServiceBus (the emulator container also starts SQL Server) and uses Azure.Messaging.ServiceBus 7.21.0. Running it accepts the emulator license on your behalf. The five tests are:</p>
+<ul>
+<li><code>Handler_slower_than_session_lock_without_renewal</code></li>
+<li><code>Handler_slower_than_session_lock_with_default_renewal</code></li>
+<li><code>Two_processors_compete_for_the_session_after_lock_loss</code></li>
+<li><code>Ordered_idempotent_guard_under_lock_loss</code></li>
+<li><code>Plain_session_receiver_complete_after_lock_expiry</code></li>
+</ul>
+<p>Each test prints its timeline, but the output shows only with <code>dotnet test --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"</code>. I ran the suite four times and all five passed each time.</p>
+<p>Related: <a href="azure-service-bus-peek-lock-slow-handler-dotnet.html">Azure Service Bus peek-lock with a slow handler</a>. All the checks in one place: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=sbsessionlock">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-azure-service-bus-session-lo#free" data-goatcounter-click="free/freelook-azure-service-bus-session-lo">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
