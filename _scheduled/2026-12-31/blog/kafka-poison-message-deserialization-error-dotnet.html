@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it · Reliable Backend</title>
+<meta name="description" content="One undeserializable Kafka message in a .NET consumer, tested: dropped with lag 0, skipped by a crash, or 60 messages stuck. Plus the dead-letter fix.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it">
+<meta property="og:description" content="One undeserializable Kafka message in a .NET consumer, tested: dropped with lag 0, skipped by a crash, or 60 messages stuck. Plus the dead-letter fix.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it","description":"One undeserializable Kafka message in a .NET consumer, tested: dropped with lag 0, skipped by a crash, or 60 messages stuck. Plus the dead-letter fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html","datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it</h1>
+  <p class="meta">Duong Quang Hung · 31 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests">KafkaPoisonMessage.Tests</a></p>
+<p>One message on a Kafka topic cannot be deserialized: truncated JSON, a wrong schema, a producer bug. A typed <code>IConsumer&lt;string, Order&gt;</code> from Confluent.Kafka does not return it. <code>Consume</code> throws a <code>ConsumeException</code> with <code>ErrorCode.Local_ValueDeserialization</code>. What happens to that message, to the messages behind it and to the committed offset depends on the loop around <code>Consume</code>, so I ran the loops people usually write against a real broker and counted.</p>
+<p>With 100 messages and the bad one at offset 40: catch-and-continue handled 99 and committed offset 100, so the message was gone and the lag was 0. Letting the consumer crash with the default auto-commit also skipped it: the crash committed offset 41 and the restart began at message 41. Letting it crash with commit-after-handling blocked the partition: 5 starts, 5 crashes, 60 messages waiting. Producing the raw bytes to a dead-letter topic and then committing handled the rest and kept the bad message byte for byte. Confluent.Kafka 2.16.0, .NET 10, Kafka from <code>confluentinc/cp-kafka:7.7.1</code>.</p>
+
+<h2>The setup</h2>
+<p>The broker runs in Docker, started by Testcontainers. Each scenario gets a new topic with 1 partition and 100 messages (keys <code>order-0</code> to <code>order-99</code>, JSON values), and a new consumer group with <code>auto.offset.reset=earliest</code>. The poison message is 26 bytes of truncated JSON, at offset 40, at offset 99 (the last one), or at both:</p>
+<pre><code>{"orderId": 40, "amount": </code></pre>
+<p>The consumer is typed, with a System.Text.Json value deserializer:</p>
+<pre><code>sealed class OrderDeserializer : IDeserializer&lt;Order&gt;
+{
+    static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    public Order Deserialize(ReadOnlySpan&lt;byte&gt; data, bool isNull, SerializationContext context) =&gt;
+        JsonSerializer.Deserialize&lt;Order&gt;(data, Options) ?? throw new JsonException("null order");
+}
+
+using var consumer = new ConsumerBuilder&lt;string, Order&gt;(config)
+    .SetValueDeserializer(new OrderDeserializer())
+    .Build();</code></pre>
+<p>A "start" builds the consumer, subscribes, loops until the end of the partition or until the exception escapes, and then calls <code>Close()</code>, the way a <code>finally</code> block or a graceful host shutdown would. A "restart" is another start with the same group. After each start a second consumer of the same group reads the committed offset with <code>Committed()</code>. Lag is 100 minus the committed offset.</p>
+<p>I ran <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests">the test project</a> three times. All 7 tests passed each time and the counts were identical in all three runs.</p>
+
+<h2>The results</h2>
+<table>
+<thead><tr><th>#</th><th>On the exception</th><th>Commits</th><th>Handled</th><th>Committed offset</th><th>Lag</th><th>The poison message</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>catch, continue</td><td>auto-commit (the defaults)</td><td>99</td><td>100</td><td><strong>0</strong></td><td>dropped, 1 exception caught</td></tr>
+<tr><td>2</td><td>catch, continue</td><td><code>Commit(result)</code> after handling</td><td>99</td><td>100</td><td><strong>0</strong></td><td>dropped</td></tr>
+<tr><td>3</td><td>catch, continue; poison is the last message (offset 99)</td><td><code>Commit(result)</code> after handling</td><td>99, then 0 and 0 on two restarts</td><td>99</td><td><strong>1</strong></td><td>read and thrown again on each of the 3 starts</td></tr>
+<tr><td>4</td><td>no catch: crash, <code>Close()</code> on the way out</td><td>auto-commit (the defaults)</td><td>start 1: 40, crash. Start 2: 59, no crash</td><td><strong>41</strong> after the crash, 100 at the end</td><td>0 at the end</td><td>skipped by the restart</td></tr>
+<tr><td>5</td><td>no catch: crash</td><td><code>Commit(result)</code> after handling</td><td>40, then 0, 0, 0, 0</td><td>40</td><td><strong>60</strong></td><td>blocks the partition: 5 starts, 5 crashes</td></tr>
+<tr><td>6</td><td>no catch: crash</td><td>auto-commit, <code>EnableAutoOffsetStore = false</code>, <code>StoreOffset(result)</code> after handling</td><td>40, then 0, 0, 0, 0</td><td>40</td><td><strong>60</strong></td><td>the same as 5</td></tr>
+<tr><td>7</td><td>catch, produce the raw record to <code>&lt;topic&gt;.dlt</code>, commit offset + 1; poison at 40 and 99</td><td><code>Commit</code></td><td>98</td><td>100</td><td><strong>0</strong></td><td>both in the dead-letter topic, byte for byte</td></tr>
+</tbody>
+</table>
+
+<h2>Catch and continue: the message is gone and nothing shows it</h2>
+<p>Scenarios 1 and 2 are the loop from most samples: catch <code>ConsumeException</code>, log it, carry on. The consumer handled 99 of 100 messages and the committed offset reached 100. With auto-commit that follows from the defaults (more on that below). With <code>Commit(result)</code> it follows from how Kafka offsets work: a committed offset is a position, not a list of handled messages. Committing message 41 commits offset 42, and that covers message 40 whether it was handled or not.</p>
+<p>So the lag is 0 and the only trace of the dropped message is one log line. If that line is at warning level in a busy service, nobody will see it.</p>
+
+<h2>The poison message is the newest one: lag 1 and the same error on every start</h2>
+<p>Scenario 3 is the same loop with <code>Commit(result)</code>, and the bad message is the last one on the partition. No later message is handled, so nothing commits past it. The committed offset stayed at 99 and the lag at 1. Each of the 3 starts read the message again and threw the same exception again, and handled 0 messages on the two restarts. That goes on until another message arrives on the partition and its commit covers the bad one.</p>
+<p>On a quiet topic this looks like a consumer that is 1 behind and logs a deserialization error after every deploy.</p>
+
+<h2>Let it crash, with auto-commit: the crash commits past the message</h2>
+<p>The argument for not catching the exception is "the pod restarts, and at least the message is not lost". With the default settings, scenario 4 lost it. The first start handled 40 messages and crashed on message 40. The committed offset after that crash was 41. The second start began at message 41, handled the remaining 59 and did not crash.</p>
+<p>The reason is in two defaults. librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">CONFIGURATION.md</a> describes <code>enable.auto.offset.store</code> (default <code>true</code>) as "Automatically store offset of last message provided to application", and the offset store as "an in-memory store of the next offset to (auto-)commit for each partition". In Confluent.Kafka's <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs"><code>Consumer.cs</code></a> the deserializers run inside <code>Consume</code> after the native poll has returned the raw message. So by the time the deserializer throws, librdkafka has already been asked for the message and has stored offset 41. Then <code>Close()</code> runs, which the <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/IConsumer.cs"><code>IConsumer</code></a> documentation describes as "Commits offsets (if auto commit is enabled)", and offset 41 is committed.</p>
+<p>This is the same default that loses a message when a handler crashes, described in <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>. Here it needs no handler at all.</p>
+
+<h2>Let it crash, with commit after handling: the partition is blocked</h2>
+<p>Scenarios 5 and 6 are the careful versions: <code>Commit(result)</code> after handling, or <code>EnableAutoOffsetStore = false</code> with <code>StoreOffset(result)</code> after handling. Now the offset only moves for messages that were handled, and message 40 never is. The first start handled 40 messages and crashed. The next 4 starts handled 0 messages and crashed on the same message. The committed offset stayed at 40 and 60 messages waited behind it.</p>
+<p>Nothing is lost here, which is better than scenario 4. But the partition does not move until someone changes the code or moves the offset by hand, and a restart loop does not fix it.</p>
+
+<h2>The fix: dead-letter the raw bytes, then commit</h2>
+<p>A message that cannot be deserialized will not deserialize on the next attempt either, so retrying is pointless. It has to leave the partition without being thrown away. That does not need a second, <code>byte[]</code> consumer: <code>ConsumeException.ConsumerRecord</code> is a <code>ConsumeResult&lt;byte[], byte[]&gt;</code>, documented in <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/ConsumeException.cs"><code>ConsumeException.cs</code></a> as "An object that provides information known about the consumer record for which the error occurred". It has the raw key, value, headers, topic, partition and offset.</p>
+<pre><code>// consumer is built with EnableAutoCommit = false (see the first detail below)
+// dlt is an IProducer&lt;byte[], byte[]&gt; with Acks = Acks.All
+while (!stoppingToken.IsCancellationRequested)
+{
+    ConsumeResult&lt;string, Order&gt; result;
+    try
+    {
+        result = consumer.Consume(stoppingToken);
+    }
+    catch (ConsumeException ex) when (ex.Error.Code == ErrorCode.Local_ValueDeserialization)
+    {
+        var raw = ex.ConsumerRecord;   // ConsumeResult&lt;byte[], byte[]&gt;
+        var headers = new Headers();
+        foreach (var h in raw.Message.Headers ?? []) headers.Add(h.Key, h.GetValueBytes());
+        headers.Add("dlt-original-topic", Encoding.UTF8.GetBytes(raw.Topic));
+        headers.Add("dlt-original-partition", Encoding.UTF8.GetBytes(raw.Partition.Value.ToString()));
+        headers.Add("dlt-original-offset", Encoding.UTF8.GetBytes(raw.Offset.Value.ToString()));
+        headers.Add("dlt-error", Encoding.UTF8.GetBytes(ex.InnerException?.GetType().Name ?? ex.Error.Code.ToString()));
+
+        // 1. the broker acknowledges the dead letter...
+        await dlt.ProduceAsync(raw.Topic + ".dlt",
+            new Message&lt;byte[], byte[]&gt; { Key = raw.Message.Key, Value = raw.Message.Value, Headers = headers });
+        // 2. ...and only then the offset moves past the poison message
+        consumer.Commit([new TopicPartitionOffset(raw.TopicPartition, raw.Offset + 1)]);
+        continue;
+    }
+
+    await HandleAsync(result.Message.Value);
+    consumer.Commit(result);
+}</code></pre>
+<p>Four details matter:</p>
+<ul>
+<li><strong>Turn auto-commit off.</strong> The test ran this step with <code>EnableAutoCommit = false</code>. With the defaults, librdkafka has already stored the offset after the poison message (scenario 4), so the background commit or <code>Close()</code> can commit past it while the produce is still waiting or after it has failed.</li>
+<li><strong>Produce first, commit second.</strong> If the produce fails, the exception escapes and the offset has not been committed, so I would expect the message to be read again on the next start. The test never made the produce fail, so that path is not measured. The other order can lose it.</li>
+<li><strong>Commit the offset yourself.</strong> There is no typed <code>ConsumeResult</code> to pass to <code>Commit(result)</code>, so commit <code>raw.Offset + 1</code>. That is the same offset <code>Commit(result)</code> would commit; its documentation says "this method commits an offset of result.Offset + 1". This is what fixes scenario 3: the poison message at offset 99 was committed past, and the lag ended at 0.</li>
+<li><strong>Filter on the error code.</strong> <code>Consume</code> throws <code>ConsumeException</code> for other errors as well. Only a deserialization failure should go to the dead-letter topic.</li>
+</ul>
+<p>In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 98 messages and the committed offset was 100. The dead-letter topic held 2 records. Both values were identical to the 26 bytes that were produced, the keys were kept, and the headers carried the original topic, partition and offset (40 and 99) and the error type, <code>JsonException</code>.</p>
+<p>The test waits for the produce synchronously and commits with <code>Commit</code>, as above. <code>Commit</code> per message is slow; <a href="kafka-consumer-offset-commit-dotnet.html">the offset post</a> measures that and shows the <code>StoreOffset</code> alternative. I did not run the dead-letter step with <code>StoreOffset</code>, so test it if you combine them.</p>
+<p>A dead-letter topic is only half of the fix. Someone has to be alerted when a record lands on it, and someone has to decide what to do with it: fix the producer and replay, or discard. Without that it is scenario 1 with an extra topic.</p>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li><strong>A hard kill.</strong> Scenario 4 depends on <code>Close()</code> running. If the process is killed (SIGKILL, out of memory) before the next automatic commit, which runs every 5 seconds by default (<code>auto.commit.interval.ms</code>), I would expect the poison message to be delivered again. Not tested. What a kill does under auto-commit with a healthy message is in <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">the shutdown post</a>.</li>
+<li><strong>Key deserialization.</strong> A failing key deserializer throws <code>Local_KeyDeserialization</code> from the same place in <code>Consumer.cs</code>, and the sample above does not catch it. Not tested.</li>
+<li><strong>Schema Registry.</strong> The Avro, Protobuf and JSON Schema deserializers were not tested, and neither was a registry that cannot be reached, which is not a poison message and should not be dead-lettered.</li>
+<li><strong>Rebalances and more partitions.</strong> One partition, one consumer, no rebalance during a run.</li>
+<li><strong>Duplicates on the dead-letter topic.</strong> The step is produce-then-commit. A crash between the two would dead-letter the same record twice on the next start. That is at-least-once, and it was not tested.</li>
+<li><strong>Handler failures.</strong> A message that deserializes and then fails in business logic is a different case, where retrying can help. See <a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters in .NET</a>.</li>
+<li><strong>Other clients and versions.</strong> These results are for Confluent.Kafka 2.16.0. I did not test the Java client or a framework on top of Confluent.Kafka.</li>
+</ul>
+<p>More: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">Kafka consumer shutdown in .NET, tested</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-poison-message-deseria#free" data-goatcounter-click="free/freelook-kafka-poison-message-deseria">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

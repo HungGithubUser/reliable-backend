@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix · Reliable Backend</title>
+<meta name="description" content="Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix">
+<meta property="og:description" content="Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix","description":"Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs">OffsetCommitTests.cs</a></p>
+<p>Confluent.Kafka gives you three ways to commit consumer offsets, and the one you get without changing anything is the one that can lose messages. I wrote four tests against a real broker to pin down exactly what each setting does, and a benchmark for what a commit per message costs. All of it is in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs">OffsetCommitTests.cs</a>.</p>
+
+<aside class="series" style="background:#eef6ff"><b>Losing or duplicating Kafka messages?</b> I check consumers like these for a living. <a href="../review.html?utm_source=blog&utm_campaign=top-kafka-offset#free" data-goatcounter-click="top/kafka-offset-free">Free first look</a>: one consumer, a written reply in 3 working days. Or the <a href="../review.html?utm_source=blog&utm_campaign=top-kafka-offset#pricing" data-goatcounter-click="top/kafka-offset-pricing">€180 consumer check</a> (3 days) and the €450 one-week review, each bug proven by a failing test, no fee if nothing is worth fixing.</aside>
+<h2>The short answer</h2>
+<pre><code class="language-csharp">var config = new ConsumerConfig
+{
+    // ...
+    EnableAutoCommit = true,        // commit in the background, every AutoCommitIntervalMs (default 5000)
+    EnableAutoOffsetStore = false,  // ...but only offsets you stored yourself
+};
+
+while (!ct.IsCancellationRequested)
+{
+    var result = consumer.Consume(ct);
+    try
+    {
+        await HandleAsync(result, ct);     // your processing, e.g. a database transaction
+        consumer.StoreOffset(result);      // done: will be committed with the next background commit
+    }
+    catch (Exception ex)
+    {
+        log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
+        consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
+        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+    }
+}
+consumer.Close();                           // commits what was stored, then leaves the group</code></pre>
+<p>That is what <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">OrderEventsConsumer.cs</a> in reliable-orders does. The rest of this article shows why each line is there.</p>
+
+<h2>The default: committed before you are done</h2>
+<p>With no offset settings at all, the client runs with <code>EnableAutoCommit = true</code> and <code>EnableAutoOffsetStore = true</code>. "Store" is the important word: librdkafka keeps a stored offset per partition, and a background task commits whatever is stored every <code>AutoCommitIntervalMs</code>. With automatic offset store, the offset is stored the moment <code>Consume</code> hands you the message, before your handler has run.</p>
+<p>The first test consumes offsets 0 to 4, then consumes offset 5 and does not finish it, as if the handler were still waiting on the database. After one second (the test sets the commit interval to 100 ms), the committed offset is <strong>6</strong>. If the process dies at that point, the next consumer starts at 6 and offset 5 is never processed. No exception, no log line: the message is just gone.</p>
+<p>The window is small, one message per partition at the moment of the crash, but it is there on every deploy that kills a pod mid-message, and you will not find it in a test suite that does not look for it.</p>
+
+<h2>Committing every message yourself: correct, and slow</h2>
+<p>The usual fix is <code>EnableAutoCommit = false</code> and a <code>consumer.Commit(result)</code> after each message. That is correct: nothing is committed until you say so. But <code>Commit</code> is synchronous; it waits for the broker to acknowledge the commit, once per message.</p>
+<table>
+<thead><tr><th>5,000 messages, no-op handler, broker on the same machine</th><th>Time</th><th>Throughput</th></tr></thead>
+<tbody>
+<tr><td><code>Commit(result)</code> after every message</td><td>1.7–2.1 s</td><td>2,400–3,000 msg/s</td></tr>
+<tr><td><code>StoreOffset(result)</code> + background commit</td><td>under 0.01 s</td><td>limited only by <code>Consume</code></td></tr>
+</tbody>
+</table>
+<p>That is 0.33–0.42 ms per commit with the broker less than a millisecond away, two runs each (<code>ORDERS_BENCH=1</code> runs the benchmark). With a real handler doing a database transaction the commit is a smaller share of the time, but on a real network each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition. The sample review of reliable-orders listed this as finding F7: correct, but a throughput ceiling for no benefit.</p>
+
+<h2>The middle way: store after processing, commit in the background</h2>
+<p>Keep <code>EnableAutoCommit = true</code>, set <code>EnableAutoOffsetStore = false</code>, and call <code>StoreOffset(result)</code> when the message is done. <code>StoreOffset</code> is a local operation, no network, and the client commits the stored offsets every 5 seconds by default, when partitions are revoked in a rebalance, and on <code>Close()</code>.</p>
+<p>The second test runs the same scenario as the first: offsets 0 to 4 handled and stored, offset 5 consumed and unfinished. This time the committed offset stays at <strong>5</strong>, and a restart reads offset 5 again.</p>
+<p>The trade: after a crash, everything handled since the last background commit is delivered again, up to one commit interval of messages. That is at-least-once delivery, and your handler must be idempotent anyway, because redelivery also happens after rebalances and timeouts. How to make it idempotent: <a href="idempotent-consumers-dotnet.html">Idempotent consumers in .NET</a>. Lower <code>AutoCommitIntervalMs</code> if a smaller replay window matters to you; it still commits per interval, not per message.</p>
+
+<h2>The trap: a failure followed by a success</h2>
+<p>Manual offset store has one sharp edge. Suppose offset 5 fails: the handler throws, you log it and carry on. The next <code>Consume</code> returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.</p>
+<p>The third test does exactly that and finds the committed offset at <strong>7</strong>. Offset 5 was never processed and will never be delivered again. Storing an offset means "everything before this is done", not "this one message is done".</p>
+<p>The fix is a <code>Seek</code> back to the failed message before the next <code>Consume</code>, which the fourth test checks: after the seek, <code>Consume</code> returns offset 5 again and the committed offset stays at 5. Combine it with a delay or retry limit, and dead-letter a message that fails for its own reasons so it cannot block the partition forever; that part is in <a href="retries-dead-letters-dotnet.html">Retries and dead letters in .NET</a>.</p>
+
+<h2>When messages finish out of order</h2>
+<p>All of this assumes one message at a time per partition. If you process messages of one partition in parallel, offset 9 can finish before offset 8, and storing 9 commits past 8 while it is still running. You have to commit the lowest offset that is still in flight, not the one that just finished. That needs its own bookkeeping: <a href="kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET</a>, with a test that hangs offset 10 and checks the committed offset never passes it.</p>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> <code>EnableAutoOffsetStore</code> is <code>false</code> in every consumer that does real work, or offsets are committed explicitly after processing.</li>
+<li><input disabled="" type="checkbox"> No <code>Commit</code> per message on a hot path, unless you measured that you can afford it.</li>
+<li><input disabled="" type="checkbox"> A failed message is never followed by a stored offset past it: <code>Seek</code> back, retry, or dead-letter.</li>
+<li><input disabled="" type="checkbox"> The consumer calls <code>Close()</code> on shutdown, so stored offsets are committed and the group rebalances at once.</li>
+<li><input disabled="" type="checkbox"> Handlers are idempotent: a crash replays up to one commit interval.</li>
+<li><input disabled="" type="checkbox"> With parallel processing, the committed offset is the lowest one still in flight.</li>
+</ul>
+<p>The consumer in context, with the outbox that feeds it and the idempotent projector behind it: <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+<p>A handler that takes longer than <code>max.poll.interval.ms</code> makes its commit fail and gets the message processed twice: <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler in .NET, tested</a>.</p>
+<p>If any producer of your topics is transactional, one unfinished transaction can stop your consumers: <a href="kafka-transactions-read-committed-dotnet.html">Kafka transactions and read_committed in .NET, tested</a>.</p>
+<p>Measured: <a href="kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html">what Commit does when the broker freezes</a> (it blocked for the whole outage, and UnknownMemberId did not say whether the offset was saved).</p>
+<p>What happens to the in-flight offset when the pod is stopped: <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">SIGTERM, SIGKILL and Close(), measured</a>.</p>
+<p>A message that cannot be deserialized never reaches your handler: <a href="kafka-poison-message-deserialization-error-dotnet.html">a Kafka poison message in .NET, tested</a> (dropped with lag 0, skipped by a crash, or 60 messages stuck behind it).</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-consumer-offse#free" data-goatcounter-click="free/freelook-kafka-consumer-offse">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
