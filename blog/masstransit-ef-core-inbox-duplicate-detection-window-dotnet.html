@@ -161,7 +161,7 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
 <h2>What this test does not cover</h2>
 <ul>
 <li>One consumer, one message at a time, a single-node broker and database. MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17. Two runs of the final test with the same counts.</li>
-<li>Copies that arrive at the same time. In this test each duplicate came after the first copy was finished. Two copies handled in parallel by two instances race for the same <code>InboxState</code> row; I did not test what the loser sees.</li>
+<li>Copies that arrive at the same time. In this test each duplicate came after the first copy was finished. Two copies handled in parallel by two instances race for the same <code>InboxState</code> row; I did not test what the loser sees here. The <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">concurrent duplicates test</a> does: the consumer still ran once, but without a retry the losing copy failed and went to <code>_error</code>.</li>
 <li>A consumer that fails after its email but before the commit. Then the transaction rolls back, the message is retried, and the email runs again. The inbox cannot help with that, but I did not measure it here.</li>
 <li>A duplicate that arrives after the window but before the cleanup sweep. From the source, it would still be dropped, because only the cleanup looks at the window. I did not test that timing.</li>
 <li>Rows that never get a <code>Delivered</code> time, such as a consumer that faults until <code>_error</code>, or an outbox delivery that keeps failing. From the source, the cleanup never deletes them.</li>

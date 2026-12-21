@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Sat, 19 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 00:17:00 +0000</lastBuildDate>
+    <item>
+      <title>MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html</guid>
+      <pubDate>Mon, 21 Dec 2026 00:17:00 +0000</pubDate>
+      <description>I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.</description>
+    </item>
     <item>
       <title>MassTransit EF Core inbox, measured: it drops duplicates inside the window, not after it or with a new MessageId</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html</link>

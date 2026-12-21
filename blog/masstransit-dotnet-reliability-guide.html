@@ -90,6 +90,7 @@
 <h2>The inbox and duplicates</h2>
 <ul>
 <li><a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">MassTransit EF Core inbox, measured</a>: on RabbitMQ and PostgreSQL, a redelivery, or the same MessageId sent 3 times, called the consumer once. After the duplicate detection window (30 min by default, 3 s in the test), or with a new MessageId, it ran twice.</li>
+<li><a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">MassTransit EF Core inbox, concurrent duplicates</a>: two or three copies of one MessageId at the same time ran the consumer once, but without a retry each losing copy failed with 23505 or 40001 and went to _error.</li>
 <li><a href="idempotent-consumers-dotnet.html">Idempotent consumers in .NET</a>: every reliable pipeline delivers some messages twice, so the handler has to make duplicates harmless. If you turn on MassTransit's inbox, check whether it stores the processed id in the same transaction as your handler's writes.</li>
 </ul>
 
