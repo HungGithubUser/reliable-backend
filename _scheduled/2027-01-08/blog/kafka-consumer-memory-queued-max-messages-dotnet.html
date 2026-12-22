@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured · Reliable Backend</title>
+<meta name="description" content="A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured">
+<meta property="og:description" content="A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured","description":"A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html","datePublished":"2027-01-08","dateModified":"2027-01-08","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured</h1>
+  <p class="meta">Duong Quang Hung · 8 January 2027 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests">KafkaConsumerMemory.Tests</a></p>
+<p>A .NET service with a Confluent.Kafka consumer runs for weeks at a steady memory level. Then it has a backlog to work off: it was down for an hour, or it starts with a new group at the beginning of a large topic. The pod's memory climbs, sometimes until Kubernetes kills it with <code>OOMKilled</code>, and after the restart the same backlog is waiting. The managed heap, in the meantime, looks small.</p>
+<p>The memory is in librdkafka, the native client under Confluent.Kafka. It fetches messages ahead of the handler and keeps them in a queue outside the managed heap until <code>Consume</code> returns them. While the consumer keeps up, that queue is nearly empty. When the handler is slower than the fetching, it fills to its limit. I measured how much that is, what the limit applies to, and what lowering it costs:</p>
+<ul>
+<li><strong>Defaults, 1,000-byte messages, a handler that takes 5 ms:</strong> the queue held 65.0 to 65.2 MB and the process grew by 96 to 97 MB. The managed heap peaked at 3.1 to 3.3 MB.</li>
+<li><strong>The limit is per consumer, not per partition:</strong> one partition gave 63.2 to 63.3 MB, three partitions 65.0 to 65.2 MB. Three consumers in one process held 189.8 MB and the process grew by 275 to 279 MB.</li>
+<li><strong>Small messages hit a different limit and cost more than their size:</strong> 100-byte messages stopped at 104,990 to 117,861 queued messages (<code>queued.min.messages</code>). That is 10.0 to 11.2 MB of payload, and the process grew by 49 to 54 MB.</li>
+<li><strong>The limit is overshot by one fetch response:</strong> with <code>max.partition.fetch.bytes</code> raised to 16 MB, the same consumer held 105.6 MB and the process grew by 152 to 153 MB.</li>
+<li><strong><code>queued.max.messages.kbytes=4096</code></strong> brought it down to 6.4 MB queued and 14 to 17 MB of growth. A handler that takes no time then read 12.7 to 39.7 MB/s instead of 280 to 300 MB/s, until <code>fetch.queue.backoff.ms</code> was lowered as well (240 to 256 MB/s at 10 ms).</li>
+<li><strong><code>Pause</code> drops the queue:</strong> the process went from 153 or 154 MB back to 85 or 86 MB, and after <code>Resume</code> the same 65 MB was fetched from the broker a second time.</li>
+</ul>
+<p>Confluent.Kafka 2.16.0 (librdkafka 2.16.0), .NET 10 in the Linux SDK container (x64, glibc), one broker from <code>confluentinc/cp-kafka:7.7.1</code>. Eight runs; ranges are over those runs, except for two control rows in the table on lowering the limit, which were added for the last three. MB means 1024 × 1024 bytes. All numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests">KafkaConsumerMemory.Tests</a>.</p>
+
+<h2>The test</h2>
+<p>Testcontainers starts a broker. A producer fills two topics with three partitions each before any consumer starts: one with 80,000 messages of 1,000 random bytes per partition (240 MB), one with 250,000 messages of 100 random bytes per partition (75 MB).</p>
+<p>Each measurement then starts a consumer in <strong>a process of its own</strong>, so that its memory is not mixed with the producer's or the broker's. That process assigns itself the partitions from the first offset, calls <code>Consume</code> in a loop, and sleeps 5 ms per message as its handler. Twice a second it records three things:</p>
+<ul>
+<li>the process's resident memory (<code>VmRSS</code> from <code>/proc/self/status</code>), which is close to what a container's memory limit is compared with (the cgroup also counts page cache and kernel memory);</li>
+<li>the managed heap (<code>GC.GetTotalMemory</code>);</li>
+<li>librdkafka's own count of the queue, <code>fetchq_cnt</code> and <code>fetchq_size</code> from its <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md">statistics</a>.</li>
+</ul>
+<p>The process's memory just before it starts consuming, with the runtime loaded and the client connected, was 57 to 60 MB in every run. "Grew by" below is the highest sample minus that baseline. Every run also checks that each partition's offsets arrive in order without a gap or a repeat. They always did.</p>
+
+<h2>What the defaults hold</h2>
+<p>Two settings in the <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">librdkafka configuration reference</a> stop the fetching. <code>queued.max.messages.kbytes</code>, 65536 by default, is the "maximum number of kilobytes of queued pre-fetched messages in the local consumer queue". <code>queued.min.messages</code>, 100000 by default, is the "minimum number of messages per topic+partition librdkafka tries to maintain in the local consumer queue". Whichever is reached first stops the fetching: the kilobyte limit "has higher priority".</p>
+<table>
+<thead><tr><th>Consumer, defaults unless stated</th><th>Queued at the peak</th><th>Process grew by</th><th>Managed heap, peak</th></tr></thead>
+<tbody>
+<tr><td>1,000-byte messages, 3 partitions</td><td>65.0–65.2 MB (68,208–68,338 messages)</td><td><strong>96–97 MB</strong></td><td>3.1–3.3 MB</td></tr>
+<tr><td>1,000-byte messages, 1 partition</td><td>63.2–63.3 MB</td><td>94–95 MB</td><td>3.1–3.3 MB</td></tr>
+<tr><td>3 consumers in one process, 1 partition each</td><td>189.8 MB</td><td><strong>275–279 MB</strong></td><td>8.6 MB</td></tr>
+<tr><td>100-byte messages, 3 partitions</td><td>11.2 MB (117,543–117,861 messages)</td><td>54 MB</td><td>1.7 MB</td></tr>
+<tr><td>100-byte messages, 1 partition</td><td>10.0–10.4 MB (104,990–108,700 messages)</td><td>49–51 MB</td><td>1.7 MB</td></tr>
+<tr><td><code>max.partition.fetch.bytes</code> = 16 MB, 3 partitions</td><td>105.6 MB</td><td><strong>152–153 MB</strong></td><td>3.3 MB</td></tr>
+</tbody>
+</table>
+<p>Each consumer was watched for ten seconds, in which its handler got through fewer than 1,900 messages per consumer instance. The peak is the highest of the samples.</p>
+
+<h3>Per consumer, not per partition</h3>
+<p>The reference says that with the high-level consumer the kilobyte limit "applies to the single consumer queue, regardless of the number of partitions". The first two rows agree: 63 to 65 MB with one partition and with three. The third row is the other side of that: every consumer instance has its own queue, so a process with three consumers held three times as much. A service that reads five topics with five consumer instances can hold five of these queues at the same moment, if all five are behind.</p>
+<p>For <code>queued.min.messages</code> the reference says "per topic+partition", and that is not what I measured. With 100-byte messages the queue stopped at 105,000 to 109,000 messages with one partition and about 118,000 with three, not at 300,000. In this version, both limits acted on the consumer's one queue. It matches the source, where <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_fetcher.c#L3763-L3778">the two checks</a> sit next to each other and read the same queue.</p>
+
+<h3>The process grows by more than the queue holds</h3>
+<p><code>fetchq_size</code> counts the bytes of the messages: 68,323 messages of 1,000 bytes are the 65.2 MB in the first row. The process grew by about one and a half times that. Dividing the difference by the number of queued messages gives 463 to 518 bytes per message for the 1,000-byte rows and 387 to 401 bytes for the two 100-byte rows. So a 100-byte message occupied close to 500 bytes while it waited, and 100,000 of them cost about 50 MB although they carry 10 MB. That figure is derived from the growth of the whole process, so it includes anything else that grew in those seconds; I did not measure librdkafka's allocations directly.</p>
+<p>The managed heap is the smallest column. Confluent.Kafka copies a message into a .NET object when <code>Consume</code> returns it, not when it is fetched, so the heap only ever saw the few messages the handler was working on. A heap dump or a GC metric will not show this memory.</p>
+
+<h3>One fetch response on top</h3>
+<p>librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka.c#L2766-L2767">multiplies the setting by 1,000</a>, not 1,024, so the default limit is 65,536,000 bytes, 62.5 MB as counted here. The queue ended above it (63.2 to 63.3 MB with one partition, 65.0 to 65.2 with three) because the limit is checked before a fetch is sent, not while its response is added. The reference says as much: the value "may be overshot by fetch.message.max.bytes", which is the per-partition fetch size, also known as <code>max.partition.fetch.bytes</code>, 1 MB by default. With three partitions that is up to 3 MB.</p>
+<p>The last row raises it to 16 MB per partition, as a service might do for large messages. One response for three partitions can then carry 48 MB, and the queue reached 105.6 MB in every run. The total a broker returns in one response is bounded by <code>fetch.max.bytes</code>, 50 MB by default, so a consumer with fifty partitions on one broker could overshoot by a similar amount without changing any setting. I measured three partitions and one broker, not that case.</p>
+
+<h2>Lowering the limit</h2>
+<table>
+<thead><tr><th>Setting</th><th>Queued at the peak</th><th>Process grew by</th></tr></thead>
+<tbody>
+<tr><td><code>queued.max.messages.kbytes=4096</code>, 1,000-byte messages</td><td>6.4 MB</td><td>14–17 MB</td></tr>
+<tr><td>the same, with <code>fetch.max.bytes</code> = 50 MB set explicitly (three runs)</td><td>6.4 MB</td><td>14–15 MB</td></tr>
+<tr><td>the same, with <code>max.partition.fetch.bytes</code> = 16 MB and <code>fetch.max.bytes</code> not set (three runs)</td><td>7.4 MB</td><td>17 MB</td></tr>
+<tr><td>the same, with <code>max.partition.fetch.bytes</code> = 16 MB and <code>fetch.max.bytes</code> = 50 MB set explicitly</td><td>14.9 MB</td><td>27–28 MB</td></tr>
+<tr><td><code>queued.min.messages=10000</code>, 100-byte messages</td><td>3.4 MB (36,131–36,132 messages)</td><td>20 MB</td></tr>
+</tbody>
+</table>
+<p>With a 3.9 MB limit (4,096,000 bytes) the queue held 6.4 MB: the limit plus the fetch that crossed it. When the application has not set <code>fetch.max.bytes</code>, the client <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4536-L4556">lowers it to the queue limit</a>. The next three rows change the two fetch settings one at a time. Setting <code>fetch.max.bytes</code> to 50 MB explicitly changed nothing while a partition's fetch stayed at 1 MB: 6.4 MB again. Raising <code>max.partition.fetch.bytes</code> to 16 MB with <code>fetch.max.bytes</code> left unset added 1 MB: 7.4 MB. Both together held 14.9 MB, in all eight runs. I have no explanation for that number: it is more than either setting gave alone, and far less than the limit plus one 48 MB response. What the rows do show is that neither setting alone moved the queue much and the two together more than doubled it, so if you lower the queue limit, do not raise both.</p>
+<p>For small messages the count limit is the one to lower. With <code>queued.min.messages=10000</code> the queue still reached about 36,000 messages, because one 1 MB fetch per partition carries roughly 8,000 to 9,000 messages of this size and three of them arrived on top of the limit.</p>
+
+<h2>What a lower limit costs</h2>
+<p>For the slow handler above, nothing: it handled 172 to 187 messages a second with every setting. The cost appears when the handler is fast. The next test uses a handler that takes no time and reads 240,000 messages, or stops after 15 seconds.</p>
+<table>
+<thead><tr><th>1,000-byte messages</th><th>Read rate</th></tr></thead>
+<tbody>
+<tr><td>defaults (62.5 MB)</td><td>280–300 MB/s</td></tr>
+<tr><td><code>queued.max.messages.kbytes=16384</code></td><td>62–127 MB/s</td></tr>
+<tr><td><code>queued.max.messages.kbytes=4096</code></td><td><strong>12.7–39.7 MB/s</strong></td></tr>
+<tr><td><code>queued.max.messages.kbytes=1024</code></td><td><strong>2.9–7.7 MB/s</strong></td></tr>
+<tr><td>4096 and <code>fetch.queue.backoff.ms=100</code></td><td>107–183 MB/s</td></tr>
+<tr><td>4096 and <code>fetch.queue.backoff.ms=10</code></td><td>240–256 MB/s</td></tr>
+<tr><td>1024 and <code>fetch.queue.backoff.ms=10</code></td><td>143–190 MB/s</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>100-byte messages</th><th>Read rate</th></tr></thead>
+<tbody>
+<tr><td>defaults (100,000 messages)</td><td>142,473–144,657 messages/s</td></tr>
+<tr><td><code>queued.min.messages=10000</code></td><td><strong>27,907–27,957 messages/s</strong></td></tr>
+<tr><td>10000 and <code>fetch.queue.backoff.ms=10</code></td><td>325,964–341,762 messages/s</td></tr>
+</tbody>
+</table>
+<p>Within one run, the 4096 limit made the consumer between 7.5 and 23 times slower than the default, and the 1024 limit between 37 and 103 times. The reason is a third setting. When a partition's fetch is skipped because the queue is over a limit, the next attempt for that partition is postponed by <code>fetch.queue.backoff.ms</code>, 1000 by default. The reference describes the symptom: the property "may need to be decreased if the queue thresholds are set low and the application is experiencing long (~1s) delays between messages". A fast handler empties a small queue in milliseconds and then waits for the rest of the second.</p>
+<p>With the backoff at 10 ms the consumer with the 4096 limit read at 240 to 256 MB/s, close to the default. For the 100-byte messages the lowered pair was faster than the defaults (326,000 to 342,000 against about 143,000 messages a second), because the default 100,000-message limit is reached by a fast consumer too and then waits its second as well.</p>
+<p>The reference adds that "low values may increase CPU utilization". In this test the slow consumer with the 4096 limit and a full queue used 0.31 to 0.44 s of CPU in ten seconds with the default backoff and 0.34 to 0.41 s with 10 ms, so no difference that this test could show. That is with three partitions; I did not measure a consumer with hundreds.</p>
+<p>The rates in these tables come from runs of one to fifteen seconds against a broker on the same machine. Read them as ratios, not as what a consumer achieves over a network.</p>
+
+<h2>Pause drops the queue</h2>
+<p>The last test lets the default consumer fill its queue, calls <code>Pause</code> on all three partitions at 8 seconds while it keeps calling <code>Consume</code>, and calls <code>Resume</code> at 14 seconds. Within 1 MB the same in all eight runs:</p>
+<table>
+<thead><tr><th></th><th>Queued</th><th>Process memory</th><th>Fetched from the broker so far</th></tr></thead>
+<tbody>
+<tr><td>Before the pause</td><td>65.0 MB</td><td>153–154 MB</td><td>66 MB</td></tr>
+<tr><td>5.5 s into the pause</td><td>0</td><td>85–86 MB</td><td>66 MB</td></tr>
+<tr><td>6 s after the resume</td><td>63.8 MB</td><td>156–157 MB</td><td>131 MB</td></tr>
+</tbody>
+</table>
+<p>Pausing emptied the queue, and the memory went back to the operating system: the process shrank by 68 or 69 MB. In the source, the pause handler ends with the comment <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_partition.c#L2122-L2126">"Flush partition's fetch queue"</a>. After the resume the consumer continued at the next offset, with no message skipped or repeated, and fetched the discarded 65 MB again.</p>
+<p>Two consequences. <code>Pause</code> is a way to give the memory back while a consumer waits for something, for example a dependency that is down. And it is not free to use per message: every pause throws away what was fetched for that partition and every resume starts with a new fetch. In <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on slow handlers and max.poll.interval.ms</a> a loop that paused and resumed around every message delivered each message about 0.5 s late. I had measured that delay there without its cause; a queue that is emptied on every pause fits it.</p>
+
+<h2>What to set</h2>
+<p>Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response, and at the default limits the process grew by roughly 500 bytes per queued message on top of the payload. At lowered limits a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, about 1,900 to 2,100 bytes per message, so take the growth for a lowered limit from the tables. With the defaults and messages of 1 KB or more, count on about 100 MB per consumer instance that is behind; more if the fetch sizes were raised.</p>
+<pre><code>var config = new ConsumerConfig
+{
+    // ...
+    QueuedMaxMessagesKbytes = 4096,   // default 65536; one queue per consumer instance
+    QueuedMinMessages = 10_000,       // default 100000; the limit that matters for small messages
+    FetchQueueBackoffMs = 10,         // default 1000; without it a fast handler waits on a small queue
+};</code></pre>
+<ul>
+<li><strong>Handler slow compared with the network</strong> (a database write or an HTTP call per message): a few MB of queue is tens of seconds to minutes of work. Lower <code>queued.max.messages.kbytes</code>, and <code>queued.min.messages</code> if the messages are small. The slow handler in this test lost nothing.</li>
+<li><strong>Handler fast</strong> (in-memory aggregation, batching): lower <code>fetch.queue.backoff.ms</code> together with the limits, and measure the read rate before and after.</li>
+<li><strong>Several consumers in one process:</strong> the limits multiply. Divide the budget by the number of instances.</li>
+<li><strong>Large fetch sizes:</strong> the overshoot is one response. With a lowered queue limit, do not raise <code>fetch.max.bytes</code> and <code>max.partition.fetch.bytes</code> together, and keep <code>max.partition.fetch.bytes</code> only as large as the largest message needs. In <a href="kafka-message-size-too-large-dotnet.html">the post on messages that are too large</a>, a consumer with every size setting at its default read a 3,000,000-byte message, so a large message alone is not a reason to raise them.</li>
+</ul>
+<p>To see the queue in production, register a statistics handler and set <code>StatisticsIntervalMs</code>. One trap: with this consumer, every partition reported the same <code>fetchq_size</code>, the size of the shared queue. At the peak the three partitions each said 65.2 MB (65.0 in one run). Adding them up would have shown 196 MB that was not there. Take the largest value per consumer.</p>
+<pre><code>var consumer = new ConsumerBuilder&lt;Ignore, byte[]&gt;(config)   // config.StatisticsIntervalMs = 5000
+    .SetStatisticsHandler((_, json) =&gt;
+    {
+        using var doc = JsonDocument.Parse(json);
+        long queued = 0;
+        foreach (var topic in doc.RootElement.GetProperty("topics").EnumerateObject())
+            foreach (var partition in topic.Value.GetProperty("partitions").EnumerateObject())
+                queued = Math.Max(queued, partition.Value.GetProperty("fetchq_size").GetInt64());
+        queuedBytes.Record(queued);   // a gauge of your own
+    })
+    .Build();</code></pre>
+
+<h2>What this does not cover</h2>
+<ul>
+<li><strong>One broker, three partitions.</strong> With several brokers the client fetches from each of them; I did not measure whether the overshoot is then one response per broker.</li>
+<li><strong>Uncompressed messages.</strong> The payloads were random bytes without compression. Whether <code>fetchq_size</code> counts compressed or uncompressed bytes for a compressed topic is not measured here.</li>
+<li><strong><code>Assign</code>, not <code>Subscribe</code>.</strong> The probe assigns partitions directly so that no rebalance interferes. A consumer in a group uses the same <code>Consume</code> call and the same settings, but I did not repeat the measurements with a group.</li>
+<li><strong>glibc on x64.</strong> How much memory returns to the operating system after a pause, and the bytes per queued message, depend on the allocator. An Alpine image (musl) may behave differently.</li>
+<li><strong>The handler's own memory.</strong> A handler that keeps messages in a channel or a batch of its own adds managed memory that these settings do not limit; <a href="kafka-parallel-consumer-dotnet.html">the post on parallel consumers</a> caps the number of messages in flight.</li>
+</ul>
+
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> The container's memory limit covers the runtime, the handler and, for every consumer instance in the process, the queue limit plus one fetch response.</li>
+<li><input disabled="" type="checkbox"> You compared process memory with the managed heap before looking for a leak in your own code.</li>
+<li><input disabled="" type="checkbox"> <code>queued.max.messages.kbytes</code> and, for small messages, <code>queued.min.messages</code> are set on purpose, not left at 65536 and 100,000 by default.</li>
+<li><input disabled="" type="checkbox"> If the limits are low and the handler is fast, <code>fetch.queue.backoff.ms</code> is lowered too, and the read rate was measured.</li>
+<li><input disabled="" type="checkbox"> <code>fetch.max.bytes</code> and <code>max.partition.fetch.bytes</code> are no larger than the largest message needs.</li>
+<li><input disabled="" type="checkbox"> A dashboard shows <code>fetchq_size</code> per consumer, taken as the largest partition value, not the sum.</li>
+<li><input disabled="" type="checkbox"> The memory was tested with a backlog, not only with a consumer that keeps up.</li>
+</ul>
+<p>More: <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler and max.poll.interval.ms</a>, <a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">retry in place, pause the partition or use a retry topic</a>, <a href="kafka-parallel-consumer-dotnet.html">a parallel Kafka consumer in .NET</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-consumer-memory-queued#free" data-goatcounter-click="free/freelook-kafka-consumer-memory-queued">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
