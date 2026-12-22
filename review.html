@@ -59,89 +59,53 @@
 <main>
   <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
   <h1>Find the messages your .NET system loses, duplicates or reorders, before your customers do</h1>
-  <p class="lead">A one-week, fixed-price review of one service that publishes or consumes messages through Kafka, RabbitMQ, Azure Service Bus or SQS. You get a written report in which every serious finding comes with the scenario that triggers it, and a prioritised list of fixes.</p>
-  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-top">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a> &nbsp; <a href="sample-review.html">See a full sample report</a> · <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="review/eshop-sample">Sample on Microsoft's eShop, with failing tests</a></p>
+  <p class="lead">A fixed-price review of one service that uses Kafka, RabbitMQ, Azure Service Bus or SQS. One week, €450. Serious findings come with a failing test or a step-by-step scenario. No useful findings, no fee.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-top">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a></p>
+  <p class="muted">Not ready to buy? <a href="#free">Get a free first look</a> at one consumer or handler.</p>
 
-  <h2>Signs you need one</h2>
-  <ul>
-    <li>A customer was charged, emailed or shipped to twice, and nobody can say why.</li>
-    <li>Support fixes records by hand after a deploy, a broker restart or a database failover.</li>
-    <li>There is a dead-letter queue, but nobody looks at it, or nobody knows how to replay it.</li>
-    <li>You run more than one instance of a consumer or publisher and assume order is kept.</li>
-    <li>You are about to scale, migrate a broker, or move off .NET Framework, and want to know what breaks first.</li>
-  </ul>
+  <h2>See one: Microsoft's eShop</h2>
+  <p>eShop is Microsoft's reference app for .NET microservices. It is a demo, and its authors flag some of these gaps themselves, but the same code copied into a real system behaves like this:</p>
+  <table>
+    <tr><th>What the review found</th><th>What it would cost in production</th></tr>
+    <tr><td>A handler fails and the message is acknowledged anyway</td><td>The order stays in "stock confirmed" and stock is never reduced. One log warning is the only trace.</td></tr>
+    <tr><td>The outbox stores an event, but nothing re-sends it after a failed publish</td><td>The order waits until someone notices and fixes it by hand.</td></tr>
+    <tr><td>Events are marked published without a broker confirm</td><td>A broker restart can lose the event while the outbox says it was sent.</td></tr>
+    <tr><td>A redelivered "order paid" message runs twice</td><td>Stock is reduced twice: 10 units minus an order of 2 leaves 6, not 8.</td></tr>
+  </table>
+  <p>Ten tests come with the report; seven fail, and those are the findings. You can run them without Docker. <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="review/eshop-sample">Report and tests on GitHub</a> · <a href="blog/eshop-messaging-reliability-review.html">The findings explained</a> · <a href="sample-review.html">Another full sample report</a></p>
 
-  <h2>What I check</h2>
-  <div class="grid2">
-    <div class="card"><h3>Publishing</h3><p>Can a database commit happen without its message, or a message without its commit? Outbox or not, what happens when the broker hangs?</p></div>
-    <div class="card"><h3>Consuming</h3><p>Is every handler safe to run twice? Where are offsets committed? What happens to a message that fails while the database is down?</p></div>
-    <div class="card"><h3>Ordering</h3><p>Which entities need order, which key carries it, and what two instances or a retry topic do to it.</p></div>
-    <div class="card"><h3>Retries and dead letters</h3><p>Which errors are retried, for how long, and whether a parked message can be found, understood and replayed.</p></div>
-    <div class="card"><h3>Concurrency</h3><p>Lost updates between two requests, optimistic concurrency in event-sourced aggregates, locks held across network calls.</p></div>
-    <div class="card"><h3>Operations</h3><p>Can you see consumer lag, outbox backlog and dead-letter growth before customers notice? Do tables grow forever?</p></div>
+  <h2 id="pricing">Pick a size</h2>
+  <div class="grid3">
+    <div class="card"><h3>One handler · €180</h3><p>Three days. Is it safe to run twice, what happens when it fails, and where do its messages go?</p></div>
+    <div class="card tier-main"><h3>One service · €450</h3><p>One week. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 45-minute walkthrough call. Start here if unsure.</p></div>
+    <div class="card"><h3>One flow across services · €950</h3><p>Two weeks. Every publisher, the outbox, the broker setup and every consumer on the way. Includes a kickoff and a walkthrough call.</p></div>
   </div>
-  <p class="muted">The full method, including the searches I run, is public: <a href="blog/reliability-review-checklist.html">How I review a .NET message-processing system</a>.</p>
+  <div class="price">
+    <p style="margin:0"><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery.</p>
+    <p class="muted" style="margin:8px 0 14px">Want the fixes done too? €40/hour, scoped from the report.</p>
+    <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-price">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a>
+  </div>
 
   <h2>What you get</h2>
   <ul>
-    <li><b>A written report</b>, like the <a href="sample-review.html">sample</a>: each finding with severity, the exact scenario that triggers it, the code involved, and the smallest fix.</li>
-    <li><b>Reproductions</b> for the serious findings: a failing test against real infrastructure where your setup allows it, otherwise a step-by-step scenario.</li>
-    <li><b>A prioritised fix list</b> your team can pick up directly, estimated in days.</li>
-    <li><b>A 45-minute call</b> to walk through the report and answer questions.</li>
+    <li><b>A written report:</b> each finding with its severity, the scenario that triggers it, the code involved and the smallest fix.</li>
+    <li><b>Reproductions</b> of the serious findings: a failing test where your setup allows it, otherwise a step-by-step scenario.</li>
+    <li><b>A prioritised fix list</b>, estimated in days, that your team can pick up directly.</li>
   </ul>
-
-  <h2>Typical findings, measured</h2>
-  <p>Problems this review looks for, reproduced and measured on my own open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> (each with tests you can run):</p>
-  <ul>
-    <li><b>170 → 4,000 messages a second</b> from an outbox relay that awaited each publish and so waited out the Kafka producer's 5 ms batching delay every time. One setting fixed it. <a href="blog/kafka-outbox-relay-linger-ms-dotnet.html">How</a></li>
-    <li><b>7.8 s → 0.31 s</b> for 1,000 messages on one partition, with per-key order and committed offsets still correct. <a href="blog/kafka-parallel-consumer-dotnet.html">How</a></li>
-    <li><b>About 100 ms → under 1 ms</b> median publish delay, by waking the relay with LISTEN/NOTIFY instead of polling. <a href="blog/outbox-listen-notify-dotnet.html">How</a></li>
-    <li><b>Messages skipped forever</b> by a relay that reads "ids above the last one sent": proven with concurrent transactions on real PostgreSQL, with the two safe alternatives. <a href="blog/outbox-commit-order-postgresql.html">How</a></li>
-    <li><b>A message marked done before it was processed</b>: with Confluent.Kafka's defaults a crash can commit an unfinished message, and committing each message instead caps a consumer at 2,400–3,000 messages a second on a local broker. Storing offsets fixes both. <a href="blog/kafka-consumer-offset-commit-dotnet.html">How</a></li>
-    <li><b>Events silently dropped</b> by calling Publish after SaveChanges with MassTransit's bus outbox: no error, nothing stored, nothing sent. Reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL, found in a widely copied sample. <a href="blog/evolutionary-architecture-masstransit-outbox-review.html">How</a></li>
-    <li><b>19 of 20 stock reservations lost</b> with no error, by parallel handlers doing read-modify-write with EF Core; an atomic update fixed it without the 84–86 retries a concurrency token needed. Measured on PostgreSQL 17. <a href="blog/ef-core-lost-updates-concurrent-handlers-postgresql.html">How</a></li>
-    <li><b>The same message processed twice</b> by two instances when one handler outran <code>max.poll.interval.ms</code>, and <b>4 of 20 messages skipped</b> by the obvious pause-and-poll fix when it pauses only one partition. <a href="blog/kafka-max-poll-interval-slow-handler-dotnet.html">How</a></li>
-    <li><b>A whole partition stalled</b>, non-transactional messages included, behind one Kafka transaction that never finished, until the broker timed it out. <a href="blog/kafka-transactions-read-committed-dotnet.html">How</a></li>
-  </ul>
-
-  <h2>How the week runs</h2>
-  <ol class="week">
-    <li><b>Before:</b> a 20-minute call to pick the service and what worries you. You give read-only access to the repository (or a copy), and the broker and database configuration.</li>
-    <li><b>Days 1–3:</b> I trace every message path through the code: publish, consume, retry, park.</li>
-    <li><b>Day 4:</b> I reproduce the serious findings.</li>
-    <li><b>Day 5:</b> report delivered, then the walkthrough call.</li>
-  </ol>
-  <p>Work happens in Vietnamese evenings, which is your afternoon in Central Europe (about 12:00–17:00 CET), so calls are easy to schedule.</p>
+  <p>To start, I need a 20-minute call and read-only access to the code and the broker and database configuration. I work during your afternoon in Central Europe (about 12:00–17:00 CET). The method is public: <a href="blog/reliability-review-checklist.html">how I review a message-processing system</a>.</p>
   <div class="card" style="display:flex;gap:16px;align-items:center;margin-top:18px"><img src="hung.jpg" alt="Duong Quang Hung" width="72" height="72" style="border-radius:50%;flex:0 0 72px"><div><b>You work with me directly.</b> Duong Quang Hung, senior .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. No account managers, no subcontracting: the person on the intro call is the person reading your code. <a href="en.html">More about me</a>.</div></div>
 
-  <h2 id="free">Not ready to buy? Free first look</h2>
+  <h2 id="free">Free first look</h2>
   <div class="price">
-    <p style="margin:0"><b>Send me one consumer, handler or outbox relay.</b> Within 3 working days you get a short written reply: the failure cases I see in it (crash before the ack, a retry after a commit, a broker outage, a slow handler), and which of my <a href="blog/index.html">published, tested posts</a> shows each one happening.</p>
-    <p class="muted" style="margin:8px 0 14px">Free, up to 4 a month, first come first served. No call, no contract. Send only code you are allowed to share, or a trimmed copy without names and secrets. If it is not a fit, I say so. <a href="sample-first-look.html" data-goatcounter-click="review/free-sample">See an example reply</a>.</p>
+    <p style="margin:0"><b>Send me one consumer, handler or outbox relay.</b> Within 3 working days you get a short written reply with the failure cases I see in it.</p>
+    <p class="muted" style="margin:8px 0 14px">Up to 4 a month, first come first served. No call, no contract. Send only code you are allowed to share, without names and secrets. <a href="sample-first-look.html" data-goatcounter-click="review/free-sample">See an example reply</a>.</p>
     <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other)%20with%20(MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other).%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20(only%20code%20we%20may%20share).%0AWhat%20worries%20us%3A%20%0A" data-goatcounter-click="review/cta-free">Ask for a free first look</a>
-  </div>
-
-  <h2 id="pricing">Three sizes</h2>
-  <div class="grid3">
-    <div class="card"><h3>Consumer check · €180</h3><p>One consumer or handler, three days. Is it safe to run twice, what happens when it fails, and where its messages go. Findings proven by failing tests.</p></div>
-    <div class="card tier-main"><h3>Service review · €450</h3><p>One service, one week: publishing, consuming, ordering, retries and operations, as described above. Report, reproductions and a walkthrough call. Most teams start here.</p></div>
-    <div class="card"><h3>Full message path · €950</h3><p>One business flow end to end, two weeks: every publisher, the outbox, the broker setup and every consumer on the way. A kickoff call and a walkthrough call.</p></div>
-  </div>
-  <p class="muted" style="margin-top:8px">The guarantee below applies to all three. Fixes are €40/hour, scoped from the report.</p>
-
-  <div class="price">
-    <div class="big">€450 fixed</div>
-    <p style="margin:6px 0 0"><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay.</p>
-    <p class="muted" style="margin:8px 0 14px">One service, one week. Invoiced after delivery. Want the fixes done too? Fix sprints are €40/hour, scoped from the report.</p>
-    <p class="muted" style="margin:-6px 0 14px">Not sure yet? Start with the <b>€180 consumer check</b> above.</p>
-    <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS)%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="review/cta-price">Ask for a review</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a>
   </div>
 
   <h2>Questions</h2>
   <details><summary>Do you need access to production?</summary><p>No. Read-only access to the code and the configuration is enough. I never need production data or credentials.</p></details>
   <details><summary>Will you sign an NDA?</summary><p>Yes. Your code stays on your systems or in a copy you give me, and is deleted after the review.</p></details>
   <details><summary>Which stacks do you cover?</summary><p>.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer.</p></details>
-  <details><summary>Who will do the work?</summary><p>I do, personally. I'm Duong Quang Hung, a senior .NET backend developer (ex-Thoughtworks) based in Ho Chi Minh City. <a href="en.html">More about me</a>.</p></details>
   <details><summary>Is the sample report a real client?</summary><p>No. It is a review of my own open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, done exactly as I would for you, and the fixes for its top three findings are public too: <a href="blog/fixing-reliability-review-findings.html">how they were fixed</a>. A second sample reviews the messaging code of Microsoft&#39;s <a href="https://github.com/HungGithubUser/eshop-reliability-review">eShop</a>; its findings and tests were shared with the eShop team in <a href="https://github.com/dotnet/eShop/issues/1134">dotnet/eShop#1134</a>.</p></details>
   <details><summary>Prefer to do it yourselves?</summary><p>Use the free <a href="checklist.html">40-point checklist</a>. It is the same ground, without the reproductions.</p></details>
 
