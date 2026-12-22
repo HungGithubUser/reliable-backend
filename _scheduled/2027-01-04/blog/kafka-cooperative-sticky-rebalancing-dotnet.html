@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap · Reliable Backend</title>
+<meta name="description" content="Tested on a real broker with Confluent.Kafka 2.16: with the eager default a joining consumer revokes every partition, with CooperativeSticky only the ones that move. Handlers become incremental and get empty lists, and a rolling switch fails with InconsistentGroupProtocol: the new pods sit idle.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap">
+<meta property="og:description" content="Tested on a real broker with Confluent.Kafka 2.16: with the eager default a joining consumer revokes every partition, with CooperativeSticky only the ones that move. Handlers become incremental and get empty lists, and a rolling switch fails with InconsistentGroupProtocol: the new pods sit idle.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap","description":"Tested on a real broker with Confluent.Kafka 2.16: with the eager default a joining consumer revokes every partition, with CooperativeSticky only the ones that move. Handlers become incremental and get empty lists, and a rolling switch fails with InconsistentGroupProtocol: the new pods sit idle.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap</h1>
+  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">the tests</a></p>
+<p>Every time a consumer joins or leaves a Kafka consumer group, during each pod of a rolling deploy and on every scale-out, the group rebalances. With Confluent.Kafka's default settings that rebalance takes every partition away from every consumer and hands them out again. <code>PartitionAssignmentStrategy.CooperativeSticky</code> moves only the partitions that change owner. It is a one-line setting, but it changes what your rebalance handlers are given, and switching a running group to it has a trap the Java client does not have. I tested both on a real broker with Confluent.Kafka 2.16, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">five tests</a>.</p>
+
+<h2>What the handlers see when a second consumer joins</h2>
+<p>Consumer A owns all four partitions of a topic. Consumer B joins the same group. Each records what its <code>SetPartitionsAssignedHandler</code> and <code>SetPartitionsRevokedHandler</code> are called with:</p>
+<table>
+<thead><tr><th></th><th>Eager (the default, <code>range,roundrobin</code>)</th><th>CooperativeSticky</th></tr></thead>
+<tbody>
+<tr><td>A, first</td><td>assigned [0,1,2,3]</td><td>assigned [0,1,2,3]</td></tr>
+<tr><td>A, when B joins</td><td>revoked <strong>[0,1,2,3]</strong>, then assigned [2,3]</td><td>revoked <strong>[0,1]</strong>, then assigned [] twice</td></tr>
+<tr><td>B</td><td>assigned [0,1]</td><td>assigned [], then assigned [0,1]</td></tr>
+</tbody>
+</table>
+<p>With the eager assignor, A gives up partitions 2 and 3 only to get them straight back. Its revoked handler has to treat all four as lost: finish or abandon in-flight work, store final offsets, throw away per-partition state such as caches or <a href="kafka-parallel-consumer-dotnet.html">per-key queues</a>, and rebuild it afterwards. With CooperativeSticky the revoked handler gets exactly the partitions that move to B, and partitions 2 and 3 are never interrupted.</p>
+<p>Two details from the test results that code has to allow for:</p>
+<ul>
+<li><strong>The handlers are incremental.</strong> "Assigned" means "these are added", not "this is your assignment". Code that rebuilds its state from the assigned list, <code>_owned = partitions</code>, is right with eager and wrong with cooperative, where it would throw away 2 and 3. Keep a set and add and remove from it, or read <code>consumer.Assignment</code>.</li>
+<li><strong>The assigned handler is called with an empty list</strong>, here twice on A and once on B. Code that assumes at least one partition, or logs "assignment changed" as an incident, needs to handle that.</li>
+</ul>
+<p>The client also enforces the incremental model. In cooperative mode a revoked handler may not return a new assignment, and the assigned handler must return exactly the partitions it was given, only with offsets changed; <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L196-L199">both</a> <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L229-L249">throw</a> <code>InvalidOperationException</code> otherwise.</p>
+
+<h2>The trap: a rolling deploy that switches the strategy</h2>
+<p>The third test starts A with the eager assignor and B, in the same group, with CooperativeSticky, which is what a rolling deploy of the change does for a few minutes. B never joins. Every attempt fails with:</p>
+<pre><code>InconsistentGroupProtocol: JoinGroup failed: Broker: Inconsistent group protocol</code></pre>
+<p>A keeps all four partitions, B owns nothing, and the only sign is B's error handler logging every few seconds. In a real deploy that means the new pods start, pass their health checks and consume nothing, while the remaining old pods carry the whole load.</p>
+<p>The Java client avoids this with a two-step rollout: first deploy with both assignors listed, then remove the old one. In .NET that is not available. librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_assignor.c#L654-L662">refuses a configuration that mixes them</a>: "online migration between assignors with different protocol types is not supported", and its <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> says cooperative and eager strategies must not be mixed.</p>
+<p>What does work, the fourth test: once every eager member has left the group, a CooperativeSticky consumer with the <strong>same group id</strong> joins cleanly and gets all partitions, with no errors. The group keeps its committed offsets. So the switch is a stop-and-start, not a rolling deploy: scale the consumers to zero (or deploy with a recreate strategy), then start the new version. If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.</p>
+
+<h2>Is it faster? Not in this test</h2>
+<p>I expected the measurement to show cooperative's advantage directly, so I measured the longest pause in A's consumption while B joined, with a producer sending a steady stream of messages (<code>ORDERS_BENCH=1</code>, two runs each). The longest gaps were 14–23 ms with eager and 14–104 ms with cooperative: no real difference, and noise from a local broker and a no-op handler.</p>
+<p>That is the honest result: with nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. With a revoked handler that waits for in-flight work, as any consumer that processes in parallel must, that work is paid on every partition with eager, and only on the moving ones with cooperative. The tests show which partitions each handler gets; what that costs depends on what your handler does.</p>
+
+<p>If the rebalances you want to avoid come from restarts, there is a separate setting for that: with <a href="kafka-static-membership-group-instance-id-dotnet.html">static membership (<code>group.instance.id</code>)</a> a restarted consumer caused no rebalance at all in my test, at the price of a longer wait when a member does not come back.</p>
+
+<h2>On newer brokers: group.protocol=consumer</h2>
+<p>librdkafka also supports the new consumer group protocol from KIP-848 (<code>group.protocol=consumer</code>), where the broker computes assignments and rebalances are incremental by design. It needs a broker that supports it; with it, <code>partition.assignment.strategy</code> is not used and <code>group.remote.assignor</code> replaces it. The <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> says the default is still <code>classic</code> but will change in later releases, so the incremental handler model above is worth getting right now either way. I have not tested the new protocol here.</p>
+
+<p>Rebalances move partitions between consumers; changing the partition count moves keys between partitions, which is a bigger change: <a href="kafka-adding-partitions-key-ordering-dotnet.html">adding Kafka partitions breaks per-key ordering</a>.</p>
+<h2>Checklist</h2>
+<ul class="contains-task-list">
+<li><input disabled="" type="checkbox"> Rebalance handlers treat their lists as changes (add, remove), not as the full assignment, and accept an empty list.</li>
+<li><input disabled="" type="checkbox"> The revoked handler finishes or abandons in-flight work and stores offsets for exactly the partitions it is given.</li>
+<li><input disabled="" type="checkbox"> Switching assignor is planned as a stop-and-start, not a rolling deploy.</li>
+<li><input disabled="" type="checkbox"> <code>InconsistentGroupProtocol</code> and a consumer with no partitions for minutes raise an alert.</li>
+</ul>
+<p>The offsets your revoked handler stores are the subject of <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>, and keeping per-key order while processing in parallel is in <a href="kafka-parallel-consumer-dotnet.html">the parallel consumer post</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=coopsticky">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-cooperative-sticky-reb#free" data-goatcounter-click="free/freelook-kafka-cooperative-sticky-reb">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
