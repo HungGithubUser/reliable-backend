@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When an outbox publish fails: mark it done, stop, or retry and park (tested) · Reliable Backend</title>
+<meta name="description" content="Outbox relay strategies against a transient failure, a poison message and a broker outage, on PostgreSQL 17 with MassTransit in-memory: marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="When an outbox publish fails: mark it done, stop, or retry and park (tested)">
+<meta property="og:description" content="Outbox relay strategies against a transient failure, a poison message and a broker outage, on PostgreSQL 17 with MassTransit in-memory: marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"When an outbox publish fails: mark it done, stop, or retry and park (tested)","description":"Outbox relay strategies against a transient failure, a poison message and a broker outage, on PostgreSQL 17 with MassTransit in-memory: marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>When an outbox publish fails: mark it done, stop, or retry and park (tested)</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/OutboxPublishFailureTests.cs">a PostgreSQL + MassTransit (in-memory) test</a></p>
+<p>Every outbox relay eventually meets a message it cannot publish. A publish times out, the broker connection drops, or the row holds something that will never serialize. What the relay does next decides whether that message is lost, whether it holds up everything behind it, or whether it gets set aside.</p>
+<p>I tested common answers against three failures:</p>
+<ul>
+<li><strong>A transient failure:</strong> the publish of message 3 fails once, then works.</li>
+<li><strong>A poison message:</strong> message 3 can never be published.</li>
+<li><strong>A broker outage:</strong> every publish fails, with a <code>TimeoutException</code>, for the first 6 passes.</li>
+</ul>
+<p>The setup:</p>
+<ul>
+<li>Six outbox rows and eight relay passes, each pass in order (<code>ORDER BY seq</code>) and inside one transaction.</li>
+<li>The rows are in real PostgreSQL 17.</li>
+<li>The bus is MassTransit's in-memory transport, and the failures are thrown by a publish filter before the send. Nothing here is a real broker failure.</li>
+<li>Each case ran at least twice, with identical results.</li>
+</ul>
+<p><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/OutboxPublishFailureTests.cs">The test</a> is in reliable-orders.</p>
+
+<h2>The results</h2>
+<table>
+<thead><tr><th>Strategy</th><th>Transient failure</th><th>Poison message</th></tr></thead>
+<tbody>
+<tr><td>Mark it processed, with the error</td><td>1,2,4,5,6: <strong>message 3 lost</strong></td><td>1,2,4,5,6: 3 marked done with an error after 1 try</td></tr>
+<tr><td>Stop at the first failure</td><td>1,2,3,4,5,6, in order</td><td>1,2 only: <strong>3 messages stuck</strong> behind 3 (4 rows pending), on every pass</td></tr>
+<tr><td>Retry, then park after 3 tries</td><td>1,2,3,4,5,6, in order</td><td>1,2,4,5,6: 3 parked on the 3rd pass, and 4 to 6 went out in that same pass</td></tr>
+</tbody>
+</table>
+<p>Messages delivered after each of the eight passes:</p>
+<pre><code>MarkProcessedWithError, transient: 5,5,5,5,5,5,5,5   (3 never delivered)
+StopAtFirstFailure,     transient: 2,6,6,6,6,6,6,6
+RetryThenPark,          transient: 2,6,6,6,6,6,6,6
+MarkProcessedWithError, poison:    5,5,5,5,5,5,5,5
+StopAtFirstFailure,     poison:    2,2,2,2,2,2,2,2   (8 failed publishes, 4 rows pending)
+RetryThenPark,          poison:    2,2,5,5,5,5,5,5   (3 failed publishes, 1 row parked)</code></pre>
+
+<h2>1. Mark it processed, with the error</h2>
+<pre><code class="language-csharp">catch (Exception ex)
+{
+    // processed_on = now(), error = ex.Message
+}</code></pre>
+<p>The relay never gets stuck, and the error is recorded. But a row with <code>processed_on</code> set is never selected again, so a <em>transient</em> failure loses the message just like a poison one does. In the test, the one-off failure on message 3 meant message 3 was never delivered, though its next publish would have worked.</p>
+<p>This is a reasonable choice only if something watches the error column and replays those rows: an alert, a dashboard, a runbook. Without that, it is message loss with a log line.</p>
+<p>The high-throughput demo <a href="https://github.com/m-jovanovic/outbox-scaling">outbox-scaling</a> takes this approach.</p>
+<ul>
+<li>Its <a href="https://github.com/m-jovanovic/outbox-scaling/blob/12aab087de93d9f6a5377df0353f118d42dbb5fd/OutboxScaling/OutboxProcessing/Outbox/OutboxProcessor.cs">processor</a> records <code>ProcessedOnUtc</code> together with <code>Error</code> on any exception, from a failed publish as much as from a type it cannot deserialize.</li>
+<li>Nothing in the repository reads that column.</li>
+<li>It publishes each batch of up to 1,000 in parallel, with several processors at once, so ordering is not kept anyway.</li>
+</ul>
+<p>It is a throughput demo, so error handling is not its focus. Do not copy it as-is.</p>
+
+<h2>2. Stop at the first failure</h2>
+<pre><code class="language-csharp">catch (Exception ex)
+{
+    logger.LogError(ex, "...");
+    break;            // commit what was published; retry this row next pass
+}</code></pre>
+<p>Nothing is lost and order is kept. This is the fix I proposed and tested in the <a href="eshop-modular-monoliths-outbox-review.html">EshopModularMonoliths review</a>. A transient failure costs one pass of delay.</p>
+<p>A poison message, though, stops the relay for good. Message 3 failed on all eight passes, and messages 4 to 6 were never sent. In production that is an outbox table that only grows while every new event waits behind the bad row. It usually shows up as "events stopped arriving", not as an error anyone looks for.</p>
+
+<h2>3. Retry, then park</h2>
+<pre><code class="language-csharp">catch (Exception ex)
+{
+    if (attempts + 1 &gt;= MaxAttempts)
+    {
+        // attempts++, parked = true, error = ex.Message
+        continue;     // set it aside; the rest goes on
+    }
+    // attempts++, error = ex.Message
+    break;            // keep order; retry next pass
+}</code></pre>
+<p>A transient failure behaves like strategy 2. A poison message blocks the relay for a bounded number of passes, then is parked, and the rest flows.</p>
+<p>A real poison message of this kind is a row too large for the broker: <a href="kafka-message-size-too-large-dotnet.html">Kafka 'Message size too large' in .NET, measured</a>, with a relay that parks the row on that error.</p>
+
+<h3>The catch: a broker outage parks innocent messages</h3>
+<p>During an outage, every publish fails, so the message at the head of the queue collects attempts it did nothing to deserve:</p>
+<pre><code>RetryThenPark, outage (6 passes):                  delivered 3,4,5,6; messages 1 and 2 parked
+RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothing parked</code></pre>
+<p>Each 3 failed passes parked one more message. With a 1-second poll, a 10-minute outage would park roughly 200 healthy messages, all of which then need a manual replay and arrive out of order.</p>
+<p>The second line is the fix: do not count broker-level failures as attempts. In the test, a <code>TimeoutException</code> means "wait and retry the same row", and only other exceptions count toward parking. The same variant still parked the poison message after 3 tries.</p>
+<p>In a real service, decide which exceptions mean "the broker is unavailable" for your transport and version, by testing it. A circuit breaker that pauses the relay does the same job. If you use a time limit instead of a count, measure it from the row's first failure, not from when it was created. Otherwise a backlog after an outage parks at once.</p>
+
+<h3>What parking means for consumers</h3>
+<p>The parked message is out of order. Consumers see 4, 5 and 6 without 3, and if 3 is replayed later, it arrives after 6. So consumers need version or sequence checks, or must tolerate stale events. A gentler variant holds back only later messages <em>for the same aggregate</em> as the parked one. That keeps per-aggregate order without blocking the whole outbox.</p>
+<p>Parked rows need the same care as dead-lettered messages: an alert when one appears, and a way to replay it after the fix. Clear the <code>error</code> column when a retried row finally succeeds (the test does), or alert on <code>parked</code> only. Otherwise rows that recovered look like failures. The relay query must skip parked rows. A partial index with the same predicate, for example <code>ON outbox (seq) WHERE processed_on IS NULL AND NOT parked</code>, keeps it cheap.</p>
+
+<h2>Which one to choose</h2>
+<p>This is my judgement, not a measurement:</p>
+<ul>
+<li><strong>Strategy 2</strong> fits when consumers depend on strict order and someone can react quickly. Pair it with an alert on "the oldest unprocessed row is older than N minutes".</li>
+<li><strong>Strategy 3</strong> is the better default for most services, but only with broker failures excluded from the attempt count. As measured above, the naive version parks healthy messages during an outage.</li>
+<li><strong>Strategy 1</strong> is only safe with monitoring and a replay path, because a transient failure loses the message.</li>
+</ul>
+<p>Telling "the broker is down" apart from "this message is bad" is the same problem consumers have. See <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>.</p>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li><strong>Real broker behaviour.</strong> The failure is thrown before the send. A real client may wait for a reconnect instead of throwing at once. A publish-confirm timeout can also fail <em>after</em> the broker accepted the message: then strategies 2 and 3 deliver it again on retry, and strategy 1 delivers it once.</li>
+<li><strong>Crashes.</strong> If the process dies, or the commit fails, after some publishes in a pass, every strategy publishes those rows again. Publishing is at-least-once whatever you choose, so <a href="idempotent-consumers-dotnet.html">consumers must be idempotent</a>.</li>
+<li><strong>Several relay instances.</strong> With <code>SKIP LOCKED</code>, instances take different rows and publish in parallel, so ordering across them is lost even without failures. To keep order, run one active relay (<a href="postgresql-advisory-lock-leader-election-dotnet.html">for example with an advisory lock</a>) or partition by aggregate.</li>
+<li><strong>Locks during publishing.</strong> The relay holds its transaction while publishing. See the caveat about locks and broker outages in <a href="eshop-modular-monoliths-outbox-review.html">the review</a>.</li>
+</ul>
+<p>More on the pattern: <a href="outbox-pattern-dotnet.html">the transactional outbox in .NET</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=outboxfail">the .NET message processing reliability checklist</a>.</p>
+<p>Follow-up, measured on a real broker: <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>. A publish without a token waited 150+ seconds, and a cancelled publish was sometimes delivered.</p>
+<p>How one library handles a publish failure, measured: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine durable outbox under a RabbitMQ outage and a crash</a>.</p>
+<p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-outbox-publish-failure-strat#free" data-goatcounter-click="free/freelook-outbox-publish-failure-strat">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

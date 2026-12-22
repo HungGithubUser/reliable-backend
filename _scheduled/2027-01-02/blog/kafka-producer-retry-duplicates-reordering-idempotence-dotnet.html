@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs · Reliable Backend</title>
+<meta name="description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: with enable.idempotence=false (the default), all 50 ProduceAsync calls reported success once, but the partition held 52 messages and replayed 0,1 after 1 in 2 of 3 runs; with idempotence on it held 50, in order.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs">
+<meta property="og:description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: with enable.idempotence=false (the default), all 50 ProduceAsync calls reported success once, but the partition held 52 messages and replayed 0,1 after 1 in 2 of 3 runs; with idempotence on it held 50, in order.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs","description":"Tested with Confluent.Kafka 2.16 against a frozen broker: with enable.idempotence=false (the default), all 50 ProduceAsync calls reported success once, but the partition held 52 messages and replayed 0,1 after 1 in 2 of 3 runs; with idempotence on it held 50, in order.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs">a Kafka Testcontainers test</a></p>
+<p>librdkafka retries failed produce requests by itself. With <code>enable.idempotence=false</code>, which is still the default, its <a href="https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md">configuration reference</a> warns that "retrying may cause reordering unless <code>enable.idempotence</code> is set to true". I wanted to see what that looks like, and whether the application can tell.</p>
+<p>The test sends 50 messages to a topic with one partition, one message per produce request (<code>BatchNumMessages = 1</code>), while the broker is frozen with <code>docker pause</code>. The freeze lasts 70 seconds, longer than <code>socket.timeout.ms</code> (60 seconds by default), so the requests in flight time out and librdkafka retries them on a new connection. Then the test reads the partition back in offset order.</p>
+<p>The test uses Confluent.Kafka 2.16.0 on .NET 10, one <code>cp-kafka:7.7.1</code> broker, default producer settings apart from <code>BatchNumMessages = 1</code> and <code>LingerMs = 0</code> (librdkafka&#39;s default linger is 5 ms). Each variant ran three times. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs">The test</a> is in reliable-orders.</p>
+
+<h2>The results</h2>
+<pre><code>idempotence off (default):
+  all 50 ProduceAsync calls: Persisted, reported offsets in increasing order
+  partition: 52 messages, 50 distinct, 2 duplicates (all 3 runs)
+  starts:    0,1,0,1,2,3,4,...   (2 runs)
+             0,0,1,1,2,3,4,...   (1 run)
+
+idempotence on:
+  all 50 ProduceAsync calls: Persisted
+  partition: 50 messages, in order (all 3 runs)</code></pre>
+
+<h2>1. The application saw 50 successes; the partition held 52 messages</h2>
+<p>Every <code>ProduceAsync</code> reported a single success, <code>Persisted</code>, and the reported offsets increased with the message number. Nothing in the delivery results marked a duplicate. (The test checked only that the offsets increased; it did not print them, so I cannot say which copy each offset pointed to.) Only reading the partition showed it.</p>
+<p>In two of the three runs, a consumer reading this partition sees message 0, then 1, then 0 again, then 1 again. In the third run the copies sat side by side (0, 0, 1, 1): duplicates, but nothing out of order. If the messages are state changes for one entity, such as "order created" then "order paid", it applies an older state after a newer one, unless it checks versions or deduplicates.</p>
+
+<h2>2. Only the first two messages were duplicated</h2>
+<p>All 50 requests were queued during the freeze, but only two came out twice, in all three runs. The test does not show why; this is my reading, based on the Kafka source rather than measured. The broker reads one request at a time per connection: <a href="https://github.com/apache/kafka/blob/3.7/core/src/main/scala/kafka/network/SocketServer.scala">SocketServer</a> mutes a connection when it receives a request and unmutes it after the response is sent. And <a href="https://github.com/apache/kafka/blob/3.7/clients/src/main/java/org/apache/kafka/common/network/Selector.java">Selector</a> keeps a connection the client has closed "until a send fails or all outstanding receives are processed". librdkafka had given up on the old connection after 60 seconds. On resume the broker wrote request 0, sent a response that the closed socket rejected, wrote request 1, failed to send its response, and closed the connection, dropping requests 2 to 49. Those arrived once, through the retry. In the third run the old and new connections were handled at the same time, which fits 0, 0, 1, 1.</p>
+<p>So the count of 2 belongs to this setup. With other timings, more requests may be duplicated, or none.</p>
+
+<h2>3. Idempotence removed both the duplicates and the reordering</h2>
+<p>With <code>EnableIdempotence = true</code>, the broker recognised the retried requests by producer id and sequence number, and the partition held the 50 messages once, in order. With idempotence on, librdkafka also keeps at most 5 requests in flight per connection, against 1,000,000 by default without it. It is the same setting that removed the duplicate in the <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">frozen-broker ProduceAsync test</a>.</p>
+<p>It needs <code>acks=all</code> (librdkafka's default already), at most 5 requests in flight per connection and retries enabled. librdkafka sets these when idempotence is on, and fails at startup if your configuration conflicts.</p>
+
+<h2>What to do</h2>
+<ul>
+<li><strong>Set <code>EnableIdempotence = true</code></strong> on producers whose messages must not be duplicated or reordered within a partition. In this test it made the difference between 52 messages, reordered in two runs out of three, and 50 in order.</li>
+<li><strong>Do not trust the producer's success count</strong> as a count of messages in the topic. Retries below the API can add copies that the application never sees.</li>
+<li><strong>Make consumers <a href="idempotent-consumers-dotnet.html">idempotent</a></strong> anyway. Idempotence covers librdkafka's internal retries within one producer session. A retry by your own code, or a new producer instance after a crash, is a new message to the broker.</li>
+<li>For ordering per key, see <a href="kafka-ordering-dotnet.html">Kafka ordering in .NET</a>.</li>
+<li>Some failures no retry will fix: see <a href="kafka-message-size-too-large-dotnet.html">Kafka 'Message size too large' in .NET</a>, where the same error comes from two different limits.</li>
+</ul>
+
+<h2>What this test does not cover</h2>
+<ul>
+<li>One broker, one partition, one message per request. With batching, a duplicated batch duplicates every message in it.</li>
+<li>A frozen broker. A broker that refuses connections or fails over to another leader is a different path.</li>
+<li>Why exactly two messages were duplicated is my reading of the Kafka source, not measured. Nor did I capture librdkafka&#39;s debug log of the reconnect.</li>
+</ul>
+<p>More: <a href="kafka-dotnet-reliability-guide.html">the Kafka .NET reliability guide</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkaorder">the .NET message processing reliability checklist</a>.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-producer-retry-duplica#free" data-goatcounter-click="free/freelook-kafka-producer-retry-duplica">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
