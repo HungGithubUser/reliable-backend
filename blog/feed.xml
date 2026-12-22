@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Mon, 21 Dec 2026 00:17:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 23 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <item>
+      <title>RabbitMQ.Client 7: what happens to a message when your async handler throws</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html</guid>
+      <pubDate>Wed, 23 Dec 2026 00:17:00 GMT</pubDate>
+      <description>Tested with RabbitMQ.Client 7.3.1 on 4.1: a throwing handler leaves the message unacked, the channel open, and prefetch 1 stalls the consumer.</description>
+    </item>
     <item>
       <title>MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html</link>

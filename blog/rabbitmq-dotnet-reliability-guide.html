@@ -70,6 +70,7 @@
 <h2>Consuming</h2>
 <ul>
 <li><a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">What a consumer crash redelivers</a>: with manual acks and prefetch 5, exactly the 5 held messages came back, flagged Redelivered; with autoAck the broker pushed all 10 and none came back.</li>
+<li><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">A handler that throws</a>: with RabbitMQ.Client 7 and autoAck false, the message stayed unacked and was not redelivered while the channel stayed open; with prefetch 1 that one message stalled the consumer until the channel closed.</li>
 <li><a href="rabbitmq-consumer-timeout-dotnet.html">The consumer timeout</a>: on RabbitMQ 4.4 a slow consumer was cancelled after about 5 seconds and its late ack raised no error; on 4.1 the check ran once a minute and closed the whole channel.</li>
 <li><a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>: every redelivery above ends in a duplicate unless the handler makes it harmless.</li>
 </ul>
