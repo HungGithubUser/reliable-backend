@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka in .NET, tested: where messages get lost, duplicated or stuck · Reliable Backend</title>
+<meta name="description" content="A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka in .NET, tested: where messages get lost, duplicated or stuck">
+<meta property="og:description" content="A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka in .NET, tested: where messages get lost, duplicated or stuck</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · A guide to the Kafka articles on this site · <a href="https://github.com/HungGithubUser/reliable-orders">the tests</a></p>
+<p>This page collects everything on this site about running Kafka from .NET with Confluent.Kafka, grouped by where the problem happens. Every article that makes a measured claim links the tests behind it, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, running against a real broker with Testcontainers. The one-line summaries below repeat what each article measured; the details, limits and caveats are in the articles themselves.</p>
+
+<h2>Getting messages into Kafka</h2>
+<ul>
+<li><a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>: saving to the database and publishing are two writes, and without an outbox one of them can be lost. A plain ASP.NET Core, Npgsql and Confluent.Kafka implementation, with tests.</li>
+<li><a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, because sequence order is not commit order in PostgreSQL. Three fixes, each tested.</li>
+<li><a href="postgresql-advisory-lock-leader-election-dotnet.html">One relay at a time with an advisory lock</a>: a lock taken on a pooled connection outlived its using block, and a leader that lost its lock connection kept publishing next to the new one.</li>
+<li><a href="kafka-outbox-relay-linger-ms-dotnet.html">From 170 to 4,000 messages a second with one line</a>: awaiting each <code>ProduceAsync</code> pays the 5 ms default <code>linger.ms</code> per message.</li>
+<li><a href="outbox-listen-notify-dotnet.html">Polling vs LISTEN/NOTIFY</a>: 108 ms median publish delay with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the throughput cost.</li>
+<li><a href="outbox-polling-vs-debezium-dotnet.html">Polling relay vs Debezium</a>: what each costs a .NET team to run.</li>
+<li><a href="kafka-transactions-read-committed-dotnet.html">Kafka transactions</a>: aborted messages are hidden from <code>read_committed</code> consumers but not <code>read_uncommitted</code>, and one unfinished transaction held back every later message on its partition until the broker timed it out.</li>
+</ul>
+
+<h2>Keys, partitions and order</h2>
+<ul>
+<li><a href="kafka-ordering-dotnet.html">Ordering with Kafka in .NET</a>: where messages get reordered between your database and your consumer, and how to design so order matters less.</li>
+<li><a href="kafka-adding-partitions-key-ordering-dotnet.html">Adding partitions breaks per-key ordering</a>: going from 3 to 6 partitions moved 508 of 1,000 keys, and librdkafka's default partitioner and the Java-compatible murmur2 option disagree on 839 of them.</li>
+</ul>
+
+<h2>Consuming: offsets, rebalances and slow handlers</h2>
+<ul>
+<li><a href="kafka-consumer-offset-commit-dotnet.html">When a consumer commits offsets</a>: Confluent.Kafka's defaults can commit a message that was never processed; committing every message capped a consumer at 2,400–3,000 messages a second.</li>
+<li><a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">A new consumer group skips messages by default</a>: with <code>auto.offset.reset</code> left at <code>latest</code>, a new group skipped everything written before it looked up its start offset.</li>
+<li><a href="kafka-max-poll-interval-slow-handler-dotnet.html">A slow handler gets the same message processed twice</a>: a handler that outran <code>max.poll.interval.ms</code> lost its partition to a second instance; pausing the whole assignment fixed it, pausing one partition skipped 4 of 20 messages.</li>
+<li><a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">Retry in place, pause the partition or use a retry topic</a>: one message that failed four times held up every partition of its consumer for 8 s with a blocking retry, and a retry topic let 25 or 26 newer events for the same key pass it.</li>
+<li><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">Cooperative-sticky rebalancing</a>: what changes in your handlers, and why a rolling switch from the eager default leaves the new pods idle.</li>
+<li><a href="kafka-static-membership-group-instance-id-dotnet.html">Static membership (group.instance.id)</a>: a restarted consumer caused no rebalance, but one that never came back held its partitions for 45 to 48 s at the default session timeout.</li>
+<li><a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">BackgroundService consumers</a>: one unhandled exception stopped the whole host with exit code 0, and a message being handled at shutdown was left uncommitted when <code>ShutdownTimeout</code> ran out first.</li>
+<li><a href="kafka-parallel-consumer-dotnet.html">Per-key parallel consumers</a>: running different keys in parallel while each key stays in order and only safe offsets are committed.</li>
+<li><a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>: every reliable pipeline delivers some messages twice, so the handler has to make duplicates harmless.</li>
+</ul>
+
+<h2>The database behind the consumer</h2>
+<ul>
+<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel handlers</a>: 19 of 20 reservations lost with read-modify-write in EF Core, none with an atomic update.</li>
+<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: holding a connection across a slow call failed 20 of 30 handlers; making the call outside the connection served all 30.</li>
+<li><a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a>: with a naive claim nearly every job ran 8 times; <code>FOR UPDATE SKIP LOCKED</code> ran each once with all 8 workers busy.</li>
+<li><a href="npgsql-transient-errors-retries-dotnet.html">Which Npgsql errors are transient</a>, and what to retry.</li>
+</ul>
+
+<h2>Checking your own service</h2>
+<p>All of these come back to a short list of questions about where a message can be lost, duplicated or stuck: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkahub">the .NET message processing reliability checklist</a>. If you would rather have someone go through a service with you, that is what <a href="../review.html?utm_source=blog&amp;utm_campaign=kafkahub">the reliability review</a> is.</p>
+<p>The RabbitMQ side is in <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>.</p>
+<p>New: <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">ProduceAsync when the broker freezes</a>. A duplicate without idempotence, and a NotPersisted timeout whose message was in the topic.</p>
+<p>Measured: <a href="kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html">Confluent.Kafka Commit when the broker freezes</a>.</p>
+<p>Measured: <a href="kafka-poison-message-deserialization-error-dotnet.html">one undeserializable message in a Confluent.Kafka consumer</a>. Catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it.</p>
+<p>Measured: <a href="kafka-message-size-too-large-dotnet.html">'Broker: Message size too large' in Confluent.Kafka</a>. The client rejected a value of 999,958 bytes before it contacted any broker, and the broker one of 1,048,510 bytes, with the same error.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-dotnet-reliability-gui#free" data-goatcounter-click="free/freelook-kafka-dotnet-reliability-gui">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
