@@ -52,7 +52,7 @@ Want the fixes done too? €40/hour, scoped from the report.
 - **Reproductions** of the serious findings: a failing test where your setup allows it, otherwise a step-by-step scenario.
 - **A prioritised fix list**, estimated in days, that your team can pick up directly.
 
-To start, I need a 20-minute call and read-only access to the code and the broker and database configuration, with passwords and keys removed. I work during your afternoon in Central Europe (about 12:00–17:00 CET). The method is public: [how I review a message-processing system](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html).
+To start, I need a 30-minute call and read-only access to the code and the broker and database configuration, with passwords and keys removed. I work during your afternoon in Central Europe (about 12:00–17:00 CET). The method is public: [how I review a message-processing system](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html).
 
 Comparing offers or checking a fix? [Five things to check before you pay for a review](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) · [How to tell that a bug is really fixed](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
 
