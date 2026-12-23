@@ -6,6 +6,7 @@
 <title>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured · Reliable Backend</title>
 <meta name="description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured">
 <meta property="og:description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">

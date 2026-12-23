@@ -6,6 +6,7 @@
 <title>The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL · Reliable Backend</title>
 <meta name="description" content="A relay or projection that reads &quot;id > last seen id&quot; loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL">
 <meta property="og:description" content="A relay or projection that reads &quot;id > last seen id&quot; loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.">

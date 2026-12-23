@@ -6,6 +6,7 @@
 <title>Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs · Reliable Backend</title>
 <meta name="description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: with enable.idempotence=false (the default), all 50 ProduceAsync calls reported success once, but the partition held 52 messages and replayed 0,1 after 1 in 2 of 3 runs; with idempotence on it held 50, in order.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs">
 <meta property="og:description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: with enable.idempotence=false (the default), all 50 ProduceAsync calls reported success once, but the partition held 52 messages and replayed 0,1 after 1 in 2 of 3 runs; with idempotence on it held 50, in order.">

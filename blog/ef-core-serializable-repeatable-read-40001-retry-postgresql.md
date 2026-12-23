@@ -1,0 +1,199 @@
+# EF Core with SERIALIZABLE on PostgreSQL: 40001 instead of lost updates, and retries that work only if they repeat the read
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-18
+- Tested: Measured with a PostgreSQL Testcontainers test; Tested with Npgsql EF Core 10 on PostgreSQL 17
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html
+- Summary: Tested with Npgsql EF Core 10 on PostgreSQL 17, 20 concurrent read-modify-write handlers on one row. Read committed lost updates; repeatable read and serializable failed with 40001 instead. Wrapping the whole unit in the retrying execution strategy gave the right total; retrying only the write still lost 19 updates, even at serializable.
+
+Duong Quang Hung · 18 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs)
+
+Twenty message handlers reserve stock on the same product at the same moment. Each one loads the row, subtracts one and saves. In the [lost updates post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html) that lost 19 of the 20 reservations, with no error anywhere. The fixes there were a concurrency token or an atomic `UPDATE`.
+
+A third answer comes up often: put the handler in a transaction with a stricter isolation level, `REPEATABLE READ` or `SERIALIZABLE`, and turn on `EnableRetryOnFailure`. PostgreSQL then refuses the conflicting writes, and EF Core retries them. Does that work? How many handlers fail, how many retries does it take, and how long? And what goes wrong if the retry wraps the wrong part?
+
+I measured it with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (Npgsql 10.0.2, EF Core 10.0.4) on the `postgres:17-alpine` image in Testcontainers. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs) has seven cases in four methods, and the final version passed twice in a row. The numbers below are from those two runs.
+
+## What the docs and the source say
+
+- Read committed: a second `UPDATE` waits for the first writer, and if it commits, "the second updater proceeds with its operation using the updated version of the row" ([PostgreSQL 17, transaction isolation](https://www.postgresql.org/docs/17/transaction-iso.html)). EF Core's `UPDATE` sets the value it calculated, so that does not save you.
+- Repeatable read: if the first updater commits, the transaction "will be rolled back with the message `ERROR: could not serialize access due to concurrent update`", and the application "should abort the current transaction and retry the whole transaction from the beginning" (same page).
+- What to retry: serialization failures "will always have the SQLSTATE code `40001`". "It may also be advisable to retry deadlock failures", SQLSTATE `40P01`. And: "It is important to retry the complete transaction, including all logic that decides which SQL to issue and/or which values to use." PostgreSQL itself "does not offer an automatic retry facility" ([13.5, Serialization Failure Handling](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html)).
+- Npgsql marks both as transient. `PostgresException.IsTransient` returns true for `SerializationFailure` and `DeadlockDetected`, among others ([PostgresException.cs, v10.0.2](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/PostgresException.cs)). The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) tested that for one deadlock and one write skew. The test here printed `IsTransient=True` on every 40001 and 40P01 it caught.
+- EF Core's provider retries on exactly that: `(ex as NpgsqlException)?.IsTransient == true || ex is TimeoutException` ([NpgsqlTransientExceptionDetector.cs, v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs)). Before it decides, the strategy unwraps a `DbUpdateException` to its inner exception (`CallOnWrappedException` in [ExecutionStrategy.cs, v10.0.4](https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore/Storage/ExecutionStrategy.cs)).
+- The defaults of `EnableRetryOnFailure()`: `DefaultMaxRetryCount = 6` and `DefaultMaxDelay = 30` seconds (same file). The test read them from the strategy it got: `MaxRetryCount 6, MaxRetryDelay 30 s`.
+- The delay before retry n (counting from 0) is `2^n - 1` seconds, times a random factor between 1 and 1.1, capped at 30 s (`GetNextDelay`, same file). So the delays are 0, about 1, 3, 7 and 15 seconds, then 30. The first retry has no delay at all. Six retries, seven attempts, about 56 to 59 seconds of waiting in the worst case.
+
+## The setup
+
+One stock row with quantity 100. Twenty handlers each run, in a new `DbContext`:
+
+```
+await using var tx = await db.Database.BeginTransactionAsync(isolation);
+var stock = await db.Stock.SingleAsync(s => s.Id == id);
+await barrier.SignalAndWait();   // all 20 have read before any of them writes
+stock.Quantity -= 1;
+await db.SaveChangesAsync();
+await tx.CommitAsync();
+```
+
+An async barrier holds every handler after its read until all twenty have read. That forces a full overlap. In the retry cases each handler waits at the barrier only the first time it gets there; retries run freely. The barrier gives up after 30 seconds, so a stuck handler fails the test instead of hanging it.
+
+The test counts commits, exceptions (with the whole exception chain, the SQLSTATE and the step that raised it), attempts per handler, the final quantity and the time.
+
+## The results
+
+| Case (20 handlers, 1 row) | Outcome | Final quantity | Time |
+|---|---|---|---|
+| Read committed, no retry | 20 committed, 0 errors | 99 (**19 lost**) | 0.19 / 0.19 s |
+| Repeatable read, no retry | 1 committed, **19 failed with 40001** | 99 (0 lost) | 0.02 / 0.02 s |
+| Serializable, no retry | 1 committed, **19 failed with 40001** | 99 (0 lost) | 0.07 / 0.06 s |
+| Repeatable read, whole unit in `strategy.ExecuteAsync` | 20 of 20 succeeded, 41 / 38 retries, at most 4 attempts | **80** | 4.21 / 4.33 s |
+| Serializable, whole unit in `strategy.ExecuteAsync` | 20 of 20 succeeded, 43 / 40 retries, at most 4 attempts | **80** | 4.37 / 4.22 s |
+| Serializable, only the write in `strategy.ExecuteAsync` | 20 of 20 succeeded, 40 / 41 retries | 99 (**19 lost**) | 4.39 / 4.33 s |
+
+Two numbers per cell are the two runs. The deadlock case is further down.
+
+## 1. Read committed loses updates; the stricter levels refuse them
+
+At read committed, the explicit transaction changed nothing compared with the lost updates post. All twenty committed, and the quantity went from 100 to 99. Each `UPDATE` waited for the row lock, then wrote its own 99.
+
+At repeatable read and at serializable, exactly one handler committed. The other nineteen failed in `SaveChanges`, on the `UPDATE`, not on the commit:
+
+```
+Error x19: at SaveChanges: InvalidOperationException <- DbUpdateException <- PostgresException
+  40001 'could not serialize access due to concurrent update' IsTransient=True
+Outer message: An exception has been raised that is likely due to a transient failure.
+```
+
+Nothing was lost: one commit, one unit off the stock. But nineteen of twenty reservations failed. Isolation turned a silent bug into a loud one. That is better, but on its own it is not a fix.
+
+The number 19 is set by the test, not measured. Every handler read before the first write, so everyone but the winner was working from an old snapshot. The 19 lost updates at read committed come from the same setup. In real traffic a handler fails when its transaction overlaps another writer on the same row. Two overlapping handlers are enough for one of them to fail.
+
+Look at the outer exception type. Without `EnableRetryOnFailure`, EF Core uses Npgsql's default `NpgsqlExecutionStrategy`. It wraps any transient error in an `InvalidOperationException` with that message ([NpgsqlExecutionStrategy.cs, v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs)). A `catch (DbUpdateException)` does not catch it. To find the 40001, walk the inner exceptions down to the `PostgresException`.
+
+In the serializable runs, the message was also "concurrent update". All twenty handlers wrote the same row, so PostgreSQL caught the conflict at the `UPDATE`. The other serializable error, "read/write dependencies among transactions", typically at commit, never appeared. That one needs transactions that read what others write without writing the same row, which this test does not do.
+
+## 2. With the retrying strategy, an explicit transaction is refused at the first query
+
+With `EnableRetryOnFailure()` on, I began a transaction and ran the same handler code. `BeginTransactionAsync` worked. The first query, `SingleAsync`, threw:
+
+```
+InvalidOperationException: The configured execution strategy 'NpgsqlRetryingExecutionStrategy' does not
+support user-initiated transactions. Use the execution strategy returned by
+'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a
+retriable unit.
+```
+
+The [outbox retry post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) showed this on `SaveChanges`. Queries go through the execution strategy too (EF Core's `SingleQueryingEnumerable` calls `ExecutionStrategy.ExecuteAsync`), so the read is where it fails first. The check is in `OnFirstExecution`: a retrying strategy throws if the context already has a transaction. The check runs every time `ExecuteAsync` starts outside another strategy, so any explicit transaction without `CreateExecutionStrategy()` fails on its first statement.
+
+## 3. Retrying the whole unit: correct, 38 to 43 retries, about 4 seconds
+
+Simplified from the test:
+
+```
+await using var outer = new StockDb(cs, retry: true);
+var strategy = outer.Database.CreateExecutionStrategy();
+await strategy.ExecuteAsync(async () =>
+{
+    await using var db = new StockDb(cs, retry: true);       // a new context per attempt
+    await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+    var stock = await db.Stock.SingleAsync(s => s.Id == id); // read again on every attempt
+    if (stock.Quantity <= 0) throw new OutOfStockException();
+    stock.Quantity -= 1;
+    await db.SaveChangesAsync();
+    await tx.CommitAsync();
+});
+```
+
+Each attempt starts a new transaction, reads the current quantity, decides and writes. That is what the PostgreSQL docs ask for, and what the outbox retry post found you need: an empty change tracker on every attempt.
+
+Every handler succeeded, in both runs and at both levels. The final quantity was 80. No handler ran out of retries. Every failed attempt was the same 40001 on `SaveChanges`, and the strategy retried each one.
+
+| Run | Attempts total | Retries: forced in round one + the rest | Handlers needing 1 / 2 / 3 / 4 attempts | Last handler done |
+|---|---|---|---|---|
+| Repeatable read, run 1 | 61 | 19 + 22 | 1 / 2 / 12 / 5 | 4.21 s |
+| Repeatable read, run 2 | 58 | 19 + 19 | 1 / 2 / 15 / 2 | 4.33 s |
+| Serializable, run 1 | 63 | 19 + 24 | 1 / 1 / 12 / 6 | 4.37 s |
+| Serializable, run 2 | 60 | 19 + 21 | 1 / 2 / 13 / 4 | 4.22 s |
+
+The first 19 failures in every run are forced by the barrier, as in section 1. The rest, 19 to 24, depend on timing: on how the retries of the failed handlers line up with each other.
+
+The finish times came in clusters that match the delay formula:
+
+```
+Handlers finished at (s): 0.02 0.03 0.03 1.03 1.04 1.04 1.05 1.06 1.06 1.08 1.09 1.10 1.10 1.12 1.13
+                          4.11 4.12 4.15 4.17 4.21
+```
+
+That is repeatable read, run 1. One handler won the first round. Nineteen retried at once (the first retry has no delay), and two of them got through. The rest waited about 1 second, and twelve succeeded then. The last five waited about 3 more seconds and finished at about 4.2 seconds, on their fourth attempt.
+
+The database work is a small part of that. Without retries, the whole burst was over in 0.02 to 0.07 seconds. Almost all of the 4 seconds was the strategy sleeping. And the random factor only spreads each wave by 10 percent: the 1-second wave spread over about 0.1 seconds, so its handlers collided again with each other.
+
+How close did it come to the limit? The worst handler used 4 of its 7 attempts. The next delays would have been about 7, 15 and 30 seconds. My inference, not tested: with more handlers on one row, some would wait those out and, after about a minute, fail with `RetryLimitExceededException`.
+
+For comparison, the lost updates post did the same with an `xmin` token and a tight retry loop, with no delay: 84 to 86 conflicts. The backoff here roughly halved that, to 38 to 43, and paid for it in seconds of sleeping. The atomic `ExecuteUpdateAsync` there had no conflicts at all.
+
+## 4. The trap: retry only the write, and serializable loses updates too
+
+```
+var stock = await db.Stock.SingleAsync(s => s.Id == id);  // outside the transaction
+await barrier.SignalAndWait();                              // all 20 have read 100
+stock.Quantity -= 1;                                        // decided outside
+await strategy.ExecuteAsync(async () =>
+{
+    await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+    await db.SaveChangesAsync();
+    await tx.CommitAsync();
+});
+```
+
+This looks safe. The write is serializable, and transient errors are retried. All twenty handlers succeeded. Some attempts still failed with 40001 (40 and 41 in the two runs), and the strategy retried them. The final quantity was **99**: 19 reservations lost, the same as with no transaction at all.
+
+The isolation level only protects what the transaction itself reads. Here it read nothing. The value 99 was decided before `BEGIN`, and every attempt sent it again. A 40001 did not help: the retry wrote the same stale 99, just later.
+
+The same goes for catching the 40001 outside and moving on. In case 1, nineteen handlers threw. If the caller logs that and acks the message, nineteen reservations are gone. If it rethrows and the broker redelivers, the handler runs again from the top. That is a retry of the whole unit too, one level up.
+
+## 5. A deadlock: 1 second to detect, then retried at once
+
+Two transfers between the same two accounts, in opposite order, at read committed. Each runs inside `strategy.ExecuteAsync` with a new context per attempt. A barrier, on each transfer's first arrival only, makes each one lock its first row before it updates the second:
+
+```
+Deadlock: 5 rounds x 2 transfers, attempts 15, failed attempts 5, gave up 0, balances 1000 + 1000 = 2000, deadlock_timeout 1s
+Round times (s): 1.02 1.01 1.00 1.00 1.00
+Failed attempt x5: at second UPDATE: PostgresException 40P01 'deadlock detected' IsTransient=True
+```
+
+Five deadlocks in five rounds, one victim each, and the same in both runs. The victim failed on its second `UPDATE`. The strategy retried it at once, and both transfers went through. The balances came out right. Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, default `1s`, "the amount of time to wait on a lock before checking to see if there is a deadlock condition" ([lock management settings](https://www.postgresql.org/docs/17/runtime-config-locks.html)). Here the 40P01 came straight from `ExecuteUpdateAsync` as a `PostgresException`, without the `DbUpdateException` wrapper.
+
+So retrying a deadlock works, but each one costs a full second of a blocked handler first. Updating rows in a fixed order, for example by id, should avoid this deadlock. I did not test that.
+
+## What to do
+
+- **For a counter, stock or balance, use an atomic update first.** `ExecuteUpdateAsync` with the rule in the `WHERE` clause had zero conflicts in the [lost updates post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html), at read committed. Under repeatable read or serializable the same statement can fail with 40001 too; that was not tested here. The same twenty reservations at repeatable read with a whole-unit retry needed 38 to 41 retries and about 4 seconds.
+- **If you use repeatable read or serializable, retry the whole unit.** Begin, read, decide, write, commit, all inside `CreateExecutionStrategy().ExecuteAsync`, with a new `DbContext` (or an empty change tracker) per attempt. That gave 80 every time.
+- **Never read before the retried block.** A value decided outside the transaction is written again on every retry. Serializable plus retries still lost 19 of 20.
+- **Expect the default delays.** 0, 1, 3, 7, 15, 30 seconds. Under contention, handlers wait seconds, not milliseconds. If that is too slow for a hot row, pass your own `maxRetryDelay`, or retry with your own loop and a shorter backoff. Neither was tested here.
+- **Without `EnableRetryOnFailure`, catch by SQLSTATE, not by type.** The 40001 arrived as `InvalidOperationException` → `DbUpdateException` → `PostgresException`. Walk the chain and check `SqlState` or `IsTransient`.
+- **Keep side effects out of the retried block.** It ran up to 4 times per handler here. An HTTP call or a broker publish inside it runs that often too. Use an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
+- **Lock rows in a fixed order.** A retried deadlock still cost one second each time.
+- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers, but nothing stops it with more. Let the message go to your retry and dead-letter path.
+
+## What this test does not cover
+
+- One hot row, twenty handlers, one PostgreSQL 17 container on the same machine. Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1, Npgsql 10.0.2, EF Core 10.0.4. Two runs of the final test.
+- A forced worst case: the barrier makes every handler read before any writes. With less overlap there would be fewer failures and retries; how many fewer depends on your traffic.
+- Serializable failures from read/write dependencies (write skew), which show up typically at commit. All failures here were write-write conflicts on the `UPDATE`. The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) has one write skew case.
+- More handlers, and reaching `RetryLimitExceededException`. Custom `maxRetryCount` or `maxRetryDelay`.
+- A failed commit whose outcome is unknown. That is a different problem, covered in the [frozen PostgreSQL post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html).
+- `SELECT ... FOR UPDATE`, which makes handlers wait instead of fail.
+- One strategy instance shared by concurrent handlers. The strategy keeps its list of exceptions in the instance, so the test made one per handler. I did not test sharing one.
+- Locking rows in a fixed order to prevent the deadlock.
+
+More: [lost updates in parallel handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html), [EnableRetryOnFailure with an outbox transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html), [Npgsql transient errors and the two retry traps](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) and [EnableRetryOnFailure against a frozen PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html).
+
+* * *
+
+Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

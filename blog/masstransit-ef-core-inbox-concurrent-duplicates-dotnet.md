@@ -1,0 +1,172 @@
+# MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-21
+- Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html
+- Summary: I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.
+
+Duong Quang Hung · 21 December 2026 · Measured with [a RabbitMQ and PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxConcurrentDuplicateTests.cs)
+
+In the [duplicate detection window test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), MassTransit's Entity Framework Core inbox dropped every duplicate that kept its `MessageId`, as long as it came inside the window. But every duplicate in that test arrived after the first copy was finished. Its "does not cover" list ended with the obvious next question: what if two copies are handled at the same time?
+
+The inbox only sees copies with the same `MessageId`. Two plain `Publish` calls get two ids, so this is about copies of one message: a publisher that retries a send or an outbox that delivers a message again, or a broker that redelivers while the first copy is still running. Those copies can sit in the queue a few milliseconds apart. With a prefetch above 1, or two instances of your service, both are picked up at once. The inbox locks its row with `SELECT ... FOR UPDATE`, so you would expect the second copy to wait and then be skipped.
+
+It is not skipped. A copy that arrives while the consumer runs waits for the lock and then fails; copies that arrive together fail on the insert. Either way, and without a retry it ends in `_error`. MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17, Npgsql's EF Core provider 10.0.
+
+## What the source says
+
+I read the MassTransit source at the `v8.5.13` tag. The inbox work happens in [`EntityFrameworkOutboxContextFactory`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs):
+
+- **The lock.** Each pass opens a transaction (line 47) and runs the row lock statement for the message id and the consumer id (lines 52–56). On PostgreSQL that is `SELECT *, xmin FROM "InboxState" WHERE "MessageId" = @p0 AND "ConsumerId" = @p1 FOR UPDATE` ([`PostgresLockStatementFormatter`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs), lines 96–109). The transaction is `RepeatableRead` unless you change it ([`EntityFrameworkOutboxConfigurator`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs), line 27).
+- **The first pass only inserts.** If there is no row, the factory inserts one, saves, commits and starts the next pass (lines 60–74). `FOR UPDATE` on a row that does not exist yet locks nothing. What stops a second insert is the unique key on `MessageId` and `ConsumerId` (`HasAlternateKey` in [`EntityFrameworkOutboxConfigurationExtensions`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/EntityFrameworkOutboxConfigurationExtensions.cs), lines 245–249). In the test, the constraint was named `AK_InboxState_MessageId_ConsumerId`.
+- **The consumer runs with the lock held.** On the next pass the row exists. The factory locks it, bumps `ReceiveCount` and calls the consumer inside the same transaction (lines 76–86). [`OutboxMessagePipe`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/OutboxMessagePipe.cs) calls the consumer only if the row is not marked consumed, then marks it (lines 35–53). The commit comes after that (line 104). So the row is locked for as long as your consumer runs.
+- **A failure is rethrown.** Any exception rolls the transaction back and is rethrown (lines 115–127). The factory only runs a pass through EF Core's execution strategy if that strategy derives from `ExecutionStrategy` (lines 133–137). Npgsql's default `NpgsqlExecutionStrategy` does not ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs), line 9), so the pass is not retried there.
+- **No retry is added.** `UseEntityFrameworkOutbox` only connects the outbox observer to the endpoint (`EntityFrameworkOutboxConfigurationExtensions`, lines 37–52). A fault goes wherever it would go without the inbox: with no retry configured, the error transport filter moves the message to the `_error` queue ([`ErrorTransportFilter`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs), lines 19–26).
+- **Two instances share the row.** The consumer id is made from the consumer type, the message type and the endpoint name ([`OutboxConsumePipeSpecificationObserver`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Configuration/Configuration/InMemoryOutbox/OutboxConsumePipeSpecificationObserver.cs), line 106). Two instances on the same queue have the same consumer id, so they fight over the same row.
+
+From that I expected two different failures, depending on when the second copy arrives. The test shows both.
+
+## The setup
+
+The same consumer as in the [window test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html): for each `ShipOrder` it adds a `Shipment` row through the same `DbContext`, publishes `OrderShipped` through the outbox, and increments a counter outside the transaction that stands in for an email. This time it also takes 2 seconds, so the copies really overlap:
+
+```
+public async Task Consume(ConsumeContext<ShipOrder> context)
+{
+    Interlocked.Increment(ref _consumerCalls);           // the "email"
+    await AllEntered.Task.WaitAsync(Timeout);            // every copy has reached the endpoint
+    await Task.Delay(TimeSpan.FromSeconds(2));
+    db.Shipments.Add(new Shipment { OrderId = context.Message.OrderId, ... });
+    await context.Publish(new OrderShipped(context.Message.OrderId));
+    await db.SaveChangesAsync(context.CancellationToken);
+}
+```
+
+The endpoint:
+
+```
+x.AddEntityFrameworkOutbox<InboxDb>(o => o.UsePostgres());
+
+cfg.ReceiveEndpoint("ship-order", e =>
+{
+    e.PrefetchCount = 8;
+    e.ConcurrentMessageLimit = 8;
+    e.UseFilter(new CopyTracker(instance));   // records each attempt; holds copies at a barrier
+    e.UseEntityFrameworkOutbox<InboxDb>(context);
+    e.ConfigureConsumer<ShipOrderConsumer>(context);
+});
+```
+
+The test publishes the copies with the same `MessageId` (`ctx.MessageId = messageId`) and a `copy` header, so it can tell them apart. A filter in front of the inbox records when each attempt of each copy came in, when it left and how it ended. In the "at once" cases the filter is also a barrier: it holds each copy until all copies have arrived, then lets them into the inbox together. In every case the consumer waits until every copy has reached the endpoint before it starts its 2 seconds, so the copies overlap by construction. Meanwhile a separate connection polls `pg_stat_activity` every 50 ms for sessions that wait on a lock.
+
+Five cases, each with its own RabbitMQ and PostgreSQL containers:
+
+1. **Two copies at once, one endpoint:** prefetch 8 and concurrency 8, both copies released together.
+2. **Second copy while the consumer runs:** copy 2 is published after the consumer has started on copy 1. No barrier.
+3. **Two copies at once, two instances:** two hosts, each with its own bus, on the same `ship-order` queue, each with prefetch 1 and concurrency 1, so RabbitMQ gives one copy to each.
+4. **Three copies at once, one endpoint.**
+5. **Two copies at once, with retry:** as case 1, plus `e.UseMessageRetry(r => r.Interval(5, TimeSpan.FromMilliseconds(500)))`.
+
+Then it waits until the queue is empty and no attempt is in flight, waits 2 more seconds, and reads the tables and the `ship-order_error` queue. It asserts invariants, not timings: one consumer call, one `Shipment` row, one `OrderShipped`, one `InboxState` row, every other copy either skipped or faulted, one `_error` message per faulted copy, an empty queue, and every copy at the endpoint before the consumer finished. The final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxConcurrentDuplicateTests.cs) passed twice in a row. Every count was the same in both runs.
+
+## The results
+
+| Case | Consumer calls (emails) | `Shipment` rows / `OrderShipped` | The other copies | Error | `ship-order_error` | Time the losing copy spent in the inbox |
+|---|---|---|---|---|---|---|
+| Two copies at once, one endpoint | **1** | 1 / 1 | 1 faulted | `23505` unique violation | **1** | 0.01 s |
+| Second copy while the consumer runs | **1** | 1 / 1 | 1 faulted | `40001` serialization failure | **1** | 2.01 s (blocked on the row lock) |
+| Two copies at once, two instances | **1** | 1 / 1 | 1 faulted | `23505` unique violation | **1** | 0.01 s |
+| Three copies at once, one endpoint | **1** | 1 / 1 | 2 faulted | `23505` unique violation, both | **2** | 0.26 to 0.33 s |
+| Two copies at once, with retry | **1** | 1 / 1 | 1 skipped on its third attempt | `23505`, then `40001`, then none | 0 | 0.01 s, 1.50 s, 0.01 s |
+
+In every case there was one `InboxState` row at the end, consumed and delivered, and `OutboxMessage` was empty. `ReceiveCount` was 4 in the first four cases and 5 with retry. I ran the test three times. The five cases took 56 to 63 seconds per run, container starts included. The tables and printouts are from one run; where the runs differed, the text gives the range.
+
+The second case, as the test prints it (shortened):
+
+```
+SecondCopyWhileConsumerRuns:
+  attempt copy 1 on A retry 0: entered 0.00s, left 2.04s: consumed
+  attempt copy 2 on A retry 0: entered 0.02s, left 2.03s (2.01 s in inbox+consumer):
+    fault InvalidOperationException SqlState 40001
+  consumer run:             copy 1, 0.01s to 2.02s
+  consumer calls (emails):  1
+  Shipment rows:            1
+  OrderShipped received:    1
+  ship-order_error queue:   1 ready
+  InboxState rows:          1 [ReceiveCount=4 Consumed=set Delivered=set]
+  lock waits seen:          max 1 session(s) at once;
+    transactionid: SELECT *, xmin FROM "InboxState" WHERE "MessageI (39 polls)
+  exception: InvalidOperationException -> PostgresException
+    [40001: could not serialize access due to concurrent update]
+    outer message: An exception has been raised that is likely due to a transient failure.
+```
+
+## 1. The consumer ran once, every time
+
+This is the good part. In all five cases, in both runs, the consumer was called once. One `Shipment` row, one `OrderShipped`, one "email". It did not matter whether the copies came on one endpoint or two instances, or whether there were two or three of them. The inbox never let a second copy into the consumer.
+
+The losing copies left nothing behind either. The unique key kept it to one `InboxState` row per case, and because their transactions were rolled back, their `ReceiveCount` bumps were undone too: it was 4, the same as for a single message in the [window test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html). With retry, the skipping attempt added one, so it was 5.
+
+## 2. Copies that arrive together: a unique key violation, then `_error`
+
+When the copies were released together, both failed on the insert, not on the lock. That is consistent with the source: both ran the lock query before either had inserted the row, found nothing, and inserted. The test did not capture what the lock query returned. One insert won. The other failed with `DbUpdateException`, inner `PostgresException` `23505`, "duplicate key value violates unique constraint "AK_InboxState_MessageId_ConsumerId"". With no retry, MassTransit moved that copy to `ship-order_error`.
+
+With two copies, the loser failed 0.01 seconds after it came in, at about the moment the winner's consumer started. With three copies, both losers failed at the same moment, 0.26 to 0.33 seconds after they came in, within 0.01 seconds of the winner's consumer starting. In one of the three runs the poll caught both of them waiting on the winner's `INSERT INTO "InboxState"`. That fits how PostgreSQL handles a unique index: the second insert waits for the first transaction to commit, then fails. Why the first insert took that long in this case only, I do not know; it was the first case to run in each test run.
+
+Two instances on one queue behaved exactly like one endpoint with a prefetch of 8. Copy 1 went to instance A, copy 2 to instance B, B's insert failed with `23505`, and B moved its copy to `_error`.
+
+## 3. A copy that arrives during the consumer: it waits, then `40001`
+
+When copy 2 came in, within 0.01 seconds after the consumer had started on copy 1, the row was already there. So copy 2's lock query found it, and blocked on copy 1's lock. The poll saw one session waiting on `SELECT *, xmin FROM "InboxState" ... FOR UPDATE` for 39, 38 and 38 polls in the three runs, about the length of the consumer.
+
+When copy 1 committed, the waiting query did not get the row. It failed with `40001`, "could not serialize access due to concurrent update". That fits PostgreSQL's rule for `RepeatableRead`, the level the source sets (the test did not read it back): a transaction may not lock a row that another transaction changed after its snapshot was taken. The [40001 post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html) has more on that error. Copy 2 had spent 2.01 seconds in the inbox, holding a database connection and a concurrency slot, only to end in `_error`.
+
+The error reached MassTransit as an `InvalidOperationException` with the message "An exception has been raised that is likely due to a transient failure", wrapping the `PostgresException`. That message comes from Npgsql's default execution strategy, which wraps errors it considers transient (`NpgsqlExecutionStrategy`, lines 70–72). `40001` is one of them ([`NpgsqlTransientExceptionDetector`](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs), lines 17–18; [`PostgresException.IsTransient`](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/PostgresException.cs) in Npgsql 10.0.2, lines 205–219). So if you search your `_error` queue for `PostgresException`, look at the inner exception.
+
+## 4. With a retry, the losing copy is skipped
+
+With `UseMessageRetry(r => r.Interval(5, 500 ms))`, the losing copy went through both failures and then the skip:
+
+```
+attempt copy 1 retry 0: entered 0.00s, left 0.01s: fault DbUpdateException SqlState 23505
+attempt copy 1 retry 1: entered 0.52s, left 2.02s: fault InvalidOperationException SqlState 40001
+attempt copy 1 retry 2: entered 2.52s, left 2.53s: skipped
+```
+
+The first attempt lost the insert race. The second came 500 ms later, found the row, waited 1.50 seconds for the winner's lock and got `40001`. The third found the row consumed and delivered, and the inbox acked the copy without calling the consumer. Nothing in `_error`. Same sequence in all three runs, with every time within 0.02 seconds. Instead of `R-FAULT`, MassTransit logged an `R-RETRY` warning, and EF Core still logged the failed commands at error level.
+
+So the inbox gives you "the consumer runs once" on its own. It only gives you "the duplicate is dropped quietly" if a retry runs the losing copy again after the winner has finished.
+
+## 5. Why this matters: a processed message in `_error`
+
+Without a retry, every concurrent duplicate became an `_error` message and an error-level log line. MassTransit logged `R-FAULT` for the copy, and EF Core logged "Failed executing DbCommand" and the save or query failure. To an operator, that looks like a failed message. It is not: another copy of it was processed, once, a moment earlier.
+
+What happens when someone replays it? From the [window test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html): inside the `DuplicateDetectionWindow` (30 minutes by default), the same `MessageId` was skipped. After the row was cleaned up, the same `MessageId` ran the consumer again. I did not replay from `_error` in this test, so that part is inferred from the earlier one. But an `_error` queue is often replayed the next day, long after 30 minutes.
+
+## What to do
+
+- **Put a retry on every endpoint that uses the inbox.** In this test, a losing copy needed three attempts to be skipped: one for the insert race, one for the lock, one to see the row consumed. `Interval(5, 500 ms)` was enough in all three runs, with two copies; I did not test the retry with three. The retry was configured before `UseEntityFrameworkOutbox` on the endpoint, so it runs the whole inbox pass again. Without a retry, every concurrent duplicate went to `_error`. If you only want to retry these failures, `r.Handle<...>` can narrow it; I did not test a filtered retry.
+- **Do not count on the lock to skip the copy.** It serializes the copies, and the consumer ran once in every case. But the copy that waits for the lock does not get to skip; under the default `RepeatableRead`, it fails.
+- **Check `_error` messages before you replay them.** A `23505` on `AK_InboxState_MessageId_ConsumerId`, or a `40001` from the inbox's `SELECT ... FOR UPDATE`, usually means another copy was being processed at that moment. Check whether the work was done before you replay, especially after the window. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) for keeping your own processed ids.
+- **Expect error logs for duplicates.** Without a retry, each losing copy produced three error-level log lines in this test. With the retry, the one losing copy still produced five warnings and errors in all, among them an `R-RETRY` warning, although it ended as a skip. If you alert on EF Core command errors, these will show up.
+- **Remember that a waiting copy holds a connection.** The copy that blocked on the lock held a database session for the whole 2 seconds of the consumer. A slow consumer and a burst of duplicates can tie up connections and concurrency slots that do nothing. Keep the work inside the inbox transaction short.
+- **Keep a business key anyway.** The inbox only knows the `MessageId`. As the [window test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html) showed, the same order sent with a new `MessageId` runs twice. A unique constraint on the thing that must happen once covers both.
+
+## What this test does not cover
+
+- One consumer on one endpoint, a single-node broker and database. MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17, Npgsql's EF Core provider 10.0. Two runs of the final test with the same counts.
+- Other isolation levels. The default is `RepeatableRead`. Under `ReadCommitted`, PostgreSQL lets a blocked `SELECT ... FOR UPDATE` see the committed row, so the waiting copy would probably be skipped instead of failing. The insert race would still fail with `23505`. I did not test either.
+- `EnableRetryOnFailure`. From the source, `NpgsqlRetryingExecutionStrategy` derives from `ExecutionStrategy` ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), line 19), so the factory would run each pass through it, which would retry `40001` inside the inbox. `23505` is not transient, so the insert race would still fail. Not tested.
+- SQL Server, MySQL and the other lock statements. They lock differently, so the errors will be different.
+- A winner that fails. If the copy that ran the consumer had faulted after the other copy went to `_error`, neither would be processed. I did not test that.
+- A copy that arrives while the winner is delivering its outbox messages, after the consumer. From the source, it would also wait for the lock. Not tested.
+- Delayed redelivery, the bus outbox, sagas, several consumers on one endpoint, `UsePartitioner` keyed on the `MessageId` (which should keep the copies from running in parallel on one instance), and a replay from `_error`.
+
+More: [what the MassTransit EF Core inbox catches, and its duplicate detection window](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [MassTransit retry and redelivery with a poison message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html) and [EF Core, RepeatableRead and 40001 on PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html).
+
+* * *
+
+Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

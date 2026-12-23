@@ -1,0 +1,171 @@
+# Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-17
+- Tested: Measured with a PostgreSQL + PgBouncer Testcontainers test; Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html
+- Summary: Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with max_prepared_statements=0 a prepared command returned another client's result.
+
+Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL + PgBouncer Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs)
+
+PgBouncer in transaction pooling mode gives your app a server connection for one transaction, then hands it to the next client. That is why teams use it: a few PostgreSQL connections can serve many app instances. It also means anything that lives on the session, not the transaction, goes to whoever gets that server connection next.
+
+PgBouncer's docs say this plainly. Its [SQL feature map](https://www.pgbouncer.org/features.html) marks `SET/RESET`, `LISTEN`, `PREPARE / DEALLOCATE` and session-level advisory locks as "Never" for transaction pooling, and says transaction pooling "breaks client expectations of the server *by design*". I wanted to see what that looks like from Npgsql: what fails loudly, what fails silently, and what works.
+
+The test uses `postgres:17-alpine` (PostgreSQL 17.12), `edoburu/pgbouncer:v1.26.1-p1` (`SHOW VERSION` on the admin console: PgBouncer 1.26.1), and Npgsql 10.0.2, which comes with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1. PgBouncer runs with `pool_mode = transaction` on a Testcontainers network. Each scenario gets its own database alias with a pool of 1 or 2 server connections, so sharing is forced and easy to see. Every command also selects `pg_backend_pid()`, so the output shows which server connection ran it. Each "instance" is its own `NpgsqlDataSource`, standing in for a separate app instance. Lock holders are read from `pg_locks` over a direct connection that bypasses PgBouncer. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs) is in reliable-orders.
+
+The final version ran three times. The results were the same in all three runs, except the automatic preparation counts, which I give per run. The outputs below are from the third run; only the backend pids differ between runs.
+
+One setting to know up front: every scenario except section 4 ran with `No Reset On Close=true`, the setting Npgsql's docs ask for with PgBouncer. Section 4 compares it with the default.
+
+## The results
+
+| Feature | What happened | Loud or silent |
+|---|---|---|
+| Session advisory lock, pool of 1 | Two instances both got the same lock | Silent |
+| Session advisory lock, pool of 2 | Unlock ran on the other server connection, returned `false`; the lock stayed held | A warning only |
+| `SET statement_timeout` | Another instance inherited it; its 2-second query was cancelled after 1.2 s | Silent, then an error somewhere else |
+| Npgsql default reset on close | One instance's reset wiped another instance's setting and released its advisory lock | Silent |
+| Explicit `Prepare()`, `max_prepared_statements=0` | 42P05 "already exists"; with a pool of 2, an instance got another instance's query result | Loud, and silent |
+| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05; in one run a 4th returned another instance's result for all its 150 commands | Both |
+| Prepared statements, `max_prepared_statements=200` | All correct | Works |
+| `LISTEN` | The notification never arrived | Silent |
+| `pg_advisory_xact_lock` | Worked: the second instance waited, then got it | Works |
+| `SET LOCAL` | Worked: gone after the transaction | Works |
+
+## 1. A session advisory lock: two instances both "hold" it
+
+```
+A try_lock=True pid=92; B try_lock=True pid=92; holders=92; direct try_lock=False
+after both app connections closed, holders=92
+unlock#1=True pid=92 holders=92; unlock#2=True pid=92 holders=none
+```
+
+With one server connection, instance A took `pg_try_advisory_lock` and instance B took the same lock a moment later. Both got `true`. Both commands ran on server connection 92, and to PostgreSQL that is one session. A session that already holds an advisory lock gets it again; the [PostgreSQL docs](https://www.postgresql.org/docs/17/explicit-locking.html) say a lock "can be acquired multiple times by its owning process". So the mutual exclusion you wanted between A and B is gone, and nothing tells you.
+
+A client that bypasses PgBouncer could not take the lock. Closing both app connections did not release it either: the server connection stayed open in PgBouncer's pool, and the lock with it. Because the lock was taken twice, it took two unlocks to free it.
+
+## 2. The unlock runs on another server connection
+
+```
+A lock=True pid=89; C in transaction pid=89; A unlock=False pid=90;
+notice=[WARNING 01000 you don't own a lock of type ExclusiveLock]; holders after unlock=89
+after C commits, B try_lock=True pid=89; holders=89
+```
+
+With two server connections, A took the lock on 89. Another request, C, then started a transaction and got 89. When A sent its unlock, PgBouncer ran it on 90. There was nothing to unlock there, so it returned `false` with a server warning, which Npgsql passes to the `Notice` event and nothing else. The lock stayed held by 89, with no client holding it. When C committed, B landed on 89 and got the lock without waiting.
+
+This is the case [the advisory lock leader election post](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) warns about. A leader that thinks it released the lock has not, and the next instance on that server connection becomes a second leader.
+
+## 3. `SET` leaks to the next client
+
+```
+A set statement_timeout and search_path on pid=72; B sees statement_timeout=1234ms search_path=tenant_a, public pid=72
+B runs pg_sleep(2): 57014 canceling statement due to statement timeout after 1.2 s
+```
+
+Instance A ran `SET statement_timeout = '1234ms'` and `SET search_path = tenant_a, public` outside a transaction. Instance B then ran on the same server connection and saw both. B's 2-second query was cancelled after 1.2 seconds with 57014, a timeout B never set. A `search_path` that leaks is worse: B's unqualified table names resolve in A's schema.
+
+`SET LOCAL` worked. Inside A's transaction `statement_timeout` was `1234ms`; after A committed, B saw `0` on the same server connection.
+
+Passing the setting at connect time does not work either. `Options=-c statement_timeout=1234` in the Npgsql connection string failed to connect: `08P01: unsupported startup parameter in options: statement_timeout`. PgBouncer has `track_extra_parameters` and `ignore_startup_parameters` for startup parameters; I did not test them.
+
+## 4. Npgsql's default reset hits other clients
+
+```
+No Reset On Close=False: Y set statement_timeout=4321ms and took lock=True on pid=84, holders=84;
+  X reopens: X sees statement_timeout=0 pid=84; holders now=none; Y sees statement_timeout=0
+No Reset On Close=True:  Y set statement_timeout=4321ms and took lock=True on pid=86, holders=86;
+  X reopens: X sees statement_timeout=4321ms pid=86; holders now=86; Y sees statement_timeout=4321ms
+```
+
+By default Npgsql resets a pooled connection. Its [compatibility docs](https://www.npgsql.org/doc/compatibility.html) say the reset is `DISCARD ALL`, run when a connection goes back to Npgsql's pool, and PostgreSQL's docs say `DISCARD ALL` includes `RESET ALL`, `DEALLOCATE ALL`, `UNLISTEN *` and `pg_advisory_unlock_all()`. Through PgBouncer, that reset runs on whatever server connection it lands on. In the test, X closed its connection before Y set anything, yet Y's state was wiped, so the reset reached the server with X's next command, not at close.
+
+In the test, instance Y set a timeout and took an advisory lock on server connection 84. Instance X, with the default `No Reset On Close=false`, reopened a connection from its own pool and ran one query, also on 84. Afterwards Y's setting was back to `0` and Y's lock was gone. Y was not told. With `No Reset On Close=true` on X, Y's lock and setting survived, but X now saw Y's timeout: `statement_timeout=4321ms`. That is the leak from section 3. Npgsql's own docs describe the setting as improving performance "at the cost of leaking state". Neither value is safe: the default wipes other clients' state, and `true` lets yours reach them.
+
+So the default does not clean up your session state. It deletes some other client's. The [Npgsql compatibility page](https://www.npgsql.org/doc/compatibility.html) says that with Npgsql pooling on and PgBouncer in transaction or statement mode, "you need to specify `No Reset On Close=true`", because the reset "makes no sense in these modes". The test shows it is more than wasted work.
+
+## 5. Prepared statements: errors, and another client's result
+
+Npgsql tracks prepared statements per physical connection, and as the error showed, an explicit `Prepare()` is named `_p1` on each. Two instances both start at `_p1`. With `max_prepared_statements=0`, PgBouncer passes those names straight to PostgreSQL, where they collide.
+
+```
+max_prepared_statements=0: A prepare+run -> A:x:78; B prepare+run -> error 42P05 prepared statement "_p1" already exists
+```
+
+With one server connection, B's `Prepare()` failed with 42P05, because A's `_p1` was already there. That one is loud. The next case is not.
+
+```
+max_prepared_statements=0: C pins pid=75; A prepare+run -> A:x:76; D pins pid=76;
+  B prepare+run -> B:x:75; B runs its prepared command again -> A:x:76
+```
+
+With two server connections, I steered the commands with two other clients holding transactions open. A prepared its query as `_p1` on 76. B prepared a different query, also as `_p1`, on 75. Then B ran its command again and landed on 76. Npgsql thought `_p1` was already prepared, so it sent no new Parse, and PostgreSQL ran A's `_p1` with B's parameter. B got back `A:x:76`: A's query, A's data, no error. The two queries had the same parameter types and the same result shape, one text column, so nothing failed to decode; that is what made it silent.
+
+Npgsql's automatic preparation (`Max Auto Prepare=10;Auto Prepare Min Usages=2`) does the same thing under load. Four instances with two workers each ran 1,200 commands against a pool of 2:
+
+| Run | `max_prepared_statements=0` | `max_prepared_statements=200` |
+|---|---|---|
+| 1 | 600 ok, 450 errors 42P05, **150 wrong results** | 1,200 ok |
+| 2 | 749 ok, 451 errors 42P05 | 1,200 ok |
+| 3 | 750 ok, 450 errors 42P05 | 1,200 ok |
+
+Each worker ran 150 commands, and the counts are whole workers: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance's result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.
+
+The wrong results appeared in one run of three. That is the problem with them: a test run can pass while production returns another tenant's row.
+
+With `max_prepared_statements=200`, every prepared case was correct, in both the steered test and under load. PgBouncer 1.21 added this "support for protocol-level named prepared statements". Its [config docs](https://www.pgbouncer.org/config.html#max_prepared_statements) say that with a non-zero value, PgBouncer "tracks protocol-level named prepared statements", and that with 0, "prepared statement support for transaction and statement pooling is disabled". The default is 200 since PgBouncer 1.24.0; before that it was 0, and older images and configs may still run with 0. I set both values explicitly; check what your PgBouncer version and your config file actually use. SQL-level `PREPARE` and `EXECUTE` are not covered: the docs say they "are forwarded straight to Postgres".
+
+## 6. `LISTEN`: the notification never arrives
+
+```
+A listened on pid=91; NOTIFY sent directly; A WaitAsync(2 s) returned False, A notifications=0;
+then B query pid=91, A query pid=91; A got [], B got []
+```
+
+A ran `LISTEN orders_ch` through PgBouncer, on server connection 91. A direct connection sent `NOTIFY orders_ch`. A waited 2 seconds and got nothing. Then B and A each ran a query on 91. Neither got the notification. A listener through transaction pooling hears nothing, and does not fail. If your outbox relay or cache invalidation uses `LISTEN`, as in [the LISTEN/NOTIFY outbox relay post](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html), connect it straight to PostgreSQL.
+
+## 7. What works: a transaction-scoped advisory lock
+
+```
+A try_xact_lock=True pid=87; B try_xact_lock=False pid=88;
+B blocking xact_lock still waiting after 1 s=True, got it 1.0 s after asking (A committed at 1 s) on pid=88;
+holders=88; after B commits holders=none
+```
+
+`pg_advisory_xact_lock` lives as long as the transaction, and a transaction keeps its server connection in transaction mode. A took the lock inside a transaction. B, in its own transaction on another server connection, could not take it. B's blocking call waited until A committed, then got it. After B committed, nobody held it. No leak, no second holder.
+
+The cost is that the lock holds a server connection for as long as you hold the lock. With a pool of 2, two long lock holders block every other client. Keep the work inside the lock short. A long-lived lock, such as leader election, needs its own direct connection instead.
+
+## What to do
+
+- **Create no session state through transaction pooling.** No session advisory locks, no plain `SET`, no `LISTEN`. That is the only setup in this test where nothing leaked. For leader election and listeners, use a direct connection or a session-mode pool.
+- **Then choose `No Reset On Close` knowing what it does.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling; I did not test that.
+- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. With 0, the test got 42P05 errors and, in one run, another client's results. Check the value your PgBouncer actually runs with.
+- **Upgrade to PgBouncer 1.26.2 or later.** Its [changelog](https://www.pgbouncer.org/changelog.html) (released 15 December 2026) lists CVE-2026-145681, a double free after an out-of-memory error while handling a Parse message, when `max_prepared_statements` is enabled, in 1.21.0 through 1.26.1, along with other security fixes. The image I tested was 1.26.1, the newest edoburu tag available when I ran it.
+- **Use `SET LOCAL` inside a transaction**, never plain `SET`. Or put the setting on the role or database with `ALTER ROLE ... SET`, so every server connection has it (I did not test this).
+- **Use `pg_advisory_xact_lock`** for short mutual exclusion through PgBouncer.
+- **Run EF Core migrations over a direct connection**, not through the transaction-mode pool. I did not test migrations through PgBouncer.
+- **Connect listeners straight to PostgreSQL.** `LISTEN` through transaction pooling heard nothing.
+- EF Core goes through the same Npgsql connection, so the connection string settings above apply to it too. For the other side of pool sizing, see [the Npgsql pool exhaustion test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html), and for what Npgsql retries, [Npgsql transient errors and retries](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html).
+
+## What this test does not cover
+
+- EF Core itself. The test uses Npgsql directly; I did not run EF Core migrations or `DbContext` queries through PgBouncer.
+- Statement pooling and session pooling. PgBouncer's feature map marks all of these as working in session pooling; I did not run it.
+- `Pooling=false` in Npgsql, which the Npgsql docs suggest as an option with PgBouncer. Every instance here used Npgsql's pool.
+- SQL-level `PREPARE`/`EXECUTE`, `WITH HOLD` cursors, temp tables and `track_extra_parameters`.
+- Why the notification was lost. I saw that no client got it, not what PgBouncer did with it.
+- That Npgsql's reset was `DISCARD ALL` comes from its docs. I saw its effect, not the statement.
+- Real load. Pools of 1 and 2 make sharing certain. With a bigger pool the same things happen less often, which makes them harder to find, not safe.
+- One machine, Docker on WSL2.
+
+More: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
+
+Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+
+* * *
+
+Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

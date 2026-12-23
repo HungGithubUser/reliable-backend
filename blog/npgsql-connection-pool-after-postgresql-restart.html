@@ -6,6 +6,7 @@
 <title>The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection · Reliable Backend</title>
 <meta name="description" content="Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection">
 <meta property="og:description" content="Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.">

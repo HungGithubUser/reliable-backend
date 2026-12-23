@@ -1,0 +1,161 @@
+# How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-15
+- Updated: 2026-12-16
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
+- Summary: A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice.
+
+Duong Quang Hung · 15 December 2026 (updated 16 December 2026: four more searches) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+
+The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written five articles about exactly these patterns. That author was me.
+
+The review still produced seven findings, and two of them were serious. In one, a fifteen-second database outage stopped the whole service. In the other, the service would publish events of the same order out of order the day it was scaled to two instances. Neither was visible in code review, and neither was caught by the test suite, because every component did what it was designed to do. The bugs lived **between** the components: in what one does when another misbehaves, and in what changes when there are two of something.
+
+That is why reliability needs its own kind of review, separate from the code review a pull request gets. This article describes how I run one: five steps, the code searches that find most problems in an afternoon, how to rate what you find, and the full set of findings from that service, published as a [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). It is part of a series on reliable message processing in .NET; the next part fixes the findings. The earlier parts explain each pattern in depth: the [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html), [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html) and [testing failure](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html).
+
+## Why pull-request review misses these bugs
+
+A pull request shows a diff. Reliability bugs rarely live in a diff. The consumer bug in my service was in the interaction of three things written at different times: a retry loop, a dead-letter write that used the same database as the handler, and a .NET default (an unhandled exception in a `BackgroundService` stops the host) that nobody chose. Each piece looked right on its own.
+
+A reliability review inverts the question. A code review asks "is this change correct?". A reliability review picks each message flow and asks "what happens to this message if any component on its path is slow, down, duplicated, restarted or doubled?". That question has a finite number of answers, and they are the same in most systems. That is what makes a checklist and a fixed one-week format possible.
+
+## Step 1: map the flows (half a day)
+
+Before reading any code in detail, list every flow where a change in one place must cause an effect somewhere else. For each one, write down four things:
+
+1. **The trigger.** An HTTP request, a scheduled job, a message from another service.
+2. **The state change.** Which table or stream is written.
+3. **The hand-off.** How the rest of the world finds out: a published message, a webhook, a call to another API.
+4. **The side effects downstream.** What consumers do with it, especially anything that costs money or cannot be undone: charging, refunding, e-mailing, shipping.
+
+A team usually knows its two or three most important flows by heart. The review becomes valuable on the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.
+
+For each flow, also note how many instances run each component in production, and how many could. Several findings in my service only exist with two replicas.
+
+## Step 2: trace one message's life (one day)
+
+Pick the most valuable flow and follow one message through the code, from trigger to the last side effect. At every hop, ask the same five questions:
+
+- **Crash:** if the process dies right after this line, what is saved and what is lost?
+- **Retry:** if this step runs twice, what happens twice?
+- **Slow:** if the next component takes five minutes to answer, what waits, and what is held while waiting (transactions, locks, connections, a partition)?
+- **Down:** if the next component refuses connections for an hour, where does the work pile up, and does anyone find out?
+- **Two:** if there are two instances of this component, can they both do this at once, and does the order still hold?
+
+Write down every answer you are not sure about. Most findings start as "I am not sure what happens here".
+
+## Step 3: search the codebase (half a day)
+
+Tracing finds the deep problems in one flow. Searching finds the shallow ones everywhere. These searches, run with `rg` (ripgrep) or your IDE's find-in-files, point at the code worth reading. Not every hit is a bug; every hit deserves a look.
+
+| Search | What it finds | Why it matters |
+|---|---|---|
+| `rg -n "SaveChanges(Async)?\(" -A 15` and look for `Produce`, `Publish`, `SendAsync` in the next lines | **Dual writes**: save, then publish, in one method | A crash between the two lines loses the message; publish-first creates phantom events. See the [outbox article](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). |
+| `rg -n "ConsumerConfig" -A 10` and check `EnableAutoCommit` | Consumers that commit offsets **before** processing | The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message. |
+| `rg -n "catch \(Exception" -g "*Consumer*.cs" -g "*Worker*.cs" -g "*Service*.cs"` | What consumers and background services do with errors | Swallowed exceptions lose messages; rethrown ones stop the host. Read every `catch` body, and whatever it calls. |
+| `rg -n "Task\.Delay" -B 5` | **Hand-written retry loops** | Check for a bound on attempts and total time, error classification, and jitter. |
+| `rg -n "AddStandardResilienceHandler\|AddPolicyHandler\|AddResilienceHandler"` | HTTP retries, especially on `POST` | The standard handler retries unsafe methods by default; on a payment call that can charge twice. See the [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). |
+| `rg -n "new Message<" -A 6` and check for `Key =` | Messages produced **without a key** | No key, no per-entity order. |
+| `rg -n "ProducerConfig" -A 10` and check `EnableIdempotence`, `MessageTimeoutMs` | Producer settings | Without idempotence, producer retries can duplicate or reorder; without a message timeout, a hanging broker blocks for five minutes. |
+| `rg -n "Parallel\.ForEach\|Task\.WhenAll\|Task\.Run" -g "*Consumer*.cs"` | Parallel processing inside a consumer | Breaks per-key order and offset tracking unless parallelism is strictly across keys, offsets are committed only up to the oldest unfinished message, and in-flight work is drained on rebalance. See [per-key parallel consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html). |
+| `rg -n "AddHostedService<"` | Background workers that run in **every** replica | Relays, schedulers and pollers that must run once, but run once per instance. |
+| `rg -n "select .* from .*processed\|Exists(Async)?\(" -i` | Deduplication by "check, then insert" | Two instances can both see "not processed". The insert must be the check. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). |
+| `rg -n "StringSetAsync\|SETNX\|IDistributedCache" -i` | Processed-message ids kept in Redis or a cache | A separate "seen" store cannot commit atomically with the side effect. |
+| `rg -n "\.Version\b\|RowVersion\|xmin\|ExpectedVersion" -i` | Whether concurrent writes are detected at all | No hits on a write-heavy model usually means lost updates. See [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html). |
+| `rg -n "await .*ProduceAsync" -B 4` inside a `foreach`, then check `LingerMs` | A producer that **awaits every message** | Each message then waits out librdkafka's default `linger.ms` of 5 ms: I measured 170 messages a second instead of 4,000. See [the linger.ms post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html). |
+| `rg -n "(id\|position\|sequence) > @?last\|LastProcessed\|HighWaterMark" -i` | Readers that ask for rows **newer than the last one seen** | Ids are handed out at insert but rows appear at commit, so a row that commits late is skipped forever, with no error. See [the relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html). |
+| `rg -n "pg_notify\|NOTIFY \|LISTEN " -i` | PostgreSQL notifications on the write path | Great for latency, but PostgreSQL serializes the commits of notifying transactions; at 32 concurrent writers that halved throughput. See [polling vs LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html). |
+| `rg -n "PartitionsRevoked\|PartitionsLost\|SetPartitions"` | What a consumer does when partitions move | No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy. |
+
+Two searches found the two most serious problems in my service. `AddHostedService<` showed that the outbox relay runs in every API instance, which, combined with `FOR UPDATE SKIP LOCKED`, lets two instances publish events of the same order in parallel. Reading the `catch` bodies in the consumer showed a dead-letter write that depends on the database whose failure it is handling.
+
+## Step 4: break the scariest thing (one day)
+
+A finding backed by a failing test is a different kind of finding. It ends discussions about likelihood, it shows the fix works, and it stays behind as a regression test. Pick the one or two findings with the highest impact and reproduce them, using the techniques from the [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html): real containers, a fault injected on purpose, an assertion on what should have happened.
+
+For the consumer finding in my service, the reproduction is ten lines: start the app with its own PostgreSQL and Kafka, stop PostgreSQL, publish one valid message, wait fifteen seconds, assert that the host is still running.
+
+```csharp
+[Fact]
+public async Task A_short_database_outage_does_not_stop_the_service()
+{
+    var lifetime = _app.Services.GetRequiredService<IHostApplicationLifetime>();
+
+    await _postgres.StopAsync(); // the database goes away; connections are refused
+    await ProduceValidOrderPlacedAsync(Guid.NewGuid());
+
+    await Task.Delay(TimeSpan.FromSeconds(15));
+
+    Assert.False(lifetime.ApplicationStopping.IsCancellationRequested,
+        "The service stopped because the database was unavailable for 15 seconds");
+}
+```
+
+It failed on the first run. Here the fixed `Task.Delay` is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.
+
+## Step 5: rate and write it up (one day)
+
+A list of forty concerns is not useful to a team with a backlog. A short list, in the order to fix it, is. I rate each finding on one question: **what does it cost, and how routine is the event that triggers it?**
+
+| Severity | Meaning | Examples |
+|---|---|---|
+| **High** | Loses or duplicates money or data, or takes the service down, under routine events (a deploy, a failover, a retry, scaling out) | Dual writes; a database failover that stops the service; parallel relays that reorder events of one entity |
+| **Medium** | Delays processing, needs manual repair, or hides a failure until a customer notices | No backlog or lag alerts; dead letters that cannot be replayed; a hanging broker holding a transaction open |
+| **Low** | Costs performance or operations effort later, not correctness now | Unbounded table growth; a commit per message limiting throughput |
+
+Each finding gets the same structure, because the team reading it will act on it one finding at a time:
+
+- **Where**: file and lines, linked to the exact commit reviewed.
+- **What**: the mechanism, in two or three sentences.
+- **Impact**: what a customer or the business would see.
+- **Evidence**: the reproduction test, or the reasoning when there is none.
+- **Fix**: concrete enough to estimate, not a full implementation.
+- **Effort**: hours or days.
+
+The report also lists **what is already good**. That is not politeness. It tells the team which patterns to keep when they fix the rest, and it stops a fix for one finding from undoing a guarantee somewhere else.
+
+## What the review found
+
+Here is the summary from the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) on my own service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders):
+
+| # | Finding | Severity | Effort |
+|---|---|---|---|
+| F1 | A 15-second database outage stops the whole service (reproduced) | High | 4 h |
+| F2 | With two or more replicas, events of one order can be published out of order | High | 4 h |
+| F3 | A hanging broker keeps a database transaction open for up to 5 minutes | Medium | 4 h |
+| F4 | Outages are invisible: no health checks, lag or backlog metrics | Medium | 1 day |
+| F5 | Dead letters cannot be replayed | Medium | 4–8 h |
+| F6 | Outbox and processed-message tables grow without limit | Low | 2 h |
+| F7 | Synchronous offset commit per message limits throughput | Low | 2 h |
+
+Notice what is **not** on the list. Atomic publishing, idempotent consumption, keyed and idempotent producing, and concurrency control were all in place, because the service was designed around them. The findings are all about **behaviour under failure and scale**: what happens when the database hiccups, when the broker hangs, when there are two replicas, and when something goes wrong at 3 a.m. with nobody watching. That shape is common in systems built by competent teams: the patterns get implemented, and the failure behaviour around them does not get tested.
+
+## Doing it yourself
+
+You can run this review on your own system. The steps above and the [free checklist PDF](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks, one per line, grouped as in this series) are enough. Three suggestions if you do:
+
+- **Timebox it to a week** and keep the written report short. A review that takes a month will be finished after the next incident.
+- **Have someone review a service they did not build.** The author knows what the code is supposed to do, and reads that instead of what it does. I wrote the service above, and needed a deliberate review to see its two worst problems.
+- **Reproduce the top finding.** One failing test convinces a team, and its product owner, more than a page of reasoning.
+
+When an outside review is worth it: when the flows move money, when the team that built them has moved on, before scaling out or migrating brokers, or after an incident nobody fully explained.
+
+## Checklist
+
+The full checklist is the [free PDF](https://hunggithubuser.github.io/reliable-backend/checklist.html). The review itself, in one list:
+
+- [ ]  Every flow is mapped: trigger, state change, hand-off, downstream side effects, and the number of instances of each component.
+- [ ]  One high-value message is traced end to end, asking at every hop: crash, retry, slow, down, two.
+- [ ]  The codebase is searched for dual writes, auto-commit, catch blocks in consumers, hand-written retries, unsafe HTTP retries, unkeyed messages, producer settings, producers that await every message, parallel consumers, rebalance handling, per-replica workers, check-then-insert deduplication, missing concurrency checks, "newer than last seen" readers and NOTIFY on the write path.
+- [ ]  The highest-impact findings are reproduced with a test against real infrastructure.
+- [ ]  Findings are rated by cost and how routine the trigger is, and written up with where, what, impact, evidence, fix and effort.
+- [ ]  The report lists what is already good, so fixes do not undo it.
+
+*I review .NET message-processing systems for reliability: one week, €450 fixed, written report and a walkthrough call, and no fee if the report finds nothing worth fixing. [See the sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), or [email me](mailto:hungduong150698@gmail.com?subject=Reliability%20review).*
+
+* * *
+
+Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

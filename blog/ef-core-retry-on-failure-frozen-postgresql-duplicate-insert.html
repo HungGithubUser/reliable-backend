@@ -6,6 +6,7 @@
 <title>EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved · Reliable Backend</title>
 <meta name="description" content="Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved">
 <meta property="og:description" content="Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.">

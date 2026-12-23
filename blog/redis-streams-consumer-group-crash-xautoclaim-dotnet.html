@@ -6,6 +6,7 @@
 <title>Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice · Reliable Backend</title>
 <meta name="description" content="Tested with StackExchange.Redis 3.5.15 on Redis 8.12.2: an unacked message stays in the dead consumer's pending list until XAUTOCLAIM, delivery counts grow without limit with no dead-letter, and a slow consumer's XACK can return 1 after another consumer claimed it.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice">
 <meta property="og:description" content="Tested with StackExchange.Redis 3.5.15 on Redis 8.12.2: an unacked message stays in the dead consumer's pending list until XAUTOCLAIM, delivery counts grow without limit with no dead-letter, and a slow consumer's XACK can return 1 after another consumer claimed it.">

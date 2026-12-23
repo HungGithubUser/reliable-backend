@@ -6,6 +6,7 @@
 <title>Wolverine's durable outbox when RabbitMQ is down: 200 of 200 delivered, and what Inline and Buffered sending lose · Reliable Backend</title>
 <meta name="description" content="Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Wolverine's durable outbox when RabbitMQ is down: 200 of 200 delivered, and what Inline and Buffered sending lose">
 <meta property="og:description" content="Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.">

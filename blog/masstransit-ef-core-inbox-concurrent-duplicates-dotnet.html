@@ -6,6 +6,7 @@
 <title>MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error · Reliable Backend</title>
 <meta name="description" content="I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error">
 <meta property="og:description" content="I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.">

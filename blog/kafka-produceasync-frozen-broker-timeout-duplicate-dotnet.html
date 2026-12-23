@@ -6,6 +6,7 @@
 <title>Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence · Reliable Backend</title>
 <meta name="description" content="Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence">
 <meta property="og:description" content="Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.">

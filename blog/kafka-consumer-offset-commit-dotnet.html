@@ -6,6 +6,7 @@
 <title>Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix · Reliable Backend</title>
 <meta name="description" content="Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix">
 <meta property="og:description" content="Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.">

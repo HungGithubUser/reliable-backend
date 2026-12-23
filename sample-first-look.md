@@ -1,0 +1,40 @@
+# What a free first look reply looks like: an example
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-first-look.html (cite that URL).
+
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/sample-first-look.html
+- Summary: An example of the short written reply you get from a free first look: the failure cases in one .NET Kafka consumer, each linked to a published, tested post.
+
+[← Free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free)
+
+This is the kind of reply a free first look gets. I wrote it for one consumer in my own sample service: [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders, as it was before the fixes described in the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). It is not a client reply; I have no client replies to show yet.
+
+A real reply is about this long, comes by e-mail within 3 working days, and covers only the code you sent.
+
+**Subject:** Re: Free first look
+
+Hi,
+
+Thanks for sending OrderEventsConsumer.cs. It reads order events from Kafka and updates the read model in PostgreSQL. Here is what I see.
+
+**Already right**
+
+- Offsets are committed after the read model is updated, so a crash replays a message instead of losing it. ([Why that matters, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
+- The handler records processed message ids in the same transaction, so a replay does not apply an event twice. ([Idempotent consumers, tested](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
+
+**What I would look at first**
+
+1. **A short database outage stops the service.** Every exception gets the same four quick retries and then a dead letter, and writing the dead letter needs the database too. A routine failover is treated like a bad message. In the full review I reproduced this with a 15-second outage. ([Which Npgsql errors are transient, tested](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html); [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).)
+2. **Dead letters cannot be replayed.** They are stored, but nothing puts them back, so every one is a manual fix in production.
+3. **The processed-message table grows forever.** Nothing deletes old ids. That is fine for months, then it is not. ([Retention, in the idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
+4. **One synchronous commit per message caps throughput.** Committing every offset synchronously is safe but slow; storing offsets and committing on an interval keeps the safety. ([Measured in the offsets post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
+
+If you want to go further, the [consumer check](https://hunggithubuser.github.io/reliable-backend/review.html#pricing) turns the first point into a failing test and a fix. If not, I hope the list is useful on its own.
+
+Duong Quang Hung
+
+## Want one for your code?
+
+Send one consumer, handler or outbox relay. Only send code you are allowed to share, or a trimmed copy without names and secrets. Free, up to 4 a month.
+
+[Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AWhat%20worries%20us%3A%20%0A)

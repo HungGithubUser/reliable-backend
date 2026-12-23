@@ -6,6 +6,7 @@
 <title>Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved · Reliable Backend</title>
 <meta name="description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: Commit blocked for the full 20, 60 or 90 s freeze. After freezes longer than the session timeout it either threw UnknownMemberId, with the offset sometimes saved and sometimes not (message processed twice), or returned normally and the group stalled another 45 s.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved">
 <meta property="og:description" content="Tested with Confluent.Kafka 2.16 against a frozen broker: Commit blocked for the full 20, 60 or 90 s freeze. After freezes longer than the session timeout it either threw UnknownMemberId, with the offset sometimes saved and sometimes not (message processed twice), or returned normally and the group stalled another 45 s.">

@@ -6,6 +6,7 @@
 <title>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET · Reliable Backend</title>
 <meta name="description" content="Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET">
 <meta property="og:description" content="Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.">

@@ -6,6 +6,7 @@
 <title>Leader election with a PostgreSQL advisory lock in .NET: which connection holds it matters · Reliable Backend</title>
 <meta name="description" content="Tested with Npgsql on PostgreSQL 17: an advisory lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Leader election with a PostgreSQL advisory lock in .NET: which connection holds it matters">
 <meta property="og:description" content="Tested with Npgsql on PostgreSQL 17: an advisory lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.">

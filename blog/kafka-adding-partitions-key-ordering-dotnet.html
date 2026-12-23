@@ -6,6 +6,7 @@
 <title>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's · Reliable Backend</title>
 <meta name="description" content="Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's">
 <meta property="og:description" content="Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.">

@@ -6,6 +6,7 @@
 <title>A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested · Reliable Backend</title>
 <meta name="description" content="Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested">
 <meta property="og:description" content="Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.">

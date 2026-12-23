@@ -6,6 +6,7 @@
 <title>RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error · Reliable Backend</title>
 <meta name="description" content="Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error">
 <meta property="og:description" content="Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.">

@@ -6,6 +6,7 @@
 <title>EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message · Reliable Backend</title>
 <meta name="description" content="Tested on PostgreSQL 17 with a real dropped connection: EF Core's retrying strategy refuses explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message">
 <meta property="og:description" content="Tested on PostgreSQL 17 with a real dropped connection: EF Core's retrying strategy refuses explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.">

@@ -6,6 +6,7 @@
 <title>EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice · Reliable Backend</title>
 <meta name="description" content="A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice">
 <meta property="og:description" content="A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.">

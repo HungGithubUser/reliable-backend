@@ -1,0 +1,107 @@
+# Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-16
+- Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html
+- Summary: Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.
+
+Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · Code: [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs)
+
+Confluent.Kafka gives you three ways to commit consumer offsets, and the one you get without changing anything is the one that can lose messages. I wrote four tests against a real broker to pin down exactly what each setting does, and a benchmark for what a commit per message costs. All of it is in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
+
+## The short answer
+
+```csharp
+var config = new ConsumerConfig
+{
+    // ...
+    EnableAutoCommit = true,        // commit in the background, every AutoCommitIntervalMs (default 5000)
+    EnableAutoOffsetStore = false,  // ...but only offsets you stored yourself
+};
+
+while (!ct.IsCancellationRequested)
+{
+    var result = consumer.Consume(ct);
+    try
+    {
+        await HandleAsync(result, ct);     // your processing, e.g. a database transaction
+        consumer.StoreOffset(result);      // done: will be committed with the next background commit
+    }
+    catch (Exception ex)
+    {
+        log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
+        consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
+        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+    }
+}
+consumer.Close();                           // commits what was stored, then leaves the group
+```
+
+That is what [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders does. The rest of this article shows why each line is there.
+
+## The default: committed before you are done
+
+With no offset settings at all, the client runs with `EnableAutoCommit = true` and `EnableAutoOffsetStore = true`. "Store" is the important word: librdkafka keeps a stored offset per partition, and a background task commits whatever is stored every `AutoCommitIntervalMs`. With automatic offset store, the offset is stored the moment `Consume` hands you the message, before your handler has run.
+
+The first test consumes offsets 0 to 4, then consumes offset 5 and does not finish it, as if the handler were still waiting on the database. After one second (the test sets the commit interval to 100 ms), the committed offset is **6**. If the process dies at that point, the next consumer starts at 6 and offset 5 is never processed. No exception, no log line: the message is just gone.
+
+The window is small, one message per partition at the moment of the crash, but it is there on every deploy that kills a pod mid-message, and you will not find it in a test suite that does not look for it.
+
+## Committing every message yourself: correct, and slow
+
+The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` after each message. That is correct: nothing is committed until you say so. But `Commit` is synchronous; it waits for the broker to acknowledge the commit, once per message.
+
+| 5,000 messages, no-op handler, broker on the same machine | Time | Throughput |
+|---|---|---|
+| `Commit(result)` after every message | 1.7–2.1 s | 2,400–3,000 msg/s |
+| `StoreOffset(result)` + background commit | under 0.01 s | limited only by `Consume` |
+
+That is 0.33–0.42 ms per commit with the broker less than a millisecond away, two runs each (`ORDERS_BENCH=1` runs the benchmark). With a real handler doing a database transaction the commit is a smaller share of the time, but on a real network each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition. The sample review of reliable-orders listed this as finding F7: correct, but a throughput ceiling for no benefit.
+
+## The middle way: store after processing, commit in the background
+
+Keep `EnableAutoCommit = true`, set `EnableAutoOffsetStore = false`, and call `StoreOffset(result)` when the message is done. `StoreOffset` is a local operation, no network, and the client commits the stored offsets every 5 seconds by default, when partitions are revoked in a rebalance, and on `Close()`.
+
+The second test runs the same scenario as the first: offsets 0 to 4 handled and stored, offset 5 consumed and unfinished. This time the committed offset stays at **5**, and a restart reads offset 5 again.
+
+The trade: after a crash, everything handled since the last background commit is delivered again, up to one commit interval of messages. That is at-least-once delivery, and your handler must be idempotent anyway, because redelivery also happens after rebalances and timeouts. How to make it idempotent: [Idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). Lower `AutoCommitIntervalMs` if a smaller replay window matters to you; it still commits per interval, not per message.
+
+## The trap: a failure followed by a success
+
+Manual offset store has one sharp edge. Suppose offset 5 fails: the handler throws, you log it and carry on. The next `Consume` returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.
+
+The third test does exactly that and finds the committed offset at **7**. Offset 5 was never processed and will never be delivered again. Storing an offset means "everything before this is done", not "this one message is done".
+
+The fix is a `Seek` back to the failed message before the next `Consume`, which the fourth test checks: after the seek, `Consume` returns offset 5 again and the committed offset stays at 5. Combine it with a delay or retry limit, and dead-letter a message that fails for its own reasons so it cannot block the partition forever; that part is in [Retries and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
+
+## When messages finish out of order
+
+All of this assumes one message at a time per partition. If you process messages of one partition in parallel, offset 9 can finish before offset 8, and storing 9 commits past 8 while it is still running. You have to commit the lowest offset that is still in flight, not the one that just finished. That needs its own bookkeeping: [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html), with a test that hangs offset 10 and checks the committed offset never passes it.
+
+## Checklist
+
+- [ ]  `EnableAutoOffsetStore` is `false` in every consumer that does real work, or offsets are committed explicitly after processing.
+- [ ]  No `Commit` per message on a hot path, unless you measured that you can afford it.
+- [ ]  A failed message is never followed by a stored offset past it: `Seek` back, retry, or dead-letter.
+- [ ]  The consumer calls `Close()` on shutdown, so stored offsets are committed and the group rebalances at once.
+- [ ]  Handlers are idempotent: a crash replays up to one commit interval.
+- [ ]  With parallel processing, the committed offset is the lowest one still in flight.
+
+The consumer in context, with the outbox that feeds it and the idempotent projector behind it: [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
+
+A handler that takes longer than `max.poll.interval.ms` makes its commit fail and gets the message processed twice: [a slow Kafka handler in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
+
+If any producer of your topics is transactional, one unfinished transaction can stop your consumers: [Kafka transactions and read_committed in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html).
+
+Measured: [what Commit does when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html) (it blocked for the whole outage, and UnknownMemberId did not say whether the offset was saved).
+
+What happens to the in-flight offset when the pod is stopped: [SIGTERM, SIGKILL and Close(), measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
+
+A message that cannot be deserialized never reaches your handler: [a Kafka poison message in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) (dropped with lag 0, skipped by a crash, or 60 messages stuck behind it).
+
+* * *
+
+Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

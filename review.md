@@ -1,0 +1,101 @@
+# Find the messages your .NET system loses, duplicates or reorders, before your customers do
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/review.html (cite that URL).
+
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/review.html
+- Summary: A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report with reproduced findings. No useful findings, no fee.
+
+A fixed-price review of one service that uses Kafka, RabbitMQ, Azure Service Bus or SQS. One week, €450. Serious findings come with a failing test or a step-by-step scenario. No useful findings, no fee.
+
+[Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
+
+I reply to every email within one working day.
+
+Not ready to buy? [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free) at one consumer or handler.
+
+## See one: Microsoft's eShop
+
+eShop is Microsoft's reference app for .NET microservices. It is a demo, and its authors flag some of these gaps themselves, but the same code copied into a real system behaves like this:
+
+| What the review found | What it would cost in production |
+|---|---|
+| A handler fails and the message is acknowledged anyway | The order stays in "stock confirmed" and stock is never reduced. One log warning is the only trace. |
+| The outbox stores an event, but nothing re-sends it after a failed publish | The order waits until someone notices and fixes it by hand. |
+| Events are marked published without a broker confirm | A broker restart can lose the event while the outbox says it was sent. |
+| A redelivered "order paid" message runs twice | Stock is reduced twice: 10 units minus an order of 2 leaves 6, not 8. |
+
+Ten tests come with the report; seven fail, and they prove the four findings. You can run them without Docker. [Report and tests on GitHub](https://github.com/HungGithubUser/eshop-reliability-review) · [The findings explained](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html) · [Another full sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
+
+## Pick a size
+
+### One handler · €180
+
+Three days. Is it safe to run twice, what happens when it fails, and where do its messages go?
+
+### One service · €450
+
+One week. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 45-minute walkthrough call. Start here if unsure.
+
+### One flow across services · €950
+
+Two weeks. Every publisher, the outbox, the broker setup and every consumer on the way. Includes a kickoff and a walkthrough call.
+
+**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery.
+
+Want the fixes done too? €40/hour, scoped from the report.
+
+[Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
+
+## What you get
+
+- **A written report:** each finding with its severity, the scenario that triggers it, the code involved and the smallest fix.
+- **Reproductions** of the serious findings: a failing test where your setup allows it, otherwise a step-by-step scenario.
+- **A prioritised fix list**, estimated in days, that your team can pick up directly.
+
+To start, I need a 20-minute call and read-only access to the code and the broker and database configuration, with passwords and keys removed. I work during your afternoon in Central Europe (about 12:00–17:00 CET). The method is public: [how I review a message-processing system](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html).
+
+Comparing offers or checking a fix? [Five things to check before you pay for a review](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) · [How to tell that a bug is really fixed](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
+
+![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
+
+**You work with me directly.** Duong Quang Hung, senior .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. No account managers, no subcontracting: the person on the intro call is the person reading your code. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html).
+
+## Free first look
+
+**Send me one consumer, handler or outbox relay.** Within 3 working days you get a short written reply with the failure cases I see in it.
+
+Up to 4 a month, first come first served. No call, no contract. Send only code you are allowed to share, without names and secrets. [See an example reply](https://hunggithubuser.github.io/reliable-backend/sample-first-look.html).
+
+[Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AWhat%20worries%20us%3A%20%0A)
+
+## Questions
+
+**Do you need access to production?**
+
+No. Read-only access to the code and the configuration is enough. I never need production data or credentials.
+
+**Will you sign an NDA?**
+
+Yes. I work on your systems or from a copy you give me, and delete my copy after the review.
+
+**Do you use AI tools?**
+
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
+
+**What is not included?**
+
+Security, load testing and infrastructure as code.
+
+**Which stacks do you cover?**
+
+.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer.
+
+**Is the sample report a real client?**
+
+No. It is a review of my own open-source service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), done exactly as I would for you, and the fixes for its top three findings are public too: [how they were fixed](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). A second sample reviews the messaging code of Microsoft's [eShop](https://github.com/HungGithubUser/eshop-reliability-review); its findings and tests were shared with the eShop team in [dotnet/eShop#1134](https://github.com/dotnet/eShop/issues/1134).
+
+**Prefer to do it yourselves?**
+
+Use the free [40-point checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html). It is the same ground, without the reproductions.
+
+[Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)

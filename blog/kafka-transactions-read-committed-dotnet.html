@@ -6,6 +6,7 @@
 <title>Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested · Reliable Backend</title>
 <meta name="description" content="Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested">
 <meta property="og:description" content="Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).">

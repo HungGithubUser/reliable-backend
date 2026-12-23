@@ -1,0 +1,366 @@
+# Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-15
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html
+- Summary: Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.
+
+Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+
+While writing this article I added four new tests to the example service behind this series. One of them failed the first time it ran, and not in the way I expected. A single Kafka message without headers did not get parked in the dead-letter table, as the code clearly intended. It **stopped the whole service**:
+
+```
+System.Collections.Generic.KeyNotFoundException: The key message-id was not present in the headers collection.
+   at Orders.Api.Messaging.MessageHeaders.Read(Headers headers, String key)
+   at Orders.Api.Messaging.OrderEventsConsumer.HandleWithRetryAsync(...)
+The HostOptions.BackgroundServiceExceptionBehavior is configured to StopHost. A BackgroundService has
+thrown an unhandled exception, and the IHost instance is stopping.
+```
+
+The consumer had careful poison-message handling: five attempts with backoff, then a row in `dead_letters`, then move on. All of it sat inside a `try`. The two lines that read the message id and type from the headers sat just above it. Since .NET 6, an unhandled exception in a `BackgroundService` stops the host by default, so one malformed message from another team's producer would have taken the service down, and it would have crashed again on every restart, because the offset was never committed.
+
+The code had been reviewed, it had unit tests, and its end-to-end test passed. None of those tests broke anything on purpose. This article is about the tests that do: what to break, how to break real infrastructure from xUnit with Testcontainers, and how to write assertions that hold up when the system is asynchronous. It is the sixth part of a series on reliable message processing in .NET, and it tests the claims the earlier parts made: the [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) and [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
+
+## Why happy-path integration tests are not enough
+
+A typical integration test for a message-driven service places an order through the API and waits until the read model shows it. That test is worth having. It proves that serialization, configuration, topics and the database schema line up. But think about what it says about reliability: nothing. Every component was healthy for its whole run.
+
+Reliability is a claim about what happens when a component is **not** healthy:
+
+- The broker is unreachable or hangs. Does the API still accept orders? Are they delivered afterwards?
+- The process dies between two steps. Is anything lost? Is anything applied twice?
+- A message cannot be processed. Does it block the partition forever, or crash the consumer?
+- Two requests race. Do both win?
+
+Each of the earlier articles answered one of these questions with a design. A design is a hypothesis until a test breaks the thing it protects against and shows that the system copes. And the tests have to break **real** components, because the failures live in the behaviour of real clients: how `librdkafka` behaves when a broker stops answering, what Npgsql does when a transaction holds row locks, how a `BackgroundService` exception propagates. A fake publisher that throws on command tells you that your `catch` block runs. It does not tell you what your service does when the broker goes quiet for thirty seconds.
+
+## Three layers of failure tests
+
+Not every failure test needs containers. In [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example service behind this series, the tests fall into three layers:
+
+| Layer | Example | Needs | Speed |
+|---|---|---|---|
+| Pure logic | A paid order cannot be cancelled; paying twice emits one event | nothing | microseconds |
+| One component, real database | Two writers on the same version cannot both win; the relay marks rows only after publishing | PostgreSQL | milliseconds |
+| Whole service, broken infrastructure | The broker freezes; messages are published twice; a poison message arrives | PostgreSQL + Kafka + the running app | seconds |
+
+The first two layers are where most failure logic should be tested, because they are fast and precise. A test like this one, from the previous article, proves the concurrency guarantee against a real database in a few milliseconds:
+
+```csharp
+[Fact]
+public async Task Two_writers_on_the_same_version_cannot_both_win()
+{
+    var store = new EventStore(infra.Db);
+    var id = Guid.NewGuid();
+    await store.AppendAsync(id, 0, [Placed(id)], default);
+
+    await store.AppendAsync(id, 1, [new OrderPaid(id, "pay-1", DateTimeOffset.UtcNow)], default);
+    await Assert.ThrowsAsync<ConcurrencyException>(() =>
+        store.AppendAsync(id, 1, [new OrderCancelled(id, "too late", DateTimeOffset.UtcNow)], default));
+
+    var (state, version) = await store.LoadAsync(id, default);
+    Assert.Equal(OrderStatus.Paid, state.Status);
+    Assert.Equal(2, version);
+}
+```
+
+The third layer is the subject of this article. It is slower and needs more care, and it is the only layer that catches bugs like the one above, which lived in the wiring between components rather than in any single one.
+
+## The setup: real infrastructure, started by the test
+
+[Testcontainers](https://dotnet.testcontainers.org/) starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables):
+
+```csharp
+public sealed class Infrastructure : IAsyncLifetime
+{
+    private PostgreSqlContainer? _postgres;
+    private KafkaContainer? _kafka;
+
+    public async Task InitializeAsync()
+    {
+        _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await _postgres.StartAsync();
+
+        _kafka = new KafkaBuilder("confluentinc/cp-kafka:7.7.1").Build();
+        await _kafka.StartAsync();
+        // ... create the schema, expose connection strings
+    }
+
+    public KafkaOptions NewKafkaOptions() => new()
+    {
+        BootstrapServers = KafkaBootstrapServers,
+        Topic = $"orders-{Guid.NewGuid():N}",          // isolate tests from each other
+        ConsumerGroup = $"order-summaries-{Guid.NewGuid():N}",
+        Partitions = 3,
+    };
+}
+```
+
+Two details make this work in practice. First, **pin the image versions**. A test suite that pulls `latest` breaks on someone else's release schedule. Second, **isolate by name, not by container**: every test gets a fresh topic and consumer group, so tests can share one broker without seeing each other's messages. Starting a broker takes several seconds; doing it per test for the whole suite would be slow.
+
+The fault tests are the exception. A test that freezes the broker would freeze it for everyone, so each fault test starts its **own** Kafka container and its own copy of the application:
+
+```csharp
+[Collection(nameof(InfrastructureCollection))]
+public class FaultInjectionTests(Infrastructure infra) : IAsyncLifetime
+{
+    private KafkaContainer _kafka = null!;
+    private KafkaOptions _options = null!;
+    private WebApplicationFactory<Program> _app = null!;
+    private HttpClient _http = null!;
+
+    public async Task InitializeAsync()
+    {
+        _kafka = new KafkaBuilder("confluentinc/cp-kafka:7.7.1").Build();
+        await _kafka.StartAsync();
+
+        _options = infra.NewKafkaOptions();
+        _options.BootstrapServers = _kafka.GetBootstrapAddress();
+
+        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
+        {
+            web.UseSetting("ConnectionStrings:Postgres", infra.PostgresConnectionString);
+            web.UseSetting("Kafka:BootstrapServers", _options.BootstrapServers);
+            web.UseSetting("Kafka:Topic", _options.Topic);
+            web.UseSetting("Kafka:ConsumerGroup", _options.ConsumerGroup);
+        });
+        _http = _app.CreateClient(); // starts the app: schema, topic, relay and consumer
+    }
+}
+```
+
+`WebApplicationFactory` runs the real `Program`: the HTTP endpoints, the outbox relay and the Kafka consumer as hosted services. The test talks to it over HTTP like any client would. Nothing is mocked. On my laptop each fault test takes about eight seconds, most of it starting the broker, and the whole suite of fifteen tests runs in about a minute.
+
+## Fault 1: the broker freezes
+
+The outbox article claimed that the request path never talks to Kafka, so orders keep being accepted while the broker is down, and are delivered when it returns. Here is that claim as a test:
+
+```csharp
+[Fact]
+public async Task Orders_are_accepted_while_the_broker_is_frozen_and_delivered_after_it_recovers()
+{
+    var before = Guid.NewGuid();
+    await PlaceAsync(before);
+    await EventuallyAsync(before, s => s.Status == "Placed"); // the whole pipeline is warm
+
+    await _kafka.PauseAsync(); // the broker process freezes: connections hang, nothing is refused
+
+    var during = Guid.NewGuid();
+    var clock = Stopwatch.StartNew();
+    var response = await PlaceAsync(during);
+    clock.Stop();
+
+    Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(2), $"The request waited {clock.Elapsed} for something");
+
+    await Task.Delay(TimeSpan.FromSeconds(3));
+    Assert.Equal(1, await infra.CountAsync(
+        "select count(*) from outbox where stream_id = $1 and published_at is null", during));
+
+    await _kafka.UnpauseAsync();
+
+    await EventuallyAsync(during, s => s.Status == "Placed", TimeSpan.FromSeconds(60));
+}
+```
+
+The interesting choice is `PauseAsync` rather than `StopAsync`. **Pausing and stopping are different failures**, and the difference matters.
+
+A stopped broker refuses connections. Clients notice immediately, log an error and retry, and most code handles that reasonably. A paused container is frozen by the kernel: its sockets stay open, but nothing answers. To the client this looks like a broker under extreme load, or a network that silently drops packets, and it is the nastier case in production. Requests do not fail; they **hang** until a timeout fires, and the default timeouts are long: `librdkafka` waits up to five minutes (`message.timeout.ms`) before it gives up on a produced message. Code that awaits a produce call inside an HTTP request will hang with it. (Pausing also keeps the container's mapped ports, so the broker comes back at the same address, which a stop and start would not guarantee.)
+
+The test pins down three things. The request is accepted quickly, which proves it does not wait on Kafka. The message is still waiting in the outbox three seconds later, which proves it was neither lost nor published to a frozen broker. After the broker recovers, the order reaches the read model, which proves the relay recovered without help.
+
+The `before` order at the top matters too. Without it, a broken pipeline would pass the first half of the test, because "nothing arrived" is also what a misconfigured consumer looks like. Warming the pipeline first proves it worked before the fault was injected.
+
+## Fault 2: the same message, published twice
+
+The outbox relay publishes a batch, then marks the rows as published. If the process dies in between, the rows are published again after the restart. The idempotent consumers article claimed that the read model applies each message once anyway. Killing a process at exactly the right instruction is hard to do reliably in a test. Reproducing its **effect** is easy: put the database back in the state the crash would leave behind.
+
+```csharp
+[Fact]
+public async Task Messages_published_twice_are_applied_once()
+{
+    var id = Guid.NewGuid();
+    await PlaceAsync(id);
+    await _http.PostAsJsonAsync($"/orders/{id}/payment", new { paymentId = "pay-1" });
+    await EventuallyAsync(id, s => s.Status == "Paid");
+
+    // Reproduce a relay that crashed after Kafka acknowledged the messages but before it marked them:
+    // the rows look unpublished again, so the running relay publishes them a second time.
+    await infra.ExecuteAsync("update outbox set published_at = null where stream_id = $1", id);
+    await EventuallyAsync(() => infra.CountAsync(
+        "select count(*) from outbox where stream_id = $1 and published_at is null", id), 0);
+    await WaitForConsumerToCatchUpAsync();
+
+    Assert.Equal(4, CountMessagesInTopicWithKey(id.ToString())); // Kafka really holds the duplicates
+    Assert.Equal(2, await infra.CountAsync(                     // ...and each was applied once
+        "select count(*) from processed_messages where message_id in (select id from outbox where stream_id = $1)", id));
+    Assert.Equal("Paid", (await GetAsync(id))!.Status);
+}
+```
+
+This test has a trap that catches many teams: **it is easy to write a test for "nothing happened" that passes because nothing has happened yet.** If the assertions ran right after the relay republished, the consumer might not have read the duplicates. The test would pass whether or not deduplication works.
+
+Two lines close the trap. `CountMessagesInTopicWithKey` reads the topic from the beginning and proves that the duplicates really are in Kafka: four messages for this order, two of them repeats. `WaitForConsumerToCatchUpAsync` proves that the consumer has read them:
+
+```csharp
+private async Task WaitForConsumerToCatchUpAsync()
+{
+    using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = _options.BootstrapServers }).Build();
+    using var probe = new ConsumerBuilder<Ignore, Ignore>(new ConsumerConfig
+    {
+        BootstrapServers = _options.BootstrapServers,
+        GroupId = $"probe-{Guid.NewGuid():N}",
+    }).Build();
+    var partitions = Enumerable.Range(0, _options.Partitions).Select(p => new TopicPartition(_options.Topic, p)).ToList();
+
+    var deadline = DateTime.UtcNow.AddSeconds(30);
+    while (DateTime.UtcNow < deadline)
+    {
+        var committed = (await admin.ListConsumerGroupOffsetsAsync(
+            [new ConsumerGroupTopicPartitions(_options.ConsumerGroup, partitions)]))[0].Partitions;
+        var caughtUp = committed.All(c =>
+        {
+            var end = probe.QueryWatermarkOffsets(c.TopicPartition, TimeSpan.FromSeconds(5)).High.Value;
+            var position = c.Offset == Offset.Unset ? 0 : c.Offset.Value;
+            return position >= end;
+        });
+        if (caughtUp) return;
+        await Task.Delay(200);
+    }
+    throw new TimeoutException("The consumer did not catch up with the topic in time");
+}
+```
+
+It compares the consumer group's committed offsets with the end of each partition (the high watermark). Because the consumer commits only after its database transaction commits, "committed offset reached the end" means "every message was handled". Only then are the negative assertions meaningful: two processed-message rows, not four, and the status is still `Paid`.
+
+This helper is worth having in any Kafka test suite. The alternative, `Task.Delay(5000)` followed by the assertions, is slow when the system is fast and wrong when it is slow.
+
+## Fault 3: a message that cannot be processed
+
+The retries article claimed that a poison message is retried a few times, parked in a dead-letter table, and does not block the messages behind it. The test produces a broken message straight to the topic, bypassing the outbox, the way a buggy producer in another service would, and then places an order with the **same key**, so it lands on the same partition, right behind the poison message:
+
+```csharp
+[Fact]
+public async Task A_message_that_cannot_be_parsed_is_parked_and_the_partition_keeps_moving()
+{
+    var orderId = Guid.NewGuid();
+    var poisonId = Guid.NewGuid();
+
+    // Produced straight to the topic, as a buggy producer in another service would.
+    await ProduceRawAsync(orderId.ToString(), "{ this is not json", new()
+    {
+        [MessageHeaders.MessageId] = poisonId.ToString(),
+        [MessageHeaders.Type] = "OrderPaid",
+    });
+
+    await PlaceAsync(orderId); // same key, same partition: queued right behind the poison message
+
+    await EventuallyAsync(orderId, s => s.Status == "Placed", TimeSpan.FromSeconds(60));
+    Assert.Equal(1, await infra.CountAsync("select count(*) from dead_letters where message_id = $1", poisonId));
+}
+```
+
+If the consumer retried forever, the order would never appear and the test would time out. If it skipped the message silently, the dead-letter assertion would fail. This one passed on the first run.
+
+Then I wrote the variant from the opening of this article: the same test, with a message that has **no headers at all**. That is not an exotic case. A producer written by another team, a manual test message from a CLI tool, or a connector that does not copy headers will all produce one. The consumer read the headers before entering its error handling, `GetLastBytes` threw, and the host stopped.
+
+The fix is to treat "cannot identify this message" as one more kind of poison message, inside the same error handling:
+
+```csharp
+// Read the headers inside the error handling: a message we cannot even identify is a poison
+// message too. Throwing here would stop the whole service (BackgroundServiceExceptionBehavior.StopHost).
+if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var problem))
+{
+    log.LogError("Dead-lettering message at {Position}: {Problem}", result.TopicPartitionOffset, problem);
+    await DeadLetterAsync(IdFromPosition(result.TopicPartitionOffset), type ?? "unknown", message.Value ?? "", problem, ct);
+    return;
+}
+```
+
+One detail: a message without an id still needs an id in the dead-letter table, and it must be **the same id if the message is delivered again**, or a redelivery after a crash would park it twice. The message's position is unique and stable, so the id is derived from it:
+
+```csharp
+private static Guid IdFromPosition(TopicPartitionOffset position) =>
+    new(MD5.HashData(Encoding.UTF8.GetBytes($"{position.Topic}/{position.Partition.Value}/{position.Offset.Value}")));
+```
+
+The test now passes, and it will keep the bug from coming back. It is also a useful reminder about where reliability bugs hide: not in the retry loop that everybody looks at, but in the two lines of plumbing just before it.
+
+## Writing assertions for an asynchronous system
+
+All four tests share a handful of habits. They are what separates failure tests that teams trust from ones they learn to re-run until green.
+
+**Poll for the outcome, with a deadline.** The read model is eventually consistent, so tests wait for the state they expect instead of sleeping for a fixed time:
+
+```csharp
+private async Task<OrderSummary> EventuallyAsync(Guid id, Func<OrderSummary, bool> condition, TimeSpan? timeout = null)
+{
+    var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(30));
+    while (DateTime.UtcNow < deadline)
+    {
+        if (await GetAsync(id) is { } summary && condition(summary)) return summary;
+        await Task.Delay(200);
+    }
+    throw new TimeoutException($"Order {id} did not reach the expected state in time");
+}
+```
+
+A generous deadline costs nothing when the test passes, because the loop returns as soon as the condition holds. It only adds time to a failing test.
+
+**Prove the system worked before you break it.** The warm-up order in the broker test makes "nothing arrived" mean something.
+
+**Before asserting that something did not happen, prove that the opportunity happened.** Check that the duplicates are in the topic, and that the consumer has read past them.
+
+**Assert on durable state, not on logs.** Rows in `outbox`, `processed_messages` and `dead_letters` are the system's own record of what it did. Log assertions are brittle and say nothing about whether the effect was committed.
+
+**Use unique ids everywhere.** Every test uses fresh order ids, topics and consumer groups, so tests never depend on running order or on a clean database.
+
+## What else is worth breaking
+
+The four tests above cover the claims of this series. A real service usually has a few more failure points worth a test:
+
+| Failure | How to inject it | What to assert |
+|---|---|---|
+| Broker unreachable (connections refused) | `StopAsync` on the container | Requests still succeed; relay backs off; delivery after restart |
+| Broker hangs | `PauseAsync` / `UnpauseAsync` | Requests do not hang; nothing lost |
+| Database unavailable | `PauseAsync` on the PostgreSQL container | Requests fail fast with a clear error; consumer does not commit offsets for unprocessed messages |
+| Slow or lossy network | A [Toxiproxy](https://github.com/Shopify/toxiproxy) container between the service and a dependency, adding latency or cutting connections | Timeouts fire where you expect; no duplicate side effects |
+| Crash between steps | Put the database in the state the crash would leave (as in fault 2) | At-least-once delivery, exactly-once effect |
+| Consumer rebalance | Start a second consumer instance in the same group mid-stream | No message skipped; per-key order kept |
+| Concurrent commands | `Task.WhenAll` of two conflicting HTTP calls | Exactly one wins; the other gets a conflict |
+
+Start with the failures that have already hurt you, or that would hurt most: usually the broker hanging and the poison message. A test per failure is enough. These tests are slower than unit tests, and their value is in covering each failure mode once, not in combinations.
+
+## Running them in CI
+
+Testcontainers needs a Docker daemon and nothing else: no shared test environment and no services to keep running. The hosted Ubuntu runners on GitHub Actions and Azure Pipelines have Docker installed, so `dotnet test` works unchanged. Three tips from running these suites:
+
+- **Pull images once.** Pinned versions plus the CI cache keep the first minute of each run from being spent downloading Kafka.
+- **Give eventual assertions generous deadlines.** Shared CI runners are slower and noisier than a laptop. A 60-second deadline on a test that normally finishes in two seconds costs nothing on a pass.
+- **Docker without the SDK works too.** If a machine has Docker but no .NET SDK, run the tests inside the official SDK image and pass the Docker socket through: `docker run --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test`. Testcontainers inside the container starts its siblings on the host's daemon. A variant of this command ran the tests for this article.
+
+## When you do not need this
+
+If your service has no asynchronous messaging, the fault tests in this article have nothing to break; the concurrency test in the second layer still applies. If you are prototyping, a single end-to-end happy-path test is a better use of the time. And if a failure would only cost a retry by the user, it may not deserve a test that takes ten seconds to run. Failure tests earn their cost where a failure would lose money, data or trust: payments, orders, anything a customer would notice twice.
+
+## Checklist
+
+- [ ]  Integration tests run against real broker and database containers, with pinned image versions.
+- [ ]  Tests share containers but isolate by name: fresh topic, consumer group and ids per test.
+- [ ]  Each failure the design claims to handle has one test that injects it: broker down, broker hanging, duplicate delivery, poison message, concurrent writers.
+- [ ]  Fault tests that break shared infrastructure get their own containers.
+- [ ]  Asynchronous outcomes are polled with a deadline, never awaited with a fixed sleep.
+- [ ]  "Did not happen" assertions wait for the consumer to catch up (committed offset at the high watermark) first.
+- [ ]  Assertions use durable state (outbox, processed messages, dead letters), not log lines.
+- [ ]  Message headers and payloads are read inside the consumer's error handling; nothing a producer sends can stop the host.
+- [ ]  The suite runs in CI on every change, not only on a developer's laptop.
+
+All fifteen tests, including the four fault-injection tests and the fixed consumer, are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
+
+*I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
+
+* * *
+
+Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

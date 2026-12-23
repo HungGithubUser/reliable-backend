@@ -6,6 +6,7 @@
 <title>Azure Service Bus peek-lock in .NET: with lock renewal off, a slow handler ran 10 times and was dead-lettered · Reliable Backend</title>
 <meta name="description" content="With lock renewal off, an 8-second handler on a 5-second Service Bus lock ran 10 times (two at once with MaxConcurrentCalls 4) and could never complete; the message was dead-lettered as MaxDeliveryCountExceeded. With the default 5-minute renewal it ran once. Measured with Azure.Messaging.ServiceBus 7.21 and the emulator.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Azure Service Bus peek-lock in .NET: with lock renewal off, a slow handler ran 10 times and was dead-lettered">
 <meta property="og:description" content="With lock renewal off, an 8-second handler on a 5-second Service Bus lock ran 10 times (two at once with MaxConcurrentCalls 4) and could never complete; the message was dead-lettered as MaxDeliveryCountExceeded. With the default 5-minute renewal it ran once. Measured with Azure.Messaging.ServiceBus 7.21 and the emulator.">

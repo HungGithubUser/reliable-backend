@@ -1,0 +1,62 @@
+# I find and fix backend bugs, and prove it with a test.
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/en.html (cite that URL).
+
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/en.html
+- Summary: I find and fix backend bugs in .NET systems and prove each fix with a test: lost or duplicate messages, race conditions, jobs that run twice. Fixed-price review, €450.
+
+![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
+
+Orders processed twice, messages that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I work part-time, during your afternoons (12:00–17:00 CET).
+
+[Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
+
+I reply to every email within one working day.
+
+Not ready to talk? [Send me one consumer for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
+
+## What I can do for you
+
+**One bug fixed**Send me the bug and how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note on the cause. If I cannot reproduce it, I tell you what I tried and you don't pay for a fix.
+
+from $60 fixed · [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+
+**PostgreSQL help for .NET teams**Updates that vanish, rows written twice, connection pool errors: I find the cause in your code and SQL and give you the smallest fix.
+
+from $60 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
+
+**Message-processing reliability review**One week: I trace how your .NET services publish and consume messages and deliver a written report with prioritised fixes. If it contains nothing worth acting on, you do not pay.
+
+€450 fixed · no useful findings, no fee · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
+
+**Fix sprint**I implement the fixes: outbox, idempotent consumers, retries and dead-letter handling, tests against real infrastructure.
+
+€40/hour
+
+**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring.
+
+€40/hour · monthly
+
+## Selected work
+
+- **Refund fraud detection** (Thoughtworks, Australian energy retailer): led a 5-person backend team; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.
+- **Car booking & cancellation** (Ascenda, travel/loyalty platform): traceable event-driven transaction model; reduced the flight payment error rate.
+- **Monolith to microservices** (Ansarada, Australian SaaS).
+- **Open source:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders): outbox with a LISTEN/NOTIFY relay, idempotent and per-key parallel Kafka consumers, dead-letter parking and replay, Testcontainers tests.
+- **Constructed example, not client work:** [rails-payment-webhook-bugfix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix): a Rails payment webhook that credits an order twice, with the failing test and the fix.
+
+C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers
+
+## Writing
+
+- [The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) (new)
+- [Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) (new)
+- [Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html)
+- [The outbox pattern in .NET without a framework (and the 3 bugs it prevents)](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html)
+- [Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html)
+- [Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) (for people who hire developers)
+- [Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html) (for people who hire developers)
+- [Customers are charged or emailed twice: how to find out why](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html) (for people who hire developers)
+- [It works in testing and breaks when everyone joins at once](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html) (for people who hire developers)
+- [Free PDF: The .NET Message Processing Reliability Checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks)
+- [All articles](https://hunggithubuser.github.io/reliable-backend/blog/)

@@ -1,0 +1,3 @@
+# Serve .md files as they are; do not render x.md to x.html over the real page (build-ai.js)
+optional_front_matter:
+  enabled: false
