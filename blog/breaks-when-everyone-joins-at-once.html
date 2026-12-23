@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -65,15 +65,18 @@
   <h1>It works in testing and breaks when everyone joins at once</h1>
   <p class="meta">Duong Quang Hung · 23 December 2026</p>
 <p>Your app works when you try it. Then a class starts, a sale opens or a reminder goes out, and for a few minutes people get errors, pages hang, or bookings go missing. Afterwards everything looks normal again.</p>
-<p>Testing is usually one person doing one thing after another. Some faults only appear when two things overlap.</p>
-<h2>What you can collect today</h2>
+<p><b>Before you pay for a bigger server, check for two other faults:</b> requests that queue for something limited, and two people changing the same record at the same moment. You don't see them when you test alone, because they need two things to overlap.</p>
+<p>Below: what to do today, what the pattern tells you, and how to judge a developer's answer.</p>
+<h2>What to do today</h2>
 <ul>
-<li><b>The numbers.</b> How many people were on when it broke? What number still works?</li>
-<li><b>The exact time</b>, and what started then: an event, an email campaign, a release.</li>
-<li><b>The error text.</b> Ask a user for a screenshot.</li>
-<li><b>How long people waited</b> before the error.</li>
-<li><b>What happened afterwards.</b> Did it recover by itself? Is any data wrong or missing?</li>
+<li><b>Look for people who paid and got nothing, or who share one seat.</b> Compare the payments in your payment provider's dashboard with the bookings or orders in your app, for the hour around the problem. Fix those first, and note each change you make.</li>
+<li><b>Ask your developer or host to save the logs today.</b> These are the app's own record of errors, and some hosts delete them within days. <a href="https://devcenter.heroku.com/articles/logging">Heroku, for example</a>, keeps at most 1,500 lines for a week, and on its newer platform none.</li>
+<li><b>Write down the numbers.</b> How many people were on when it broke? What number still works? What number do you need?</li>
+<li><b>Write down the exact time</b>, with the time zone, and what started then: an event, an email campaign, a release.</li>
+<li><b>Collect the error text</b>, how long people waited before it, and whether the app recovered by itself. A screenshot from a user helps; cover names and email addresses before you pass it on.</li>
 </ul>
+<p>Is the next busy moment close? Send the reminder in batches, or open in groups. That lowers the peak, but it doesn't remove the fault. And don't tell people to "just try again" on a payment page: the first try may have gone through.</p>
+<h2>What the pattern tells you</h2>
 <p>Each pattern is a hint, not a diagnosis.</p>
 <ul>
 <li><b>Errors after the same wait every time</b>, for example always about 3 or 30 seconds. Requests may be queuing for something limited and giving up.</li>
@@ -84,14 +87,24 @@
 <p><b>1. Something limited is held too long.</b> An app has a small, fixed number of connections to its database. If each request keeps one while it waits for a slow outside service, such as a payment provider, the connections run out and everyone else waits.</p>
 <p><b>2. Two requests change the same record at the same moment.</b> Both read the old value and both save. One change is lost, and no error is shown.</p>
 <p><b>3. The server really is too small.</b> This happens, but check the first two before you pay for a bigger one. More copies of the app don't remove either cause. They can hide the first one for a while, until all copies together reach the database's own connection limit.</p>
-<h2>An example from my own tests</h2>
+<h2>An example from my own tests: same limit, no failures</h2>
 <p>This is a test, not a client's system. Thirty tasks start at once, like thirty requests arriving in the same second. The app has ten database connections. Each task makes a five-second call to a slow outside service, simulated here with a delay, and waits at most three seconds for a connection.</p>
-<p>When a task kept its connection during the slow call, 20 of the 30 failed, all after three seconds. The other ten finished.</p>
-<p>Then I changed one thing: the task makes the slow call first and takes a connection only for the moment it needs one. All 30 succeeded, in five seconds, with the same ten connections.</p>
+<ul>
+<li><b>The task keeps its connection during the slow call: 20 of the 30 failed</b>, all after three seconds. The other ten finished.</li>
+<li><b>The task makes the slow call first, and takes a connection only for the moment it needs one: all 30 succeeded</b>, in five seconds, with the same ten connections.</li>
+</ul>
 <p>So the limit of ten was not the problem.</p>
 <figure style="margin:28px -14px"><img src="img/thirty-requests-ten-connections.svg" alt="Diagram of a test, not a client's system: 30 requests arrive at once and the app has 10 database connections. When each request holds its connection during a 5-second call to a slow outside service, 10 finish and 20 fail after 3 seconds. When the connection is taken only for the moment it is needed, all 30 succeed in 5 seconds with the same 10 connections." width="480" height="690" loading="lazy" style="margin:0 auto"><figcaption>From my own test, not a client's system.</figcaption></figure>
+<h2>How to judge the answer</h2>
+<ul>
+<li><b>"We need a bigger server."</b> Ask what ran out, and for the measurement that shows it.</li>
+<li><b>"We now check that the seat is free before we save."</b> Not enough: two requests can both check, both see a free seat, and both save. Ask what makes the second one fail.</li>
+<li><b>"We no longer hold a database connection during the payment."</b> That can be the right fix, as in my test. Then ask: what happens when the payment succeeds and saving the booking fails?</li>
+<li><b>"The test passes."</b> Ask how many requests ran at once, and whether the test checks the saved data as well as the errors.</li>
+</ul>
+<p>Such a test belongs on a separate copy of the app, with a simulated payment service and emails switched off (<a href="https://docs.stripe.com/rate-limits">Stripe advises against load tests in its own test mode</a>). On your live app it can cause the same outage, and real charges.</p>
 <h2>Copy this into your job post or message</h2>
-<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Our app works with a few users and fails when about [number] use it at once. Attached: the times, the error text and what users were doing. Please reproduce it with an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, and up to what load you tested.</blockquote>
+<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Our app works with a few users and fails when about [number] use it at once. It must work with [number]. I have the times, the error text and what users were doing, and will share them privately. Please reproduce it on a separate copy of the app, with simulated payments and emails switched off, using an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, up to what load you tested, and which existing records may be wrong.</blockquote>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
 <p>Or send that message to me. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/breaks-when-everyone-joins-at-once">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note on the cause. The technical version of the example is <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted", measured</a>.</p>
   </article>

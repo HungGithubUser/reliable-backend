@@ -9,9 +9,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/what-
 
 Duong Quang Hung · 23 December 2026
 
-Fixed-price code audits are advertised from about $200 to $2,000 and more. The offers look alike: "expert review, detailed report". What you want to know is whether you'll be able to act on the result.
+A backend is the part of your app that users don't see. Fixed-price audits of its code are advertised from about $200 to $2,000 and more. The offers look alike: "expert review, detailed report". What you want to know is whether you'll be able to act on the result.
 
-Ask for a sample report and check these five things. My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors flag some of these gaps themselves.
+**Ask for a complete sample report before you pay, and check five things in it:** what each problem does to the business, proof, what was fine, a fix list your team can start on, and what it does not cover.
+
+If you already know which bug hurts you, you may not need a review. Ask for that bug to be fixed, [with a test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html).
+
+My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors flag some of these gaps themselves.
 
 ![Checklist: five things a review report should show. 1, what happens to the business. 2, proof: a test or the steps that lead to the problem. 3, what was fine. 4, a fix list your team can start on: place in the code, smallest fix, estimate. 5, what it does not cover. Example of proof from my review of eShop, a demo application: a test starts with 10 items in stock and delivers the same order of 2 twice; the stock should be 8 and ends at 6.](https://hunggithubuser.github.io/reliable-backend/blog/img/five-things-in-a-review-report.svg)
 
@@ -27,7 +31,7 @@ With the second one you can decide how urgent it is.
 
 ## 2. Is there proof?
 
-Anyone can write "this may cause duplicates". In the eShop review, a test starts with 10 items in stock and delivers the same order of 2 twice. The stock should be 8. It ends at 6.
+Anyone can write "this may cause duplicates". In the eShop review, a test starts with 10 items in stock and delivers the same order of 2 twice. The stock should be 8. It ends at 6. In a review, a failing test like this one is the proof: it shows the problem happening.
 
 Some risks can't be shown with a simple test. The report should say which ones, and describe the steps that lead to the problem.
 
@@ -41,18 +45,27 @@ Each finding needs the place in the code, the smallest fix and an estimate. "Con
 
 ## 5. What does it not cover?
 
-Mine covers how a service handles its messages, the notes that parts of a system send each other, such as "order paid". They can get lost, doubled, stuck or out of order. It doesn't cover security or load testing. If an offer covers everything, ask how deep it goes.
+Mine covers how a service handles its messages, the notes that parts of a system send each other, such as "order paid". They can get lost, doubled, stuck or out of order. It doesn't cover security or load testing. If your worry is hackers or a slow site, you need a different review. If an offer covers everything, ask how deep it goes.
 
 ## Before you pay, ask
 
-- May I see a complete sample report?
-- Which findings will come with a test or a step-by-step scenario?
-- What is not included?
-- Who reads my code, and are AI tools used?
+- **May I see a complete sample report?** A table of contents is not enough. If the sample shows another client's name or code without permission, yours may be next.
+- **Which findings will come with a test or a step-by-step scenario?** It should be at least the serious ones.
+- **What is not included?** A good answer names things.
+- **Who reads my code, and are AI tools used?** With most AI tools, parts of your code are sent to another company. You should be asked first.
+- **When do I pay, and what if the report has nothing useful?** Get the answer in writing.
+
+## Before you share your code
+
+- **Give access to read, not to change**, and end it when the review is done. A [personal GitHub account](https://docs.github.com/en/account-and-profile/reference/permission-levels-for-a-personal-account-repository) can't do that for private code: send a copy without its history instead.
+- **Share no passwords and no customer data.** A code review doesn't need them.
+- **Was a password ever saved in the code? Have your developer change it first, in the app too.** Deleting it is not enough, because the code's history can still show it. [GitHub gives the same advice](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
+
+Keep the finished report private too: it lists your weak spots.
 
 ## My own answers
 
-The [full eShop report and its ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. Seven of the ten fail, and they prove the four findings. A review of one .NET service [costs €450 and takes a week](https://hunggithubuser.github.io/reliable-backend/review.html). Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. If nothing in the report is worth acting on, you don't pay.
+The [full eShop report and its ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. Seven of the ten fail on purpose: they prove the four findings. A review of one .NET service [costs €450 and takes a week](https://hunggithubuser.github.io/reliable-backend/review.html). Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. If nothing in the report is worth acting on, you don't pay.
 
 * * *
 

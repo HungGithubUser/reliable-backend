@@ -11,15 +11,21 @@ Duong Quang Hung · 23 December 2026
 
 Your app works when you try it. Then a class starts, a sale opens or a reminder goes out, and for a few minutes people get errors, pages hang, or bookings go missing. Afterwards everything looks normal again.
 
-Testing is usually one person doing one thing after another. Some faults only appear when two things overlap.
+**Before you pay for a bigger server, check for two other faults:** requests that queue for something limited, and two people changing the same record at the same moment. You don't see them when you test alone, because they need two things to overlap.
 
-## What you can collect today
+Below: what to do today, what the pattern tells you, and how to judge a developer's answer.
 
-- **The numbers.** How many people were on when it broke? What number still works?
-- **The exact time**, and what started then: an event, an email campaign, a release.
-- **The error text.** Ask a user for a screenshot.
-- **How long people waited** before the error.
-- **What happened afterwards.** Did it recover by itself? Is any data wrong or missing?
+## What to do today
+
+- **Look for people who paid and got nothing, or who share one seat.** Compare the payments in your payment provider's dashboard with the bookings or orders in your app, for the hour around the problem. Fix those first, and note each change you make.
+- **Ask your developer or host to save the logs today.** These are the app's own record of errors, and some hosts delete them within days. [Heroku, for example](https://devcenter.heroku.com/articles/logging), keeps at most 1,500 lines for a week, and on its newer platform none.
+- **Write down the numbers.** How many people were on when it broke? What number still works? What number do you need?
+- **Write down the exact time**, with the time zone, and what started then: an event, an email campaign, a release.
+- **Collect the error text**, how long people waited before it, and whether the app recovered by itself. A screenshot from a user helps; cover names and email addresses before you pass it on.
+
+Is the next busy moment close? Send the reminder in batches, or open in groups. That lowers the peak, but it doesn't remove the fault. And don't tell people to "just try again" on a payment page: the first try may have gone through.
+
+## What the pattern tells you
 
 Each pattern is a hint, not a diagnosis.
 
@@ -35,13 +41,12 @@ Each pattern is a hint, not a diagnosis.
 
 **3. The server really is too small.** This happens, but check the first two before you pay for a bigger one. More copies of the app don't remove either cause. They can hide the first one for a while, until all copies together reach the database's own connection limit.
 
-## An example from my own tests
+## An example from my own tests: same limit, no failures
 
 This is a test, not a client's system. Thirty tasks start at once, like thirty requests arriving in the same second. The app has ten database connections. Each task makes a five-second call to a slow outside service, simulated here with a delay, and waits at most three seconds for a connection.
 
-When a task kept its connection during the slow call, 20 of the 30 failed, all after three seconds. The other ten finished.
-
-Then I changed one thing: the task makes the slow call first and takes a connection only for the moment it needs one. All 30 succeeded, in five seconds, with the same ten connections.
+- **The task keeps its connection during the slow call: 20 of the 30 failed**, all after three seconds. The other ten finished.
+- **The task makes the slow call first, and takes a connection only for the moment it needs one: all 30 succeeded**, in five seconds, with the same ten connections.
 
 So the limit of ten was not the problem.
 
@@ -49,9 +54,18 @@ So the limit of ten was not the problem.
 
 From my own test, not a client's system.
 
+## How to judge the answer
+
+- **"We need a bigger server."** Ask what ran out, and for the measurement that shows it.
+- **"We now check that the seat is free before we save."** Not enough: two requests can both check, both see a free seat, and both save. Ask what makes the second one fail.
+- **"We no longer hold a database connection during the payment."** That can be the right fix, as in my test. Then ask: what happens when the payment succeeds and saving the booking fails?
+- **"The test passes."** Ask how many requests ran at once, and whether the test checks the saved data as well as the errors.
+
+Such a test belongs on a separate copy of the app, with a simulated payment service and emails switched off ([Stripe advises against load tests in its own test mode](https://docs.stripe.com/rate-limits)). On your live app it can cause the same outage, and real charges.
+
 ## Copy this into your job post or message
 
-> Our app works with a few users and fails when about [number] use it at once. Attached: the times, the error text and what users were doing. Please reproduce it with an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, and up to what load you tested.
+> Our app works with a few users and fails when about [number] use it at once. It must work with [number]. I have the times, the error text and what users were doing, and will share them privately. Please reproduce it on a separate copy of the app, with simulated payments and emails switched off, using an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, up to what load you tested, and which existing records may be wrong.
 
 * * *
 
