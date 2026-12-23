@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error · Reliable Backend</title>
-<meta name="description" content="I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.">
+<title>MassTransit inbox 23505 or 40001: duplicate lands in _error</title>
+<meta name="description" content="Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error">
-<meta property="og:description" content="I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.">
+<meta property="og:title" content="MassTransit inbox 23505 or 40001: duplicate lands in _error">
+<meta property="og:description" content="Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,27 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  article h2.sub { font-size:1.1rem; margin:28px 0 1em; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error","description":"I tested two and three copies of one MessageId arriving at the same time at MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. The consumer ran once every time. Without a retry, each losing copy failed with 23505 or 40001 and went to _error.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html","datePublished":"2026-12-21","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error","description":"Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html","datePublished":"2026-12-21","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -72,10 +91,24 @@
 </ul>
 <p>The fix is a message retry on the endpoint, configured before <code>UseEntityFrameworkOutbox</code>. With <code>UseMessageRetry(r =&gt; r.Interval(5, TimeSpan.FromMilliseconds(500)))</code>, <a href="#retry">the losing copy was skipped on its third attempt</a> and nothing went to <code>_error</code>.</p>
 <p>I measured this with MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17 and Npgsql's EF Core provider 10.0.</p>
-<h3>Can this happen to you?</h3>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#can-this-happen-to-you">Can this happen to you?</a></li>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#the-consumer-ran-once-every-time">1. The consumer ran once, every time</a></li>
+<li><a href="#together">2. Copies that arrive together: a unique key violation, then _error</a></li>
+<li><a href="#during">3. A copy that arrives during the consumer: it waits, then 40001</a></li>
+<li><a href="#retry">4. With a retry, the losing copy is skipped</a></li>
+<li><a href="#without-a-retry-a-processed-message-sits-in-error">5. Without a retry, a processed message sits in _error</a></li>
+<li><a href="#what-to-do">What to do</a></li>
+<li><a href="#setup">The setup</a></li>
+<li><a href="#why-it-fails-from-the-source">Why it fails, from the source</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="can-this-happen-to-you" class="sub">Can this happen to you?</h2>
 <p>The inbox only sees copies with the same <code>MessageId</code>. Two plain <code>Publish</code> calls get two ids, so this is about copies of one message: a publisher that resends with a <code>MessageId</code> it set itself, an outbox that delivers a message again, or a broker that redelivers while the first copy is still running. Those copies can sit in the queue a few milliseconds apart. With a prefetch above 1, or two instances of your service, both are picked up at once.</p>
 
-<h2>The results</h2>
+<h2 id="the-results">The results</h2>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Case</th><th>Consumer calls (emails)</th><th><code>Shipment</code> rows / <code>OrderShipped</code></th><th>The other copies</th><th>Error</th><th><code>ship-order_error</code></th><th>Time the losing copy spent in the inbox</th></tr></thead>
 <tbody>
@@ -105,7 +138,7 @@
     [40001: could not serialize access due to concurrent update]
     outer message: An exception has been raised that is likely due to a transient failure.</code></pre>
 
-<h2>1. The consumer ran once, every time</h2>
+<h2 id="the-consumer-ran-once-every-time">1. The consumer ran once, every time</h2>
 <p>In all five cases, in every run, the consumer was called once: one <code>Shipment</code> row, one <code>OrderShipped</code>, one "email". It did not matter whether the copies came on one endpoint or two instances, or whether there were two or three of them.</p>
 <p>The losing copies left nothing behind either. The unique key kept it to one <code>InboxState</code> row per case, and because their transactions were rolled back, their <code>ReceiveCount</code> bumps were undone too: it was 4, the same as for a single message in the <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">duplicate detection window test</a>. With retry, the skipping attempt added one, so it was 5.</p>
 
@@ -136,11 +169,11 @@ attempt copy 1 retry 2: entered 2.52s, left 2.53s: skipped</code></pre>
 <p>Nothing was in <code>_error</code>. The sequence was the same in all three runs, with every time within 0.02 seconds. Instead of <code>R-FAULT</code>, MassTransit logged an <code>R-RETRY</code> warning, and EF Core still logged the failed commands at error level.</p>
 <p>So the inbox gives you "the consumer runs once" on its own. It only gives you "the duplicate is dropped quietly" if a retry runs the losing copy again after the winner has finished.</p>
 
-<h2>5. Without a retry, a processed message sits in <code>_error</code></h2>
+<h2 id="without-a-retry-a-processed-message-sits-in-error">5. Without a retry, a processed message sits in <code>_error</code></h2>
 <p>Every concurrent duplicate became an <code>_error</code> message and an error-level log line. MassTransit logged <code>R-FAULT</code> for the copy, and EF Core logged "Failed executing DbCommand" and the save or query failure. To an operator, that looks like a failed message. Usually it is not: another copy was being processed at that moment. Check that it finished before you delete this one.</p>
 <p>What happens when someone replays it? From the <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">window test</a>: inside the <code>DuplicateDetectionWindow</code> (30 minutes by default), the same <code>MessageId</code> was skipped. After the row was cleaned up, the same <code>MessageId</code> ran the consumer again. An <code>_error</code> queue is often replayed the next day, long after 30 minutes. I did not replay from <code>_error</code> in this test, so this is inferred from the earlier one.</p>
 
-<h2>What to do</h2>
+<h2 id="what-to-do">What to do</h2>
 <ul>
 <li><strong>Put a retry on every endpoint that uses the inbox, before <code>UseEntityFrameworkOutbox</code>,</strong> so it runs the whole inbox pass again. In this test, a losing copy needed three attempts to be skipped: one for the insert race, one for the lock, one to see the row consumed. <code>Interval(5, 500 ms)</code> was enough in all three runs, with two copies; I did not test the retry with three.</li>
 <li><strong>If you narrow the retry with <code>r.Handle&lt;...&gt;</code>, cover both errors.</strong> They arrive in different outer exceptions, but MassTransit also compares the innermost one, so <code>r.Handle&lt;PostgresException&gt;()</code> matches both (from the source, and for <code>40001</code> in a small check outside this test).</li>
@@ -185,7 +218,7 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
 </ol>
 <p>Then it waits until the queue is empty and no attempt is in flight, waits 2 more seconds, and reads the tables and the <code>ship-order_error</code> queue. It asserts invariants, not timings: one consumer call, one <code>Shipment</code> row, one <code>OrderShipped</code>, one <code>InboxState</code> row, every other copy either skipped or faulted, one <code>_error</code> message per faulted copy, an empty queue, and every copy at the endpoint before the consumer finished.</p>
 
-<h2>Why it fails, from the source</h2>
+<h2 id="why-it-fails-from-the-source">Why it fails, from the source</h2>
 <p>I read the MassTransit source at the <code>v8.5.13</code> tag. The inbox work happens in <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs"><code>EntityFrameworkOutboxContextFactory</code></a>:</p>
 <ul>
 <li><strong>The lock.</strong> Each pass opens a transaction (line 47) and runs the row lock statement for the message id and the consumer id (lines 52–56). On PostgreSQL that is <code>SELECT *, xmin FROM "InboxState" WHERE "MessageId" = @p0 AND "ConsumerId" = @p1 FOR UPDATE</code> (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs"><code>PostgresLockStatementFormatter</code></a>, lines 9–25). The transaction is <code>RepeatableRead</code> unless you change it (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs"><code>EntityFrameworkOutboxConfigurator</code></a>, line 27).</li>
@@ -196,7 +229,7 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
 <li><strong>Two instances share the row.</strong> The consumer id is made from the consumer type, the message type and the endpoint name (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Configuration/Configuration/InMemoryOutbox/OutboxConsumePipeSpecificationObserver.cs"><code>OutboxConsumePipeSpecificationObserver</code></a>, line 106). Two instances on the same queue have the same consumer id, so they fight over the same row.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>One consumer on one endpoint, a single-node broker and database.</li>
 <li>MassTransit v9. It <a href="https://massient.com/">needs a license, and the end date of v8 support is 31 December 2026</a>.</li>
@@ -253,6 +286,28 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-masstransit-ef-core-inbox-concurrent-duplicates-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

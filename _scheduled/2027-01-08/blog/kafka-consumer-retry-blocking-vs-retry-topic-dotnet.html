@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured · Reliable Backend</title>
-<meta name="description" content="One Kafka message fails four times. Measured in .NET: what a blocking retry, a paused partition and a retry topic cost the messages behind it, and their order.">
+<title>Kafka consumer retry in .NET: block, pause or retry topic</title>
+<meta name="description" content="Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured">
-<meta property="og:description" content="One Kafka message fails four times. Measured in .NET: what a blocking retry, a paused partition and a retry topic cost the messages behind it, and their order.">
+<meta property="og:title" content="Kafka consumer retry in .NET: block, pause or retry topic">
+<meta property="og:description" content="Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured","description":"One Kafka message fails four times. Measured in .NET: what a blocking retry, a paused partition and a retry topic cost the messages behind it, and their order.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","datePublished":"2027-01-06","dateModified":"2027-01-06","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured","description":"Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","datePublished":"2027-01-06","dateModified":"2027-01-06","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -76,13 +89,13 @@
 </ul>
 <p>Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from <code>confluentinc/cp-kafka:7.7.1</code>, the default assignor and the classic group protocol. Six runs; ranges are over those runs. Unless a sentence says otherwise, the numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests">KafkaConsumerRetry.Tests</a>.</p>
 
-<h2>The test: one message that fails four times</h2>
+<h2 id="the-test-one-message-that-fails-four-times">The test: one message that fails four times</h2>
 <p>Testcontainers starts a broker. A topic has three partitions. A producer writes 1500 events, one every 10 ms, for thirty keys in turn (<code>order-0</code> to <code>order-29</code>). A key always goes to the same partition, and each event carries the next version number for its key and the time it was sent. Two consumers share one group, so one of them owns two partitions and the other owns one.</p>
 <p>The handler rejects one message, <code>order-0</code> version 5, the first four times it sees it. Every strategy waits two seconds between attempts, so the fifth attempt succeeds about eight seconds after the message was sent (8.0 to 8.1 s in every run).</p>
 <p>The test records every call of the handler with its time. For each message sent during those eight seconds, it computes the delay between sending and handling. Before the failure that delay had a median of 6 to 8 ms and a maximum of 7 to 23 ms.</p>
 <p>All consumers run with <code>EnableAutoOffsetStore = false</code> and call <code>StoreOffset</code> when they are done with a message, so the background commit never covers a message that is still being retried. The <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">librdkafka configuration reference</a> recommends exactly that for long-running processing.</p>
 
-<h2>The numbers</h2>
+<h2 id="the-numbers">The numbers</h2>
 <p>The table covers messages sent while <code>order-0</code> version 5 was being retried, by where they were. Each cell gives the longest delay between sending and handling, and then, where messages waited, how many were more than one second late.</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Later events for the same key (26)</th><th>Other keys, same partition (234–239)</th><th>The same consumer's other partition (260–266)</th><th>The other consumer's partition (260–265)</th><th>Order per key</th></tr></thead>
@@ -173,7 +186,7 @@ consumer.StoreOffset(result);</code></pre>
 </ul>
 <p>So blocking retries need a total that stays well under <code>max.poll.interval.ms</code>, and the handler has to be <a href="idempotent-consumers-dotnet.html">idempotent</a> (running it twice has the same effect as once) for the case where it does not. I measured the mechanism in more detail, with one slow handler instead of retries, in <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on max.poll.interval.ms</a>.</p>
 
-<h2>Which one when</h2>
+<h2 id="which-one-when">Which one when</h2>
 <ul>
 <li><strong>Failures that clear in seconds, order matters:</strong> retry in place with a small, bounded number of attempts. It is the least code. Accept that every partition of that consumer waits, and keep the total far below <code>max.poll.interval.ms</code>.</li>
 <li><strong>Order matters and a consumer owns many partitions, or the wait can be long:</strong> pause the partition. It stops one failing partition from holding up the others. It costs a dictionary of held messages and handling for a partition that is revoked while paused.</li>
@@ -182,7 +195,7 @@ consumer.StoreOffset(result);</code></pre>
 </ul>
 <p>None of these says what to do with a message that never succeeds. That needs an attempt limit and a dead-letter topic in every variant; see <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</p>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>One broker on the same machine, two consumers, three partitions, a handler that does nothing but record the call. Six runs. Confluent.Kafka 2.16.0, cp-kafka 7.7.1, .NET 10.</li>
 <li>One failing message with a fixed two-second delay. No backoff, no several retry topics with growing delays, no dead-letter topic, and no second key failing at the same time.</li>
@@ -192,14 +205,14 @@ consumer.StoreOffset(result);</code></pre>
 <li><code>group.protocol=consumer</code> (KIP-848) and the cooperative assignor.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> You know which of the four your consumer does today, and whether a retry stalls one key, one partition or every partition the consumer owns.</li>
-<li><input disabled="" type="checkbox"> Blocking retries have a bounded total that stays well under <code>max.poll.interval.ms</code>.</li>
-<li><input disabled="" type="checkbox"> Offsets are stored after the message is handled or safely published elsewhere (<code>EnableAutoOffsetStore = false</code>).</li>
-<li><input disabled="" type="checkbox"> With a retry topic, the handler is safe when an older event arrives after a newer one for the same key, or the key is parked.</li>
-<li><input disabled="" type="checkbox"> The handler is idempotent: every variant can deliver a message twice after a crash or a rebalance.</li>
-<li><input disabled="" type="checkbox"> A message that never succeeds ends in a dead-letter topic after a fixed number of attempts, with an alert.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You know which of the four your consumer does today, and whether a retry stalls one key, one partition or every partition the consumer owns.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Blocking retries have a bounded total that stays well under <code>max.poll.interval.ms</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Offsets are stored after the message is handled or safely published elsewhere (<code>EnableAutoOffsetStore = false</code>).</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> With a retry topic, the handler is safe when an older event arrives after a newer one for the same key, or the key is parked.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The handler is idempotent: every variant can deliver a message twice after a crash or a rebalance.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A message that never succeeds ends in a dead-letter topic after a fixed number of attempts, with an alert.</li>
 </ul>
 <p>More: <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters in .NET</a>, <a href="kafka-ordering-dotnet.html">ordering with Kafka in .NET</a>, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler and max.poll.interval.ms</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a>.</p>
   </article>
@@ -247,6 +260,28 @@ consumer.StoreOffset(result);</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-consumer-retry-blocking-vs-retry-topic-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

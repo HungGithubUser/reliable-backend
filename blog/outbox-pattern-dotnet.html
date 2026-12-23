@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend</title>
-<meta name="description" content="Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.">
+<title>Outbox pattern in .NET without a framework: Npgsql and Kafka</title>
+<meta name="description" content="Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend">
-<meta property="og:description" content="Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.">
+<meta property="og:title" content="Outbox pattern in .NET without a framework: Npgsql and Kafka">
+<meta property="og:description" content="Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,31 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  @media (max-width:700px) {
+    figure.wide { overflow-x:auto; }
+    figure.wide img { max-width:none; width:760px; }
+    figure.wide figcaption { position:sticky; left:0; max-width:calc(100vw - 48px); }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -78,6 +101,19 @@ await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 </ol>
 <p>The code comes from a small open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, which runs the whole flow with tests against real PostgreSQL and Kafka. The samples here are shortened.</p>
 
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#bugs">The three bugs it prevents</a></li>
+<li><a href="#table">Step 1: the table</a></li>
+<li><a href="#write">Step 2: write state and message in one transaction</a></li>
+<li><a href="#relay">Step 3: the relay</a></li>
+<li><a href="#throughput">How fast is this relay? Measured</a></li>
+<li><a href="#consumer">Step 4: accept that it is at-least-once</a></li>
+<li><a href="#testing">Testing it for real</a></li>
+<li><a href="#not-needed">When you do not need this</a></li>
+<li><a href="#trade-offs">Clean up published rows</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
 <h2 id="bugs">The three bugs it prevents</h2>
 <ol>
 <li><strong>The save succeeds, the publish fails.</strong> The broker is down for a minute, the pod restarts during a deploy, or the network blips. Billing, email and the warehouse never hear about the order. Nobody notices until a customer calls.</li>
@@ -88,7 +124,7 @@ await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 <blockquote>
 <p><strong>Try it yourself:</strong> the <a href="outbox-explainer.html">interactive outbox simulator</a> lets you crash the service and take Kafka down at each step, and shows which of these three bugs you get.</p>
 </blockquote>
-<figure><a href="img/outbox-sequence.svg" title="Open full size"><img src="img/outbox-sequence.svg" alt="Sequence diagram: the order service writes the order and the outbox row in one transaction; a background relay publishes to Kafka and marks the row" loading="lazy"></a><figcaption>The request only writes to PostgreSQL. Everything that talks to Kafka happens later, in the relay.</figcaption></figure>
+<figure class="wide"><a href="img/outbox-sequence.svg" title="Open full size"><img src="img/outbox-sequence.svg" alt="Sequence diagram: the order service writes the order and the outbox row in one transaction; a background relay publishes to Kafka and marks the row" loading="lazy" width="860" height="580"></a><figcaption>The request only writes to PostgreSQL. Everything that talks to Kafka happens later, in the relay.</figcaption></figure>
 
 <h2 id="table">Step 1: the table</h2>
 <pre><code class="language-sql">create table outbox (
@@ -125,7 +161,7 @@ await tx.CommitAsync(ct);
 <h3 id="ef-core">With EF Core</h3>
 <p>Add the outbox row to the same <code>DbContext</code> as the change and call <code>SaveChanges</code> once: <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions">one call is one transaction</a>. Two traps:</p>
 <ul>
-<li><strong>Keep <code>seq</code> as the primary key.</strong> EF Core inserts the rows of one <code>SaveChanges</code> in key order, not in the order you added them. With a version 7 UUID as the key, 196 of 200 saves with 5 rows each were numbered in the wrong order; with <code>seq</code>, none (a separate check, EF Core 10 on PostgreSQL 17).</li>
+<li><strong>Keep <code>seq</code> as the primary key.</strong> EF Core inserts the rows of one <code>SaveChanges</code> in key order, not in the order you added them. With a version 7 UUID as the key, 196 to 199 of 200 saves with 5 rows each were numbered in the wrong order; with <code>seq</code>, none (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs">the test</a>, EF Core 10 on PostgreSQL 17).</li>
 <li><strong><code>EnableRetryOnFailure</code> with your own transaction</strong> can write a message for an order that does not exist: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">how to retry it safely</a>.</li>
 </ul>
 
@@ -249,14 +285,14 @@ return true;
 
 <h2 id="checklist">Checklist</h2>
 <ul>
-<li><input disabled="" type="checkbox"> State change and outgoing message are written in <strong>one database transaction</strong>; nothing calls the broker inside a request.</li>
-<li><input disabled="" type="checkbox"> The relay publishes in order, stops at the first failure, and marks rows only after publishing.</li>
-<li><input disabled="" type="checkbox"> A relay that awaits each message sets <code>linger.ms=0</code>; a pipelined relay has consumers that tolerate reordering after a broker timeout.</li>
-<li><input disabled="" type="checkbox"> The relay backs off while the broker is down, and an alert fires if the oldest unpublished row is older than a few minutes.</li>
-<li><input disabled="" type="checkbox"> Producers use <code>Acks = Acks.All</code> and <code>EnableIdempotence = true</code>, the topic has <code>min.insync.replicas</code> of at least 2, and the message key is the entity id.</li>
-<li><input disabled="" type="checkbox"> Only one relay publishes a given key at a time.</li>
-<li><input disabled="" type="checkbox"> Published rows are cleaned up on a schedule.</li>
-<li><input disabled="" type="checkbox"> Consumers are idempotent, because the relay delivers at least once.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> State change and outgoing message are written in <strong>one database transaction</strong>; nothing calls the broker inside a request.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The relay publishes in order, stops at the first failure, and marks rows only after publishing.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A relay that awaits each message sets <code>linger.ms=0</code>; a pipelined relay has consumers that tolerate reordering after a broker timeout.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The relay backs off while the broker is down, and an alert fires if the oldest unpublished row is older than a few minutes.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Producers use <code>Acks = Acks.All</code> and <code>EnableIdempotence = true</code>, the topic has <code>min.insync.replicas</code> of at least 2, and the message key is the entity id.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Only one relay publishes a given key at a time.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Published rows are cleaned up on a schedule.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers are idempotent, because the relay delivers at least once.</li>
 </ul>
 <p>The full code, with a diagram and the consumer side, is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>I help teams make their .NET message processing reliable: reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io">hunggithubuser.github.io</a>.</em></p>
@@ -311,6 +347,28 @@ return true;
   <aside class="series"><b>Series: Reliable message processing in .NET</b><ol><li><b>The outbox pattern: publishing without losing messages</b> (you are here)</li><li><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a></li><li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a></li><li><a href="kafka-ordering-dotnet.html">Ordering with Kafka: partitions, keys and what &quot;in order&quot; means</a></li><li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a></li><li><a href="testing-distributed-failure-testcontainers.html">Testing distributed failure with Testcontainers</a></li><li><a href="reliability-review-checklist.html">A reliability review checklist for .NET message processing</a></li><li><a href="fixing-reliability-review-findings.html">Fixing the findings: failing test first, then the smallest fix</a></li></ol><p style="margin:10px 0 0">Case study: <a href="eshop-messaging-reliability-review.html">four of these bugs in Microsoft's eShop, each proven by a failing test</a></p><p class="next">Next: <a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe →</a></p></aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-outbox-pattern-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

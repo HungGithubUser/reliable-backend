@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html
-- Summary: Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.
+- Summary: A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.
 
 Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/MaxPollIntervalTests.cs)
 

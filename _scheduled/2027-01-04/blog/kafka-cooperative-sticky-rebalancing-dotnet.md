@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html
-- Summary: Tested on a real broker with Confluent.Kafka 2.16: with the eager default a joining consumer revokes every partition, with CooperativeSticky only the ones that move. Handlers become incremental and get empty lists, and a rolling switch fails with InconsistentGroupProtocol: the new pods sit idle.
+- Summary: A rolling deploy that switches to CooperativeSticky leaves the new pods idle. Stop all consumers first. Also: your rebalance handlers get only changes.
 
 Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs)
 

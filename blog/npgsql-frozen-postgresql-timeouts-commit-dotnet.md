@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a PostgreSQL Testcontainers test; Measured with Npgsql 10 against a frozen PostgreSQL 17
+- Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html
-- Summary: Measured with Npgsql 10 against a frozen PostgreSQL 17: with default settings a command fails after Command Timeout plus twice Timeout (60 s), because of the cancel request; a COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.
+- Summary: On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs)
 
@@ -64,7 +64,7 @@ If you set `Command Timeout` to 5 seconds, expect 35 seconds on a frozen server,
 
 ## 2. A COMMIT that times out can still commit
 
-The COMMIT was sent, the server was frozen before it answered, and the client gave up with a transient `NpgsqlException`. When the server was unfrozen, the row was there. This happened in every run and every variant.
+The server was frozen, the COMMIT was sent, and the client gave up with a transient `NpgsqlException`. When the server was unfrozen, the row was there. This happened in every run and every variant.
 
 The COMMIT must have reached the server's socket buffer before the client gave up: when the server resumed, it read it and committed. In a partition that drops packets, the COMMIT might never arrive, and the transaction would roll back instead. The client cannot know which way it went. This is the database version of [a cancelled publish that is still delivered](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html).
 

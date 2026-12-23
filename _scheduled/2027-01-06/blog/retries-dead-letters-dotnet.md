@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/retri
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html
-- Summary: A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with.
+- Summary: Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.
 
 Duong Quang Hung · 15 December 2026 (updated 16 December 2026: per-entity parking and replay with code; timeouts, retry budgets and circuit breaker defaults) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
@@ -45,6 +45,7 @@ static bool IsTransient(Exception? ex) => ex switch
     HttpRequestException { StatusCode: null } => true,             // connection-level failure
     HttpRequestException { StatusCode: { } status } => (int)status is 408 or 429 or 502 or 503 or 504,
     KafkaException k => k.Error.Code is ErrorCode.Local_Transport or ErrorCode.Local_TimedOut
+        or ErrorCode.Local_MsgTimedOut   // ProduceAsync gave up on the broker; the message may still arrive
         or ErrorCode.Local_AllBrokersDown or ErrorCode.LeaderNotAvailable
         or ErrorCode.NotLeaderForPartition or ErrorCode.RequestTimedOut,
     _ => ex?.InnerException is { } inner && IsTransient(inner),   // wrapped errors; anything unknown is permanent
@@ -118,6 +119,8 @@ It feels wrong to sometimes retry *sooner* than plain backoff would, but across 
 For outgoing HTTP calls, `Microsoft.Extensions.Http.Resilience` gives you retries with exponential backoff and jitter, a circuit breaker and timeouts in one line:
 
 ```csharp
+using Microsoft.Extensions.Http.Resilience;   // for DisableForUnsafeHttpMethods
+
 builder.Services.AddHttpClient<PaymentsClient>()
     .AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
 ```

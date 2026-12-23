@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html
-- Summary: A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker.
+- Summary: Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.
 
 Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 · Code: [KeyedParallelConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs)
 
@@ -65,7 +65,7 @@ var position = s.InFlight.Count > 0 ? s.InFlight.Min : s.Next;   // SortedSet<lo
 if (position > s.Committed) offsets.Add(new TopicPartitionOffset(tp, position));
 ...
 try { consumer.Commit(offsets); }        // every second, on the polling thread
-catch (KafkaException) { }               // not fatal: try again at the next tick
+catch (KafkaException ex) when (!ex.Error.IsFatal) { }   // log it, try again at the next tick
 ```
 
 Set `EnableAutoCommit = false` with this, as the class does. Its default is true, and then the client also commits every message `Consume` returned, finished or not.

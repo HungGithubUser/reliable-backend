@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Published: 2026-12-31
 - Tested: Measured with KafkaPoisonMessage.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html
-- Summary: One undeserializable Kafka message in a .NET consumer, tested: dropped with lag 0, skipped by a crash, or 60 messages stuck. Plus the dead-letter fix.
+- Summary: Catch and continue drops the bad message with lag 0. A crash skips it or blocks the partition. Sending the raw bytes to a dead-letter topic keeps it.
 
 Duong Quang Hung · 31 December 2026 · Measured with [KafkaPoisonMessage.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests)
 

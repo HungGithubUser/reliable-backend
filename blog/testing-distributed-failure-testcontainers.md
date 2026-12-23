@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/testi
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html
-- Summary: Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.
+- Summary: Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.
 
 Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
@@ -98,6 +98,12 @@ public sealed class Infrastructure : IAsyncLifetime
         // ... create the schema, expose connection strings
     }
 
+    public async Task DisposeAsync()
+    {
+        if (_kafka is not null) await _kafka.DisposeAsync();
+        if (_postgres is not null) await _postgres.DisposeAsync();
+    }
+
     public KafkaOptions NewKafkaOptions() => new()
     {
         BootstrapServers = KafkaBootstrapServers,
@@ -152,6 +158,13 @@ public class FaultInjectionTests(Infrastructure infra) : IAsyncLifetime
             web.UseSetting("Kafka:ConsumerGroup", _options.ConsumerGroup);
         });
         _http = _app.CreateClient(); // starts the app: schema, topic, relay and consumer
+    }
+
+    public async Task DisposeAsync()
+    {
+        _http.Dispose();
+        await _app.DisposeAsync();
+        await _kafka.DisposeAsync();
     }
 }
 ```

@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Updated: 2026-12-23
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html
-- Summary: Tested on a real broker with RabbitMQ.Client 7: without confirms, 20 publishes to a full queue all succeed and 10 messages vanish; confirms don't catch unroutable messages; awaiting each confirm caps at about 2,500 msg/s, batches of 100 bring it back to 55,000+.
+- Summary: Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.1 s on a local broker.
 
 Duong Quang Hung · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs)
 

@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Published: 2027-01-06
 - Tested: Measured with KafkaConsumerRetry.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html
-- Summary: One Kafka message fails four times. Measured in .NET: what a blocking retry, a paused partition and a retry topic cost the messages behind it, and their order.
+- Summary: Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.
 
 Duong Quang Hung · 6 January 2027 · Measured with [KafkaConsumerRetry.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests)
 

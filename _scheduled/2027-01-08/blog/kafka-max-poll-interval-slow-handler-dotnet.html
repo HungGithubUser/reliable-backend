@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested · Reliable Backend</title>
-<meta name="description" content="Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.">
+<title>Kafka max.poll.interval.ms exceeded: message processed twice</title>
+<meta name="description" content="A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested">
-<meta property="og:description" content="Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.">
+<meta property="og:title" content="Kafka max.poll.interval.ms exceeded: message processed twice">
+<meta property="og:description" content="A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested","description":"Tested with Confluent.Kafka 2.16 on a real broker: with max.poll.interval.ms at 6 s, a 12 s handler lost its partition, a second instance processed the same message while the first was still working, and the first commit failed with UnknownMemberId. Pausing the whole assignment and polling fixed it; pausing only the message's partition silently skipped 4 of 20 messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested","description":"A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -73,12 +91,23 @@
 </ul>
 <p>The simpler alternative is <a href="#raise">a higher limit</a>, which also has a cost. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/MaxPollIntervalTests.cs">The tests</a> each ran at least twice, and the numbers below repeated.</p>
 
-<h2>What max.poll.interval.ms does</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#what-max-poll-interval-ms-does">What max.poll.interval.ms does</a></li>
+<li><a href="#the-usual-loop-the-same-message-twice-while">The usual loop: the same message, twice, while the first is still working</a></li>
+<li><a href="#fix">The fix: keep polling while the handler runs</a></li>
+<li><a href="#near-miss">The near miss: pausing only the message's partition skips messages</a></li>
+<li><a href="#limits">What the fix does not cover</a></li>
+<li><a href="#raise">Or raise the limit, and know the cost</a></li>
+<li><a href="#checklist">Checklist</a></li>
+<li><a href="#related-cases">Related cases</a></li>
+</ol></details></nav>
+
+<h2 id="what-max-poll-interval-ms-does">What max.poll.interval.ms does</h2>
 <p>librdkafka, the C library inside Confluent.Kafka, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">defines it</a> as the maximum allowed time between calls to consume messages. If it is exceeded, the consumer is considered failed and the group rebalances to give its partitions to another member. The default is 300,000 ms, five minutes. librdkafka checks it twice per second.</p>
 <p>It is separate from <code>session.timeout.ms</code>. Heartbeats come from a background thread, so a consumer whose handler is busy still looks alive to the broker. Only the time between <code>Consume</code> calls catches a handler that is stuck or simply slow.</p>
 <p>To keep the test short, I set <code>max.poll.interval.ms</code> to 6 seconds and made one handler take 12. (<code>session.timeout.ms</code>, 45 seconds by default, has to go down with it: librdkafka refuses a poll interval shorter than the session timeout.) Two consumers, X and Y, share a group and a one-partition topic, and run identical code. The group is stable (X owns the partition, Y is idle) before any message is produced.</p>
 
-<h2>The usual loop: the same message, twice, while the first is still working</h2>
+<h2 id="the-usual-loop-the-same-message-twice-while">The usual loop: the same message, twice, while the first is still working</h2>
 <pre><code class="language-csharp">// config: EnableAutoCommit = false (with the default true, a crash in Handle can lose the message)
 while (!stoppingToken.IsCancellationRequested)
 {
@@ -187,16 +216,16 @@ static void PollUntilDone(IConsumer&lt;string, string&gt; consumer, Task handler
 <li>Keep handlers <a href="idempotent-consumers-dotnet.html">idempotent</a>, because a rebalance for any other reason (a deploy, a crashed instance) also redelivers whatever was not committed yet.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> You know your slowest handler time, and it is well below <code>max.poll.interval.ms</code>, or the consumer pauses its whole assignment and keeps polling while slow handlers run.</li>
-<li><input disabled="" type="checkbox"> External calls in handlers have timeouts below the poll interval.</li>
-<li><input disabled="" type="checkbox"> <code>UnknownMemberId</code> on commit (for background commits: <code>SetOffsetsCommittedHandler</code>) and <code>Local_MaxPollExceeded</code> on consume are logged and alerted on; they mean a message was probably processed twice.</li>
-<li><input disabled="" type="checkbox"> Revoked and lost handlers do not assume they can still commit.</li>
-<li><input disabled="" type="checkbox"> Handlers are idempotent.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You know your slowest handler time, and it is well below <code>max.poll.interval.ms</code>, or the consumer pauses its whole assignment and keeps polling while slow handlers run.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> External calls in handlers have timeouts below the poll interval.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>UnknownMemberId</code> on commit (for background commits: <code>SetOffsetsCommittedHandler</code>) and <code>Local_MaxPollExceeded</code> on consume are logged and alerted on; they mean a message was probably processed twice.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Revoked and lost handlers do not assume they can still commit.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent.</li>
 </ul>
 
-<h2>Related cases</h2>
+<h2 id="related-cases">Related cases</h2>
 <ul>
 <li><a href="kafka-consumer-offset-commit-dotnet.html">When a Kafka consumer commits offsets in .NET</a>, <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">cooperative-sticky rebalancing</a>, and <a href="kafka-parallel-consumer-dotnet.html">processing Kafka messages in parallel</a>.</li>
 <li>What the .NET host does to a consumer loop like this one when a handler throws or the service is stopped mid-message: <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">BackgroundService consumers: exceptions, startup and graceful shutdown</a>.</li>
@@ -251,6 +280,28 @@ static void PollUntilDone(IConsumer&lt;string, string&gt; consumer, Task handler
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-max-poll-interval-slow-handler-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

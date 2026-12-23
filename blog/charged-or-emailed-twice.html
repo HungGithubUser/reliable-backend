@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Customers are charged or emailed twice: how to find out why · Reliable Backend</title>
-<meta name="description" content="A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.">
+<title>Customers are charged or emailed twice: how to find out why</title>
+<meta name="description" content="Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Customers are charged or emailed twice: how to find out why">
-<meta property="og:description" content="A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.">
+<meta property="og:description" content="Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-charged-or-emailed-twice.png">
@@ -55,8 +55,17 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Customers are charged or emailed twice: how to find out why","description":"A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.","url":"https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Customers are charged or emailed twice: how to find out why","description":"Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer.","url":"https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -67,7 +76,7 @@
 <p>A customer writes: "You charged me twice." Another got the same confirmation email two times. Your developer finds no errors in the log.</p>
 <p><b>It usually means part of your system did the same work twice, and nothing noticed.</b> The likely causes are an automatic retry, a task that was delivered twice, or a double click. All three have the same cure: make the action safe to repeat.</p>
 <p>You can narrow it down before anyone reads code. Below: what to collect today, and a message you can send to your developer.</p>
-<h2>What you can collect today</h2>
+<h2 id="what-you-can-collect-today">What you can collect today</h2>
 <p>First check in your payment provider's dashboard that both payments went through. A bank app may also show a <a href="https://stripe.com/us/resources/more/authorization-holds-explained">reserved payment that later disappears</a>. If both went through, refund one now; the cause can wait.</p>
 <p>Then, for five to ten cases, write down:</p>
 <ul>
@@ -77,20 +86,20 @@
 <li><b>What else happened then.</b> A release, a restart, a slow period or an outage at a provider.</li>
 </ul>
 <p>To work out what it costs you, count a month's duplicates and multiply by your own refund fee and support time per case.</p>
-<h2>What the time between the two tells you</h2>
+<h2 id="what-the-time-between-the-two-tells-you">What the time between the two tells you</h2>
 <p>Each pattern is a hint, not a diagnosis.</p>
 <ul>
 <li><b>Seconds apart, after an error or a long wait.</b> The system may have tried again by itself, or the customer clicked twice.</li>
 <li><b>Right after a release or a restart.</b> Work that was interrupted may have been started again from the beginning.</li>
 <li><b>The customer saw "failed", but the charge exists.</b> "Failed" may only have meant "no answer in time".</li>
 </ul>
-<h2>The likely causes</h2>
+<h2 id="the-likely-causes">The likely causes</h2>
 <p><b>1. An automatic retry.</b> When a call to another system fails or is slow, most software tries again. For "charge the card" that is only safe if the first try really did nothing.</p>
 <p><b>2. The same task delivered twice.</b> Systems pass tasks to each other through a queue, a waiting list for work. Most queues promise that a task arrives at least once, so it may arrive twice. A background job that is cut off by a restart is usually run again.</p>
 <p><b>3. A double click or a resubmitted form.</b></p>
-<h2>The cure: make the action safe to repeat</h2>
+<h2 id="the-cure-make-the-action-safe-to-repeat">The cure: make the action safe to repeat</h2>
 <p>Each order gets a unique key when the customer starts it. Every retry or second click carries the same key. Your system uses it to refuse a second order, and passes it on to the payment provider, so that the provider refuses a second charge (<a href="https://docs.stripe.com/api/idempotent_requests">Stripe, for example, supports this</a>).</p>
-<h2>An example from my own tests: one call, four orders</h2>
+<h2 id="an-example-from-my-own-tests-one-call-four-orders">An example from my own tests: one call, four orders</h2>
 <p>This is a test service I built, not a client's system. It places orders. A charge or an email is doubled the same way.</p>
 <p>A client program places one order. The server saves the order and then answers "temporarily unavailable". The client uses Microsoft's standard retry settings for .NET, unchanged.</p>
 <ul>
@@ -100,7 +109,7 @@
 </ul>
 <p>The last two used shorter waiting times to keep the test fast. The number of retries was the standard one.</p>
 <figure style="margin:28px -14px"><img src="img/one-call-four-orders.svg" alt="Diagram of a test on my own test service. Without a unique key, one call is tried four times; each time the server saves the order and then answers &quot;temporarily unavailable&quot;, so four orders exist. With a unique key carried by every attempt, the server refuses a second order with the same key and one order exists." width="480" height="680" loading="lazy" style="margin:0 auto"><figcaption>From my own test service, not a client's system.</figcaption></figure>
-<h2>Copy this into your job post or message</h2>
+<h2 id="copy-this-into-your-job-post-or-message">Copy this into your job post or message</h2>
 <blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Some customers are charged (or emailed) twice. I have [number] cases with record IDs and exact times, and will share them privately. Please find the cause and show it with an automated test that creates the duplicate on the current code and passes after the fix. Tell me which duplicates the fix prevents and which it does not, and how to find the duplicates we already have.</blockquote>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
 <p>Or send that message to me. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/charged-or-emailed-twice">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient retries and POST: an order per attempt</a>. A second, smaller constructed example, with the failing test and the fix: <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix">a Rails payment webhook that credits an order twice</a>.</p>

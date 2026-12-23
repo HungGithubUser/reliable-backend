@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Published: 2026-12-17
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
-- Summary: A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.
+- Summary: Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.
 
 Duong Quang Hung · 17 December 2026 · A guide to the MassTransit articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
@@ -21,10 +21,10 @@ Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. A
 
 ## An event was never sent, or `Publish` hangs
 
-- [The state was saved, but the outbox table is empty](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, a `Publish` after `SaveChangesAsync` outside a consumer is silently dropped. The fix is to swap two lines. Reproduced on 8.3.2 and 8.5.13 against real PostgreSQL.
+- [The state was saved, but the outbox table is empty](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, a `Publish` after `SaveChangesAsync` outside a consumer is silently dropped. The fix is to swap two lines. Reproduced on 8.3.2 and 8.5.13 against real PostgreSQL, with the in-memory transport.
 - [`Publish` hangs while RabbitMQ is away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): without a token it never threw, and was still pending after 150 s against a frozen broker. A publish cancelled at 5 s was still delivered in 4 of 4 freezes with the default heartbeat, 1 of 4 with a 10 s heartbeat and 0 of 4 restarts. So a cancelled publish means "maybe delivered".
 - [Your own outbox lost a message, or is stuck behind one](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html): marking a failed row as processed lost it after a one-off failure; stopping left 3 messages stuck behind a poison one. Retry, then park the row, but do not count a broker outage as a try: that parked 2 healthy messages. Tested with the in-memory transport.
-- [Your own outbox sends messages again](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html): in EshopModularMonoliths, one failed publish left all 5 rows unprocessed, and the next pass sent 3 duplicates. Two processors whose passes overlapped delivered 20 checkouts 40 times. The tested fix locks the rows, limits the batch and stops at the first failure.
+- [Your own outbox sends messages again](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html): in EshopModularMonoliths, one failed publish left all 5 rows unprocessed, and the next pass sent 3 duplicates. Two processors whose passes overlapped delivered 20 checkouts 40 times. The tested fix locks the rows, limits the batch and stops at the first failure. Tested with the in-memory transport.
 - For comparison, [Wolverine's durable outbox](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html) (WolverineFx 7.1.1): 200 orders placed during a 20 s outage all committed, and all 200 messages arrived within 5.1 s after it. Without the outbox, Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 4 attempts.
 
 ## A handler ran twice

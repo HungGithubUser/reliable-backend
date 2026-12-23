@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/httpc
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with an HttpClient test against Kestrel; Measured with Microsoft.Extensions.Http.Resilience 11.1.0 against Kestrel
+- Tested: Measured with an HttpClient test against Kestrel
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html
-- Summary: Measured with Microsoft.Extensions.Http.Resilience 11.1.0 against Kestrel. With the defaults, a 12 s server made 3 orders from one POST and the caller got a 30 s TimeoutRejectedException; a 503 after commit made 4. DisableForUnsafeHttpMethods gave 1 order but still a failure to the caller. An Idempotency-Key checked only at the start created 2 orders; unique at commit gave 1 order and a 200.
+- Summary: With the defaults, one POST to a 12 s server created 3 orders and the caller got a timeout. What DisableForUnsafeHttpMethods and an idempotency key fix.
 
 Duong Quang Hung · 17 December 2026 · Measured with [an HttpClient test against Kestrel](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/HttpResilience.Tests/StandardResilienceDuplicatePostTests.cs)
 

@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 - Updated: 2026-12-23
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html
-- Summary: Tested with Npgsql on PostgreSQL 17: an advisory lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.
+- Summary: Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.
 
 Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/AdvisoryLockLeaderTests.cs)
 

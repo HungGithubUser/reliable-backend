@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice · Reliable Backend</title>
-<meta name="description" content="A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.">
+<title>EshopModularMonoliths outbox review: duplicate checkouts</title>
+<meta name="description" content="One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice">
-<meta property="og:description" content="A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.">
+<meta property="og:title" content="EshopModularMonoliths outbox review: duplicate checkouts">
+<meta property="og:description" content="One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,24 +55,53 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice","description":"A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice","description":"One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Eshop<wbr>Modular<wbr>Monoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice</h1>
+  <h1>Eshop<wbr>Modular<wbr>Monoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · A reliability review of a public sample (commit a6994d9) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">the tests</a></p>
 <p>Did you copy the outbox from <a href="https://github.com/mehmetozkaya/EshopModularMonoliths">EshopModularMonoliths</a> into a real service? Its write side is correct. Three things after that turn one checkout into two:</p>
 <ul>
 <li><strong><a href="#finding-1">One failed publish resends the earlier messages.</a></strong> The fourth of five publishes failed, and the next pass delivered the first three again: 8 deliveries for 5 checkouts.</li>
 <li><strong><a href="#finding-2">Two replicas can publish the same rows.</a></strong> There is no row lock, so two overlapping processors delivered 20 checkouts 40 times.</li>
-<li><strong><a href="#finding-3">The consumer creates a new order for every delivery.</a></strong> Nothing on the path carries an id it could use to spot a duplicate. This one is from reading the code.</li>
+<li><strong><a href="#finding-3">The consumer creates a new order for every delivery.</a></strong> The event carries no id that stays the same when the outbox publishes it again. This one is from reading the code.</li>
 </ul>
 <p>A <a href="#fix">tested fix for the processor</a> is below: row locks, a batch limit, and a stop at the first failure. The consumer needs its own fix.</p>
 
-<h2>What I reviewed, and how</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#what-i-reviewed-and-how">What I reviewed, and how</a></li>
+<li><a href="#the-processor-in-short">The processor, in short</a></li>
+<li><a href="#finding-1">Finding 1: one failed publish sends the earlier messages again</a></li>
+<li><a href="#finding-2">Finding 2: two replicas can publish the same rows twice</a></li>
+<li><a href="#finding-3">Finding 3: the consumer turns a duplicate into a second order</a></li>
+<li><a href="#fix">The fix for the processor, tested</a></li>
+<li><a href="#not-a-reliability-issue-but-worth-fixing-card-data">Not a reliability issue, but worth fixing: card data in the event</a></li>
+<li><a href="#code-method-and-related-reviews">Code, method and related reviews</a></li>
+</ol></details></nav>
+
+<h2 id="what-i-reviewed-and-how">What I reviewed, and how</h2>
 <p>EshopModularMonoliths is the companion repository of a popular course on modular monoliths in .NET. It is MIT-licensed, has around 70 forks, and is a clear, readable sample.</p>
 <p>Its Basket module has a hand-written transactional outbox. The checkout handler writes a <code>BasketCheckoutIntegrationEvent</code> to an outbox table in the same transaction that deletes the basket. A background service publishes it to RabbitMQ through MassTransit. That is the right shape.</p>
 <p>I reviewed commit <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/tree/a6994d96cb2e06aaef600184a93a0faaad88b29b">a6994d9</a>. The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">tests</a> run the processing pass of the repository's <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs"><code>OutboxProcessor</code></a>, copied verbatim under its MIT license, with only these changes:</p>
@@ -83,7 +112,7 @@
 </ul>
 <p>The outbox table is real PostgreSQL 17. The bus is MassTransit's in-memory transport, with a consumer that counts deliveries, and a MassTransit publish filter simulates the publish failure. Each test ran three times with the same counts.</p>
 
-<h2>The processor, in short</h2>
+<h2 id="the-processor-in-short">The processor, in short</h2>
 <pre><code class="language-csharp">var outboxMessages = await dbContext.OutboxMessages
     .Where(m =&gt; m.ProcessedOn == null)
     .ToListAsync(stoppingToken);
@@ -125,9 +154,9 @@ after the second pass: 8 deliveries for 5 checkouts (3 of them delivered twice)<
 
 <h2 id="finding-3">Finding 3: the consumer turns a duplicate into a second order</h2>
 <p>At-least-once delivery means duplicates happen anyway: findings 1 and 2, a redelivery after a consumer crash, a broker failover. The consumer has to make them harmless.</p>
-<p>In the Ordering module, <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Ordering/Ordering/Orders/EventHandlers/BasketCheckoutIntegrationEventHandler.cs"><code>BasketCheckoutIntegrationEventHandler</code></a> builds a <code>CreateOrderCommand</code> with <code>var orderId = Guid.NewGuid();</code> for every delivery. <code>CreateOrderHandler</code> then adds a new order. Nothing ties the order to the checkout it came from, so each duplicate delivery becomes another order. I did not run the Ordering module. This finding is from reading the code.</p>
+<p>In the Ordering module, <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Ordering/Ordering/Orders/EventHandlers/BasketCheckoutIntegrationEventHandler.cs"><code>BasketCheckoutIntegrationEventHandler</code></a> builds a <code>CreateOrderCommand</code> with <code>var orderId = Guid.NewGuid();</code> for every delivery. <code>CreateOrderHandler</code> then adds a new order. Nothing ties the order to the checkout it came from, so each duplicate delivery becomes another order. The unique index on <code>OrderName</code> does not stop it, because the handler adds a random number to the name. I did not run the Ordering module. This finding is from reading the code.</p>
 <h3>The consumer fix takes three changes</h3>
-<p>There is no stable id anywhere on the path today, so all three are needed:</p>
+<p>The outbox row has a stable id, but it is not sent with the event. MassTransit's own <code>MessageId</code> stays the same when the broker redelivers a message, but not when the outbox publishes it again. So all three are needed:</p>
 <ul>
 <li>The base <code>IntegrationEvent</code> declares <code>public Guid EventId =&gt; Guid.NewGuid();</code>, an expression-bodied getter that returns a new value every time it is read. The event needs a stored id, for example the outbox row's <code>Id</code>, set when the checkout handler writes it.</li>
 <li>The consumer must use that id instead of <code>Guid.NewGuid()</code>.</li>
@@ -181,10 +210,10 @@ two processors:      20 deliveries for 20 checkouts, none twice</code></pre>
 <li><strong>Order across instances is only approximate.</strong> With several instances, <code>SKIP LOCKED</code> also lets them publish in parallel (if one instance stops at row 5, another goes on with later rows), and a row whose transaction commits late is invisible to a pass. If the order of events for the same basket matters, see <a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay at a time</a> or <a href="outbox-commit-order-postgresql.html">commit order</a>.</li>
 </ul>
 
-<h2>Not a reliability issue, but worth fixing: card data in the event</h2>
+<h2 id="not-a-reliability-issue-but-worth-fixing-card-data">Not a reliability issue, but worth fixing: card data in the event</h2>
 <p>The checkout event carries the payment card number, CVV and expiry. The consumer maps them into the order's payment data. So card data is stored as plain JSON in the outbox table and published to RabbitMQ. In a sample, that is understandable. In a real shop, card data should not travel in integration events at all: send a payment token instead.</p>
 
-<h2>Code, method and related reviews</h2>
+<h2 id="code-method-and-related-reviews">Code, method and related reviews</h2>
 <ul>
 <li>The tests and the fixed processor are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">reliable-orders</a>.</li>
 <li>The same review method found similar issues in <a href="eshop-messaging-reliability-review.html">Microsoft's eShop</a>, <a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd</a> and <a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example</a>.</li>
@@ -238,6 +267,28 @@ two processors:      20 deliveries for 20 checkouts, none twice</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-eshop-modular-monoliths-outbox-review-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

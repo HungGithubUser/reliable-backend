@@ -15,7 +15,7 @@ Did it already happen? Tell me what you saw and when. If you suspect one handler
 
 ## See one: Microsoft's eShop
 
-eShop is Microsoft's reference app for .NET microservices. It is a demo, and its authors flag some of these gaps themselves, but the same code copied into a real system behaves like this:
+eShop is Microsoft's reference app for .NET microservices. It is a demo, and its authors flag the first of these gaps themselves, but the same code copied into a real system behaves like this:
 
 | What the review found | What it would cost in production |
 |---|---|
@@ -69,6 +69,8 @@ Comparing offers or checking a fix? [Five things to check before you pay for a r
 Up to 4 a month, first come first served. No call, no contract. Send only code you are allowed to share, without names and secrets. [See an example reply](https://hunggithubuser.github.io/reliable-backend/sample-first-look.html).
 
 [Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AWhat%20worries%20us%3A%20%0A)
+
+hungduong150698@gmail.com
 
 ## Questions
 

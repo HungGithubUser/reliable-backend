@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html
-- Summary: A Confluent.Kafka consumer in a .NET 10 BackgroundService, sent real SIGTERM and SIGKILL. Without Close(), the partition waited 44–47 s for the session timeout, and with StoreOffset the next consumer got the message again even after a clean exit. When SIGKILL came mid-handler, auto-commit had already committed the message (lost), while StoreOffset and Commit ran it twice.
+- Summary: Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/KafkaConsumerShutdownTests.cs)
 

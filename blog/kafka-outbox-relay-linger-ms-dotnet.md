@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html
-- Summary: An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.
+- Summary: If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.
 
 Duong Quang Hung · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 

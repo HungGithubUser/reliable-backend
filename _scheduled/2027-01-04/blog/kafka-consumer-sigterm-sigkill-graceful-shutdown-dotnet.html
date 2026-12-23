@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka consumer shutdown in .NET, tested: without Close() the partition stalled 44 s; a SIGKILL under auto-commit lost a message · Reliable Backend</title>
-<meta name="description" content="A Confluent.Kafka consumer in a .NET 10 BackgroundService, sent real SIGTERM and SIGKILL. Without Close(), the partition waited 44–47 s for the session timeout, and with StoreOffset the next consumer got the message again even after a clean exit. When SIGKILL came mid-handler, auto-commit had already committed the message (lost), while StoreOffset and Commit ran it twice.">
+<title>Kafka consumer shutdown in .NET: why Close() matters</title>
+<meta name="description" content="Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka consumer shutdown in .NET, tested: without Close() the partition stalled 44 s; a SIGKILL under auto-commit lost a message">
-<meta property="og:description" content="A Confluent.Kafka consumer in a .NET 10 BackgroundService, sent real SIGTERM and SIGKILL. Without Close(), the partition waited 44–47 s for the session timeout, and with StoreOffset the next consumer got the message again even after a clean exit. When SIGKILL came mid-handler, auto-commit had already committed the message (lost), while StoreOffset and Commit ran it twice.">
+<meta property="og:title" content="Kafka consumer shutdown in .NET: why Close() matters">
+<meta property="og:description" content="Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer shutdown in .NET, tested: without Close() the partition stalled 44 s; a SIGKILL under auto-commit lost a message","description":"A Confluent.Kafka consumer in a .NET 10 BackgroundService, sent real SIGTERM and SIGKILL. Without Close(), the partition waited 44–47 s for the session timeout, and with StoreOffset the next consumer got the message again even after a clean exit. When SIGKILL came mid-handler, auto-commit had already committed the message (lost), while StoreOffset and Commit ran it twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer shutdown in .NET, tested: without Close() the partition stalled 44 s; a SIGKILL under auto-commit lost a message","description":"Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -73,7 +91,18 @@
 <p>So close the consumer in a <code>finally</code>, store the offset only after the handler succeeded, and keep the handler <a href="#do">shorter than both shutdown limits</a>: the host's <code>ShutdownTimeout</code> and the pod's grace period, each 30 seconds by default.</p>
 <p>I tested this with real signals: the consumer runs in its own process on Linux, and the test sends <code>kill -TERM</code> and <code>kill -KILL</code>. Versions: .NET 10 (Microsoft.Extensions.Hosting 10.0.4), Confluent.Kafka 2.16.0 with librdkafka 2.16.0, and a cp-kafka 7.7.1 broker in Testcontainers. It did not run in a real Kubernetes pod.</p>
 
-<h2>The setup: SIGTERM 3 seconds into a 10-second handler</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-setup-sigterm-3-seconds-into-a-10-second">The setup: SIGTERM 3 seconds into a 10-second handler</a></li>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#sigterm-the-token-cancels-at-once-and-the-handler">1. SIGTERM: the token cancels at once, and the handler gets its 7 seconds</a></li>
+<li><a href="#sigkill">2. SIGKILL during the handler: auto-commit loses the message, the others repeat it</a></li>
+<li><a href="#close">3. Without Close, a clean exit still stalls the partition for 44 to 47 seconds, and in store mode replays a message</a></li>
+<li><a href="#do">What to do</a></li>
+<li><a href="#why-it-works-this-way-the-docs-and-the-source">Why it works this way: the docs and the source</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="the-setup-sigterm-3-seconds-into-a-10-second">The setup: SIGTERM 3 seconds into a 10-second handler</h2>
 <p>The test starts its own dll as a child process with <code>dotnet exec</code>. The child runs a Generic Host with default <code>HostOptions</code> and one <code>BackgroundService</code>. The consumer is written the way many are:</p>
 <pre><code>protected override Task ExecuteAsync(CancellationToken stoppingToken)
 {
@@ -109,7 +138,7 @@
 </ol>
 <p>The scenarios run in parallel, each with its own broker, and the whole test class took 1.2 minutes. The child prints a line for every event, and the test times the lines as they arrive. I ran the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/KafkaConsumerShutdownTests.cs">the test</a> twice; the child is in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/Program.cs"><code>Program.cs</code></a>.</p>
 
-<h2>The results</h2>
+<h2 id="the-results">The results</h2>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Scenario</th><th>Mode</th><th>Process exit</th><th>Committed after exit</th><th>Next consumer starts at</th><th>Message 0 handled</th></tr></thead>
 <tbody>
@@ -123,7 +152,7 @@
 </table></div>
 <p>"+" times are from SIGTERM. In the first three rows, "Message 0 handled" counts handler starts across both processes. In the last three rows the next consumer is the standby in the test process, which only receives messages; there it counts how often message 0 was delivered to a consumer.</p>
 
-<h2>1. SIGTERM: the token cancels at once, and the handler gets its 7 seconds</h2>
+<h2 id="sigterm-the-token-cancels-at-once-and-the-handler">1. SIGTERM: the token cancels at once, and the handler gets its 7 seconds</h2>
 <p>One run, store mode, shortened:</p>
 <pre><code>Grace40 store A: t-3.0 s start 0
 Grace40 store A: t+0.0 s (test) SIGTERM
@@ -181,7 +210,7 @@ Standby commit no-Close: B assigned [0] 47.0 s after A exited; B's first message
 <li><strong>Do not use <code>Process.Kill()</code> to test graceful shutdown.</strong> On Linux it sends SIGKILL (<a href="https://github.com/dotnet/runtime/blob/v10.0.4/src/libraries/System.Diagnostics.Process/src/System/Diagnostics/Process.Unix.cs"><code>Process.Unix.cs</code></a>), and <code>Process</code> has no method to send SIGTERM. Send it with <code>kill -TERM</code>, or use <code>docker stop</code>. That waits 10 seconds by default for Linux containers before SIGKILL (<code>-t N</code> changes it; <a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker stop docs</a>).</li>
 </ul>
 
-<h2>Why it works this way: the docs and the source</h2>
+<h2 id="why-it-works-this-way-the-docs-and-the-source">Why it works this way: the docs and the source</h2>
 <ul>
 <li><strong>SIGTERM stops the host.</strong> On Linux, <code>ConsoleLifetime</code> registers a handler for SIGTERM (and SIGINT, SIGQUIT). It sets <code>context.Cancel = true</code>, so the runtime does not end the process, and calls <code>StopApplication()</code> (<a href="https://github.com/dotnet/runtime/blob/v10.0.4/src/libraries/Microsoft.Extensions.Hosting/src/Internal/ConsoleLifetime.netcoreapp.cs"><code>ConsoleLifetime.netcoreapp.cs</code></a>).</li>
 <li><strong>The host waits <code>ShutdownTimeout</code>.</strong> <code>HostOptions.ShutdownTimeout</code> is <code>TimeSpan.FromSeconds(30)</code> (<a href="https://github.com/dotnet/runtime/blob/v10.0.4/src/libraries/Microsoft.Extensions.Hosting/src/HostOptions.cs"><code>HostOptions.cs</code></a>). That default dates from .NET 7, not .NET 6: in v6.0.36 it is still 5 seconds. <code>BackgroundService.StopAsync</code> cancels the stopping token and then waits for the <code>ExecuteAsync</code> task until that timeout (<a href="https://github.com/dotnet/runtime/blob/v10.0.4/src/libraries/Microsoft.Extensions.Hosting.Abstractions/src/BackgroundService.cs"><code>BackgroundService.cs</code></a>).</li>
@@ -190,7 +219,7 @@ Standby commit no-Close: B assigned [0] 47.0 s after A exited; B's first message
 <li><strong>The loop has no <code>await</code>, and the host still started.</strong> That is a .NET 10 change: <code>StartAsync</code> now runs all of <code>ExecuteAsync</code> with <code>Task.Run</code>. In v9.0.0 it called <code>ExecuteAsync</code> directly, so there a loop like this blocks startup. <code>ApplicationStarted</code> fired here before the consumer got its partition.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>More than one partition, broker or message in flight. I ran the final test twice.</li>
 <li>A handler longer than <code>ShutdownTimeout</code> in a real process. The BackgroundService post tested that in-process, with <code>host.StopAsync()</code>.</li>
@@ -246,6 +275,28 @@ Standby commit no-Close: B assigned [0] 47.0 s after A exited; B's first message
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

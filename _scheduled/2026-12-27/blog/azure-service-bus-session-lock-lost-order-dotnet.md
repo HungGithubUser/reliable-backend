@@ -4,9 +4,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/azure
 
 - Author: Duong Quang Hung
 - Published: 2026-12-27
-- Tested: Measured with an Azure Service Bus emulator Testcontainers test; Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator
+- Tested: Measured with an Azure Service Bus emulator Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html
-- Summary: Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.
+- Summary: With lock renewal off, a slow handler stalled the session on SDK 7.21.0 and, with two processors, broke the order. With default renewal, all in order.
 
 Duong Quang Hung · 27 December 2026 · Measured with [an Azure Service Bus emulator Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs)
 

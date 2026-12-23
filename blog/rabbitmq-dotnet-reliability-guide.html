@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck · Reliable Backend</title>
-<meta name="description" content="A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, with tests for every measured claim.">
+<title>RabbitMQ in .NET: messages lost, duplicated or stuck</title>
+<meta name="description" content="Messages missing, processed twice or looping in RabbitMQ? Find the symptom, read the one-line answer, then open the test and the fix for .NET.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck">
-<meta property="og:description" content="A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, with tests for every measured claim.">
+<meta property="og:title" content="RabbitMQ in .NET: messages lost, duplicated or stuck">
+<meta property="og:description" content="Messages missing, processed twice or looping in RabbitMQ? Find the symptom, read the one-line answer, then open the test and the fix for .NET.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,17 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, with tests for every measured claim.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck","description":"Messages missing, processed twice or looping in RabbitMQ? Find the symptom, read the one-line answer, then open the test and the fix for .NET.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -112,14 +121,14 @@
 <tr><td>Consumer timeout (30 minutes)</td><td>Well above your slowest handler, per queue. From RabbitMQ 4.3 only quorum queues have one</td><td>The message goes to another consumer while the first still works</td></tr>
 </table></div>
 
-<h2>Reviews of real codebases</h2>
+<h2 id="reviews-of-real-codebases">Reviews of real codebases</h2>
 <ul>
 <li><a href="eshop-messaging-reliability-review.html">Microsoft's eShop</a>: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice, each shown with a failing test.</li>
 <li><a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example</a>: the MassTransit outbox bug above, reproduced, plus an unregistered consumer and a service without an outbox, both found by reading.</li>
 <li><a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd</a>: an inbox that stalls after a partial publish, one bad message blocking the rest, and two instances processing the same rows. Found by reading the code, not run. It uses an in-memory bus, not RabbitMQ.</li>
 </ul>
 
-<h2>Checking your own service</h2>
+<h2 id="checking-your-own-service">Checking your own service</h2>
 <p>To break the broker and the database on purpose in your own tests, see <a href="testing-distributed-failure-testcontainers.html">testing distributed failure with Testcontainers</a> (with Kafka).</p>
 <p>The questions behind all of these, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rabbithub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=rabbithub">the reliability review</a>. More on MassTransit is in <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability in .NET</a>, and the Kafka side in <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</p>
   </article>

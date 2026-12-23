@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Updated: 2026-12-23
 - Tested: Tested on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html
-- Summary: A relay or projection that reads "id > last seen id" loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.
+- Summary: A relay that reads "id > last seen id" loses rows that commit late, with no error. Read unpublished rows instead, or use a pg_snapshot_xmin watermark.
 
 Duong Quang Hung · 16 December 2026 · Tested on PostgreSQL 17 · Code: [CommitOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs)
 

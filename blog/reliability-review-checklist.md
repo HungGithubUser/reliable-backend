@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
-- Summary: A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice.
+- Summary: A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.
 
 Duong Quang Hung · 15 December 2026 (updated 16 and 23 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
@@ -79,7 +79,7 @@ Tracing finds the deep problems in one flow. Searching covers the rest of the co
 | `rg -n "select .* from .*processed\|Exists(Async)?\(" -i` | Deduplication by "check, then insert" | Two instances can both see "not processed". The insert must be the check. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). |
 | `rg -n "StringSetAsync\|SETNX\|IDistributedCache" -i` | Processed-message ids kept in Redis or a cache | A separate "seen" store cannot commit atomically with the side effect. |
 | `rg -n "\.Version\b\|RowVersion\|xmin\|ExpectedVersion" -i` | Whether concurrent writes are detected at all | No hits on a write-heavy model usually means lost updates. See [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html). |
-| `rg -n "await .*ProduceAsync" -B 4` inside a `foreach`, then check `LingerMs` | A producer that **awaits every message** | Each message then waits out librdkafka's default `linger.ms` of 5 ms: I measured 170 messages a second instead of 4,000. See [the linger.ms post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html). |
+| `rg -n "await .*ProduceAsync" -B 4` inside a `foreach`, then check `LingerMs` | A producer that **awaits every message** | Each message then waits out librdkafka's default `linger.ms` of 5 ms: I measured 170 messages a second instead of 4,000 (about 2,000 when PostgreSQL commits wait for the disk). See [the linger.ms post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html). |
 | `rg -n "(id\|position\|sequence) > @?last\|LastProcessed\|HighWaterMark" -i` | Readers that ask for rows **newer than the last one seen** | Ids are handed out at insert but rows appear at commit, so a row that commits late is skipped forever, with no error. See [the relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html). |
 | `rg -n "pg_notify\|NOTIFY \|LISTEN " -i` | PostgreSQL notifications on the write path | Great for latency, but PostgreSQL serializes the commits of notifying transactions; at 32 concurrent writers that cut throughput 4 to 9 times. See [polling vs LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html). |
 | `rg -n "PartitionsRevoked\|PartitionsLost\|SetPartitions"` | What a consumer does when partitions move | No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy. |

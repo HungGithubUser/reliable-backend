@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop · Reliable Backend</title>
-<meta name="description" content="A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.">
+<title>4 RabbitMQ message bugs in Microsoft's eShop, with tests</title>
+<meta name="description" content="eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop">
-<meta property="og:description" content="A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.">
+<meta property="og:title" content="4 RabbitMQ message bugs in Microsoft's eShop, with tests">
+<meta property="og:description" content="eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop","description":"A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop","description":"eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -67,7 +85,7 @@
 
 <p class="lead">When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test.</p>
 
-<p>eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say so in the code and flag several of these gaps in their own comments, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.</p>
+<p>eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.</p>
 
 <ol>
 <li><b>A handler fails:</b> the message is acknowledged anyway, and lost.</li>
@@ -78,9 +96,19 @@
 
 <p>I checked commit <code>f75cb1d</code> (30 November 2026), which was still the newest on the main branch on 23 December. All quotes are from eShop, MIT licensed, with log lines left out.</p>
 
-<p>The foundations are good. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and order status changes ignore late or repeated events. The gaps are in what happens <b>after</b> something fails.</p>
+<p>The foundations are good. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and almost all order status changes ignore late or repeated events. The gaps are in what happens <b>after</b> something fails.</p>
 
-<h2>1. The handler fails, the message is acknowledged anyway</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-handler-fails-the-message-is-acknowledged">1. The handler fails, the message is acknowledged anyway</a></li>
+<li><a href="#the-outbox-stores-the-event-but-nothing-sends">2. The outbox stores the event, but nothing sends it again</a></li>
+<li><a href="#published-before-the-broker-says-it-has">3. "Published" before the broker says it has it</a></li>
+<li><a href="#a-redelivered-order-paid-removes-stock-twice">4. A redelivered "order paid" removes stock twice</a></li>
+<li><a href="#what-was-checked-and-was-fine">What was checked and was fine</a></li>
+<li><a href="#how-to-check-your-own-system">How to check your own system</a></li>
+<li><a href="#the-report-and-the-tests">The report and the tests</a></li>
+</ol></details></nav>
+
+<h2 id="the-handler-fails-the-message-is-acknowledged">1. The handler fails, the message is acknowledged anyway</h2>
 
 <p>This is the end of <code>RabbitMQEventBus.OnMessageReceived</code>:</p>
 
@@ -107,7 +135,7 @@ await _consumerChannel.BasicAckAsync(eventArgs.DeliveryTag, multiple: false);</c
 </ul>
 <p>The setup is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>, with delayed retries and two traps. One of them: declaring an existing queue again with a dead-letter exchange fails.</p>
 
-<h2>2. The outbox stores the event, but nothing sends it again</h2>
+<h2 id="the-outbox-stores-the-event-but-nothing-sends">2. The outbox stores the event, but nothing sends it again</h2>
 
 <p>eShop saves events in the same transaction as the order, which is exactly right. It publishes them right after the commit:</p>
 
@@ -138,7 +166,7 @@ foreach (var logEvt in pendingLogEvents)
 
 <p><b>The fix:</b> a small background relay that publishes everything not yet published, by state and age instead of transaction id. That half of the <a href="outbox-pattern-dotnet.html">outbox pattern</a> turns "stored" into "delivered".</p>
 
-<h2>3. "Published" before the broker says it has it</h2>
+<h2 id="published-before-the-broker-says-it-has">3. "Published" before the broker says it has it</h2>
 
 <p>The publish channel is created with <code>CreateChannelAsync()</code> and no options, so publisher confirms are off. <code>BasicPublishAsync</code> returns once the client has queued the message for sending, and the event is marked published. If the broker restarts before it has stored the message, the event is lost, and the outbox says it was sent.</p>
 
@@ -148,7 +176,7 @@ foreach (var logEvt in pendingLogEvents)
 
 <p><b>The fix:</b> turn on <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a> with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again.</p>
 
-<h2>4. A redelivered "order paid" removes stock twice</h2>
+<h2 id="a-redelivered-order-paid-removes-stock-twice">4. A redelivered "order paid" removes stock twice</h2>
 
 <p>Catalog's handler for <code>OrderStatusChangedToPaid</code>:</p>
 
@@ -167,18 +195,18 @@ await catalogContext.SaveChangesAsync();</code></pre>
 
 <p><b>Do this before fixes 1 and 2, or together with them.</b> Retries and a relay deliver some events twice by design, so duplicates stop being rare.</p>
 
-<h2>What was checked and was fine</h2>
+<h2 id="what-was-checked-and-was-fine">What was checked and was fine</h2>
 
 <ul>
-<li>Order status transitions are guarded, so a late or repeated status event is ignored.</li>
-<li>OrderProcessor's grace-period loop re-sends its event every cycle, so it heals itself.</li>
+<li>Order status transitions are guarded, so a late or repeated status event is ignored. The exception is a repeated "payment failed": it cancels the order again and sends a second "cancelled" event, which is harmless today.</li>
+<li>OrderProcessor's grace-period loop sends its event again every cycle while the order is still waiting, so a lost event is replaced. From reading the code: a publish that throws stops the whole process, so something has to restart it.</li>
 <li>The Catalog stock check is safe to repeat. The Basket delete is safe to repeat at once, but a late one empties a basket the customer has filled again.</li>
 <li>I suspected a message without trace headers would crash the consumer before the ack. A test showed OpenTelemetry handles it, so I dropped that finding.</li>
 </ul>
 
 <p>That list matters as much as the findings. A review that only reports problems leaves you wondering what was looked at.</p>
 
-<h2>How to check your own system</h2>
+<h2 id="how-to-check-your-own-system">How to check your own system</h2>
 
 <p>Four questions, one per finding. You can answer each in an hour with a code search:</p>
 <ol>
@@ -188,7 +216,7 @@ await catalogContext.SaveChangesAsync();</code></pre>
 <li>Pick your handler with the biggest side effect: money, stock, email. What happens if its message arrives twice?</li>
 </ol>
 
-<h2>The report and the tests</h2>
+<h2 id="the-report-and-the-tests">The report and the tests</h2>
 
 <p>The full report, with business impact, effort estimates and all ten tests, is on GitHub: <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a>. The tests need no Docker: they run on fakes and in-memory SQLite. I have shared the findings and tests with the eShop team in <a href="https://github.com/dotnet/eShop/issues/1134">issue #1134</a>, with an offer to send fixes.</p>
 <p>The same method on another widely copied reference application, with an outbox and inbox per module: <a href="modular-monolith-with-ddd-outbox-review.html">What I would change in modular-monolith-with-ddd&#39;s outbox and inbox before production</a>.</p>
@@ -237,6 +265,28 @@ await catalogContext.SaveChangesAsync();</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-eshop-messaging-reliability-review-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

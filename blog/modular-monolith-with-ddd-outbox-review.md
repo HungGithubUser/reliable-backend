@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/modul
 - Published: 2026-12-16
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html
-- Summary: A reliability review of the outbox and inbox in kgrzybek/modular-monolith-with-ddd: the atomic outbox write is right, but a retry after a partial publish fails on the inbox primary key and stalls the module, one bad message blocks all behind it, and two instances process the same rows. With the fixes.
+- Summary: A retry after a partial publish fails on the inbox primary key and stops the module's outbox. Three problems found by reading the code, with fixes.
 
 Duong Quang Hung · 16 December 2026 · Code read at commit [91c8ef2](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8) · Method: [the reliability review checklist](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html)
 
@@ -34,7 +34,7 @@ Now let the second insert fail: a deadlock victim, a timeout, a failover, or the
 
 That would be one stuck event if the loop moved on, but it does not. The processor handles rows in order in a plain [`foreach`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Infrastructure/Configuration/Processing/Outbox/ProcessOutboxCommandHandler.cs#L55) without a try/catch, so the exception ends the run, and the next run starts with the same row, ordered first by `OccurredOn`. Every event that module raises afterwards waits behind it.
 
-The recurring processing commands skip the logging decorator (`IRecurringCommand`), so the only trace is what Quartz itself reports about a failed job run, every two seconds.
+The recurring processing commands skip the logging decorator (`IRecurringCommand`), so the only trace of the error is what Quartz itself reports about a failed job run, every two seconds.
 
 ### The fix: an idempotent inbox insert
 
@@ -48,11 +48,11 @@ WHERE NOT EXISTS (SELECT 1 FROM [meetings].[InboxMessages] WITH (UPDLOCK, HOLDLO
 
 Catching SQL Server error 2627 (and 2601) and treating it as success works too. Either way, a republish becomes a no-op for the modules that already have the event, and the outbox row can complete.
 
-**This covers the inbox only.** A retry runs every handler of the notification again, not only the one that publishes. For this event, [another handler queues the confirmation email under a new `Guid`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Application/UserRegistrations/RegisterNewUser/NewUserRegisteredEnqueueEmailConfirmationHandler.cs#L18-L19) each time. So a user can get that email more than once, and while the row is stuck, possibly on every run. Derive that id from the notification's id too, and make that insert idempotent as well.
+**This covers the inbox only.** A retry runs every handler of the notification again, not only the one that publishes. For this event, [another handler queues the confirmation email under a new `Guid`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Application/UserRegistrations/RegisterNewUser/NewUserRegisteredEnqueueEmailConfirmationHandler.cs#L18-L19) each time. So the email can be created more than once, and while the row is stuck, possibly on every run. (The sample's email sender only writes a row to a table; with a real one, the user gets them all.) Derive that `Guid` from the notification's id too, and make that insert idempotent as well.
 
 ## 2. One failing message stops every message behind it
 
-The same `foreach` has a second effect, independent of the inbox. Any exception blocks the module's outbox until someone fixes the data by hand. Examples are a deserialization error after a type was renamed, or an event type that no module subscribes to (the bus looks it up with [`_handlersDictionary[eventType]`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/EventBus/InMemoryEventBus.cs#L46), which throws for a missing key).
+The same `foreach` has a second effect, independent of the inbox. An exception that comes back on every run blocks the module's outbox until someone fixes the code or the data. One example is an event type that no module subscribes to (the bus looks it up with [`_handlersDictionary[eventType]`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/EventBus/InMemoryEventBus.cs#L46), which throws for a missing key). Renaming a notification class is not such a case: the outbox stores a mapped name, and a check at startup finds a missing mapping.
 
 The inbox processor has the same shape: around the handler call it catches the exception only to write it to the console and rethrow it.
 
@@ -84,7 +84,7 @@ The `TOP (100)` fixes a smaller issue on the way: today each run loads every unp
 - **The outbox write is atomic.** [`UnitOfWork.CommitAsync`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/UnitOfWork.cs#L23-L25) turns domain events into outbox rows and then calls `SaveChangesAsync`, so the state change and its events are saved in one transaction. This is the part most hand-rolled outboxes get wrong, and here it is right.
 - **Each module has its own inbox.** An integration event is copied into the inbox of every subscribing module and processed there later, so one module's slow handler does not hold up the module that raised the event.
 - **The relay reads unprocessed rows** (`WHERE ProcessedDate IS NULL`), not "rows newer than the last one", so it cannot [skip rows that commit late](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
-- **Jobs do not overlap within one process:** the Quartz jobs are marked [`[DisallowConcurrentExecution]`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Infrastructure/Configuration/Processing/Outbox/ProcessOutboxJob.cs#L5).
+- **The processing jobs do not overlap within one process:** the outbox, inbox and internal-command jobs are marked [`[DisallowConcurrentExecution]`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Infrastructure/Configuration/Processing/Outbox/ProcessOutboxJob.cs#L5).
 
 ## Smaller notes
 

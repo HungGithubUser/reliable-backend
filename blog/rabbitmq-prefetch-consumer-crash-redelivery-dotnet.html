@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET · Reliable Backend</title>
-<meta name="description" content="Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.">
+<title>RabbitMQ autoAck loses messages when a consumer crashes</title>
+<meta name="description" content="With autoAck all 10 messages were gone, despite a prefetch of 5. With manual acks, exactly the 5 held messages came back, marked Redelivered. .NET test.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET">
-<meta property="og:description" content="Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.">
+<meta property="og:title" content="RabbitMQ autoAck loses messages when a consumer crashes">
+<meta property="og:description" content="With autoAck all 10 messages were gone, despite a prefetch of 5. With manual acks, exactly the 5 held messages came back, marked Redelivered. .NET test.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET","description":"Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET","description":"With autoAck all 10 messages were gone, despite a prefetch of 5. With manual acks, exactly the 5 held messages came back, marked Redelivered. .NET test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -72,7 +85,7 @@
 <p>So use manual acks, ack after the work is done, and make handlers idempotent: one consumer's crash sends back up to a full prefetch of messages.</p>
 <p>The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">two tests</a> use RabbitMQ.Client 7.3.1, and the results were identical over two runs. The "crash" is a closed connection; a killed process drops the TCP connection instead, and the broker requeues the same way once it notices. The <a href="https://www.rabbitmq.com/docs/confirms">docs for 4.4</a> describe the same rules; I ran only 4.1.</p>
 
-<h2>Manual acks: nothing lost, and the redelivered ones say so</h2>
+<h2 id="manual-acks-nothing-lost-and-the-redelivered-ones">Manual acks: nothing lost, and the redelivered ones say so</h2>
 <pre><code class="language-csharp">await channel.BasicQosAsync(0, prefetchCount: 5, global: false);
 consumer.ReceivedAsync += async (_, ea) =&gt;
 {
@@ -87,13 +100,13 @@ await channel.BasicConsumeAsync(queue, autoAck: false, consumer);</code></pre>
 <h3>Quorum queues limit redeliveries to 20</h3>
 <p>The tests use a classic queue. On a quorum queue, from RabbitMQ 4.0, a crash also counts towards <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">a delivery limit of 20</a>. A message that keeps killing its consumer is then dropped, or dead-lettered if the queue has a dead-letter exchange.</p>
 
-<h2>autoAck: the broker pushes everything, and a crash loses it</h2>
+<h2 id="autoack-the-broker-pushes-everything-and-a-crash">autoAck: the broker pushes everything, and a crash loses it</h2>
 <pre><code class="language-csharp">await channel.BasicConsumeAsync(queue, autoAck: true, consumer); // fire and forget</code></pre>
 <p>With the same ten messages and the same prefetch of 5, the first consumer receives <strong>all 10</strong>. The prefetch limits unacknowledged messages, and with automatic acknowledgements nothing is unacknowledged; in RabbitMQ's words, <a href="https://www.rabbitmq.com/docs/confirms">"there is no such limit by definition"</a>. Then its connection closes.</p>
 <p>The second consumer receives <strong>nothing</strong>. In automatic mode a message counts as delivered as soon as it is sent, so the broker had already removed all ten from the queue. <strong>Whatever the handler had not finished is gone</strong>: if it had completed two, the other eight existed only in the dead process's memory, and nothing on the broker side reports the loss.</p>
 <p>It is also why autoAck can overload a consumer: the broker sends as fast as it can, and a slow handler builds an in-memory backlog that a crash then loses. The docs call automatic acknowledgement unsafe, and recommend it only for consumers that can process deliveries efficiently and at a steady rate.</p>
 
-<h2>Choosing a prefetch: throughput against duplicates after a crash</h2>
+<h2 id="choosing-a-prefetch-throughput-against-duplicates">Choosing a prefetch: throughput against duplicates after a crash</h2>
 <p>With manual acks, a process with several consumers sends back up to that many times the prefetch.</p>
 <ul>
 <li><strong>A lower value</strong> means fewer redeliveries and less memory per consumer. 1 is the most conservative.</li>
@@ -103,12 +116,12 @@ await channel.BasicConsumeAsync(queue, autoAck: false, consumer);</code></pre>
 <p>The prefetch applies to each consumer separately, not to the whole channel. That is what <code>global: false</code> asks for; the per-channel mode is deprecated, and disabled by default from RabbitMQ 4.3.</p>
 <p>A deploy does not have to look like a crash. <a href="https://www.rabbitmq.com/docs/consumers#unsubscribing">Cancel the consumer</a> first, let the running handlers finish and ack, and only then close the channel.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Consumers use <code>autoAck: false</code>, unless losing messages is acceptable, and ack only after the work, including database commits, is done.</li>
-<li><input disabled="" type="checkbox"> A prefetch is set explicitly, not left at 0 (unlimited), and chosen with the crash redelivery count in mind.</li>
-<li><input disabled="" type="checkbox"> Handlers are idempotent, because a crash redelivers up to <em>prefetch</em> messages per consumer that may already be processed.</li>
-<li><input disabled="" type="checkbox"> Messages that fail repeatedly go to a dead-letter queue instead of being requeued forever.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers use <code>autoAck: false</code>, unless losing messages is acceptable, and ack only after the work, including database commits, is done.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A prefetch is set explicitly, not left at 0 (unlimited), and chosen with the crash redelivery count in mind.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent, because a crash redelivers up to <em>prefetch</em> messages per consumer that may already be processed.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Messages that fail repeatedly go to a dead-letter queue instead of being requeued forever.</li>
 </ul>
 <p>That last point, and how to retry with a delay, is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>; the publishing side is in <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqprefetch">the .NET message processing reliability checklist</a>.</p>
 <p>A consumer that is alive but too slow is handled by a different mechanism, the delivery acknowledgement timeout (from 4.3 only on quorum queues): <a href="rabbitmq-consumer-timeout-dotnet.html">RabbitMQ consumer timeout in .NET, tested on 4.1 and 4.4</a>.</p>
@@ -158,6 +171,28 @@ await channel.BasicConsumeAsync(queue, autoAck: false, consumer);</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-rabbitmq-prefetch-consumer-crash-redelivery-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

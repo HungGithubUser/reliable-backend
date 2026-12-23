@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HttpClient AddStandardResilienceHandler and POST: an order per attempt, and a timeout for orders that were created · Reliable Backend</title>
-<meta name="description" content="Measured with Microsoft.Extensions.Http.Resilience 11.1.0 against Kestrel. With the defaults, a 12 s server made 3 orders from one POST and the caller got a 30 s TimeoutRejectedException; a 503 after commit made 4. DisableForUnsafeHttpMethods gave 1 order but still a failure to the caller. An Idempotency-Key checked only at the start created 2 orders; unique at commit gave 1 order and a 200.">
+<title>AddStandardResilienceHandler retries POST: duplicate orders</title>
+<meta name="description" content="With the defaults, one POST to a 12 s server created 3 orders and the caller got a timeout. What DisableForUnsafeHttpMethods and an idempotency key fix.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="HttpClient AddStandardResilienceHandler and POST: an order per attempt, and a timeout for orders that were created">
-<meta property="og:description" content="Measured with Microsoft.Extensions.Http.Resilience 11.1.0 against Kestrel. With the defaults, a 12 s server made 3 orders from one POST and the caller got a 30 s TimeoutRejectedException; a 503 after commit made 4. DisableForUnsafeHttpMethods gave 1 order but still a failure to the caller. An Idempotency-Key checked only at the start created 2 orders; unique at commit gave 1 order and a 200.">
+<meta property="og:title" content="AddStandardResilienceHandler retries POST: duplicate orders">
+<meta property="og:description" content="With the defaults, one POST to a 12 s server created 3 orders and the caller got a timeout. What DisableForUnsafeHttpMethods and an idempotency key fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"HttpClient AddStandardResilienceHandler and POST: an order per attempt, and a timeout for orders that were created","description":"Measured with Microsoft.Extensions.Http.Resilience 11.1.0 against Kestrel. With the defaults, a 12 s server made 3 orders from one POST and the caller got a 30 s TimeoutRejectedException; a 503 after commit made 4. DisableForUnsafeHttpMethods gave 1 order but still a failure to the caller. An Idempotency-Key checked only at the start created 2 orders; unique at commit gave 1 order and a 200.","url":"https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"HttpClient AddStandardResilienceHandler and POST: an order per attempt, and a timeout for orders that were created","description":"With the defaults, one POST to a 12 s server created 3 orders and the caller got a timeout. What DisableForUnsafeHttpMethods and an idempotency key fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -77,7 +95,20 @@
 </ul>
 <p>I measured this with Microsoft.Extensions.Http.Resilience 11.1.0 (Polly 8.7.0) on .NET 10, against a real ASP.NET Core server on a localhost port. The two ways out ran with shorter timeouts, not with the defaults.</p>
 
-<h2>The results</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#what-to-do">What to do</a></li>
+<li><a href="#the-setup">The setup</a></li>
+<li><a href="#a-slow-server-an-order-per-attempt-and-the-caller">1. A slow server: an order per attempt, and the caller gets a timeout</a></li>
+<li><a href="#503-or-500-after-the-commit-four-orders">2. 503 or 500 after the commit: four orders</a></li>
+<li><a href="#disableforunsafehttpmethods-one-order">3. DisableForUnsafeHttpMethods: one order, and the caller still does not know</a></li>
+<li><a href="#an-idempotency-key-checked-at-the-start-only-still">4. An Idempotency-Key, checked at the start only: still two orders</a></li>
+<li><a href="#the-key-also-unique-at-commit-one-order">5. The key, also unique at commit: one order, and the caller gets it</a></li>
+<li><a href="#why-this-happens-the-docs-and-the-source">Why this happens: the docs and the source</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="the-results">The results</h2>
 <p>"1 s / 100 ms" means a 1-second attempt timeout and a 100 ms base retry delay; everything else is the default.</p>
 <div style="overflow-x:auto"><table>
 <tr><th>Server</th><th>Client</th><th>POSTs processed</th><th>Orders created</th><th>What the caller saw (run 1 / run 2)</th></tr>
@@ -96,7 +127,7 @@
 <tr><td>Commits, 503 once</td><td>1 s / 100 ms + key, checked at the start and unique at commit</td><td>2</td><td>1</td><td>HTTP 200, body <code>order-1</code>, after 0.06 s / 0.07 s</td></tr>
 </table></div>
 
-<h2>What to do</h2>
+<h2 id="what-to-do">What to do</h2>
 <ul>
 <li><strong>Decide per client whether POST may be retried.</strong> For a client that creates things, either send an idempotency key, or call <code>o.Retry.DisableForUnsafeHttpMethods()</code> (or <code>DisableFor(HttpMethod.Post, ...)</code>). In 11.1.0 you also need to suppress <code>EXTEXP0001</code> for those two methods.</li>
 <li><strong>Prefer an idempotency key over turning retries off.</strong> Without retries you get one order and a caller that thinks it failed. With a key you get one order and, often, the real result. The key only helps if the server checks it, so for someone else's API, read their docs first.</li>
@@ -108,7 +139,7 @@
 <li><strong>On the server, pass <code>RequestAborted</code> to work you can safely stop.</strong> Here the server ignored it, which is common. But stopping is only safe before the commit. After it, the order exists either way.</li>
 </ul>
 
-<h2>The setup</h2>
+<h2 id="the-setup">The setup</h2>
 <p>The server is a minimal ASP.NET Core app on Kestrel, on <code>127.0.0.1</code> and a random port. I did not use <code>WebApplicationFactory</code>, because its test server answers in memory, without a socket. With the client's real <code>SocketsHttpHandler</code>, a timeout cancels a real request on a real connection, and the server sees the client go away. Every request arrived as HTTP/1.1.</p>
 <p><code>POST /orders</code> counts every request it processes and creates an order each time. It can fail in four ways:</p>
 <ul>
@@ -131,7 +162,7 @@
 </ul>
 <p>Each scenario makes one <code>SendAsync</code> call. The test waits until the server has finished every request, including the ones the client gave up on. Then it counts the orders and checks what the caller got. The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/HttpResilience.Tests/StandardResilienceDuplicatePostTests.cs">test</a> ran twice with its final code. All 13 scenarios passed both times, in about a minute (60.0 s and 58.2 s).</p>
 
-<h2>1. A slow server: an order per attempt, and the caller gets a timeout</h2>
+<h2 id="a-slow-server-an-order-per-attempt-and-the-caller">1. A slow server: an order per attempt, and the caller gets a timeout</h2>
 <p>The slow scenario with all defaults, as the test prints it (run 1):</p>
 <pre><code>Scenario: fault Slow, retries StandardDefaults, idempotency key None, timings Defaults (server slow work 12.0 s)
   OnRetry at 10.00 s: attempt 1 ended with TimeoutRejectedException, next attempt in 995 ms
@@ -149,13 +180,13 @@
 <p>The message was "The operation didn't complete within the allowed timeout of '00:00:30'" with the defaults, and '00:00:01' with the short attempt timeout. <code>TimeoutRejectedException</code> is not a <code>TaskCanceledException</code> or an <code>HttpRequestException</code>, so a <code>catch</code> written for plain <code>HttpClient</code> misses it.</p>
 <p>A timeout means "I stopped waiting". It does not mean "it did not happen". This is the same lesson as <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">Kafka's ProduceAsync timing out on a message that was written</a>.</p>
 
-<h2>2. 503 or 500 after the commit: four orders</h2>
+<h2 id="503-or-500-after-the-commit-four-orders">2. 503 or 500 after the commit: four orders</h2>
 <p>When the server committed and then returned 503, the handler retried three times. Each retry committed another order. With all defaults, the logged delays were 1.3, 3.5 and 4.9 seconds (run 1) and 2.7, 1.4 and 4.2 seconds (run 2). The caller got the last response, a 503 with <code>order-4</code>, after 9.81 and 8.34 seconds. With the 100 ms delay it took about half a second. 500 behaved the same.</p>
 <p>The caller got a response, not an exception: when the retries ran out, the handler returned the last response. So code that checks <code>IsSuccessStatusCode</code> sees a failure and may tell the user to try again. If the user does, that is at least a fifth order.</p>
 <h3>503 once: two orders behind a clean 201</h3>
 <p>The first attempt committed and got a 503. The retry committed again and got a 201. The caller saw a clean 201 with <code>order-2</code>. Nothing in the response says that <code>order-1</code> exists too.</p>
 
-<h2>3. <code>DisableForUnsafeHttpMethods</code>: one order, and the caller still does not know</h2>
+<h2 id="disableforunsafehttpmethods-one-order">3. <code>DisableForUnsafeHttpMethods</code>: one order, and the caller still does not know</h2>
 <p>With retries off for POST, every scenario made exactly one POST and one order. The duplicates are gone. The wrong answer is not:</p>
 <ul>
 <li><strong>The slow call</strong> threw <code>TimeoutRejectedException</code> after 1.01 seconds. The server committed the order at 1.50 s in both runs, half a second after the client had gone.</li>
@@ -164,11 +195,11 @@
 <p>If the caller now retries by hand, or shows "failed, try again", you get the duplicate anyway.</p>
 <p>The attempt timeout still applies to POST. If a POST may take longer than 10 seconds, the attempt timeout (and the 30-second total) needs to fit that.</p>
 
-<h2>4. An Idempotency-Key, checked at the start only: still two orders</h2>
+<h2 id="an-idempotency-key-checked-at-the-start-only-still">4. An Idempotency-Key, checked at the start only: still two orders</h2>
 <p>The first attempt arrived at 0 s and committed at 1.50 s. The retry arrived at 1.14 s (run 1) and 1.09 s (run 2). At that moment there was no order with that key yet. So it did the work too, and committed <code>order-2</code> at 2.64 s and 2.58 s. The third attempt arrived at 2.16 s and 2.21 s, found <code>order-1</code>, and returned it with 200.</p>
 <p>The caller got a 200 with <code>order-1</code> and was happy. The server had two orders. A check at the start does not cover a retry that arrives while the first request is still working. With a retrying client, that happens whenever the server's work takes longer than the attempt timeout plus the backoff.</p>
 
-<h2>5. The key, also unique at commit: one order, and the caller gets it</h2>
+<h2 id="the-key-also-unique-at-commit-one-order">5. The key, also unique at commit: one order, and the caller gets it</h2>
 <p>The retry that arrived during the first request did its work, reached the commit, found <code>order-1</code> and returned it. One order in every scenario. What the caller got:</p>
 <ul>
 <li><strong>Slow:</strong> the third attempt found the order at the start and returned 200 with <code>order-1</code>, after 2.22 and 2.17 seconds.</li>
@@ -177,7 +208,7 @@
 </ul>
 <p>In the first two the retries helped: they turned a timeout and a 503 into the real result.</p>
 
-<h2>Why this happens: the docs and the source</h2>
+<h2 id="why-this-happens-the-docs-and-the-source">Why this happens: the docs and the source</h2>
 <ul>
 <li><strong>POST is retried by default, and the docs say so:</strong> "By default, the standard resilience handler is configured to make retries for all HTTP methods. For some applications, such behavior could be undesirable or even harmful. For example, if a POST request inserts a new record to a database, then making retries for such a request could lead to data duplication." (<a href="https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience">Build resilient HTTP apps</a>, section "Disable retries for a given list of HTTP methods")</li>
 <li><strong>The retry rule looks only at the outcome, not at the method.</strong> In <a href="https://github.com/dotnet/extensions/blob/v11.1.0/src/Libraries/Microsoft.Extensions.Http.Resilience/Polly/HttpRetryStrategyOptions.cs">HttpRetryStrategyOptions.cs</a>: <code>ShouldHandle = args =&gt; new ValueTask&lt;bool&gt;(HttpClientResiliencePredicates.IsTransient(args.Outcome, args.Context.CancellationToken));</code></li>
@@ -189,7 +220,7 @@
 <li><strong><code>DisableForUnsafeHttpMethods()</code></strong> "disables retries for POST, PATCH, PUT, DELETE, and CONNECT requests" (docs). It is in <a href="https://github.com/dotnet/extensions/blob/v11.1.0/src/Libraries/Microsoft.Extensions.Http.Resilience/Polly/HttpRetryStrategyOptionsExtensions.cs">HttpRetryStrategyOptionsExtensions.cs</a> in 11.1.0. It wraps the predicate: when the outcome is transient, it returns <code>!methods.Contains(request.Method)</code>. The class is marked <code>[Experimental]</code>, so the build fails with <code>EXTEXP0001</code> until you suppress that diagnostic.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>Other versions or load: this was one client and one server, on localhost, in two runs of the final test.</li>
 <li>The defaults for every scenario. With all defaults I ran only two: the 12-second server and 503 after commit. The <code>DisableForUnsafeHttpMethods</code> and idempotency-key scenarios ran only with the short timings.</li>
@@ -248,6 +279,28 @@
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-httpclient-standard-resilience-handler-post-retry-duplicate-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

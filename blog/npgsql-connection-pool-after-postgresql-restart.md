@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a PostgreSQL Testcontainers test; Measured with Npgsql 10
+- Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html
-- Summary: Measured with Npgsql 10: after a restart, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's EnableRetryOnFailure hid every failure for these reads.
+- Summary: Npgsql hands out a dead connection, then empties the pool at the first failure: 1 of 20 sequential requests failed, but 10 of 10 concurrent ones.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs)
 
@@ -45,7 +45,7 @@ Every error was marked transient (`IsTransient` was true), and every failed requ
 
 ## How I tested, and what the client sees
 
-This is [a Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs) in reliable-orders: Npgsql 10.0.2 (pulled in by Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1), EF Core 10.0.4, `postgres:17-alpine`. The restart is `docker stop` and `docker start` of the same container, on the same host port. It took 0.5 to 0.8 seconds, from `docker stop` until a new connection succeeded; with `fsync` on (Testcontainers turns it off) up to 2.1 seconds. A small, empty database restarts fast. A real one takes longer, but the pool behaves the same once the server is back.
+This is [a Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs) in reliable-orders: Npgsql 10.0.2 (pulled in by Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1), EF Core 10.0.4, `postgres:17-alpine`. The restart is `docker stop` and `docker start` of the same container, on the same host port. It took 0.5 to 0.8 seconds, from `docker stop` until a new connection succeeded; in separate runs with `fsync` on (Testcontainers turns it off, and so does the linked test) up to 2.1 seconds. A small, empty database restarts fast. A real one takes longer, but the pool behaves the same once the server is back.
 
 I ran the final test five times; the last two runs also label whether the open or the query threw. The pass/fail counts of the 20-request scenarios were the same in all five runs. The counts during the restart varied a little, and the times are ranges over the five runs.
 

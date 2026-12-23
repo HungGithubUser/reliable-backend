@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/is-th
 - Author: Duong Quang Hung
 - Published: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html
-- Summary: A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.
+- Summary: Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.
 
 Duong Quang Hung · 23 December 2026
 

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix · Reliable Backend</title>
-<meta name="description" content="Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.">
+<title>Kafka auto-commit can lose messages in .NET: StoreOffset fix</title>
+<meta name="description" content="By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix">
-<meta property="og:description" content="Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.">
+<meta property="og:title" content="Kafka auto-commit can lose messages in .NET: StoreOffset fix">
+<meta property="og:description" content="By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix","description":"Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix","description":"By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -68,7 +86,7 @@
 <p>This applies to you if your consumer sets no offset options, or only <code>EnableAutoCommit = true</code>. If you already call <code>Commit(result)</code> after every message, you lose nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker.</p>
 <p>An <em>offset</em> is the position of a message in a partition. To <em>commit</em> an offset is to tell the broker how far your consumer group has read, so the committed offset is the next message the group will get.</p>
 
-<h2>The short answer</h2>
+<h2 id="the-short-answer">The short answer</h2>
 <pre><code class="language-csharp">var config = new ConsumerConfig
 {
     // ...
@@ -108,13 +126,25 @@ finally
 
 <aside class="series" style="background:#eef6ff"><b>Losing or duplicating Kafka messages?</b> I review Kafka consumers in .NET services for this kind of bug. <a href="../review.html?utm_source=blog&utm_campaign=top-kafka-offset#free" data-goatcounter-click="top/kafka-offset-free">Free first look</a>: one consumer, a written reply in 3 working days. Or the <a href="../review.html?utm_source=blog&utm_campaign=top-kafka-offset#pricing" data-goatcounter-click="top/kafka-offset-pricing">€180 consumer check</a> (3 days) and the €450 one-week review, serious findings come with a failing test or a step-by-step scenario, no fee if nothing is worth fixing.</aside>
 
-<h2>The default commits a message before your handler has finished</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-short-answer">The short answer</a></li>
+<li><a href="#the-default-commits-a-message-before-your-handler">The default commits a message before your handler has finished</a></li>
+<li><a href="#commit-after-every-message-is-correct-but-slow">Commit after every message is correct, but slow</a></li>
+<li><a href="#the-fix-store-the-offset-after-processing-commit">The fix: store the offset after processing, commit in the background</a></li>
+<li><a href="#the-trap-a-success-after-a-failure-commits-past">The trap: a success after a failure commits past the failed message</a></li>
+<li><a href="#consume-throws">Why Consume is inside the try</a></li>
+<li><a href="#limit-this-assumes-one-message-at-a-time-per">Limit: this assumes one message at a time per partition</a></li>
+<li><a href="#checklist">Checklist</a></li>
+<li><a href="#related-cases-each-tested">Related cases, each tested</a></li>
+</ol></details></nav>
+
+<h2 id="the-default-commits-a-message-before-your-handler">The default commits a message before your handler has finished</h2>
 <p>With no offset settings, the client runs with <code>EnableAutoCommit = true</code> and <code>EnableAutoOffsetStore = true</code>. "Store" is the important word. librdkafka, the C library inside Confluent.Kafka, keeps one stored offset per partition. A background task commits whatever is stored every <code>AutoCommitIntervalMs</code>. With automatic offset store, the offset is stored the moment <code>Consume</code> hands you the message, before your handler has run.</p>
 <p>The first test consumes offsets 0 to 4. Then it consumes offset 5 and does not finish it, as if the handler were still waiting on the database. The test sets the commit interval to 100 ms. After one second, the committed offset is <strong>6</strong>.</p>
 <p>If the process dies at that point, the next consumer starts at 6 and offset 5 is never processed.</p>
 <p>The window is small: one message per partition at the moment of the crash. But it is there on every deploy that kills a pod mid-message, and a test suite that does not look for it will not find it.</p>
 
-<h2>Commit after every message is correct, but slow</h2>
+<h2 id="commit-after-every-message-is-correct-but-slow">Commit after every message is correct, but slow</h2>
 <p>The usual fix is <code>EnableAutoCommit = false</code> and a <code>consumer.Commit(result)</code> after each message. That is correct: nothing is committed until you say so. But <code>Commit</code> is synchronous. It waits for the broker to acknowledge the commit, once per message.</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>5,000 messages, no-op handler, broker on the same machine</th><th>Time</th><th>Throughput</th></tr></thead>
@@ -126,14 +156,14 @@ finally
 <p>That is 0.33–0.42 ms per commit on one broker less than a millisecond away, two runs each (<code>ORDERS_BENCH=1</code> runs the benchmark). In a cluster, each commit also waits for the replicas.</p>
 <p>With a real handler doing a database transaction, the commit is a smaller share of the time. On a real network, each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition. The sample review of reliable-orders listed this as finding F7: correct, but a throughput ceiling for no benefit.</p>
 
-<h2>The fix: store the offset after processing, commit in the background</h2>
+<h2 id="the-fix-store-the-offset-after-processing-commit">The fix: store the offset after processing, commit in the background</h2>
 <p>Keep <code>EnableAutoCommit = true</code>, set <code>EnableAutoOffsetStore = false</code>, and call <code>StoreOffset(result)</code> when the message is done. <code>StoreOffset</code> is a local operation with no network call. The client commits the stored offsets in three situations: every 5 seconds by default, when partitions are revoked in a rebalance (the group moving partitions between consumers), and on <code>Close()</code>.</p>
 <p>The second test runs the same scenario as the first: offsets 0 to 4 handled and stored, offset 5 consumed and unfinished. This time the committed offset stays at <strong>5</strong>, and a restart reads offset 5 again.</p>
 <h3>The cost: a crash replays up to one commit interval</h3>
 <p>After a crash, everything handled since the last background commit is delivered again. That is at-least-once delivery: no message is skipped, some arrive twice. Your handler must be idempotent anyway (running it twice has the same effect as running it once), because redelivery also happens after rebalances and timeouts. How to do that: <a href="idempotent-consumers-dotnet.html">Idempotent consumers in .NET</a>.</p>
 <p>Lower <code>AutoCommitIntervalMs</code> if a smaller replay window matters to you. It still commits per interval, not per message.</p>
 
-<h2>The trap: a success after a failure commits past the failed message</h2>
+<h2 id="the-trap-a-success-after-a-failure-commits-past">The trap: a success after a failure commits past the failed message</h2>
 <p>Manual offset store has one sharp edge. Suppose offset 5 fails: the handler throws, you log it and carry on. The next <code>Consume</code> returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.</p>
 <p>The third test does exactly that and finds the committed offset at <strong>7</strong>. Offset 5 was never processed and will never be delivered again. Storing an offset means "everything before this is done", not "this one message is done".</p>
 <p>The fix is a <code>Seek</code> back to the failed message before the next <code>Consume</code>. The fourth test checks it: after the seek, <code>Consume</code> returns offset 5 again and the committed offset stays at 5.</p>
@@ -144,21 +174,21 @@ finally
 <p>Two exceptions to that <code>catch</code>. A fatal client error, such as a fenced <code>group.instance.id</code>, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a <code>ConsumeException</code>: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in <a href="kafka-poison-message-deserialization-error-dotnet.html">the poison message post</a>.</p>
 <p>The <code>Seek</code> has its own <code>catch</code> because it throws a <code>KafkaException</code> when the client is no longer fetching that partition (<code>rd_kafka_toppar_seek</code> in librdkafka 2.16.0). I did not see that happen in the check. If the partition is gone, its next owner starts from the committed offset and reads the message again.</p>
 
-<h2>Limit: this assumes one message at a time per partition</h2>
+<h2 id="limit-this-assumes-one-message-at-a-time-per">Limit: this assumes one message at a time per partition</h2>
 <p>If you process messages of one partition in parallel, offset 9 can finish before offset 8, and storing 9 commits past 8 while it is still running. You have to commit the lowest offset that is still in flight, not the one that just finished. That needs its own bookkeeping: <a href="kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET</a>, with a test that hangs offset 10 and checks the committed offset never passes it.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> <code>EnableAutoOffsetStore</code> is <code>false</code> in every consumer that does real work, or offsets are committed explicitly after processing.</li>
-<li><input disabled="" type="checkbox"> No <code>Commit</code> per message on a hot path, unless you measured that you can afford it.</li>
-<li><input disabled="" type="checkbox"> A failed message is never followed by a stored offset past it: <code>Seek</code> back, retry, or dead-letter.</li>
-<li><input disabled="" type="checkbox"> The consumer calls <code>Close()</code> on shutdown, so stored offsets are committed and the group rebalances at once.</li>
-<li><input disabled="" type="checkbox"> Handlers are idempotent: a crash replays up to one commit interval.</li>
-<li><input disabled="" type="checkbox"> A temporary exception from <code>Consume</code> or <code>Seek</code> does not end the loop or stop the host. A fatal client error does end the loop.</li>
-<li><input disabled="" type="checkbox"> With parallel processing, the committed offset is the lowest one still in flight.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>EnableAutoOffsetStore</code> is <code>false</code> in every consumer that does real work, or offsets are committed explicitly after processing.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> No <code>Commit</code> per message on a hot path, unless you measured that you can afford it.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A failed message is never followed by a stored offset past it: <code>Seek</code> back, retry, or dead-letter.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The consumer calls <code>Close()</code> on shutdown, so stored offsets are committed and the group rebalances at once.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent: a crash replays up to one commit interval.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A temporary exception from <code>Consume</code> or <code>Seek</code> does not end the loop or stop the host. A fatal client error does end the loop.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> With parallel processing, the committed offset is the lowest one still in flight.</li>
 </ul>
 
-<h2>Related cases, each tested</h2>
+<h2 id="related-cases-each-tested">Related cases, each tested</h2>
 <ul>
 <li>The consumer in context, with the outbox that feeds it and the idempotent projector behind it: <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</li>
 <li>A handler that takes longer than <code>max.poll.interval.ms</code> makes its commit fail and gets the message processed twice: <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler in .NET, tested</a>.</li>
@@ -214,6 +244,28 @@ finally
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-consumer-offset-commit-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

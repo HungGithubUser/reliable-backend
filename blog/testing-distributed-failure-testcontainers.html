@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison · Reliable Backend</title>
-<meta name="description" content="Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.">
+<title>Testcontainers in .NET: test Kafka and PostgreSQL failures</title>
+<meta name="description" content="Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison · Reliable Backend">
-<meta property="og:description" content="Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.">
+<meta property="og:title" content="Testcontainers in .NET: test Kafka and PostgreSQL failures">
+<meta property="og:description" content="Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison · Reliable Backend","description":"Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.","url":"https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison · Reliable Backend","description":"Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.","url":"https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -81,7 +99,21 @@ thrown an unhandled exception, and the IHost instance is stopping.
 <p>The consumer had careful poison-message handling: five attempts with backoff, then a row in <code>dead_letters</code>, then move on. All of it sat inside a <code>try</code>. The two lines that read the message id and type from the headers sat just above it. Since .NET 6, an unhandled exception in a <code>BackgroundService</code> stops the host by default, so one malformed message from another team&#39;s producer would have taken the service down. It would have crashed again on every restart, because the offset was never committed.</p>
 <p>The code had been reviewed, it had unit tests, and its end-to-end test passed. None of those tests broke anything on purpose.</p>
 <p>This is the sixth part of a series on reliable message processing in .NET. It tests the claims of the earlier parts: the <a href="outbox-pattern-dotnet.html">outbox</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>, <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>, <a href="kafka-ordering-dotnet.html">ordering</a> and <a href="optimistic-concurrency-event-sourcing-dotnet.html">optimistic concurrency</a>.</p>
-<h2>Why happy-path integration tests are not enough</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#why-happy-path-integration-tests-are-not-enough">Why happy-path integration tests are not enough</a></li>
+<li><a href="#three-layers-of-failure-tests">Three layers of failure tests</a></li>
+<li><a href="#the-setup-real-infrastructure-started-by-the-test">The setup: real infrastructure, started by the test</a></li>
+<li><a href="#fault-1">Fault 1: the broker freezes</a></li>
+<li><a href="#fault-2">Fault 2: the same message, published twice</a></li>
+<li><a href="#fault-3">Fault 3: a message that cannot be processed</a></li>
+<li><a href="#writing-assertions-for-an-asynchronous-system">Writing assertions for an asynchronous system</a></li>
+<li><a href="#what-else-is-worth-breaking">What else is worth breaking</a></li>
+<li><a href="#running-them-in-ci">Running them in CI</a></li>
+<li><a href="#when-you-do-not-need-this">When you do not need this</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
+<h2 id="why-happy-path-integration-tests-are-not-enough">Why happy-path integration tests are not enough</h2>
 <p>A typical integration test for a message-driven service places an order through the API and waits until the read model shows it. That test is worth having: it proves that serialization, configuration, topics and the database schema line up. It says nothing about reliability, because every component was healthy for its whole run.</p>
 <p>Reliability is a claim about what happens when a component is <strong>not</strong> healthy:</p>
 <ul>
@@ -91,7 +123,7 @@ thrown an unhandled exception, and the IHost instance is stopping.
 <li>Two requests race. Do both win?</li>
 </ul>
 <p>A design that answers one of these questions is a hypothesis until a test breaks the thing it protects against. The tests have to break <strong>real</strong> components, because the failures live in the behaviour of real clients: how <code>librdkafka</code> behaves when a broker stops answering, what Npgsql does when a transaction holds row locks, how a <code>BackgroundService</code> exception propagates. A fake publisher that throws on command tells you that your <code>catch</code> block runs. It does not tell you what your service does when the broker goes quiet for thirty seconds.</p>
-<h2>Three layers of failure tests</h2>
+<h2 id="three-layers-of-failure-tests">Three layers of failure tests</h2>
 <p>Not every failure test needs containers. In reliable-orders, the tests fall into three layers:</p>
 <div style="overflow-x:auto"><table>
 <thead>
@@ -139,7 +171,7 @@ public async Task Two_writers_on_the_same_version_cannot_both_win()
 }
 </code></pre>
 <p>The third layer is the subject of this article. It is slower and needs more care. It is also the only layer that catches bugs like the one above, which lived in the wiring between components rather than in any single one.</p>
-<h2>The setup: real infrastructure, started by the test</h2>
+<h2 id="the-setup-real-infrastructure-started-by-the-test">The setup: real infrastructure, started by the test</h2>
 <p><a href="https://dotnet.testcontainers.org/">Testcontainers</a> starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables, and it turns on <a href="#durability">PostgreSQL's crash safety</a>):</p>
 <pre><code class="language-csharp">public sealed class Infrastructure : IAsyncLifetime
 {
@@ -154,6 +186,12 @@ public async Task Two_writers_on_the_same_version_cannot_both_win()
         _kafka = new KafkaBuilder(&quot;confluentinc/cp-kafka:7.7.1&quot;).Build();
         await _kafka.StartAsync();
         // ... create the schema, expose connection strings
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_kafka is not null) await _kafka.DisposeAsync();
+        if (_postgres is not null) await _postgres.DisposeAsync();
     }
 
     public KafkaOptions NewKafkaOptions() =&gt; new()
@@ -204,6 +242,13 @@ public class FaultInjectionTests(Infrastructure infra) : IAsyncLifetime
             web.UseSetting(&quot;Kafka:ConsumerGroup&quot;, _options.ConsumerGroup);
         });
         _http = _app.CreateClient(); // starts the app: schema, topic, relay and consumer
+    }
+
+    public async Task DisposeAsync()
+    {
+        _http.Dispose();
+        await _app.DisposeAsync();
+        await _kafka.DisposeAsync();
     }
 }
 </code></pre>
@@ -346,7 +391,7 @@ if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var pr
     new(MD5.HashData(Encoding.UTF8.GetBytes($&quot;{position.Topic}/{position.Partition.Value}/{position.Offset.Value}&quot;)));
 </code></pre>
 <p>The test now passes, and it will keep the bug from coming back. The bug was not in the retry loop that everybody looks at, but in the two lines of plumbing just before it.</p>
-<h2>Writing assertions for an asynchronous system</h2>
+<h2 id="writing-assertions-for-an-asynchronous-system">Writing assertions for an asynchronous system</h2>
 <p>These habits separate failure tests that teams trust from ones they learn to re-run until green.</p>
 <p><strong>Poll for the outcome, with a deadline.</strong> The read model is eventually consistent, so tests wait for the state they expect instead of sleeping for a fixed time:</p>
 <pre><code class="language-csharp">private async Task&lt;OrderSummary&gt; EventuallyAsync(Guid id, Func&lt;OrderSummary, bool&gt; condition, TimeSpan? timeout = null)
@@ -367,7 +412,7 @@ if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var pr
 <li><strong>Assert on durable state, not on logs.</strong> Rows in <code>outbox</code>, <code>processed_messages</code> and <code>dead_letters</code> are the system&#39;s own record of what it did. Log assertions are brittle and say nothing about whether the effect was committed.</li>
 <li><strong>Use unique ids everywhere.</strong> Every test uses fresh order ids, topics and consumer groups, so tests never depend on running order or on a clean database.</li>
 </ul>
-<h2>What else is worth breaking</h2>
+<h2 id="what-else-is-worth-breaking">What else is worth breaking</h2>
 <p>The four tests above cover the claims of this series. A real service usually has a few more failure points worth a test:</p>
 <div style="overflow-x:auto"><table>
 <thead>
@@ -414,31 +459,31 @@ if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var pr
 </tr>
 </tbody></table></div>
 <p>Start with the failures that have already hurt you, or that would hurt most: usually the broker hanging and the poison message. A test per failure is enough. These tests are slower than unit tests, and their value is in covering each failure mode once, not in combinations.</p>
-<h2>Running them in CI</h2>
+<h2 id="running-them-in-ci">Running them in CI</h2>
 <p>Testcontainers needs a Docker daemon and nothing else: no shared test environment and no services to keep running. The hosted Ubuntu runners on GitHub Actions and Azure Pipelines have Docker installed, so <code>dotnet test</code> works unchanged. Three tips from running these suites:</p>
 <ul>
 <li><strong>Pull images once.</strong> Pinned versions plus the CI cache keep the first minute of each run from being spent downloading Kafka.</li>
 <li><strong>Give eventual assertions generous deadlines.</strong> Shared CI runners are slower and noisier than a laptop. A 60-second deadline on a test that normally finishes in two seconds costs nothing on a pass.</li>
 <li><strong>Docker without the SDK works too.</strong> If a machine has Docker but no .NET SDK, run the tests inside the official SDK image and pass the Docker socket through: <code>docker run --network host -v /var/run/docker.sock:/var/run/docker.sock -v &quot;$PWD&quot;:/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test</code>. Testcontainers inside the container starts its siblings on the host&#39;s daemon. A variant of this command ran the tests for this article.</li>
 </ul>
-<h2>When you do not need this</h2>
+<h2 id="when-you-do-not-need-this">When you do not need this</h2>
 <ul>
 <li><strong>No asynchronous messaging:</strong> the fault tests in this article have nothing to break; the concurrency test in the second layer still applies.</li>
 <li><strong>A prototype:</strong> a single end-to-end happy-path test is a better use of the time.</li>
 <li><strong>A failure that would only cost the user a retry:</strong> it may not deserve a test that takes ten seconds to run.</li>
 </ul>
 <p>Failure tests earn their cost where a failure would lose money, data or trust: payments, orders, anything a customer would notice twice.</p>
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul>
-<li><input disabled="" type="checkbox"> Integration tests run against real broker and database containers, with pinned image versions.</li>
-<li><input disabled="" type="checkbox"> Tests share containers but isolate by name: fresh topic, consumer group and ids per test.</li>
-<li><input disabled="" type="checkbox"> Each failure the design claims to handle has one test that injects it: broker down, broker hanging, duplicate delivery, poison message, concurrent writers.</li>
-<li><input disabled="" type="checkbox"> Fault tests that break shared infrastructure get their own containers.</li>
-<li><input disabled="" type="checkbox"> Asynchronous outcomes are polled with a deadline, never awaited with a fixed sleep.</li>
-<li><input disabled="" type="checkbox"> &quot;Did not happen&quot; assertions wait for the consumer to catch up (committed offset at the high watermark) first.</li>
-<li><input disabled="" type="checkbox"> Assertions use durable state (outbox, processed messages, dead letters), not log lines.</li>
-<li><input disabled="" type="checkbox"> Message headers and payloads are read inside the consumer&#39;s error handling; nothing a producer sends can stop the host.</li>
-<li><input disabled="" type="checkbox"> The suite runs in CI on every change, not only on a developer&#39;s laptop.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Integration tests run against real broker and database containers, with pinned image versions.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Tests share containers but isolate by name: fresh topic, consumer group and ids per test.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Each failure the design claims to handle has one test that injects it: broker down, broker hanging, duplicate delivery, poison message, concurrent writers.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Fault tests that break shared infrastructure get their own containers.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Asynchronous outcomes are polled with a deadline, never awaited with a fixed sleep.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> &quot;Did not happen&quot; assertions wait for the consumer to catch up (committed offset at the high watermark) first.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Assertions use durable state (outbox, processed messages, dead letters), not log lines.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Message headers and payloads are read inside the consumer&#39;s error handling; nothing a producer sends can stop the host.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The suite runs in CI on every change, not only on a developer&#39;s laptop.</li>
 </ul>
 <p>The tests, including the fault-injection tests and the fixed consumer, are in <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
@@ -489,6 +534,28 @@ if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var pr
   <aside class="series"><b>Series: Reliable message processing in .NET</b><ol><li><a href="outbox-pattern-dotnet.html">The outbox pattern: publishing without losing messages</a></li><li><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a></li><li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a></li><li><a href="kafka-ordering-dotnet.html">Ordering with Kafka: partitions, keys and what &quot;in order&quot; means</a></li><li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a></li><li><b>Testing distributed failure with Testcontainers</b> (you are here)</li><li><a href="reliability-review-checklist.html">A reliability review checklist for .NET message processing</a></li><li><a href="fixing-reliability-review-findings.html">Fixing the findings: failing test first, then the smallest fix</a></li></ol><p style="margin:10px 0 0">Case study: <a href="eshop-messaging-reliability-review.html">four of these bugs in Microsoft's eShop, each proven by a failing test</a></p><p class="next">Next: <a href="reliability-review-checklist.html">A reliability review checklist for .NET message processing →</a></p></aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-testing-distributed-failure-testcontainers-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

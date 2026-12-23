@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka 'Broker: Message size too large' in .NET: two limits, one error, and the broker may never have seen it · Reliable Backend</title>
-<meta name="description" content="MsgSizeTooLarge in Confluent.Kafka, measured: the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise and what a relay must do.">
+<title>Kafka &quot;Broker: Message size too large&quot; in .NET: two limits</title>
+<meta name="description" content="MsgSizeTooLarge in Confluent.Kafka: by default the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise, and the relay fix.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka 'Broker: Message size too large' in .NET: two limits, one error, and the broker may never have seen it">
-<meta property="og:description" content="MsgSizeTooLarge in Confluent.Kafka, measured: the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise and what a relay must do.">
+<meta property="og:title" content="Kafka &quot;Broker: Message size too large&quot; in .NET: two limits">
+<meta property="og:description" content="MsgSizeTooLarge in Confluent.Kafka: by default the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise, and the relay fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka 'Broker: Message size too large' in .NET: two limits, one error, and the broker may never have seen it","description":"MsgSizeTooLarge in Confluent.Kafka, measured: the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise and what a relay must do.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html","datePublished":"2027-01-02","dateModified":"2027-01-02","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka 'Broker: Message size too large' in .NET: two limits, one error, and the broker may never have seen it","description":"MsgSizeTooLarge in Confluent.Kafka: by default the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise, and the relay fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html","datePublished":"2027-01-02","dateModified":"2027-01-02","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -74,19 +92,33 @@
 </ul>
 <p>Tested with Confluent.Kafka 2.16.0, .NET 10 and Kafka from <code>confluentinc/cp-kafka:7.7.1</code> (Apache Kafka 3.7).</p>
 
-<h2>The two limits have almost the same name</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-two-limits-have-almost-the-same-name">The two limits have almost the same name</a></li>
+<li><a href="#the-setup">The setup</a></li>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#the-error-says-broker-when-no-broker-was-asked">The error says "Broker:" when no broker was asked</a></li>
+<li><a href="#the-two-defaults-do-not-match">The two defaults do not match</a></li>
+<li><a href="#silent">Raising only the client limit: the same exception, or none at all</a></li>
+<li><a href="#compression-helps-only-while-the-payload">Compression helps only while the payload compresses</a></li>
+<li><a href="#the-messages-around-it-are-delivered-and-there">The messages around it are delivered, and there is a gap</a></li>
+<li><a href="#fix">The fix: decide a maximum, then raise both limits</a></li>
+<li><a href="#relay">In an outbox relay: park the row, don't retry it</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="the-two-limits-have-almost-the-same-name">The two limits have almost the same name</h2>
 <ul>
 <li><strong>The client limit</strong> is the producer setting <code>message.max.bytes</code> (<code>ProducerConfig.MessageMaxBytes</code>). librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">CONFIGURATION.md</a> gives its default as 1000000.</li>
 <li><strong>The topic limit</strong> is the topic setting <a href="https://kafka.apache.org/37/configuration/topic-level-configs/#topicconfigs_max.message.bytes"><code>max.message.bytes</code></a>. The Kafka documentation gives its default as 1048588, and that is what <code>DescribeConfigs</code> returned for a new topic on this broker.</li>
 </ul>
 
-<h2>The setup</h2>
+<h2 id="the-setup">The setup</h2>
 <p>The broker runs in Docker, started by Testcontainers: one broker, and a new topic with 1 partition for each scenario. The producer is an <code>IProducer&lt;string, byte[]&gt;</code> with <code>acks=all</code>. The key is <code>order-1</code> (7 bytes) and there are no headers, unless a row says otherwise.</p>
 <p>Two kinds of payload: "random" is <code>new Random(42).NextBytes</code>, which does not compress, and "repetitive JSON" is one 68-byte order line repeated, which compresses very well.</p>
 <p>Where a row says "largest value accepted", the test found it by bisection: produce, halve the interval, and repeat until the largest acknowledged value size is known to the byte.</p>
 <p>I ran <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaMessageTooLarge.Tests">the test project</a> three times. All 13 tests passed each time and the result lines were identical in all three runs.</p>
 
-<h2>The results</h2>
+<h2 id="the-results">The results</h2>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>#</th><th>Scenario</th><th>Result</th></tr></thead>
 <tbody>
@@ -107,13 +139,13 @@
 </tbody>
 </table></div>
 
-<h2>The error says "Broker:" when no broker was asked</h2>
+<h2 id="the-error-says-broker-when-no-broker-was-asked">The error says "Broker:" when no broker was asked</h2>
 <p>In scenario 3 the producer points at a port where nothing listens. A 1.2 MB message still failed in under a second with <code>MsgSizeTooLarge</code> and the reason <code>Broker: Message size too large</code>. No broker can have said that.</p>
 <p>The check is in librdkafka, in <code>rd_kafka_msg_new0</code> in <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_msg.c"><code>rdkafka_msg.c</code></a>. When the message is handed to the producer, its size is compared with <code>message.max.bytes</code>, and a message over the limit gets <code>RD_KAFKA_RESP_ERR_MSG_SIZE_TOO_LARGE</code>. That is the same error code the broker returns, and its fixed description in <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka.c"><code>rdkafka.c</code></a> is "Broker: Message size too large".</p>
 <p>The <code>Error</code> object does not help either. In scenario 3 and in scenario 4 (a real rejection by the broker) the flags were the same: <code>IsLocalError=False</code>, <code>IsBrokerError=True</code>, <code>IsFatal=False</code>. In Confluent.Kafka's <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Error.cs"><code>Error.cs</code></a> the first two are computed from the numeric error code alone (<code>IsBrokerError</code> is <code>(int)Code &gt; 0</code>), and <code>MsgSizeTooLarge</code> is code 10 wherever it came from.</p>
 <p><strong>How to tell them apart:</strong> compare the message size with the client limit. If the message is over the producer's <code>message.max.bytes</code>, the client refused it and the broker never saw it.</p>
 
-<h2>The two defaults do not match</h2>
+<h2 id="the-two-defaults-do-not-match">The two defaults do not match</h2>
 <p>A value between 999,958 and 1,048,509 bytes is refused by the default client although the default broker would take it. And both limits count more than the value, so a limit of 5,000,000 does not mean a 5,000,000-byte payload fits: in scenario 10 it did not.</p>
 <ul>
 <li><strong>The client counts 43 bytes extra</strong> (scenario 1: 999,957 is 43 under 1,000,000). librdkafka counts the key, the value, the headers and a fixed worst-case record overhead (<code>RD_KAFKAP_MESSAGE_V2_MAX_OVERHEAD</code> in <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_proto.h"><code>rdkafka_proto.h</code></a>), which works out to 36 bytes. 36 plus the 7-byte key plus 999,957 is exactly 1,000,000.</li>
@@ -134,7 +166,7 @@
         Console.Error.WriteLine($"{report.Message.Key} not delivered: {report.Error.Code} {report.Error.Reason}");
 });</code></pre>
 
-<h2>Compression helps only while the payload compresses</h2>
+<h2 id="compression-helps-only-while-the-payload">Compression helps only while the payload compresses</h2>
 <p>The client checks the message as it is handed over, before any batch is built or compressed. The broker checks the batch after compression. That explains scenarios 7 to 9:</p>
 <ul>
 <li>gzip with the client <strong>default</strong> limit (9): the 3 MB JSON was refused by the client. Compression alone fixed nothing.</li>
@@ -143,7 +175,7 @@
 </ul>
 <p>So how much compression helps depends on the data. My repetitive JSON compresses far better than a real payload would. If you rely on compression to stay under the topic limit, the first event with a large embedded image or already-compressed content can fail. I tested gzip only.</p>
 
-<h2>The messages around it are delivered, and there is a gap</h2>
+<h2 id="the-messages-around-it-are-delivered-and-there">The messages around it are delivered, and there is a gap</h2>
 <p>Scenario 6 queues 5 small messages, one 1.2 MB message and 5 more small ones with <code>linger.ms=1000</code>, so they are waiting together. The big one failed. None of the 10 small ones did, and the topic held order-0 to order-4 followed by order-6 to order-10, in that order. A later message was delivered too. The result was the same with <code>EnableIdempotence = true</code>, and the producer kept working in both cases.</p>
 <p>That is good for the neighbours and bad for ordering: the events after the big one are on the topic, the big one is not. If it is sent later (smaller, or after the limits are raised), it arrives behind events that were produced after it. For what that means per key, see <a href="kafka-ordering-dotnet.html">Ordering with Kafka in .NET</a>.</p>
 <p>One limit on this result: the small messages were 1 KB each and the producer's <code>batch.size</code> was at its default. I did not test a configuration in which several small messages together form one batch that is over the topic limit.</p>
@@ -211,7 +243,7 @@ foreach (var row in await LoadPendingInOrderAsync(stoppingToken))
 </ul>
 <p>A message that cannot be deserialized is the same problem on the consumer side: it can block a partition. <a href="kafka-poison-message-deserialization-error-dotnet.html">That post</a> has the same answer, move it aside and alert.</p>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li><strong>Replication.</strong> One broker, replication factor 1. With replicas, the broker setting <code>replica.fetch.max.bytes</code> (default 1048576) comes into play. The Kafka 3.7 documentation says it "is not an absolute maximum" and that a larger first batch "will still be returned to ensure that progress can be made". I did not test it.</li>
 <li><strong>Managed services.</strong> Confluent Cloud, Amazon MSK, Azure Event Hubs and others have their own caps and may not let you change these settings. Not tested.</li>
@@ -269,6 +301,28 @@ foreach (var row in await LoadPendingInOrderAsync(stoppingToken))
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-message-size-too-large-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

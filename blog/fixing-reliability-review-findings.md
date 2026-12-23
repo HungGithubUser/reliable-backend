@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/fixin
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html
-- Summary: Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock.
+- Summary: A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.
 
 Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 

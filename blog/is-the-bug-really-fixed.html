@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Is the bug really fixed? Ask for the test that failed before · Reliable Backend</title>
-<meta name="description" content="A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.">
+<title>Is the bug really fixed? Ask for the test that failed before</title>
+<meta name="description" content="Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Is the bug really fixed? Ask for the test that failed before">
-<meta property="og:description" content="A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.">
+<meta property="og:description" content="Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-is-the-bug-really-fixed.png">
@@ -55,8 +55,17 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is the bug really fixed? Ask for the test that failed before","description":"A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is the bug really fixed? Ask for the test that failed before","description":"Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.","url":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -67,27 +76,27 @@
 <p>You hired a developer to fix a bug. They say it's done. You click around and it looks fine. The trouble is that it looked fine most of the time before, too.</p>
 <p><b>Ask for one test, run twice: it fails on the old code and passes on the new code.</b> You don't need to read code to ask for it, and a good developer won't mind the question. Then check two things yourself: that the fix is live, and that old damage is repaired.</p>
 <p>Clicking around can't replace that test. Some bugs show up only when two things happen at once, or when a database is briefly unavailable.</p>
-<h2>What to ask for</h2>
+<h2 id="what-to-ask">What to ask for</h2>
 <p><b>1. A test that failed before the fix.</b> Ask for two screenshots or logs: the test failing on the old code, and the same test, unchanged, passing on the new code. If it passes on both, it doesn't detect your bug. If the bug came and went, ask for many runs on both versions, and how many failed. One pass may be luck.</p>
 <p><b>2. A failure message that describes your problem.</b> "Expected 1 charge, found 2" is about your bug. "Test failed" may be about anything.</p>
 <p><b>3. The cause, in two sentences.</b> "I added a retry" is a change, not a cause. If nobody can say why it happened, it may only have become rarer.</p>
 <p><b>4. The result of all the other tests.</b> A fix for one failure can break the handling of another. If there are no other tests, ask what was tried by hand.</p>
 <p><b>5. What was not checked.</b> Every fix has limits. A developer who can name them has looked.</p>
 <figure style="margin:28px -14px"><img src="img/test-fails-then-passes.svg" alt="Diagram: the same test is run twice. On the old code it fails with the message &quot;Expected 1 charge, found 2&quot;. On the new code it passes. If it passes on both, it does not detect your bug. The question to ask: could this test pass while my customer still has the problem?" width="480" height="596" loading="lazy" style="margin:0 auto"><figcaption>The two results to ask for, and the question to ask about the test.</figcaption></figure>
-<h2>What the test doesn't tell you</h2>
+<h2 id="what-the-test-doesnt-tell-you">What the test doesn't tell you</h2>
 <ul>
 <li><b>Is the fix live?</b> The test usually runs on the developer's computer. Ask when the fix reached the version your customers use.</li>
 <li><b>Is the old damage repaired?</b> A fix stops new cases. It doesn't refund a double charge or bring back a lost order. Ask for a list of wrong records, and for a backup before anyone changes them.</li>
 <li><b>Has it stopped for real?</b> Look at your own records after the release. If the bug came about once a month, a quiet week says nothing.</li>
 </ul>
-<h2>Why the first test may not be enough</h2>
+<h2 id="why-the-first-test-may-not-be-enough">Why the first test may not be enough</h2>
 <p>Here is an example from my own sample order service. When the database was away for fifteen seconds, the whole service stopped. The first test cut the database off, waited, and checked that the service was still running. It failed on the old code, as it should.</p>
 <p>But a service could pass that test by skipping every order that came in during the outage. It would be running, and those orders would be missing.</p>
 <p>So the fix needed a second test, for the result. An order arrives while the database is frozen. When the database comes back, the order has to be there, with nothing skipped. That one checks what the business cares about.</p>
 <p>The question to ask is: <b>could this test pass while my customer still has the problem?</b></p>
-<h2>When there is no such test</h2>
+<h2 id="when-there-is-no-such-test">When there is no such test</h2>
 <p>Sometimes a bug can't be reproduced. Then an honest answer is "I couldn't make it happen; this is what I tried, and this is what I need to go further." That is more useful than a fix nobody can check. Ask what the app will record from now on, so that the next case leaves a trace.</p>
-<h2>Copy this into your next job post</h2>
+<h2 id="copy-this-into-your-next-job-post">Copy this into your next job post</h2>
 <blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Please deliver the fix together with an automated test that fails on the current code and passes, unchanged, on the new code. Test with made-up data, and ask me before opening real customer data. Show me both results and the result of the other tests, explain the cause in two sentences, and tell me what you did not check. Tell me when the fix is live and which existing records are already wrong. If you can't reproduce the bug, tell me what you tried and what you need instead. I will share access and details privately.</blockquote>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
 <p>My own <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/is-the-bug-really-fixed">bug-fix offer</a> works this way: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. For the technical version of the example, read <a href="fixing-reliability-review-findings.html">Fixing reliability findings in a .NET Kafka service</a>.</p>

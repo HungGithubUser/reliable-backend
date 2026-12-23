@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second · Reliable Backend</title>
-<meta name="description" content="An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.">
+<title>Slow Kafka ProduceAsync in .NET: the linger.ms default</title>
+<meta name="description" content="If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second">
-<meta property="og:description" content="An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.">
+<meta property="og:title" content="Slow Kafka ProduceAsync in .NET: the linger.ms default">
+<meta property="og:description" content="If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second","description":"An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second","description":"If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -77,7 +90,7 @@
 </code></pre>
 <p>Same code, same ordering, same delivery guarantees: about 20 times faster in these runs, and about 13 times with durable database settings. Nothing else about the relay changed, and the test suite (including a test that freezes the broker mid-run and checks nothing is lost) stayed green.</p>
 <p>Only do this for a producer that really awaits each message. A producer shared with code that fires many messages at once loses the batching that <code>linger.ms</code> exists for. Give the relay its own producer instance, as reliable-orders does.</p>
-<h2>The numbers: 170, 4,000 or up to 46,000 messages a second</h2>
+<h2 id="the-numbers-170-4-000-or-up-to-46-000-messages">The numbers: 170, 4,000 or up to 46,000 messages a second</h2>
 <p>I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a single Kafka broker with <code>acks=all</code> and the idempotent producer. Two runs per setting:</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Relay</th><th>linger.ms</th><th>10,000 messages took</th><th>Throughput</th></tr></thead>
@@ -91,7 +104,7 @@
 <p>PostgreSQL ran with <code>fsync</code> off in these runs, the default of Testcontainers for .NET. I measured again with durable settings on a busier machine, six runs each: 156–163 messages a second with the default linger, 1,800–2,300 with <code>linger.ms=0</code>, 5,900–8,700 pipelined in batches of 100, and 20,000–29,000 in batches of 500. In the same session with <code>fsync</code> off, only the batches of 100 were clearly faster.</p>
 <p>Kafka and PostgreSQL ran in local Docker containers on a 16-core Windows machine (WSL 2), so the network round trip was well under a millisecond. The ratios matter more than my absolute numbers, so run it on your own hardware.</p>
 <p>The benchmark is a test in the repo, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>, behind an environment variable because it takes two minutes: <code>ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark</code>. The repo now starts PostgreSQL with durable settings, so compare your result with the durable numbers above, not with the table.</p>
-<h2>Why awaiting each message costs 5 ms</h2>
+<h2 id="why-awaiting-each-message-costs-5-ms">Why awaiting each message costs 5 ms</h2>
 <p>Confluent.Kafka is a wrapper around librdkafka, and librdkafka does not send a message the moment you produce it. It waits up to <code>linger.ms</code> for more messages to arrive, so it can send them together in one request. Since librdkafka 1.5.0 that wait is <strong>5 ms</strong> by default. It was 0.5 ms before; the <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CHANGELOG.md">changelog</a> says the change was made to improve batch sizes and throughput.</p>
 <p>For a producer that fires many messages without waiting, 5 ms is a good trade. A relay that does this is a different case:</p>
 <pre><code class="language-csharp">foreach (var message in batch)
@@ -99,23 +112,23 @@
 </code></pre>
 <p><code>ProduceAsync</code> completes when the broker has acknowledged the message. While the relay awaits it, nothing else is queued, so librdkafka has nothing to batch. It waits out the full 5 ms, sends one message, and only then can the relay produce the next one.</p>
 <p>That is 5 ms of linger plus the round trip, per message. 10,000 messages took almost a minute, which works out to about 5.8 ms each.</p>
-<h2>Pipelining is another 3 to 13 times faster, but can reorder after an outage</h2>
+<h2 id="pipelining-is-another-3-to-13-times-faster-but-can">Pipelining is another 3 to 13 times faster, but can reorder after an outage</h2>
 <p>The bottom two rows of the table come from a different relay. It queues the whole batch with <code>ProduceAsync</code> and then awaits all the delivery reports together, so librdkafka can pack many messages into each request. That relay keeps the default <code>linger.ms</code>.</p>
 <p>With the idempotent producer, messages for one partition stay in order even with several requests in flight. A second test in the repo checks that on a real broker.</p>
 <p><strong>The cost shows up during an outage.</strong> If Kafka is unreachable for longer than <code>message.timeout.ms</code>, message N of an order can time out while N+1, queued a moment later, still gets through once the broker is back. The relay sees a failure, keeps the batch unpublished, and publishes N again, now <em>after</em> N+1. A consumer that cannot handle that sees <code>OrderPaid</code> before <code>OrderPlaced</code>.</p>
 <p>librdkafka has a setting that sounds like the cure, <code>enable.gapless.guarantee</code>. Its <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">documentation</a> marks it experimental and says that messages failing on <code>message.timeout.ms</code> are not covered, which is exactly this case. The repository still sets it when it pipelines, for other failures.</p>
 <p>So in reliable-orders, pipelining is a switch (<code>Kafka:PipelinedPublish</code>) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering.</p>
-<h2>On a real network, expect well under 1,000 a second without pipelining</h2>
+<h2 id="on-a-real-network-expect-well-under-1-000-a-second">On a real network, expect well under 1,000 a second without pipelining</h2>
 <p>My broker was less than a millisecond away. In production, with brokers in another availability zone and <code>acks=all</code> waiting for replicas, a few milliseconds per acknowledged request is common. I did not measure that.</p>
 <p>The sequential relay pays that once per message, so expect well under 1,000 messages a second even with <code>linger.ms=0</code>. The pipelined relay pays it once per request and barely notices. That is usually the point where pipelining starts to be worth its caveat.</p>
-<h2>When 170 a second is a problem: the backlog after an outage</h2>
+<h2 id="when-170-a-second-is-a-problem-the-backlog-after">When 170 a second is a problem: the backlog after an outage</h2>
 <p>Whether 170 messages a second is enough depends on your traffic. The real problem is catching up. If the relay was stopped for ten minutes at 100 events a second, 60,000 rows are waiting, and 100 new ones still arrive every second. At 170 a second the relay needs about 14 minutes to catch up; at 2,000 it needs about half a minute.</p>
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> If your relay awaits each <code>ProduceAsync</code>, its producer sets <code>LingerMs = 0</code> and is not shared.</li>
-<li><input disabled="" type="checkbox"> You know your relay&#39;s throughput, measured, and how long it needs to drain the backlog of your longest plausible broker outage.</li>
-<li><input disabled="" type="checkbox"> If you pipeline, your consumers tolerate reordering after a failed send, or <code>message.timeout.ms</code> is longer than any outage you expect.</li>
-<li><input disabled="" type="checkbox"> An alert fires when the oldest unpublished outbox row is older than a few minutes.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> If your relay awaits each <code>ProduceAsync</code>, its producer sets <code>LingerMs = 0</code> and is not shared.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You know your relay&#39;s throughput, measured, and how long it needs to drain the backlog of your longest plausible broker outage.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> If you pipeline, your consumers tolerate reordering after a failed send, or <code>message.timeout.ms</code> is longer than any outage you expect.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> An alert fires when the oldest unpublished outbox row is older than a few minutes.</li>
 </ul>
 <p>The full pattern, with the table design, the relay and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>. If you already use MassTransit, Wolverine or NServiceBus, their outboxes publish for you; it is still worth checking how they produce to Kafka and what their throughput is under your settings.</p>
 <p>Related: <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">what ProduceAsync does when the broker freezes</a>, measured.</p>
@@ -165,6 +178,28 @@
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-outbox-relay-linger-ms-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

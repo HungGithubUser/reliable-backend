@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Updated: 2026-12-23
 - Tested: Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html
-- Summary: How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.
+- Summary: Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.
 
 Duong Quang Hung · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1
 

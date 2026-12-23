@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Paying for a backend review? Check these five things first · Reliable Backend</title>
+<title>Paying for a backend review? Check these five things first</title>
 <meta name="description" content="Fixed-price code audit offers look alike. Five things to check in a sample report before you pay, with examples from a public review of Microsoft's eShop.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.md">
@@ -55,6 +55,20 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  /* end fix-site */
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Paying for a backend review? Check these five things first","description":"Fixed-price code audit offers look alike. Five things to check in a sample report before you pay, with examples from a public review of Microsoft's eShop.","url":"https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
@@ -67,22 +81,33 @@
 <p>A backend is the part of your app that users don't see. Fixed-price audits of its code are advertised from about $200 to $2,000 and more. The offers look alike: "expert review, detailed report". What you want to know is whether you'll be able to act on the result.</p>
 <p><b>Ask for a complete sample report before you pay, and check five things in it:</b> what each problem does to the business, proof, what was fine, a fix list your team can start on, and what it does not cover.</p>
 <p>If you already know which bug hurts you, you may not need a review. Ask for that bug to be fixed, <a href="is-the-bug-really-fixed.html">with a test that failed before</a>.</p>
-<p>My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors flag some of these gaps themselves.</p>
+<p>My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors themselves flag one of the gaps I found.</p>
 <figure style="margin:28px -14px"><img src="img/five-things-in-a-review-report.svg" alt="Checklist: five things a review report should show. 1, what happens to the business. 2, proof: a test or the steps that lead to the problem. 3, what was fine. 4, a fix list your team can start on: place in the code, smallest fix, estimate. 5, what it does not cover. Example of proof from my review of eShop, a demo application: a test starts with 10 items in stock and delivers the same order of 2 twice; the stock should be 8 and ends at 6." width="480" height="630" loading="lazy" style="margin:0 auto"><figcaption>The five checks in this article. The example is from my review of eShop, a demo application.</figcaption></figure>
-<h2>1. Does each finding say what happens to the business?</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#does-each-finding-say-what-happens-to-the-business">1. Does each finding say what happens to the business?</a></li>
+<li><a href="#is-there-proof">2. Is there proof?</a></li>
+<li><a href="#does-it-say-what-was-fine">3. Does it say what was fine?</a></li>
+<li><a href="#can-your-team-start-on-monday">4. Can your team start on Monday?</a></li>
+<li><a href="#what-does-it-not-cover">5. What does it not cover?</a></li>
+<li><a href="#before-you-pay-ask">Before you pay, ask</a></li>
+<li><a href="#before-you-share-your-code">Before you share your code</a></li>
+<li><a href="#my-own-answers">My own answers</a></li>
+</ol></details></nav>
+
+<h2 id="does-each-finding-say-what-happens-to-the-business">1. Does each finding say what happens to the business?</h2>
 <p>Weak: "Message acknowledgement is not handled correctly."</p>
 <p>Useful: "If the database times out at the wrong moment, a paid order stays stuck and the stock is never reduced. One line in a log is the only trace."</p>
 <p>With the second one you can decide how urgent it is.</p>
-<h2>2. Is there proof?</h2>
+<h2 id="is-there-proof">2. Is there proof?</h2>
 <p>Anyone can write "this may cause duplicates". In the eShop review, a test starts with 10 items in stock and delivers the same order of 2 twice. The stock should be 8. It ends at 6. In a review, a failing test like this one is the proof: it shows the problem happening.</p>
 <p>Some risks can't be shown with a simple test. The report should say which ones, and describe the steps that lead to the problem.</p>
-<h2>3. Does it say what was fine?</h2>
+<h2 id="does-it-say-what-was-fine">3. Does it say what was fine?</h2>
 <p>A list of problems doesn't tell you what was looked at. In the eShop review I suspected that one kind of message would crash the part of the application that receives messages. A test showed it doesn't, so I dropped the finding and wrote that down.</p>
-<h2>4. Can your team start on Monday?</h2>
+<h2 id="can-your-team-start-on-monday">4. Can your team start on Monday?</h2>
 <p>Each finding needs the place in the code, the smallest fix and an estimate. "Consider a redesign" is not a fix list.</p>
-<h2>5. What does it not cover?</h2>
+<h2 id="what-does-it-not-cover">5. What does it not cover?</h2>
 <p>Mine covers how a service handles its messages, the notes that parts of a system send each other, such as "order paid". They can get lost, doubled, stuck or out of order. It doesn't cover security or load testing. If your worry is hackers or a slow site, you need a different review. If an offer covers everything, ask how deep it goes.</p>
-<h2>Before you pay, ask</h2>
+<h2 id="before-you-pay-ask">Before you pay, ask</h2>
 <ul>
 <li><b>May I see a complete sample report?</b> A table of contents is not enough. If the sample shows another client's name or code without permission, yours may be next.</li>
 <li><b>Which findings will come with a test or a step-by-step scenario?</b> It should be at least the serious ones.</li>
@@ -90,14 +115,14 @@
 <li><b>Who reads my code, and are AI tools used?</b> With most AI tools, parts of your code are sent to another company. You should be asked first.</li>
 <li><b>When do I pay, and what if the report has nothing useful?</b> Get the answer in writing.</li>
 </ul>
-<h2>Before you share your code</h2>
+<h2 id="before-you-share-your-code">Before you share your code</h2>
 <ul>
 <li><b>Give access to read, not to change</b>, and end it when the review is done. A <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository">personal GitHub account</a> can't do that for private code: send a copy without its history instead.</li>
 <li><b>Share no passwords and no customer data.</b> A code review doesn't need them.</li>
 <li><b>Was a password ever saved in the code? Have your developer change it first, in the app too.</b> Deleting it is not enough, because the code's history can still show it. <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository">GitHub gives the same advice</a>.</li>
 </ul>
 <p>Keep the finished report private too: it lists your weak spots.</p>
-<h2>My own answers</h2>
+<h2 id="my-own-answers">My own answers</h2>
 <p>The <a href="https://github.com/HungGithubUser/eshop-reliability-review">full eShop report and its ten tests</a> are public. Seven of the ten fail on purpose: they prove the four findings. A review of one .NET service <a href="../review.html?utm_source=blog&amp;utm_campaign=what-a-backend-review-should-find" data-goatcounter-click="review/what-a-backend-review-should-find">costs €450 and takes a week</a>. Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. If nothing in the report is worth acting on, you don't pay.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda.</div></aside>

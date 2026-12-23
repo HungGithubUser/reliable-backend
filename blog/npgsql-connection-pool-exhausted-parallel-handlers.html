@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>"The connection pool has been exhausted": Npgsql and parallel .NET message handlers, measured · Reliable Backend</title>
-<meta name="description" content="30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.">
+<title>Npgsql &quot;The connection pool has been exhausted&quot; under load</title>
+<meta name="description" content="Don't hold a connection during a slow call: 20 of 30 handlers failed on a pool of 10. With the call made before opening the connection, all 30 succeeded.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="&quot;The connection pool has been exhausted&quot;: Npgsql and parallel .NET message handlers, measured">
-<meta property="og:description" content="30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.">
+<meta property="og:title" content="Npgsql &quot;The connection pool has been exhausted&quot; under load">
+<meta property="og:description" content="Don't hold a connection during a slow call: 20 of 30 handlers failed on a pool of 10. With the call made before opening the connection, all 30 succeeded.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"\"The connection pool has been exhausted\": Npgsql and parallel .NET message handlers, measured","description":"30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"\"The connection pool has been exhausted\": Npgsql and parallel .NET message handlers, measured","description":"Don't hold a connection during a slow call: 20 of 30 handlers failed on a pool of 10. With the call made before opening the connection, all 30 succeeded.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -74,7 +92,17 @@
 <p>If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help (not tested here).</p>
 <p>I measured this with Npgsql against real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs">three tests</a> that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a <code>select 1</code> and the slow call is a delay.</p>
 
-<h2>The setup: 30 handlers, 10 connections</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-setup-30-handlers-10-connections">The setup: 30 handlers, 10 connections</a></li>
+<li><a href="#held">Holding the connection across the slow call: 20 of 30 fail after 3 seconds</a></li>
+<li><a href="#outside">Making the slow call outside the connection: 30 of 30 in 5 seconds</a></li>
+<li><a href="#limit">Limiting concurrency to the pool size: no errors, three times slower</a></li>
+<li><a href="#raising-max-pool-size-works-until-postgresql">Raising Max Pool Size works until PostgreSQL is full</a></li>
+<li><a href="#timeout">Timeout also covers opening connections</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
+<h2 id="the-setup-30-handlers-10-connections">The setup: 30 handlers, 10 connections</h2>
 <p>The pool has <code>Max Pool Size=10</code> and <code>Timeout=3</code> (<a href="https://www.npgsql.org/doc/connection-string-parameters.html">the defaults</a> are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.</p>
 <p>Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool and not <a href="#timeout">opening connections</a>.</p>
 
@@ -115,20 +143,20 @@ finally { limit.Release(); }</code></pre>
 <p>With the original handler, but only ten running at once: <strong>30 of 30 succeeded, all done after 15.0 seconds</strong>, three waves of ten, five seconds each. No handler waits for the pool any more; it waits for the semaphore, without a timeout. That wait has its own risk: it can outlast a broker's message lock or visibility timeout and cause redeliveries.</p>
 <p>This is the right fix when a handler genuinely needs one connection (never two) the whole time and nothing else in the process shares the pool. In message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.</p>
 
-<h2>Raising <code>Max Pool Size</code> works until PostgreSQL is full</h2>
+<h2 id="raising-max-pool-size-works-until-postgresql">Raising <code>Max Pool Size</code> works until PostgreSQL is full</h2>
 <p>The limit is the sum over all instances, plus migrations, admin tools and other clients. When it reaches PostgreSQL's <code>max_connections</code> (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.</p>
 
 <h2 id="timeout"><code>Timeout</code> also covers opening connections</h2>
 <p>The first version of these tests did not warm the pool, and even handlers that held nothing failed. In a debug run, ten connections opened at once from cold all failed after about 3.3 seconds with <em>"The operation has timed out"</em>; with thirty, after a warmer start, the first opens took 1.3 seconds. That is this Docker-on-Windows environment, not a typical connection setup time.</p>
 <p>Npgsql's <code>Timeout</code> applies whether the wait is for a free pooled connection or for opening a new one. So if opening connections is slow where you run, for example over TLS to a remote database, a short <code>Timeout</code> can fail requests at a cold start (a deploy, a scale-out) that the pool could serve once warm. Measure your own connection setup time before choosing a short timeout.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.</li>
-<li><input disabled="" type="checkbox"> Consumer concurrency per instance is at or below its pool size, if handlers must hold connections.</li>
-<li><input disabled="" type="checkbox"> Pool size times instances, plus other clients, stays below PostgreSQL's <code>max_connections</code>.</li>
-<li><input disabled="" type="checkbox"> You know whether your retry policy retries pool-exhausted errors (they are flagged transient), and it backs off.</li>
-<li><input disabled="" type="checkbox"> <code>Timeout</code> leaves room for opening connections at startup.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumer concurrency per instance is at or below its pool size, if handlers must hold connections.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Pool size times instances, plus other clients, stays below PostgreSQL's <code>max_connections</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You know whether your retry policy retries pool-exhausted errors (they are flagged transient), and it backs off.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>Timeout</code> leaves room for opening connections at startup.</li>
 </ul>
 <p>Related: <a href="npgsql-transient-errors-retries-dotnet.html">which Npgsql errors are transient</a> and <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">lost updates in parallel message handlers</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=npgsqlpool">the .NET message processing reliability checklist</a>.</p>
 <p>Workers that claim jobs from a table hold a connection for as long as each job runs. How to claim without duplicates or waiting: <a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue, measured</a>.</p>
@@ -180,6 +208,28 @@ finally { limit.Release(); }</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-npgsql-connection-pool-exhausted-parallel-handlers-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

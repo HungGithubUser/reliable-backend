@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a PostgreSQL + PgBouncer Testcontainers test; Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode
+- Tested: Measured with a PostgreSQL + PgBouncer Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html
-- Summary: Tested with Npgsql 10 and PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with max_prepared_statements=0 a prepared command returned another client's result.
+- Summary: Session advisory locks, SET and LISTEN break, mostly without an error. With max_prepared_statements=0, prepared commands failed or got wrong results.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL + PgBouncer Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs)
 

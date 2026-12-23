@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html
-- Summary: Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.
+- Summary: Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.
 
 Duong Quang Hung · 15 December 2026 (updated 16 December 2026: measured relay throughput) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
@@ -89,7 +89,7 @@ If anything throws before `CommitAsync`, PostgreSQL rolls back both inserts. The
 
 Add the outbox row to the same `DbContext` as the change and call `SaveChanges` once: [one call is one transaction](https://learn.microsoft.com/en-us/ef/core/saving/transactions). Two traps:
 
-- **Keep `seq` as the primary key.** EF Core inserts the rows of one `SaveChanges` in key order, not in the order you added them. With a version 7 UUID as the key, 196 of 200 saves with 5 rows each were numbered in the wrong order; with `seq`, none (a separate check, EF Core 10 on PostgreSQL 17).
+- **Keep `seq` as the primary key.** EF Core inserts the rows of one `SaveChanges` in key order, not in the order you added them. With a version 7 UUID as the key, 196 to 199 of 200 saves with 5 rows each were numbered in the wrong order; with `seq`, none ([the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs), EF Core 10 on PostgreSQL 17).
 - **`EnableRetryOnFailure` with your own transaction** can write a message for an order that does not exist: [how to retry it safely](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
 
 ## Step 3: the relay

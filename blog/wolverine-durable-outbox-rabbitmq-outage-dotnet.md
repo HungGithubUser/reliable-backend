@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/wolve
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a PostgreSQL and RabbitMQ Testcontainers test; Measured with WolverineFx 7.1.1
+- Tested: Measured with a PostgreSQL and RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html
-- Summary: Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.
+- Summary: In a 20 s RabbitMQ outage the durable outbox delivered all 200 messages. Buffered lost 100. Inline lost 2, and also a message sent alone. No exception.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL and RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Wolverine.Tests/WolverineOutboxBrokerOutageTests.cs)
 

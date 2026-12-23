@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/redis
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a Redis Testcontainers test; Tested with StackExchange.Redis 3.5.15 on Redis 8.12.2
+- Tested: Measured with a Redis Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html
-- Summary: Tested with StackExchange.Redis 3.5.15 on Redis 8.12.2: an unacked message stays in the dead consumer's pending list until XAUTOCLAIM, delivery counts grow without limit with no dead-letter, and a slow consumer's XACK can return 1 after another consumer claimed it.
+- Summary: A crashed consumer's message stays pending until your code claims it with XAUTOCLAIM. A handler slower than min-idle-time can have its message run twice.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a Redis Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RedisStreams.Tests/RedisStreamsConsumerGroupTests.cs)
 

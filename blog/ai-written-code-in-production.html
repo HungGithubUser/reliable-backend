@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Is AI-written code ready for production? 30 versions of one payment service, tested · Reliable Backend</title>
-<meta name="description" content="30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.">
+<title>Is AI-written code ready for production? 30 versions tested</title>
+<meta name="description" content="29 of 30 AI-written versions of one small booking service passed tests for overbooking, double charges and crashes. What the one failure shows.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Is AI-written code ready for production? 30 versions of one payment service, tested">
-<meta property="og:description" content="30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.">
+<meta property="og:title" content="Is AI-written code ready for production? 30 versions tested">
+<meta property="og:description" content="29 of 30 AI-written versions of one small booking service passed tests for overbooking, double charges and crashes. What the one failure shows.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-written-code-in-production.png">
@@ -55,8 +55,17 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is AI-written code ready for production? 30 versions of one payment service, tested","description":"30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is AI-written code ready for production? 30 versions of one payment service, tested","description":"29 of 30 AI-written versions of one small booking service passed tests for overbooking, double charges and crashes. What the one failure shows.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -67,7 +76,7 @@
 <p>An AI coding tool wrote the same booking and payment service 30 times. Each version then went through the failures that cost real money: two customers for one seat, a request sent twice, a payment provider that hangs, a crash in the middle of a charge.</p>
 <p><b>29 of the 30 passed every test, every time.</b> The one that failed is the most useful part of this post.</p>
 <p>That does not prove that AI-written code is safe in general. This was one small, new service, written by one model. It does show which risks are left when the code itself is good, and how to test for them.</p>
-<h2>What was tested</h2>
+<h2 id="what-was-tested">What was tested</h2>
 <p>The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool could write files, but it could not compile or run anything.</p>
 <p>Every version was tested from the outside, on a real database, three times:</p>
 <ul>
@@ -79,7 +88,7 @@
 </ul>
 <p>A version passes when seats and money are right at the end and agree with what the customer was told: no seat sold twice, one charge per booking, and no booking or charge for a customer who only got errors.</p>
 <p>Can these tests fail? Yes. A deliberately naive version (count the bookings, charge, save) sold up to 28 bookings for 5 seats, and charged one customer 8 times when the same request arrived 8 times.</p>
-<h2>The result</h2>
+<h2 id="the-result">The result</h2>
 <table>
 <tr><th>What the tool was given</th><th>Versions that passed everything</th></tr>
 <tr><td>Detailed request</td><td>6 of 6</td></tr>
@@ -91,16 +100,16 @@
 <figure style="margin:28px -14px"><img src="img/ai-code-30-versions.svg" alt="Grid of 30 AI-written versions of one booking and payment service, five ways to ask with six versions each. 29 passed every test. One version, from the ordinary ticket with the rules file, failed: the test app gave up while the payment was still running, and the booking was then made and charged. For comparison, a naive version made up to 28 bookings for 5 seats and charged 8 times for one request." width="480" height="690" loading="lazy" style="margin:0 auto"><figcaption>From the recorded test runs of 23 December 2026.</figcaption></figure>
 <p>The detailed request said that nobody may be charged twice, how clients retry, and that two copies of the service run. The ordinary ticket left all of that out. It made no difference here.</p>
 <p>One warning about that ticket: it still listed an <code>Idempotency-Key</code> header (a label that marks a repeated request) and included the payment provider's documentation. Those are strong hints. A looser request, such as "build me a booking API", was not tested.</p>
-<h2>The one failure</h2>
+<h2 id="the-one-failure">The one failure</h2>
 <p>In one version, a customer's first request was still waiting for the slow payment provider when the client tried again. The service answered "booking pending", with a header that said: retry after 5 seconds.</p>
 <p>That is a reasonable answer. But the test client did not read that header. It tried every half second, got the same answer five times, and gave up. A moment later the booking was confirmed. The card had already been charged.</p>
 <p>The customer now has a paid booking, and an app that says it failed. Some people would book again.</p>
 <p>Is that the client's fault? Partly. When it asked once more, 6 seconds later, it got the right answer in all three runs. But the ticket never said how clients retry, so the tool had to guess, and its guess did not fit. You will not find that by reading one side of the code. You find it by running both together while something is slow.</p>
-<h2>What this means if your team uses AI tools</h2>
+<h2 id="what-this-means-if-your-team-uses-ai-tools">What this means if your team uses AI tools</h2>
 <p><b>The well-known traps were handled, in this service.</b> All 30 versions saved the booking before charging, sent the provider a key so that a repeated call could not charge again, and added a background job for unfinished bookings. Neither the detailed request nor the ordinary ticket asked for that job.</p>
 <p><b>The decisions were still open.</b> The version that failed even said so in its closing note: a customer can be charged after getting an error. Another version chose the opposite, and cancels and refunds. Both can be right. Somebody at your company should know which one you have.</p>
 <p><b>A rules file changed how the code was written. It did not improve the test results.</b> With the rules, all 12 versions let the database itself refuse one seat too many. Without them, all 18 locked the event in the database and then counted the bookings in application code. Both are sound, and both passed. The database rule also protects you from the next piece of code that writes to that table. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/PRODUCTION-RULES.md" data-goatcounter-click="github/ai-written-code-in-production">The 12 rules are here</a>, free to copy.</p>
-<h2>What to check before release</h2>
+<h2 id="what-to-check-before-release">What to check before release</h2>
 <p>Ask for these six checks, also when a person wrote the code:</p>
 <ol>
 <li>Send many requests for the last item at once. Count what was sold.</li>
@@ -112,7 +121,7 @@
 </ol>
 <p>So, is AI-written code ready for production? This small service was close. That says little about a large, older system. The checks above tell you whether yours is.</p>
 <p>If one of them fails and you want help, send me the problem. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/ai-written-code-in-production">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p>
-<h2>Limits</h2>
+<h2 id="limits">Limits</h2>
 <p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed.</p>
 <p>AI tools wrote the tested code, the tests and the naive version, and helped write this post. The numbers come from the recorded runs. <a href="https://github.com/HungGithubUser/ai-code-production-test" data-goatcounter-click="github/ai-written-code-in-production">Prompts, all 30 versions, tests and raw results are public</a>.</p>
   </article>

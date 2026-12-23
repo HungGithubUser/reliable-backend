@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Updated: 2026-12-23
 - Tested: Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html
-- Summary: Tested on PostgreSQL 17 with Npgsql 10: deadlocks, serialization failures and killed connections are transient, a server statement_timeout is not, and a retried statement inside an aborted transaction fails with 25P02. Plus the commit that may have succeeded, and how to make retries safe.
+- Summary: Deadlocks, serialization failures and killed connections are transient; statement_timeout is not. Retry the whole transaction, or you get 25P02.
 
 Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs)
 

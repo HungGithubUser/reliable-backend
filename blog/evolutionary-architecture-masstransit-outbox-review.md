@@ -5,8 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/evolu
 - Author: Duong Quang Hung
 - Published: 2026-12-16
 - Updated: 2026-12-23
+- Tested: Tested on 8.3.2 and 8.5.13
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html
-- Summary: A reliability review of the MassTransit messaging in evolutionary-architecture-by-example. With the bus outbox, Publish after SaveChangesAsync silently drops the event: reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Plus an unregistered consumer, a service without an outbox, and the fixes.
+- Summary: With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.
 
 Duong Quang Hung · 16 December 2026 · Code read at commit [441a7cd](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47) · Finding 1 reproduced with [a test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs) on MassTransit 8.3.2 and 8.5.13
 

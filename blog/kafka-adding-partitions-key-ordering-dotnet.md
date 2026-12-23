@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html
-- Summary: Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.
+- Summary: Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.
 
 Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs)
 

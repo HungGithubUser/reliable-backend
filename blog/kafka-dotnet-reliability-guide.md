@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Published: 2026-12-17
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html
-- Summary: A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.
+- Summary: Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.
 
 Duong Quang Hung · 17 December 2026 · A guide to the Kafka articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 

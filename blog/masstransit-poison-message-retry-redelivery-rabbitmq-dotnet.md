@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a RabbitMQ Testcontainers test; Measured with MassTransit 8.5.13 on RabbitMQ 4.1
+- Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html
-- Summary: Measured with MassTransit 8.5.13 on RabbitMQ 4.1: the defaults send a failing message to the _error queue after one call. At concurrency 1, Interval(3, 1 s) delayed every message behind it by at least 3 s. Delayed redelivery plus retry ran the handler 6 times but kept the queue moving. Without the plugin the endpoint stopped consuming.
+- Summary: By default a failing message runs once, then goes to _error. Retry holds its slot; UseDelayedRedelivery stalled without the delayed-exchange plugin.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs)
 

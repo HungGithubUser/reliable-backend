@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a PostgreSQL Testcontainers test; Tested with Npgsql EF Core 10
+- Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html
-- Summary: Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.
+- Summary: When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs)
 
@@ -33,6 +33,8 @@ In three of the four cases what the caller was told was misleading or wrong.
 The test uses Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1, `postgres:17-alpine`, `docker pause` for the freeze, `EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: 1 s)`, and `Command Timeout=3;Timeout=3` on the connection string to keep it short. An interceptor logs each attempt. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs) is in reliable-orders.
 
 The three plain cases gave the same result in all ten runs while I built the test. The final version, with the attempt log and the `verifySucceeded` case, ran twice; the timelines below are from its second run, with the connection warm-up entries left out.
+
+On a loaded GitHub Actions runner I have also seen the retries run out before the server was back. The caller then got `RetryLimitExceededException`, and there was one row. The test accepts that result too in the first two cases.
 
 ## 1. A database-generated key: a silent duplicate
 

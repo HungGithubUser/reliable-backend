@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Updated: 2026-12-23
 - Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html
-- Summary: Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84 to 159 conflicts in a forced burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.
+- Summary: Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.
 
 Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs)
 
@@ -44,7 +44,7 @@ public class Stock
 
 With a `uint` marked `[Timestamp]` (or `IsRowVersion()` in the model), Npgsql [maps it to PostgreSQL's `xmin`](https://www.npgsql.org/efcore/modeling/concurrency.html). That is a system column holding the id of the transaction that wrote the current row version, so it changes with every committed update and no extra column is needed. EF Core adds the version it read to the `WHERE` clause, and when no row matches, `SaveChangesAsync` throws `DbUpdateConcurrencyException`. Each handler catches it, loads the row again with a new `DbContext`, and retries.
 
-The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and 151 to 159 in three runs on a server with durable commits. Each conflict costs a failed `UPDATE` plus a new `SELECT`.
+The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and 151 to 159 in three separate runs on a server with durable commits, which the linked test does not use. Each conflict costs a failed `UPDATE` plus a new `SELECT`.
 
 ### Your traffic will see fewer conflicts
 

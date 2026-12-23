@@ -4,9 +4,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2027-01-04
-- Tested: Measured with KafkaStaticMembership.Tests; Measured with Confluent.Kafka
+- Tested: Measured with KafkaStaticMembership.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html
-- Summary: Measured with Confluent.Kafka: with group.instance.id a restarted consumer caused no rebalance, and without it a killed one stopped the group for 42 s. The catch: a static member that is gone holds its partitions for 45 to 48 s.
+- Summary: With group.instance.id set, a consumer back after 2 s caused no rebalance. The catch: one that stays away holds its partitions for 45 to 48 s by default.
 
 Duong Quang Hung · 4 January 2027 · Measured with [KafkaStaticMembership.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaStaticMembership.Tests)
 

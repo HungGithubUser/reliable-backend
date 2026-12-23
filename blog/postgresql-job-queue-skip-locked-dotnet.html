@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured · Reliable Backend</title>
-<meta name="description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.">
+<title>PostgreSQL job queue in .NET with FOR UPDATE SKIP LOCKED</title>
+<meta name="description" content="With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 8 times on average.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured">
-<meta property="og:description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.">
+<meta property="og:title" content="PostgreSQL job queue in .NET with FOR UPDATE SKIP LOCKED">
+<meta property="og:description" content="With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 8 times on average.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 8 times on average.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -69,13 +82,13 @@
 <pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update skip locked;</code></pre>
 <p>Keep that transaction open until the job is done. Eight workers, 400 jobs of 5 ms each, three ways to claim:</p>
 <ul>
-<li><strong>Select, then update:</strong> nearly every job ran eight times (5 to 6 times on average with durable commits).</li>
+<li><strong>Select, then update:</strong> nearly every job ran eight times (5 to 7 times on average with durable commits).</li>
 <li><strong><code>FOR UPDATE</code>:</strong> each job ran once, but one at a time, in 3.20 s. Three of the eight workers never got a job.</li>
-<li><strong><code>FOR UPDATE SKIP LOCKED</code>:</strong> each job ran once, with every worker busy, in 0.40 s. With durable commits it was 4 to 5 times faster than <code>FOR UPDATE</code>, not 8.</li>
+<li><strong><code>FOR UPDATE SKIP LOCKED</code>:</strong> each job ran once, with every worker busy, in 0.40 s. With durable commits it was 4 to 8 times faster than <code>FOR UPDATE</code>, depending on the run.</li>
 </ul>
 <p>I measured this with Npgsql on real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">one test</a> with three variants. No worker crashed and no job failed in it. For those cases, and for jobs that take minutes, read <a href="#before-using">what to know before using it</a>.</p>
 
-<h2>The setup</h2>
+<h2 id="the-setup">The setup</h2>
 <p>There is a table of 400 jobs and eight workers. Each worker loops:</p>
 <ol>
 <li>Open a transaction.</li>
@@ -86,12 +99,12 @@
 </ol>
 <p>The work happens inside the transaction, which is what keeps a claimed job locked while it runs. Here the "job" is a 5 ms <code>Task.Delay</code>, so it costs the database nothing. The only difference between the variants is the select.</p>
 <p>The test also counts how many jobs each worker ran, and records whether a worker stopped while jobs were still pending. In later runs some <code>SKIP LOCKED</code> workers did, most likely because the last few jobs were locked by other workers. Those workers finished them.</p>
-<p>PostgreSQL ran with the Testcontainers defaults, which turn off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code>, so commits did not wait for the disk. I repeated the test three times with all three settings on: the naive version ran 1,967 to 2,520 executions, <code>FOR UPDATE</code> took 4.11 to 4.58 s and left 2 to 4 workers without a job, and <code>SKIP LOCKED</code> 0.78 to 1.07 s. The numbers below are from the runs with the defaults.</p>
+<p>PostgreSQL ran with the Testcontainers defaults, which turn off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code>, so commits did not wait for the disk. I repeated the test six times with all three settings on: the naive version ran 1,967 to 2,799 executions, <code>FOR UPDATE</code> took 3.28 to 4.58 s and left 2 to 4 workers without a job, and <code>SKIP LOCKED</code> took 0.42 to 1.07 s. The numbers below are from the runs with the defaults. The linked test now turns the three settings on, so compare your own run with the durable numbers above.</p>
 <h3>Workers must overlap, or a broken queue passes the test</h3>
 <p>All eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others.</p>
-<p>The numbers below come from the runs with warm connections, six in all. Their results were close to identical every time.</p>
+<p>The numbers below come from the runs with the defaults and warm connections, six in all. Their results were close to identical every time.</p>
 
-<h2>Naive select, then update: nearly every job ran eight times</h2>
+<h2 id="naive-select-then-update-nearly-every-job-ran">Naive select, then update: nearly every job ran eight times</h2>
 <pre><code class="language-sql">select id from jobs where not done order by id limit 1;
 -- work
 update jobs set done = true where id = @id;</code></pre>
@@ -101,7 +114,7 @@ jobs per worker: 396 to 400 each</code></pre>
 <p>Eight is the most a job can run here. After a worker commits, its own next select no longer sees that job, so no worker runs the same job twice. The maximum is 3,200 executions, and the runs got within 4 to 22 of it.</p>
 <p>A stricter isolation level does not fix this. Under REPEATABLE READ the extra updates would fail with a serialization error, but only after the work had already run.</p>
 
-<h2>FOR UPDATE: once each, one at a time, and some workers never get a job</h2>
+<h2 id="for-update-once-each-one-at-a-time-and-some">FOR UPDATE: once each, one at a time, and some workers never get a job</h2>
 <pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update;</code></pre>
 <pre><code>400 executions of 400 jobs, 3.20 s
 jobs per worker, one run: 67, 0, 59, 0, 0, 108, 101, 65
@@ -111,12 +124,12 @@ a third run:              44, 128, 0, 0, 0, 28, 106, 94</code></pre>
 <p>The run took eight times longer than the next variant. With eight workers kept busy that equals the jobs running one after another, at about 8 ms each (the 5 ms job plus the database round trips; the commits did not wait for the disk). I worked that 8 ms out from the SKIP LOCKED run; I did not time a single worker separately.</p>
 <p>In all three runs where I counted, three of the eight workers never got a single job. Waiting for a row lock is not a fair queue: a worker that wakes up and moves on to the next row competes for it again with the others. Adding workers to this queue adds no throughput, only waiting.</p>
 
-<h2>FOR UPDATE SKIP LOCKED: once each, all workers busy</h2>
+<h2 id="for-update-skip-locked-once-each-all-workers-busy">FOR UPDATE SKIP LOCKED: once each, all workers busy</h2>
 <p>With the query at the top of this page:</p>
 <pre><code>400 executions of 400 jobs, 0.40 s
 jobs per worker: 50 each</code></pre>
 <p><code>SKIP LOCKED</code> makes the query skip rows that another transaction has locked, instead of waiting for them. Each worker takes the next free row, nobody waits, and the eight workers really run in parallel.</p>
-<p>The speed-up is eight times because there were eight workers, the jobs did no database work, and commits did not wait for the disk. With durable commits it was 4 to 5 times. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.</p>
+<p>The speed-up is eight times because there were eight workers, the jobs did no database work, and commits did not wait for the disk. With durable commits it was 4 to 8 times, depending on the run. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.</p>
 
 <h2 id="before-using">Things to know before using it</h2>
 <h3>"Once" means once per committed claim</h3>
@@ -157,13 +170,13 @@ update jobs set done = true where id = @id and locked_until = @lockedUntil;</cod
 <p>The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as <code>create index on jobs (id) where not done</code>.</p>
 <p>Every finished job, and with leases every claim too, updates a row and leaves a dead copy behind, so autovacuum has to keep up on a busy queue table. Delete or archive finished jobs.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Every query that claims work from a table uses <code>FOR UPDATE SKIP LOCKED</code>, either directly or inside a claiming update.</li>
-<li><input disabled="" type="checkbox"> A worker that claims nothing waits and asks again. It does not stop: the jobs left may be locked by workers that fail.</li>
-<li><input disabled="" type="checkbox"> Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.</li>
-<li><input disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code> longer than the longest job).</li>
-<li><input disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every query that claims work from a table uses <code>FOR UPDATE SKIP LOCKED</code>, either directly or inside a claiming update.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A worker that claims nothing waits and asks again. It does not stop: the jobs left may be locked by workers that fail.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code> longer than the longest job).</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgqueue">the .NET message processing reliability checklist</a>.</p>
 <p>The same SKIP LOCKED queue inside a library: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">when a Hangfire job runs twice on PostgreSQL, measured</a>.</p>
@@ -214,6 +227,28 @@ update jobs set done = true where id = @id and locked_until = @lockedUntil;</cod
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-postgresql-job-queue-skip-locked-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

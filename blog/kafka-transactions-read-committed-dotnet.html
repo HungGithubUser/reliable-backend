@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested · Reliable Backend</title>
-<meta name="description" content="Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).">
+<title>Kafka read_committed consumer stuck: a hung transaction</title>
+<meta name="description" content="One unfinished transaction held back every later message on its partition until it timed out: 13 to 15 s with a 10 s timeout. The default is 60 s.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested">
-<meta property="og:description" content="Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).">
+<meta property="og:title" content="Kafka read_committed consumer stuck: a hung transaction">
+<meta property="og:description" content="One unfinished transaction held back every later message on its partition until it timed out: 13 to 15 s with a 10 s timeout. The default is 60 s.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested","description":"Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested","description":"One unfinished transaction held back every later message on its partition until it timed out: 13 to 15 s with a 10 s timeout. The default is 60 s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -72,7 +85,7 @@
 <p>This applies to you if any producer of your topics sets a <code>TransactionalId</code>, even if your own service does not. <a href="#help">What helps</a>: a stable <code>TransactionalId</code>, short transactions, a deliberate <code>transaction.timeout.ms</code>, and an alert on offsets that stop moving.</p>
 <p>I tested both cases with Confluent.Kafka 2.16 on a real broker (Confluent Platform 7.7), in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaTransactionTests.cs">two tests</a>. The hung-transaction test ran three times, the abort test twice after a fix described below.</p>
 
-<h2>An unfinished transaction holds back the whole partition</h2>
+<h2 id="an-unfinished-transaction-holds-back-the-whole">An unfinished transaction holds back the whole partition</h2>
 <p>A transactional producer calls <code>InitTransactions</code> and <code>BeginTransaction</code>, writes one message, and then hangs: no <code>CommitTransaction</code>, no abort, as a process stuck in a deadlock or a long GC pause would. Afterwards an ordinary, non-transactional producer writes five messages to the same partition. The transaction timeout is 10 seconds to keep the test short (librdkafka's default <code>transaction.timeout.ms</code> is 60 seconds).</p>
 <pre><code>  1.6s transactional producer wrote 1 message and hangs
   1.7s plain producer wrote 5 messages
@@ -86,7 +99,7 @@
 <h3>What it looks like in production</h3>
 <p>Committed offsets on some partitions stop moving while the producers of those partitions look healthy. That is hard to diagnose if you do not know one of them is transactional. Do not rely on the client's own lag number: for a read_committed consumer, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md">librdkafka's <code>consumer_lag</code></a> counts only up to the last stable offset, so the blocked messages are not in it.</p>
 
-<h2>Aborted messages: hidden with read_committed, visible with read_uncommitted</h2>
+<h2 id="aborted-messages-hidden-with-read-committed">Aborted messages: hidden with read_committed, visible with read_uncommitted</h2>
 <p>A transactional producer writes five messages and aborts, then writes three and commits. Two consumers read the partition from the beginning:</p>
 <pre><code>read_committed:   committed-1, committed-2, committed-3
 read_uncommitted: all 8, including aborted-1 ... aborted-5</code></pre>
@@ -106,13 +119,13 @@ read_uncommitted: all 8, including aborted-1 ... aborted-5</code></pre>
 </ul>
 <p>If your transactions also commit consumer offsets with <code>SendOffsetsToTransaction</code>, end the open transaction before a rebalance takes the partitions: commit it in the revoked handler, abort it in the lost handler, as <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/examples/ExactlyOnce/Program.cs">Confluent's example</a> does (not tested here).</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> No consumer of a transactional topic uses <code>read_uncommitted</code>, including Java consumers and Connect sinks, where it is the default.</li>
-<li><input disabled="" type="checkbox"> Each transactional producer has a stable <code>TransactionalId</code>, unique per instance, reused across restarts.</li>
-<li><input disabled="" type="checkbox"> <code>transaction.timeout.ms</code> is set knowing that it, plus the broker's periodic check, bounds how long a stuck producer stalls read_committed consumers.</li>
-<li><input disabled="" type="checkbox"> Transactions contain only Kafka work, no external calls.</li>
-<li><input disabled="" type="checkbox"> Tests of aborted messages include the control case (a read_uncommitted consumer sees them), so they cannot pass because nothing was written.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> No consumer of a transactional topic uses <code>read_uncommitted</code>, including Java consumers and Connect sinks, where it is the default.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Each transactional producer has a stable <code>TransactionalId</code>, unique per instance, reused across restarts.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>transaction.timeout.ms</code> is set knowing that it, plus the broker's periodic check, bounds how long a stuck producer stalls read_committed consumers.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Transactions contain only Kafka work, no external calls.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Tests of aborted messages include the control case (a read_uncommitted consumer sees them), so they cannot pass because nothing was written.</li>
 </ul>
 <p>Transactions give exactly-once within Kafka; when the problem is a database write plus a message, the tool is an <a href="outbox-pattern-dotnet.html">outbox</a> plus <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>. Related: <a href="kafka-consumer-offset-commit-dotnet.html">when a Kafka consumer commits offsets in .NET</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkatx">the .NET message processing reliability checklist</a>.</p>
   </article>
@@ -160,6 +173,28 @@ read_uncommitted: all 8, including aborted-1 ... aborted-5</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-transactions-read-committed-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

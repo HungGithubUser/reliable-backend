@@ -6,13 +6,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 - Published: 2026-12-16
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html
-- Summary: A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.
+- Summary: eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.
 
 Duong Quang Hung · 16 December 2026 · Code and tests: [eshop-reliability-review](https://github.com/HungGithubUser/eshop-reliability-review)
 
 When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test.
 
-eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say so in the code and flag several of these gaps in their own comments, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.
+eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.
 
 1. **A handler fails:** the message is acknowledged anyway, and lost.
 2. **A publish fails:** the event stays in the outbox, and nothing sends it again.
@@ -21,7 +21,7 @@ eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. I
 
 I checked commit `f75cb1d` (30 November 2026), which was still the newest on the main branch on 23 December. All quotes are from eShop, MIT licensed, with log lines left out.
 
-The foundations are good. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and order status changes ignore late or repeated events. The gaps are in what happens **after** something fails.
+The foundations are good. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and almost all order status changes ignore late or repeated events. The gaps are in what happens **after** something fails.
 
 ## 1. The handler fails, the message is acknowledged anyway
 
@@ -118,8 +118,8 @@ RabbitMQ delivers at least once. If Catalog saves and then crashes before the ac
 
 ## What was checked and was fine
 
-- Order status transitions are guarded, so a late or repeated status event is ignored.
-- OrderProcessor's grace-period loop re-sends its event every cycle, so it heals itself.
+- Order status transitions are guarded, so a late or repeated status event is ignored. The exception is a repeated "payment failed": it cancels the order again and sends a second "cancelled" event, which is harmless today.
+- OrderProcessor's grace-period loop sends its event again every cycle while the order is still waiting, so a lost event is replaced. From reading the code: a publish that throws stops the whole process, so something has to restart it.
 - The Catalog stock check is safe to repeat. The Basket delete is safe to repeat at once, but a late one empties a basket the customer has filled again.
 - I suspected a message without trace headers would crash the consumer before the ack. A test showed OpenTelemetry handles it, so I dropped that finding.
 

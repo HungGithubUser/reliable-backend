@@ -9,6 +9,7 @@
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/postgresql.md">
 <meta property="og:title" content="PostgreSQL help for .NET teams: lost updates, duplicates, pool errors">
 <meta property="og:description" content="Fixed-price help when a .NET application on PostgreSQL loses updates, writes rows twice or runs out of connections. Serious findings come with a failing test or a scenario.">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/postgresql.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -43,6 +44,9 @@
   .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
   footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
   @media print { .brand, .cta, .cta2, footer { display:none; } body { background:#fff; } }
+  /* fix-site */
+  main p, main li { max-width:68ch !important; }
+  /* end fix-site */
 </style>
 <style>
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }

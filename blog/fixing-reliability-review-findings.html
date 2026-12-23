@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds · Reliable Backend</title>
-<meta name="description" content="Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock.">
+<title>Fixing three reliability bugs in a .NET Kafka service</title>
+<meta name="description" content="A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds · Reliable Backend">
-<meta property="og:description" content="Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock.">
+<meta property="og:title" content="Fixing three reliability bugs in a .NET Kafka service">
+<meta property="og:description" content="A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds · Reliable Backend","description":"Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock.","url":"https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds · Reliable Backend","description":"A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.","url":"https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -269,18 +282,18 @@ MessageTimeoutMs = 30_000,  // give up on a hanging broker after 30 s instead of
                             // the relay&#39;s transaction stays open while it waits
 </code></pre>
 <p>The existing frozen-broker test from the <a href="testing-distributed-failure-testcontainers.html">testing article</a> covers the behaviour around it: requests are still accepted while the broker hangs, and messages are delivered once it recovers. The structural part of the finding, publishing one message at a time inside the transaction, was left for later. It limits throughput, not correctness.</p>
-<h2>What was deliberately not fixed</h2>
+<h2 id="what-was-deliberately-not-fixed">What was deliberately not fixed</h2>
 <p>A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client&#39;s monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them. (All four have been <a href="../sample-review.html#update">fixed since</a>, so today&#39;s code differs from these samples.)</p>
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul>
-<li><input disabled="" type="checkbox"> Every fix of a serious finding starts with a test that fails for the reason in the finding, and the failure message says so.</li>
-<li><input disabled="" type="checkbox"> For failure handling, test the <strong>outcome</strong> (the message was applied, nothing was parked), not only survival.</li>
-<li><input disabled="" type="checkbox"> Consumers separate transient failures (retry until the dependency returns) from poison messages (retry a few times, then park).</li>
-<li><input disabled="" type="checkbox"> A catch-all in the consume loop seeks back to the failed message; it never just logs and continues.</li>
-<li><input disabled="" type="checkbox"> Background workers that must run once are coordinated through shared state (an advisory lock, a lease), not through deployment settings.</li>
-<li><input disabled="" type="checkbox"> Races are reproduced by controlling timing in the test (a slow and a fast fake), against the real coordination mechanism.</li>
-<li><input disabled="" type="checkbox"> After the fixes, the whole suite runs green twice in a row.</li>
-<li><input disabled="" type="checkbox"> Findings that were not fixed stay visible in the backlog, with their severity.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every fix of a serious finding starts with a test that fails for the reason in the finding, and the failure message says so.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> For failure handling, test the <strong>outcome</strong> (the message was applied, nothing was parked), not only survival.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers separate transient failures (retry until the dependency returns) from poison messages (retry a few times, then park).</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A catch-all in the consume loop seeks back to the failed message; it never just logs and continues.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Background workers that must run once are coordinated through shared state (an advisory lock, a lease), not through deployment settings.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Races are reproduced by controlling timing in the test (a slow and a fast fake), against the real coordination mechanism.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> After the fixes, the whole suite runs green twice in a row.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Findings that were not fixed stay visible in the backlog, with their severity.</li>
 </ul>
 <p>The fixes and all eighteen tests are in <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>After a review, I can implement the fixes too, at €40/hour, starting with the High findings. <a href="../sample-review.html">See the sample report</a>, or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-fixing-reliability-review-findings-review">email me</a>.</em></p>
@@ -331,6 +344,28 @@ MessageTimeoutMs = 30_000,  // give up on a hanging broker after 30 s instead of
   <aside class="series"><b>Series: Reliable message processing in .NET</b><ol><li><a href="outbox-pattern-dotnet.html">The outbox pattern: publishing without losing messages</a></li><li><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a></li><li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a></li><li><a href="kafka-ordering-dotnet.html">Ordering with Kafka: partitions, keys and what &quot;in order&quot; means</a></li><li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a></li><li><a href="testing-distributed-failure-testcontainers.html">Testing distributed failure with Testcontainers</a></li><li><a href="reliability-review-checklist.html">A reliability review checklist for .NET message processing</a></li><li><b>Fixing the findings: failing test first, then the smallest fix</b> (you are here)</li></ol><p style="margin:10px 0 0">Case study: <a href="eshop-messaging-reliability-review.html">four of these bugs in Microsoft's eShop, each proven by a failing test</a></p></aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-fixing-reliability-review-findings-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

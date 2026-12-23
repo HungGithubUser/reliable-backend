@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka in .NET, tested: where messages get lost, duplicated or stuck · Reliable Backend</title>
-<meta name="description" content="A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.">
+<title>Kafka in .NET: messages lost, duplicated or out of order</title>
+<meta name="description" content="Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka in .NET, tested: where messages get lost, duplicated or stuck">
-<meta property="og:description" content="A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.">
+<meta property="og:title" content="Kafka in .NET: messages lost, duplicated or out of order">
+<meta property="og:description" content="Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,22 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to Kafka reliability in .NET with Confluent.Kafka: outbox and producing, keys and partitions, offsets, rebalances, slow handlers, transactions and the database behind the consumer, each article backed by tests against a real broker.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -75,6 +89,17 @@
 </ul>
 <p>Starting a new service? Go straight to <a href="#settings">the settings that matter most</a>.</p>
 <p>The posts use Confluent.Kafka. Every post that makes a measured claim links its tests, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, which run against a real broker with Testcontainers. The limits of each test are in the post.</p>
+
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#lost">Messages are missing</a></li>
+<li><a href="#twice">Messages are processed twice</a></li>
+<li><a href="#stuck">The consumer is stuck or stopped</a></li>
+<li><a href="#order">Messages arrive out of order</a></li>
+<li><a href="#slow">It is too slow</a></li>
+<li><a href="#database">The database behind the consumer fails</a></li>
+<li><a href="#settings">The settings that matter most</a></li>
+<li><a href="#checking-your-own-service">Checking your own service</a></li>
+</ol></details></nav>
 
 <h2 id="lost">Messages are missing</h2>
 <ul>
@@ -142,7 +167,7 @@
 <tr><td><code>Partitioner</code> (CRC32)</td><td><code>Murmur2Random</code> if Java also produces to the topic. A change on an existing topic moves keys</td><td>One key lands on two partitions</td></tr>
 </table></div>
 
-<h2>Checking your own service</h2>
+<h2 id="checking-your-own-service">Checking your own service</h2>
 <p>All of these come back to a short list of questions about where a message can be lost, duplicated or stuck: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkahub">the .NET message processing reliability checklist</a>. If you would rather have someone go through a service with you, that is what <a href="../review.html?utm_source=blog&amp;utm_campaign=kafkahub">the reliability review</a> is.</p>
 <p>A worked example on one Kafka service: <a href="reliability-review-checklist.html">a review in five steps and its seven findings</a>, <a href="fixing-reliability-review-findings.html">the fixes for three of them</a>, two with a failing test first, and <a href="testing-distributed-failure-testcontainers.html">tests that break Kafka and PostgreSQL on purpose</a>.</p>
 <p>The RabbitMQ side is in <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>.</p>

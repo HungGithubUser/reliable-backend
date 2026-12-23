@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a Kafka Testcontainers test; Tested with Confluent.Kafka 2.16 against a frozen broker
+- Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html
-- Summary: Tested with Confluent.Kafka 2.16 against a frozen broker: with enable.idempotence=false (the default), all 50 ProduceAsync calls reported success once, but the partition held 52 messages and replayed 0,1 after 1 in 2 of 3 runs; with idempotence on it held 50, in order.
+- Summary: Confluent.Kafka has idempotence off by default. After a 70 s broker freeze, 50 successful sends left 52 messages. With EnableIdempotence = true: 50.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs)
 

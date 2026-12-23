@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Updated: 2026-12-23
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html
-- Summary: I tested MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. A redelivery, or the same MessageId sent 3 times, called the consumer once. After the duplicate detection window (30 min by default, 3 s in the test), or with a new MessageId, it ran twice.
+- Summary: The EF Core inbox drops copies with the same MessageId for 30 minutes by default. After that, or with a new MessageId, the consumer runs again.
 
 Duong Quang Hung · 19 December 2026 · Measured with [a RabbitMQ and PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs)
 

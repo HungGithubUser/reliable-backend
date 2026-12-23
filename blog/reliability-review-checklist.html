@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend</title>
-<meta name="description" content="A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice.">
+<title>Reliability review of a .NET messaging system, step by step</title>
+<meta name="description" content="A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend">
-<meta property="og:description" content="A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice.">
+<meta property="og:title" content="Reliability review of a .NET messaging system, step by step">
+<meta property="og:description" content="A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend","description":"A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend","description":"A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.","url":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -76,7 +94,19 @@
 <li><a href="#rate">Rate and write it up</a> (one day). My own report is published as a <a href="../sample-review.html">sample</a>.</li>
 </ol>
 
-<h2>Why pull-request review misses these bugs</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#why-pull-request-review-misses-these-bugs">Why pull-request review misses these bugs</a></li>
+<li><a href="#map">Step 1: map the flows (half a day)</a></li>
+<li><a href="#trace">Step 2: trace one message's life (one day)</a></li>
+<li><a href="#search">Step 3: search the codebase (half a day)</a></li>
+<li><a href="#break">Step 4: break the scariest thing (one day)</a></li>
+<li><a href="#rate">Step 5: rate and write it up (one day)</a></li>
+<li><a href="#findings">What the review found: seven findings, two of them serious</a></li>
+<li><a href="#doing-it-yourself">Doing it yourself</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
+<h2 id="why-pull-request-review-misses-these-bugs">Why pull-request review misses these bugs</h2>
 <p>A pull request shows a diff, and reliability bugs rarely live in a diff. The consumer bug in my service came from three things written at different times:</p>
 <ul>
 <li>a retry loop,</li>
@@ -181,7 +211,7 @@
 <tr>
 <td><code>rg -n &quot;await .*ProduceAsync&quot; -B 4</code> inside a <code>foreach</code>, then check <code>LingerMs</code></td>
 <td>A producer that <strong>awaits every message</strong></td>
-<td>Each message then waits out librdkafka&#39;s default <code>linger.ms</code> of 5 ms: I measured 170 messages a second instead of 4,000. See <a href="kafka-outbox-relay-linger-ms-dotnet.html">the linger.ms post</a>.</td>
+<td>Each message then waits out librdkafka&#39;s default <code>linger.ms</code> of 5 ms: I measured 170 messages a second instead of 4,000 (about 2,000 when PostgreSQL commits wait for the disk). See <a href="kafka-outbox-relay-linger-ms-dotnet.html">the linger.ms post</a>.</td>
 </tr>
 <tr>
 <td><code>rg -n &quot;(id|position|sequence) &gt; @?last|LastProcessed|HighWaterMark&quot; -i</code></td>
@@ -318,7 +348,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 <p>Atomic publishing, idempotent consumption, keyed and idempotent producing, and concurrency control are <strong>not</strong> on the list. They were all in place, because the service was designed around them. The findings are all about <strong>behaviour under failure and scale</strong>: what happens when the database hiccups, when the broker hangs, when there are two replicas, and when something goes wrong at 3 a.m. with nobody watching.</p>
 <p>That shape is common in systems built by competent teams: the patterns get implemented, and the failure behaviour around them does not get tested. The next article <a href="fixing-reliability-review-findings.html">fixes the findings</a>.</p>
 
-<h2>Doing it yourself</h2>
+<h2 id="doing-it-yourself">Doing it yourself</h2>
 <p>The steps above and the <a href="../checklist.html">free checklist PDF</a> (40 checks, one per line, grouped as in this series) are enough. Three suggestions:</p>
 <ul>
 <li><strong>Timebox it to a week</strong> and keep the written report short. A review that takes a month will be finished after the next incident.</li>
@@ -327,15 +357,15 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 </ul>
 <p>An outside review is worth it when the flows move money, when the team that built them has moved on, before scaling out or migrating brokers, or after an incident nobody fully explained.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <p>The full checklist is the <a href="../checklist.html">free PDF</a>. The review itself, in one list:</p>
 <ul>
-<li><input disabled="" type="checkbox"> Every flow is mapped: trigger, state change, hand-off, downstream side effects, and the number of instances of each component.</li>
-<li><input disabled="" type="checkbox"> One high-value message is traced end to end, asking at every hop: crash, retry, slow, down, two.</li>
-<li><input disabled="" type="checkbox"> The codebase is searched for dual writes, auto-commit, catch blocks in consumers, hand-written retries, unsafe HTTP retries, unkeyed messages, producer settings, producers that await every message, parallel consumers, rebalance handling, per-replica workers, check-then-insert deduplication, missing concurrency checks, "newer than last seen" readers and NOTIFY on the write path.</li>
-<li><input disabled="" type="checkbox"> The highest-impact findings are reproduced with a test against real infrastructure.</li>
-<li><input disabled="" type="checkbox"> Findings are rated by cost and how routine the trigger is, and written up with where, what, impact, evidence, fix and effort.</li>
-<li><input disabled="" type="checkbox"> The report lists what is already good, so fixes do not undo it.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every flow is mapped: trigger, state change, hand-off, downstream side effects, and the number of instances of each component.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> One high-value message is traced end to end, asking at every hop: crash, retry, slow, down, two.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The codebase is searched for dual writes, auto-commit, catch blocks in consumers, hand-written retries, unsafe HTTP retries, unkeyed messages, producer settings, producers that await every message, parallel consumers, rebalance handling, per-replica workers, check-then-insert deduplication, missing concurrency checks, "newer than last seen" readers and NOTIFY on the write path.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The highest-impact findings are reproduced with a test against real infrastructure.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Findings are rated by cost and how routine the trigger is, and written up with where, what, impact, evidence, fix and effort.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The report lists what is already good, so fixes do not undo it.</li>
 </ul>
 <p>Each pattern in depth: the <a href="outbox-pattern-dotnet.html">outbox</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>, <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>, <a href="kafka-ordering-dotnet.html">ordering</a>, <a href="optimistic-concurrency-event-sourcing-dotnet.html">optimistic concurrency</a> and <a href="testing-distributed-failure-testcontainers.html">testing failure</a>.</p>
 <p><em>I review .NET message-processing systems for reliability: one week, €450 fixed, written report and a walkthrough call, and no fee if the report finds nothing worth fixing. <a href="../sample-review.html">See the sample report</a>, or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-reliability-review-checklist-review">email me</a>.</em></p>
@@ -386,6 +416,28 @@ public async Task A_short_database_outage_does_not_stop_the_service()
   <aside class="series"><b>Series: Reliable message processing in .NET</b><ol><li><a href="outbox-pattern-dotnet.html">The outbox pattern: publishing without losing messages</a></li><li><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a></li><li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a></li><li><a href="kafka-ordering-dotnet.html">Ordering with Kafka: partitions, keys and what &quot;in order&quot; means</a></li><li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a></li><li><a href="testing-distributed-failure-testcontainers.html">Testing distributed failure with Testcontainers</a></li><li><b>A reliability review checklist for .NET message processing</b> (you are here)</li><li><a href="fixing-reliability-review-findings.html">Fixing the findings: failing test first, then the smallest fix</a></li></ol><p style="margin:10px 0 0">Case study: <a href="eshop-messaging-reliability-review.html">four of these bugs in Microsoft's eShop, each proven by a failing test</a></p><p class="next">Next: <a href="fixing-reliability-review-findings.html">Fixing the findings: failing test first, then the smallest fix →</a></p></aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-reliability-review-checklist-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

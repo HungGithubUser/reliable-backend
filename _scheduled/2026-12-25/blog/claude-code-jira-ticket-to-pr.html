@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude Code + Jira: from ticket to a green PR, with a human on every outward step · Reliable Backend</title>
-<meta name="description" content="A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.">
+<title>Claude Code + Jira skill: from ticket to PR with approvals</title>
+<meta name="description" content="A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Claude Code + Jira: from ticket to a green PR, with a human on every outward step">
-<meta property="og:description" content="A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.">
+<meta property="og:title" content="Claude Code + Jira skill: from ticket to PR with approvals">
+<meta property="og:description" content="A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to a green PR, with a human on every outward step","description":"A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to a green PR, with a human on every outward step","description":"A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -68,12 +86,24 @@
 <p><strong>In short:</strong> let the agent run the loop, make it ask before every push, pull request and comment, and keep the merge for yourself. The example repo <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> sets Claude Code up that way, in five files that matter: a skill, a settings file, a Jira script, its tests and a README. Those files guide the agent but cannot guarantee that it never merges. For that you need <a href="#merge">a rule in the repository itself</a>.</p>
 <p>I have not run the full loop against a real Jira project and a real PR yet. <a href="#limits">Limits</a> says what is and is not checked.</p>
 
-<h2>The flow: local until the first push</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-flow-local-until-the-first-push">The flow: local until the first push</a></li>
+<li><a href="#the-skill-one-file-ten-steps">The skill: one file, ten steps</a></li>
+<li><a href="#the-jira-script-turns-the-ticket-into-markdown">The Jira script turns the ticket into Markdown</a></li>
+<li><a href="#the-permissions-allow-ask-deny">The permissions: allow, ask, deny</a></li>
+<li><a href="#merge">To make an unapproved merge impossible, protect the branch</a></li>
+<li><a href="#the-pr-and-waiting-for-ci">The PR, and waiting for CI</a></li>
+<li><a href="#review-comments-sit-in-two-places">Review comments sit in two places</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#try">Try it</a></li>
+</ol></details></nav>
+
+<h2 id="the-flow-local-until-the-first-push">The flow: local until the first push</h2>
 <pre><code>ticket → branch → failing tests → implementation → PR → CI / review loop → human merges
 </code></pre>
 <p>Everything up to the push happens on your machine, apart from the read-only Jira request. After that, the agent works on the PR but never has the last word: it asks before each push and comment, and it is told never to merge.</p>
 
-<h2>The skill: one file, ten steps</h2>
+<h2 id="the-skill-one-file-ten-steps">The skill: one file, ten steps</h2>
 <p>The workflow lives in <code>.claude/skills/ticket-to-pr/SKILL.md</code>. It is plain instructions, and you start it with <code>/ticket-to-pr DEMO-123</code>. The rules sit at the top, before the steps (line breaks changed for width):</p>
 <pre><code class="language-markdown">- Never run `gh pr merge`. Merging is the human's job.
 - Ask the human and wait for a yes before: `git push`, `gh pr create`,
@@ -91,7 +121,7 @@
 <h3>The skill starts only when you type it</h3>
 <p>The skill's front matter sets <code>disable-model-invocation: true</code>. Without it, Claude can decide on its own that a request like "implement DEMO-123" matches the skill and start it. With it, the skill runs only when you type the slash command.</p>
 
-<h2>The Jira script turns the ticket into Markdown</h2>
+<h2 id="the-jira-script-turns-the-ticket-into-markdown">The Jira script turns the ticket into Markdown</h2>
 <p>Step 1 runs <code>node scripts/jira-ticket.mjs &lt;KEY&gt;</code>. The script calls the Jira Cloud REST API v3 and prints the issue as Markdown: key, summary, type, status, priority, labels and description. It has no dependencies and needs Node 20 or later.</p>
 <p>API v3 returns the description as Atlassian Document Format (ADF), a nested JSON tree of nodes and marks. Markdown is much shorter than that tree, and readable for both the model and you. The entry point is small; it delegates to a few mutually recursive helpers:</p>
 <pre><code class="language-javascript">export function adfToMarkdown(doc) {
@@ -108,7 +138,7 @@
 </ul>
 <p>Credentials come from <code>JIRA_BASE_URL</code>, <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code>. The script reads them at runtime and never prints them. If any is missing it exits with a message, and the skill says to stop and tell the human instead of improvising.</p>
 
-<h2>The permissions: allow, ask, deny</h2>
+<h2 id="the-permissions-allow-ask-deny">The permissions: allow, ask, deny</h2>
 <p>The skill's rules are instructions, and an instruction can be ignored or misread. <code>.claude/settings.json</code> adds a second layer that Claude Code enforces. It has three lists.</p>
 <p><strong>Allow</strong>, with no prompt: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.</p>
 <pre><code class="language-json">"allow": [
@@ -138,7 +168,7 @@
 <p>GitHub does not let an author approve their own pull request, so the agent's PR cannot be merged until you approve it from your account, and a push after your approval needs a new approval. What you approved can then be merged by either account.</p>
 <p>On a private repository, rulesets and protected branches need a paid GitHub plan.</p>
 
-<h2>The PR, and waiting for CI</h2>
+<h2 id="the-pr-and-waiting-for-ci">The PR, and waiting for CI</h2>
 <p>At step 8 the agent asks for approval, pushes, and opens the PR with <code>gh pr create</code>. The title starts with the ticket key. The body links the ticket and lists each acceptance criterion with the test that covers it, so the reviewer starts from the same list the agent worked from.</p>
 <p>Step 9 is the loop. CI is watched with:</p>
 <pre><code class="language-bash">gh pr checks --watch --fail-fast
@@ -147,7 +177,7 @@
 <p>Right after the PR is opened, CI may not have started yet. Then the command can exit 1 with "no checks reported", also with <code>--watch</code>, because it looks up the checks once before it starts waiting. Wait a little and run it again. Without <code>--watch</code>, a pending run exits 8 and a failure 1.</p>
 <p>For a failing check, the skill says: read the log, fix locally, run the tests, commit, then ask before pushing. If the same failure survives three attempts, the agent stops and reports instead of looping.</p>
 
-<h2>Review comments sit in two places</h2>
+<h2 id="review-comments-sit-in-two-places">Review comments sit in two places</h2>
 <p><code>gh pr view --comments</code> shows the conversation and the review summaries. It does not show <em>inline</em> comments, the ones attached to a line of the diff. An agent that looks only there can report "no comments" on a PR that has five line-level requests. Inline comments are a separate resource in the GitHub API, so the skill reads them explicitly:</p>
 <pre><code class="language-bash">gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/comments    # inline comments
 gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and states
@@ -165,7 +195,7 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
 <li>The skill is a set of instructions. You still read the diff and the tests.</li>
 </ul>
 
-<h2>Try it</h2>
+<h2 id="try">Try it</h2>
 <ol>
 <li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them.</li>
 <li>Set the three <code>JIRA_*</code> environment variables. Never put them in a file in the repo, and use a token for an account with read access only.</li>
@@ -217,6 +247,28 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-claude-code-jira-ticket-to-pr-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

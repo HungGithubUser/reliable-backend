@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leader election with a PostgreSQL advisory lock in .NET: which connection holds it matters · Reliable Backend</title>
-<meta name="description" content="Tested with Npgsql on PostgreSQL 17: an advisory lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.">
+<title>PostgreSQL advisory lock for leader election in .NET: safe?</title>
+<meta name="description" content="Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Leader election with a PostgreSQL advisory lock in .NET: which connection holds it matters">
-<meta property="og:description" content="Tested with Npgsql on PostgreSQL 17: an advisory lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.">
+<meta property="og:title" content="PostgreSQL advisory lock for leader election in .NET: safe?">
+<meta property="og:description" content="Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Leader election with a PostgreSQL advisory lock in .NET: which connection holds it matters","description":"Tested with Npgsql on PostgreSQL 17: an advisory lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Leader election with a PostgreSQL advisory lock in .NET: which connection holds it matters","description":"Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -74,7 +87,7 @@
 <p>So: open one connection for the lock, keep it open while you lead, and do the leader's database work on it. A publish to a broker is not covered, so consumers must still tolerate duplicates.</p>
 <p>The two tests are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/AdvisoryLockLeaderTests.cs">one test class</a>. The final version ran three times with the same outcome each time. Row counts differ slightly between runs, and the figures below are from those runs.</p>
 
-<h2>A lock taken inside a using block outlives it</h2>
+<h2 id="a-lock-taken-inside-a-using-block-outlives">A lock taken inside a using block outlives it</h2>
 <p>A lock taken the usual Npgsql way:</p>
 <pre><code class="language-csharp">await using (var conn = await dataSource.OpenConnectionAsync())
 {
@@ -95,7 +108,7 @@ after the pooled connection was reused: False      True</code></pre>
 <p>With <code>No Reset On Close=true</code> the reset never happens, so the lock survives reuse too, as the second column shows.</p>
 <p>A session-level lock needs a connection that the leader opens for that purpose and keeps open for as long as it leads. Give that connection <code>Pooling=false</code>, so that disposing it ends the session and releases the lock (not in this test).</p>
 
-<h2>When the leader's lock connection dies</h2>
+<h2 id="when-the-leaders-lock-connection-dies">When the leader's lock connection dies</h2>
 <p>Two relay instances, A and B:</p>
 <ul>
 <li>Each opens a dedicated connection and calls <code>pg_try_advisory_lock</code> on it every 200 ms.</li>
@@ -136,7 +149,7 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58</
 <li>On a server with only <code>tcp_user_timeout</code> set, to 5 seconds, the lock was still held 89 seconds after the cut.</li>
 </ul>
 
-<h2>What the lock fences, and what it doesn't</h2>
+<h2 id="what-the-lock-fences-and-what-it-doesnt">What the lock fences, and what it doesn't</h2>
 <p>Working through the lock connection fences writes to <em>this database</em>, and only those. A real relay does two things per message: it publishes to Kafka or RabbitMQ, then marks the row as sent.</p>
 <p>The publish does not go through the database connection. A deposed leader in the middle of a batch can still publish after B has taken over, until its next database call fails. An advisory lock narrows that window but cannot close it. What makes the outbox safe in the end is <a href="idempotent-consumers-dotnet.html">consumers that tolerate duplicates</a>, and also old messages that arrive late: a deposed leader can publish an older message after the new one has published newer ones.</p>
 <p>If database writes must use other connections, give them their own fence: a table row with a term number that each new leader raises. Every write reads that row <code>for share</code> in its own transaction, and stops if the term is no longer its own (not tested here).</p>
@@ -146,7 +159,7 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58</
 <li><strong>PgBouncer in transaction mode</strong> hands a client a different server connection for every transaction. A session-level advisory lock is meaningless behind it.</li>
 </ul>
 
-<h2>Alternatives</h2>
+<h2 id="alternatives">Alternatives</h2>
 <ul>
 <li><strong>Transaction-level locks.</strong> <code>pg_try_advisory_xact_lock</code> is released when the transaction ends, so it cannot leak through the pool. Taken at the start of each batch's transaction, it lets one relay at a time run a batch, with no long-lived leader. Three conditions apply:
 <ul>
@@ -157,14 +170,14 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58</
 <li><strong>Row locks.</strong> Claiming outbox rows with <code>FOR UPDATE SKIP LOCKED</code> lets several relays run at once without a leader (see <a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a>). The price is that order is only roughly kept, which matters for an outbox; see <a href="outbox-commit-order-postgresql.html">sequence ids and commit order</a>.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> A session-level advisory lock is taken on a dedicated connection that stays open for as long as the instance leads, never on a pooled connection that gets disposed.</li>
-<li><input disabled="" type="checkbox"> The leader's database work goes through the lock connection, so losing the lock stops the writes.</li>
-<li><input disabled="" type="checkbox"> After a reconnect or failover, the relay takes the lock again before it does anything else.</li>
-<li><input disabled="" type="checkbox"> Consumers tolerate the duplicates a deposed leader can still publish.</li>
-<li><input disabled="" type="checkbox"> Server-side <code>tcp_keepalives_*</code> settings bound how long a vanished leader keeps the lock, and the leader notices a dead lock connection sooner than the server does.</li>
-<li><input disabled="" type="checkbox"> No PgBouncer in transaction mode between the relay and a session-level lock.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A session-level advisory lock is taken on a dedicated connection that stays open for as long as the instance leads, never on a pooled connection that gets disposed.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The leader's database work goes through the lock connection, so losing the lock stops the writes.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> After a reconnect or failover, the relay takes the lock again before it does anything else.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers tolerate the duplicates a deposed leader can still publish.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Server-side <code>tcp_keepalives_*</code> settings bound how long a vanished leader keeps the lock, and the leader notices a dead lock connection sooner than the server does.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> No PgBouncer in transaction mode between the relay and a session-level lock.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=advlock">the .NET message processing reliability checklist</a>.</p>
 <p>Behind PgBouncer? Measured: <a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">in transaction pooling, two instances both got the same session advisory lock</a>.</p>
@@ -215,6 +228,28 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58</
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-postgresql-advisory-lock-leader-election-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

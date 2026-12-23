@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-wr
 - Author: Duong Quang Hung
 - Published: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html
-- Summary: 30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.
+- Summary: 29 of 30 AI-written versions of one small booking service passed tests for overbooking, double charges and crashes. What the one failure shows.
 
 Duong Quang Hung · 23 December 2026
 

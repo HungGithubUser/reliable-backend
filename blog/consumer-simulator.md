@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/consu
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html
-- Summary: Redeliver a message after a crash, swap the order of two events, replay an old one. Watch four consumer designs handle it, and see which one keeps the read model right and sends the payment email exactly once.
+- Summary: Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.
 
 A message broker can hand your consumer the same message twice, or an old one after a newer one. Break this consumer, and see what the customer would notice.
 
@@ -20,17 +20,17 @@ Order #42 produces three events: **Placed**, **Paid**, **Shipped**. A consumer t
 
 [ ]  Crash before offset commit (Paid delivered twice) [ ]  Out of order (Paid arrives before Placed) [ ]  Old Placed replayed at the end
 
-### Kafka: deliveries
+Deliver the messages to see the result.
 
-### Consumer
+## Kafka: deliveries
+
+## Consumer
 
 Waiting for the first message.
 
-### Read model: order 42
+## Read model: order 42
 
-### Side effects
-
-Deliver the messages to see the result.
+## Side effects
 
 **More to try**
 

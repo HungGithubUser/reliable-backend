@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured · Reliable Backend</title>
-<meta name="description" content="A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.">
+<title>Confluent.Kafka consumer memory: why it grows on a backlog</title>
+<meta name="description" content="With default settings and 1,000-byte messages, a Confluent.Kafka consumer queued 65 MB outside the managed heap. What lowering the limits costs.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured">
-<meta property="og:description" content="A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.">
+<meta property="og:title" content="Confluent.Kafka consumer memory: why it grows on a backlog">
+<meta property="og:description" content="With default settings and 1,000-byte messages, a Confluent.Kafka consumer queued 65 MB outside the managed heap. What lowering the limits costs.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured","description":"A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html","datePublished":"2027-01-08","dateModified":"2027-01-08","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer memory in .NET: why the pod grows on a backlog, and what queued.max.messages.kbytes costs, measured","description":"With default settings and 1,000-byte messages, a Confluent.Kafka consumer queued 65 MB outside the managed heap. What lowering the limits costs.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html","datePublished":"2027-01-08","dateModified":"2027-01-08","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -76,7 +94,18 @@
 </ul>
 <p>Tested with Confluent.Kafka 2.16.0 (librdkafka 2.16.0), .NET 10 in the Linux SDK container (x64, glibc), one broker from <code>confluentinc/cp-kafka:7.7.1</code>. Eight runs; ranges are over those runs, except for two control rows in the table on lowering the limit, which were added for the last three. MB means 1024 × 1024 bytes. All numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests">KafkaConsumerMemory.Tests</a>.</p>
 
-<h2>The test: a slow handler on a full topic</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-test-a-slow-handler-on-a-full-topic">The test: a slow handler on a full topic</a></li>
+<li><a href="#with-the-defaults-one-consumer-queued-65-mb">With the defaults, one consumer queued 65 MB and the process grew by 96 to 97 MB</a></li>
+<li><a href="#lower">Lowering the limit to 4096 cut the growth to 14 to 17 MB</a></li>
+<li><a href="#backoff">A lower limit slows a fast handler, until fetch.queue.backoff.ms is lowered too</a></li>
+<li><a href="#pause">Pause drops the queue, and Resume fetches it again</a></li>
+<li><a href="#settings">What to set</a></li>
+<li><a href="#what-this-does-not-cover">What this does not cover</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
+<h2 id="the-test-a-slow-handler-on-a-full-topic">The test: a slow handler on a full topic</h2>
 <p>Testcontainers starts a broker. A producer fills two topics with three partitions each before any consumer starts: one with 80,000 messages of 1,000 random bytes per partition (229 MB), one with 250,000 messages of 100 random bytes per partition (72 MB).</p>
 <p>Each measurement then starts a consumer in <strong>a process of its own</strong>, so that its memory is not mixed with the producer's or the broker's. That process assigns itself the partitions from the first offset, calls <code>Consume</code> in a loop, and sleeps 5 ms per message as its handler. Twice a second it records three things:</p>
 <ul>
@@ -86,7 +115,7 @@
 </ul>
 <p>The process's memory just before it starts consuming, with the runtime loaded and the client connected, was 57 to 60 MB in every run. "Grew by" below is the highest sample minus that baseline. Every run also checks that each partition's offsets arrive in order without a gap or a repeat. They always did.</p>
 
-<h2>With the defaults, one consumer queued 65 MB and the process grew by 96 to 97 MB</h2>
+<h2 id="with-the-defaults-one-consumer-queued-65-mb">With the defaults, one consumer queued 65 MB and the process grew by 96 to 97 MB</h2>
 <p>Two settings in the <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">librdkafka configuration reference</a> stop the fetching:</p>
 <ul>
 <li><code>queued.max.messages.kbytes</code>, 65536 by default, is the "maximum number of kilobytes of queued pre-fetched messages in the local consumer queue".</li>
@@ -227,7 +256,7 @@
     })
     .Build();</code></pre>
 
-<h2>What this does not cover</h2>
+<h2 id="what-this-does-not-cover">What this does not cover</h2>
 <ul>
 <li><strong>One broker, three partitions.</strong> With several brokers the client fetches from each of them; I did not measure whether the overshoot is then one response per broker.</li>
 <li><strong>Uncompressed messages.</strong> The payloads were random bytes without compression. A compressed topic was not measured.</li>
@@ -236,15 +265,15 @@
 <li><strong>The handler's own memory.</strong> A handler that keeps messages in a channel or a batch of its own adds managed memory that these settings do not limit; <a href="kafka-parallel-consumer-dotnet.html">the post on parallel consumers</a> caps the number of messages in flight.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> The container's memory limit covers the runtime, the handler and, for every consumer instance in the process, the queue limit plus one fetch response.</li>
-<li><input disabled="" type="checkbox"> You compared process memory with the managed heap before looking for a leak in your own code.</li>
-<li><input disabled="" type="checkbox"> <code>queued.max.messages.kbytes</code> and, for small messages, <code>queued.min.messages</code> are set on purpose, not left at 65536 and 100,000 by default.</li>
-<li><input disabled="" type="checkbox"> If the limits are low and the handler is fast, <code>fetch.queue.backoff.ms</code> is lowered too, and the read rate was measured.</li>
-<li><input disabled="" type="checkbox"> <code>max.partition.fetch.bytes</code> is no larger than the largest message needs, and <code>fetch.max.bytes</code> was not raised together with it.</li>
-<li><input disabled="" type="checkbox"> A dashboard shows <code>fetchq_size</code> per consumer, taken as the largest partition value, not the sum.</li>
-<li><input disabled="" type="checkbox"> The memory was tested with a backlog, not only with a consumer that keeps up.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The container's memory limit covers the runtime, the handler and, for every consumer instance in the process, the queue limit plus one fetch response.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You compared process memory with the managed heap before looking for a leak in your own code.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>queued.max.messages.kbytes</code> and, for small messages, <code>queued.min.messages</code> are set on purpose, not left at 65536 and 100,000 by default.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> If the limits are low and the handler is fast, <code>fetch.queue.backoff.ms</code> is lowered too, and the read rate was measured.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>max.partition.fetch.bytes</code> is no larger than the largest message needs, and <code>fetch.max.bytes</code> was not raised together with it.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A dashboard shows <code>fetchq_size</code> per consumer, taken as the largest partition value, not the sum.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The memory was tested with a backlog, not only with a consumer that keeps up.</li>
 </ul>
 <p>More: <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler and max.poll.interval.ms</a>, <a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">retry in place, pause the partition or use a retry topic</a>, <a href="kafka-parallel-consumer-dotnet.html">a parallel Kafka consumer in .NET</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a>.</p>
   </article>
@@ -292,6 +321,28 @@
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-consumer-memory-queued-max-messages-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

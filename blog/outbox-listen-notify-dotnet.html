@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured · Reliable Backend</title>
-<meta name="description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 106–110 ms (median) for a 200 ms polling relay, 1.1–1.3 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, which held 32 concurrent writers to about 1,000 commits/s instead of 4,600 to 8,900.">
+<title>PostgreSQL LISTEN/NOTIFY vs polling for a .NET outbox</title>
+<meta name="description" content="LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured">
-<meta property="og:description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 106–110 ms (median) for a 200 ms polling relay, 1.1–1.3 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, which held 32 concurrent writers to about 1,000 commits/s instead of 4,600 to 8,900.">
+<meta property="og:title" content="PostgreSQL LISTEN/NOTIFY vs polling for a .NET outbox">
+<meta property="og:description" content="LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured","description":"A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 106–110 ms (median) for a 200 ms polling relay, 1.1–1.3 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, which held 32 concurrent writers to about 1,000 commits/s instead of 4,600 to 8,900.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured","description":"LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -82,7 +95,7 @@
 
 <h2 id="cost">The cost: NOTIFY serializes commits</h2>
 <p>This is the part that is easy to miss. In PostgreSQL 17&#39;s <code>async.c</code>, <code>PreCommit_Notify</code> takes an exclusive lock and holds it until after the commit, so that notifications enter the queue in commit order. The lock is on &quot;database 0&quot;, shared by the whole server, so <strong>commits of transactions that sent a notification happen one at a time</strong>. With an outbox trigger, that is every business transaction. The source of <a href="https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c">PostgreSQL 19</a> still takes the same lock; I measured only 17.</p>
-<p>I ran 8,000 single-row insert transactions on a table with and without the trigger, alternating which runs first, four runs each:</p>
+<p>I ran 8,000 single-row insert transactions on a table with and without the trigger, alternating which runs first, four runs each. The table and the flush counts below are from a separate check that also read <code>pg_stat_wal</code>. The benchmark in the repo does three runs and prints commits a second.</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Concurrent writers</th><th>Without trigger</th><th>With NOTIFY trigger</th></tr></thead>
 <tbody>
@@ -157,12 +170,12 @@ while (!ct.IsCancellationRequested)
 
 <h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> You measured your relay&#39;s commit-to-publish latency.</li>
-<li><input disabled="" type="checkbox"> If you use LISTEN/NOTIFY, the relay listens before its first poll and keeps a fallback poll.</li>
-<li><input disabled="" type="checkbox"> The listening connection&#39;s <code>Keepalive</code> is shorter than the fallback poll.</li>
-<li><input disabled="" type="checkbox"> The notification payload carries nothing the relay depends on; the table is the source of truth.</li>
-<li><input disabled="" type="checkbox"> You measured commit throughput with the trigger at your real write concurrency.</li>
-<li><input disabled="" type="checkbox"> The relay ignores notifications while it is backing off from a broker outage.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You measured your relay&#39;s commit-to-publish latency.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> If you use LISTEN/NOTIFY, the relay listens before its first poll and keeps a fallback poll.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The listening connection&#39;s <code>Keepalive</code> is shorter than the fallback poll.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The notification payload carries nothing the relay depends on; the table is the source of truth.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You measured commit throughput with the trigger at your real write concurrency.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The relay ignores notifications while it is backing off from a broker outage.</li>
 </ul>
 <p>The full relay, with batching, ordering and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
 <p>Note: through PgBouncer in transaction mode, <a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">LISTEN heard nothing in my test</a>; connect listeners directly.</p>
@@ -213,6 +226,28 @@ while (!ct.IsCancellationRequested)
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-outbox-listen-notify-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

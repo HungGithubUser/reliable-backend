@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Author: Duong Quang Hung
 - Published: 2026-12-17
 - Updated: 2026-12-23
-- Tested: Measured with a Kafka Testcontainers test; Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker
+- Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html
-- Summary: Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.
+- Summary: With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs)
 

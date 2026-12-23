@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's · Reliable Backend</title>
-<meta name="description" content="Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.">
+<title>Adding Kafka partitions breaks key ordering: tested in .NET</title>
+<meta name="description" content="Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's">
-<meta property="og:description" content="Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.">
+<meta property="og:title" content="Adding Kafka partitions breaks key ordering: tested in .NET">
+<meta property="og:description" content="Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's","description":"Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's","description":"Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -73,12 +86,12 @@
 <p>To add partitions safely, <a href="#safe">stop the producers, drain, add, and wait for the consumers</a>. To share a topic with Java producers, <a href="#java">set <code>Partitioner.Murmur2Random</code></a>.</p>
 <p>The tests ran on a real broker with Confluent.Kafka 2.16 and the keys <code>order-1</code> to <code>order-1000</code>, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">three tests</a>. The numbers were identical over two runs. The tests measure where keys land; I did not run the safe procedure below as a test.</p>
 
-<h2>Adding partitions moves half the keys</h2>
+<h2 id="adding-partitions-moves-half-the-keys">Adding partitions moves half the keys</h2>
 <p>The topic starts with 3 partitions. The test produces every key once and records its partition, raises the topic to 6 partitions with <code>CreatePartitionsAsync</code>, and produces the same keys again from a new producer: <strong>508 of the 1,000 keys land on a different partition.</strong></p>
 <p>That is the expected result of hashing. The partition is the key's hash modulo the partition count, so changing the count changes the answer for many keys. It is about half here because the count doubled: a key on partition p either stays or moves to p+3.</p>
 <p>What it means for ordering: say order 42's earlier events sit in partition 1, and its new events go to partition 4. Different consumers, or the same consumer at different positions, read those partitions independently. So the new <code>OrderShipped</code> can be processed before the old <code>OrderPaid</code> that is still waiting in partition 1's backlog.</p>
 
-<h2>Until the next metadata refresh, two copies of one service disagree</h2>
+<h2 id="until-the-next-metadata-refresh-two-copies-of-one">Until the next metadata refresh, two copies of one service disagree</h2>
 <p>The second test keeps a producer running across the change. Right after the topic goes to 6 partitions, that producer still sends every key to its old partition (0 of 1,000 moved), while a newly started producer uses the new mapping. <strong>The two disagree on 508 keys.</strong></p>
 <p>A running producer only learns about new partitions when it refreshes topic metadata, which librdkafka does every <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">5 minutes by default</a> (<code>topic.metadata.refresh.interval.ms = 300000</code>). The refresh can also come earlier, for example after a leader change. The test samples once, about a second after the change, so it shows that the old mapping is still in use, not how long it lasts.</p>
 <p>With several replicas, that is a window in which two live instances of the same service write one key to two partitions, interleaved. And even a single producer switches partitions mid-stream when it refreshes.</p>
@@ -119,12 +132,12 @@
 <h3>Consumers that must tolerate it anyway</h3>
 <p>They can check a per-key version or sequence number and park an event that arrives ahead of its predecessor, the same defence as against <a href="outbox-commit-order-postgresql.html">relay reordering</a>.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Every producer of a topic uses the same partitioner and the same key serialization; librdkafka-based producers that share topics with Java use <code>Murmur2Random</code>.</li>
-<li><input disabled="" type="checkbox"> Producers that rely on per-key order set <code>enable.idempotence = true</code>: librdkafka defaults to false with up to 1,000,000 requests in flight, and its reference says idempotence keeps the original produce order.</li>
-<li><input disabled="" type="checkbox"> Partition counts are chosen up front, and adding partitions is a planned stop-drain-start, not a quick admin command.</li>
-<li><input disabled="" type="checkbox"> Consumers that rely on per-key order can detect an event that arrives before its predecessor.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every producer of a topic uses the same partitioner and the same key serialization; librdkafka-based producers that share topics with Java use <code>Murmur2Random</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Producers that rely on per-key order set <code>enable.idempotence = true</code>: librdkafka defaults to false with up to 1,000,000 requests in flight, and its reference says idempotence keeps the original produce order.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Partition counts are chosen up front, and adding partitions is a planned stop-drain-start, not a quick admin command.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers that rely on per-key order can detect an event that arrives before its predecessor.</li>
 </ul>
 <p>Keeping that per-key order while still processing in parallel is in <a href="kafka-parallel-consumer-dotnet.html">the parallel consumer post</a>, and what a consumer group does when members come and go in <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">cooperative-sticky rebalancing</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=partitionkeys">the .NET message processing reliability checklist</a>.</p>
 <p>More on what <code>auto.offset.reset</code> does to a new group: <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">a new Kafka consumer group skips messages by default</a>.</p>
@@ -173,6 +186,28 @@
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-adding-partitions-key-ordering-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

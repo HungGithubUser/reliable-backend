@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/break
 - Author: Duong Quang Hung
 - Published: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html
-- Summary: Your app works when you try it and fails for a few minutes when many people use it at once. What to write down, the likely causes, and a message to send your developer.
+- Summary: Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.
 
 Duong Quang Hung · 23 December 2026
 

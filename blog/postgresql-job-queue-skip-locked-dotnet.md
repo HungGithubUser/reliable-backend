@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 - Updated: 2026-12-23
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html
-- Summary: Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.
+- Summary: With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 8 times on average.
 
 Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs)
 
@@ -21,9 +21,9 @@ select id from jobs where not done order by id limit 1 for update skip locked;
 
 Keep that transaction open until the job is done. Eight workers, 400 jobs of 5 ms each, three ways to claim:
 
-- **Select, then update:** nearly every job ran eight times (5 to 6 times on average with durable commits).
+- **Select, then update:** nearly every job ran eight times (5 to 7 times on average with durable commits).
 - **`FOR UPDATE`:** each job ran once, but one at a time, in 3.20 s. Three of the eight workers never got a job.
-- **`FOR UPDATE SKIP LOCKED`:** each job ran once, with every worker busy, in 0.40 s. With durable commits it was 4 to 5 times faster than `FOR UPDATE`, not 8.
+- **`FOR UPDATE SKIP LOCKED`:** each job ran once, with every worker busy, in 0.40 s. With durable commits it was 4 to 8 times faster than `FOR UPDATE`, depending on the run.
 
 I measured this with Npgsql on real PostgreSQL 17, in [one test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs) with three variants. No worker crashed and no job failed in it. For those cases, and for jobs that take minutes, read [what to know before using it](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html#before-using).
 
@@ -41,13 +41,13 @@ The work happens inside the transaction, which is what keeps a claimed job locke
 
 The test also counts how many jobs each worker ran, and records whether a worker stopped while jobs were still pending. In later runs some `SKIP LOCKED` workers did, most likely because the last few jobs were locked by other workers. Those workers finished them.
 
-PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. I repeated the test three times with all three settings on: the naive version ran 1,967 to 2,520 executions, `FOR UPDATE` took 4.11 to 4.58 s and left 2 to 4 workers without a job, and `SKIP LOCKED` 0.78 to 1.07 s. The numbers below are from the runs with the defaults.
+PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. I repeated the test six times with all three settings on: the naive version ran 1,967 to 2,799 executions, `FOR UPDATE` took 3.28 to 4.58 s and left 2 to 4 workers without a job, and `SKIP LOCKED` took 0.42 to 1.07 s. The numbers below are from the runs with the defaults. The linked test now turns the three settings on, so compare your own run with the durable numbers above.
 
 ### Workers must overlap, or a broken queue passes the test
 
 All eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others.
 
-The numbers below come from the runs with warm connections, six in all. Their results were close to identical every time.
+The numbers below come from the runs with the defaults and warm connections, six in all. Their results were close to identical every time.
 
 ## Naive select, then update: nearly every job ran eight times
 
@@ -98,7 +98,7 @@ jobs per worker: 50 each
 
 `SKIP LOCKED` makes the query skip rows that another transaction has locked, instead of waiting for them. Each worker takes the next free row, nobody waits, and the eight workers really run in parallel.
 
-The speed-up is eight times because there were eight workers, the jobs did no database work, and commits did not wait for the disk. With durable commits it was 4 to 5 times. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.
+The speed-up is eight times because there were eight workers, the jobs did no database work, and commits did not wait for the disk. With durable commits it was 4 to 8 times, depending on the run. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.
 
 ## Things to know before using it
 

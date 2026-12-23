@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry · Reliable Backend</title>
-<meta name="description" content="Measured on RabbitMQ 4.1.8 and 4.4.2: a consumer that closes its channel, aborts its connection or rejects with requeue gets the message 21 times, then it is dropped, or dead-lettered with reason delivery_limit. Nack with requeue counted on 4.1 but looped forever on 4.4. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no _error entry.">
+<title>RabbitMQ quorum queue delivery limit: where messages go</title>
+<meta name="description" content="With the default limit of 20 redeliveries, a message without a dead-letter exchange is deleted. On 4.4, nack with requeue did not count and looped.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry">
-<meta property="og:description" content="Measured on RabbitMQ 4.1.8 and 4.4.2: a consumer that closes its channel, aborts its connection or rejects with requeue gets the message 21 times, then it is dropped, or dead-lettered with reason delivery_limit. Nack with requeue counted on 4.1 but looped forever on 4.4. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no _error entry.">
+<meta property="og:title" content="RabbitMQ quorum queue delivery limit: where messages go">
+<meta property="og:description" content="With the default limit of 20 redeliveries, a message without a dead-letter exchange is deleted. On 4.4, nack with requeue did not count and looped.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry","description":"Measured on RabbitMQ 4.1.8 and 4.4.2: a consumer that closes its channel, aborts its connection or rejects with requeue gets the message 21 times, then it is dropped, or dead-lettered with reason delivery_limit. Nack with requeue counted on 4.1 but looped forever on 4.4. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no _error entry.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry","description":"With the default limit of 20 redeliveries, a message without a dead-letter exchange is deleted. On 4.4, nack with requeue did not count and looped.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -72,7 +90,22 @@
 </ul>
 <p><strong>What to do:</strong> give every quorum queue a dead-letter exchange, also with MassTransit, and do not use <code>BasicNack(requeue: true)</code> as a retry loop. <a href="#what-to-do">The full list is below</a>.</p>
 
-<h2>The results</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#the-limit-is-20-redeliveries-21-deliveries">1. The limit is 20 redeliveries: 21 deliveries in total</a></li>
+<li><a href="#without-a-dead-letter-exchange-the-message-is-just">2. Without a dead-letter exchange, the message is just gone</a></li>
+<li><a href="#with-a-dead-letter-exchange-it-lands-there">3. With a dead-letter exchange, it lands there with reason delivery_limit</a></li>
+<li><a href="#a-channel-close-a-connection-abort-and-a-reject">4. A channel close, a connection abort and a reject all count the same</a></li>
+<li><a href="#basicnack-with-requeue-counted-on-4-1-not-counted">5. BasicNack with requeue: counted on 4.1, not counted on 4.4</a></li>
+<li><a href="#masstransit-a-throwing-consumer-never-reaches">6. MassTransit: a throwing consumer never reaches the limit</a></li>
+<li><a href="#masstransit-a-consumer-that-dies-mid-message-loses">7. MassTransit: a consumer that dies mid-message loses the message after 21 tries</a></li>
+<li><a href="#what-to-do">What to do</a></li>
+<li><a href="#docs">What the docs say, and for which versions</a></li>
+<li><a href="#setup">How the test works</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="the-results">The results</h2>
 <p>One message, and a consumer that never acks it. <a href="#setup">How the test works</a> is further down.</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Consumer failure</th><th>RabbitMQ</th><th>Deliveries</th><th>Last <code>x-delivery-count</code></th><th>Without a DLX</th><th>With a DLX</th></tr></thead>
@@ -110,16 +143,16 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
   ready per passive declare: q-nackrequeue-atmostonce 1, dlq-nackrequeue-atmostonce 0
   dead-lettered message: empty</code></pre>
 
-<h2>1. The limit is 20 redeliveries: 21 deliveries in total</h2>
+<h2 id="the-limit-is-20-redeliveries-21-deliveries">1. The limit is 20 redeliveries: 21 deliveries in total</h2>
 <p>The first delivery had no <code>x-delivery-count</code> header. Each redelivery had one, counting 1, 2, 3 and so on. The 21st delivery had <code>x-delivery-count = 20</code>. When that one also failed, the message left the queue. There was no 22nd delivery.</p>
 <p>So if your handler does a side effect before it fails, it can do it 21 times.</p>
 <p>It was fast. With a consumer that fails at once, all 21 deliveries took 0.04 to 0.38 seconds. The limit is a count, not a time, and by default nothing slows a poison message down.</p>
 
-<h2>2. Without a dead-letter exchange, the message is just gone</h2>
+<h2 id="without-a-dead-letter-exchange-the-message-is-just">2. Without a dead-letter exchange, the message is just gone</h2>
 <p>With no <code>x-dead-letter-exchange</code>, after the 21st delivery the queue was empty: 0 ready, 0 unacked, on both versions. The consumer saw nothing different on the last delivery, and got no signal afterwards. The <a href="https://www.rabbitmq.com/docs/quorum-queues">docs</a> say "dropped (removed)", and that is what happened.</p>
 <p>Easy to miss: the limit is on by default since 4.0.</p>
 
-<h2>3. With a dead-letter exchange, it lands there with reason <code>delivery_limit</code></h2>
+<h2 id="with-a-dead-letter-exchange-it-lands-there">3. With a dead-letter exchange, it lands there with reason <code>delivery_limit</code></h2>
 <p>With a dead-letter exchange bound to a classic queue, the message arrived there after the 21st delivery, with the original body and message id. The headers were:</p>
 <ul>
 <li><code>x-death</code>: one entry, <code>count = 1</code>, <code>reason = delivery_limit</code>, <code>queue</code> = the quorum queue, <code>exchange</code> empty (it was published to the default exchange), <code>routing-keys</code> = the queue name.</li>
@@ -130,21 +163,21 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
 <h3>The two dead-letter strategies differ only when dead-lettering itself fails</h3>
 <p>The docs describe <code>at-most-once</code>, the default, as fit for messages where "it does not matter so much if they are lost in transit between queues". With <code>at-least-once</code>, the quorum queue will "retain the dead-lettered messages until they have been acknowledged" by the dead-letter target. Nothing failed in this test, so it did not show that difference.</p>
 
-<h2>4. A channel close, a connection abort and a reject all count the same</h2>
+<h2 id="a-channel-close-a-connection-abort-and-a-reject">4. A channel close, a connection abort and a reject all count the same</h2>
 <p>Closing the channel, aborting the connection and <code>BasicReject</code> with requeue all gave exactly 21 deliveries and the same headers, on both versions. For the broker, a consumer that dies before it acks and a consumer that rejects with requeue are the same kind of failure.</p>
 
-<h2>5. <code>BasicNack</code> with requeue: counted on 4.1, not counted on 4.4</h2>
+<h2 id="basicnack-with-requeue-counted-on-4-1-not-counted">5. <code>BasicNack</code> with requeue: counted on 4.1, not counted on 4.4</h2>
 <p>On RabbitMQ 4.1.8, <code>BasicNack(requeue: true)</code> behaved like the others: 21 deliveries, then the DLQ.</p>
 <p>On 4.4.2, it did not count at all. The message was delivered 60 times in 0.14 to 0.19 seconds, until the test stopped it at 60. No redelivery had an <code>x-delivery-count</code> header. Nothing reached the DLQ, and the message was still in the queue at the end. The <a href="rabbitmq-dead-letter-queue-dotnet.html">dead-letter queue post</a> saw the same hot loop on 4.4.2, at 993 deliveries in two seconds.</p>
 <p>So the same consumer code ends in the DLQ on 4.1 and loops forever on 4.4. If you rely on the delivery limit to stop a nack loop, upgrading to 4.3 or later removes that safety net. That version comes from <a href="#docs">the docs</a>; I did not test 4.2 or 4.3.</p>
 <p><code>BasicReject(requeue: true)</code> still counted on 4.4.2, as the docs' table says.</p>
 
-<h2>6. MassTransit: a throwing consumer never reaches the limit</h2>
+<h2 id="masstransit-a-throwing-consumer-never-reaches">6. MassTransit: a throwing consumer never reaches the limit</h2>
 <p>When the MassTransit consumer threw, it was called once. MassTransit moved the message to <code>mt-throws_error</code> and acked the original. Its <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs">error transport filter</a> does that: "In the case of an exception, the message is moved to the destination transport."</p>
 <p>So for exceptions, the delivery limit does not matter in MassTransit. Its error queue handles them (and its retry, if you configure one), before the broker sees a failed delivery.</p>
 <p>The <code>_error</code> queue was a quorum queue too. MassTransit copies the receive queue's arguments to the error queue (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Transports/MassTransit.RabbitMqTransport/RabbitMqTransport/Topology/RabbitMqErrorSettings.cs"><code>RabbitMqErrorSettings</code></a>), so <code>x-queue-type: quorum</code> came along. The receive queue had no other arguments: <code>SetQuorumQueue()</code> sets <code>x-queue-type</code> and nothing about the delivery limit or a dead-letter exchange.</p>
 
-<h2>7. MassTransit: a consumer that dies mid-message loses the message after 21 tries</h2>
+<h2 id="masstransit-a-consumer-that-dies-mid-message-loses">7. MassTransit: a consumer that dies mid-message loses the message after 21 tries</h2>
 <p>When the connection was closed while the handler was working, the handler returned, but the ack had nowhere to go. MassTransit logged "Consumer Channel Shutdown" at error level, reconnected, and the broker redelivered the message with the next <code>x-delivery-count</code>.</p>
 <p>After 21 handler calls (the last with <code>x-delivery-count = 20</code>), the message was gone. The 21st call came 35 to 46 seconds after the publish, and the last connection close a second or two later. The main queue was empty. There was no <code>mt-crash_error</code> queue, because MassTransit never got to move anything there. The receive queue had no dead-letter exchange, so the broker dropped the message.</p>
 <h3>Nothing in the log says a message was dropped</h3>
@@ -197,7 +230,7 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
 </ul>
 <p>Each scenario ran twice with the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs">the test</a>. The delivery counts were the same in both runs.</p>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>One message, one consumer, a single-node broker. RabbitMQ 4.1.8 and 4.4.2, RabbitMQ.Client 7.3, MassTransit 8.5.13. Two runs of the final test, plus two earlier runs with the same delivery counts. The times are from three more runs on 23 December 2026, on a laptop that was running other tests at the same time, with the same counts.</li>
 <li>A real process crash or a network drop. The tests closed the channel, called <code>AbortAsync</code> on the connection, or had the broker close the connection. A killed process or a dropped TCP connection should look the same to the broker, but I did not test it.</li>
@@ -257,6 +290,28 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-rabbitmq-quorum-queue-delivery-limit-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

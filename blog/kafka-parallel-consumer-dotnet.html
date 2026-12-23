@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets · Reliable Backend</title>
-<meta name="description" content="A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker.">
+<title>Kafka parallel consumer in .NET: per-key order, safe offsets</title>
+<meta name="description" content="Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets">
-<meta property="og:description" content="A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker.">
+<meta property="og:title" content="Kafka parallel consumer in .NET: per-key order, safe offsets">
+<meta property="og:description" content="Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets","description":"A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets","description":"Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -81,7 +94,7 @@
 <p>The numbers are for 1,000 messages over 100 keys, all in <strong>one</strong> partition, with a handler that takes 5 ms (<code>Task.Delay(5)</code> standing in for a database call). The consumer is about 200 lines of C#. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs">KeyedParallelConsumerTests.cs</a> tests both rules on a real broker, in the repo&#39;s normal test suite with Kafka in Testcontainers.</p>
 <p>The usual advice, &quot;add partitions&quot;, works too. But it is a broker-side change with its own costs, and it only helps once you have consumers to match. Ordering in Kafka is per key in practice anyway, because the key decides the partition.</p>
 
-<h2>Same key in order: chain the tasks</h2>
+<h2 id="same-key-in-order-chain-the-tasks">Same key in order: chain the tasks</h2>
 <p>The ordering rule fits in a dictionary from key to the last task scheduled for that key. A new message waits for that task before it runs, and becomes the new tail:</p>
 <pre><code class="language-csharp">var previous = _tails.GetValueOrDefault(key, Task.CompletedTask);
 var task = Task.Run(() =&gt; RunAfterAsync(previous, result, state, offset, ct));
@@ -109,7 +122,7 @@ async Task RunAfterAsync(Task previous, ConsumeResult&lt;string, string&gt; resu
 if (position &gt; s.Committed) offsets.Add(new TopicPartitionOffset(tp, position));
 ...
 try { consumer.Commit(offsets); }        // every second, on the polling thread
-catch (KafkaException) { }               // not fatal: try again at the next tick
+catch (KafkaException ex) when (!ex.Error.IsFatal) { }   // log it, try again at the next tick
 </code></pre>
 <p>Set <code>EnableAutoCommit = false</code> with this, as the class does. Its default is true, and then the client also commits every message <code>Consume</code> returned, finished or not.</p>
 <h3>The test: message 10 hangs, and the committed offset stays at 10</h3>
@@ -141,7 +154,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <p>Over three runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 764 of the messages.</p>
 <p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. (My first version did not wait for that, and on the slower GitHub runner A finished everything before B had joined.) Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
 
-<h2>What it does not do</h2>
+<h2 id="what-it-does-not-do">What it does not do</h2>
 <ul>
 <li><strong>Retries are the handler&#39;s job.</strong> An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts. Put retries, backoff and dead-lettering inside the handler, as in <a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>, including parking later messages of a key whose earlier message was dead-lettered.</li>
 <li><strong>The drain timeout is a promise you choose.</strong> If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below <code>max.poll.interval.ms</code>, and long enough for the longest queue of one key, not only for your slowest normal handler.</li>
@@ -149,16 +162,16 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <li><strong>It is a building block.</strong> In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at what your framework offers first, and at Confluent&#39;s <a href="https://github.com/confluentinc/parallel-consumer">parallel-consumer</a> for Java, which takes the same key-ordered approach much further.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Messages of the same key never run concurrently, and run in partition order.</li>
-<li><input disabled="" type="checkbox"> The committed offset is the lowest offset still in flight, never the latest one finished.</li>
-<li><input disabled="" type="checkbox"> On revoke, in-flight messages are drained and committed before returning; on lost, nothing is committed.</li>
-<li><input disabled="" type="checkbox"> Handlers are idempotent, because a crash replays everything after the oldest unfinished message.</li>
-<li><input disabled="" type="checkbox"> There is an alert on the age of the oldest in-flight message, not only on consumer lag.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Messages of the same key never run concurrently, and run in partition order.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The committed offset is the lowest offset still in flight, never the latest one finished.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> On revoke, in-flight messages are drained and committed before returning; on lost, nothing is committed.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent, because a crash replays everything after the oldest unfinished message.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> There is an alert on the age of the oldest in-flight message, not only on consumer lag.</li>
 </ul>
 
-<h2>Related cases</h2>
+<h2 id="related-cases">Related cases</h2>
 <ul>
 <li>For a consumer that handles one message at a time, the same rules come down to two settings and a <code>Seek</code>: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>, with tests for what each setting commits.</li>
 <li>What the revoked handler is given, and why switching to CooperativeSticky needs a stop-and-start in .NET: <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">Kafka cooperative-sticky rebalancing in .NET</a>.</li>
@@ -209,6 +222,28 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-parallel-consumer-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

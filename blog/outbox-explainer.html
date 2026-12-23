@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Break it yourself: an interactive outbox pattern simulator · Reliable Backend</title>
-<meta name="description" content="Crash the service, take the broker down, redeliver messages. See exactly how 'save then publish' loses orders, and how the transactional outbox and an idempotent consumer survive it.">
+<title>Outbox pattern simulator: crash it and see what gets lost</title>
+<meta name="description" content="Crash the service, take Kafka down, redeliver messages. See how &quot;save, then publish&quot; loses orders, and how an outbox with an idempotent consumer copes.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Break it yourself: an interactive outbox pattern simulator">
-<meta property="og:description" content="Crash the service, take the broker down, redeliver messages, and watch what happens to your data.">
+<meta property="og:title" content="Outbox pattern simulator: crash it and see what gets lost">
+<meta property="og:description" content="Crash the service, take Kafka down, redeliver messages. See how &quot;save, then publish&quot; loses orders, and how an outbox with an idempotent consumer copes.">
 <meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, senior .NET engineer.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --ok:#1a7f37; --bad:#c62828; --warn:#b26a00; }
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --ok:#1a7f37; --bad:#c62828; --warn:#8a5200; }
   * { box-sizing:border-box; }
   body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
   main { max-width:1040px; margin:0 auto; padding:40px 20px 80px; }
@@ -39,7 +40,7 @@
   @media (max-width:860px){ .grid { grid-template-columns:1fr 1fr; } }
   @media (max-width:520px){ .grid { grid-template-columns:1fr; } }
   .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; min-height:190px; }
-  .panel h3 { margin:0 0 8px; font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; }
+  .panel h2 { margin:0 0 8px; font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; }
   .status { font-size:.72rem; padding:1px 7px; border-radius:99px; background:#e8f5e9; color:var(--ok); text-transform:none; letter-spacing:0; }
   .status.down { background:#fdecea; color:var(--bad); }
   .row { font:13px/1.4 ui-monospace,Consolas,monospace; background:#f6f8fa; border-radius:6px; padding:5px 8px; margin:5px 0; }
@@ -52,7 +53,7 @@
   .steps li.done { color:var(--ink); } .steps li.done::marker { color:var(--ok); }
   .steps li.cur { color:var(--ink); font-weight:600; }
   .steps li.crashed { color:var(--bad); text-decoration:line-through; }
-  .verdict { margin-top:14px; padding:14px 16px; border-radius:10px; font-weight:600; border:1px solid var(--line); background:#fff; }
+  .verdict { margin:0 0 14px; scroll-margin:12px; padding:14px 16px; border-radius:10px; font-weight:600; border:1px solid var(--line); background:#fff; }
   .verdict.ok { border-color:#b7e1c1; background:#f0faf2; color:var(--ok); }
   .verdict.bad { border-color:#f5c2c0; background:#fdf2f2; color:var(--bad); }
   .verdict.warn { border-color:#f3d9a4; background:#fff8ea; color:var(--warn); }
@@ -60,8 +61,11 @@
   .try { margin-top:22px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
   .try li { margin:5px 0; }
   footer { margin-top:44px; border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:.95rem; }
+  /* fix-site */
+  main p, main li { max-width:68ch !important; }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: an interactive outbox pattern simulator","description":"Crash the service, take the broker down, redeliver messages. See exactly how 'save then publish' loses orders, and how the transactional outbox and an idempotent consumer survive it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: an interactive outbox pattern simulator","description":"Crash the service, take Kafka down, redeliver messages. See how \"save, then publish\" loses orders, and how an outbox with an idempotent consumer copes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -78,16 +82,16 @@
     <label class="tg"><input type="checkbox" id="brokerDown"> Kafka is down</label>
     <label class="tg" id="idemWrap"><input type="checkbox" id="idem" checked> Consumer is idempotent</label>
   </div>
+  <div class="verdict" id="verdict" role="status"></div>
 
   <div class="grid">
-    <div class="panel"><h3>Order service <span class="status" id="svcStatus">running</span></h3><div id="svc"></div></div>
-    <div class="panel"><h3>PostgreSQL</h3><div id="db"></div></div>
-    <div class="panel"><h3>Kafka topic “orders” <span class="status" id="kStatus">up</span></h3><div id="kafka"></div></div>
-    <div class="panel"><h3>Billing consumer</h3><div id="billing"></div></div>
+    <div class="panel"><h2>Order service <span class="status" id="svcStatus">running</span></h2><div id="svc"></div></div>
+    <div class="panel"><h2>PostgreSQL</h2><div id="db"></div></div>
+    <div class="panel"><h2>Kafka topic “orders” <span class="status" id="kStatus">up</span></h2><div id="kafka"></div></div>
+    <div class="panel"><h2>Billing consumer</h2><div id="billing"></div></div>
   </div>
 
   <div class="steps"><b id="stepsTitle"></b><ol id="steps"></ol></div>
-  <div class="verdict" id="verdict"></div>
   <div class="log" id="log"></div>
 
   <div class="try"><b>Things to try</b>
@@ -259,8 +263,8 @@ function verdict() {
 function rowsHtml(items, prefix) { return items.map((t, i) => `<div class="row${s.fresh.has(prefix + (i + 1)) || s.fresh.has(prefix) ? " new" : ""}">${t}</div>`).join(""); }
 
 function render() {
-  $("modes").innerHTML = Object.entries(MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? "on" : ""}">${v.label}</button>`).join("");
-  document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.m; reset(); });
+  $("modes").innerHTML = Object.entries(MODES).map(([k, v]) => `<button data-m="${k}" aria-pressed="${k === mode}" class="${k === mode ? "on" : ""}">${v.label}</button>`).join("");
+  document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.m; reset(); document.querySelector('#modes .on').focus(); });
   const steps = MODES[mode].steps, done = s.step >= steps.length;
   $("svcStatus").textContent = s.crashed ? "crashed" : "running"; $("svcStatus").className = "status" + (s.crashed ? " down" : "");
   $("kStatus").textContent = brokerDown() ? "down" : "up"; $("kStatus").className = "status" + (brokerDown() ? " down" : "");
@@ -282,7 +286,8 @@ function render() {
   s.fresh = new Set();
 }
 
-$("next").onclick = runStep; $("crash").onclick = crash; $("restart").onclick = restart; $("reset").onclick = reset;
+const then = f => () => { f(); $('verdict').scrollIntoView({ block:'nearest' }); };
+$("next").onclick = then(runStep); $("crash").onclick = then(crash); $("restart").onclick = then(restart); $("reset").onclick = reset;
 $("brokerDown").onchange = render; $("idem").onchange = render;
 reset();
 </script>

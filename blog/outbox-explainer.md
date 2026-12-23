@@ -6,19 +6,19 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html
-- Summary: Crash the service, take the broker down, redeliver messages. See exactly how 'save then publish' loses orders, and how the transactional outbox and an idempotent consumer survive it.
+- Summary: Crash the service, take Kafka down, redeliver messages. See how "save, then publish" loses orders, and how an outbox with an idempotent consumer copes.
 
 An order service saves an order and tells billing about it through Kafka. A crash between the two leaves them disagreeing. Of the strategies below, only the outbox with an idempotent consumer survives such a crash. Try to break it: step through a strategy, press **Crash now** at the worst possible moment, take Kafka down, and restart the service. The full explanation is in the article [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
 
 [ ]  Kafka is down [x]  Consumer is idempotent
 
-### Order service running
+## Order service running
 
-### PostgreSQL
+## PostgreSQL
 
-### Kafka topic “orders” up
+## Kafka topic “orders” up
 
-### Billing consumer
+## Billing consumer
 
 **Things to try**
 

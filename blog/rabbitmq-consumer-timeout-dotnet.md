@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Updated: 2026-12-23
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html
-- Summary: Tested with RabbitMQ.Client 7 and a 5 s x-consumer-timeout on a quorum queue: RabbitMQ 4.4 redelivered after about 5 s, cancelled the consumer, and the late ack raised no error; 4.1, which checks once a minute, acted after 60 s and closed the whole channel with PRECONDITION_FAILED.
+- Summary: On a quorum queue, RabbitMQ 4.1 closes the channel when an ack is too late (30 min by default). 4.4 redelivers, and the late ack raises no error.
 
 Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs)
 

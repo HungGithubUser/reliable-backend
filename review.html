@@ -9,6 +9,7 @@
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/review.md">
 <meta property="og:title" content="Message-processing reliability review for .NET: one week, €450 fixed">
 <meta property="og:description" content="Lost, duplicated and out-of-order messages, found before your customers find them. No useful findings, no fee.">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/review.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -43,6 +44,9 @@
   .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
   footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
   @media print { .brand, .cta, .cta2, footer { display:none; } body { background:#fff; } }
+  /* fix-site */
+  @media (max-width:480px) { .cta2 { margin:10px 0 0; } }
+  /* end fix-site */
 </style>
 <style>
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -71,7 +75,7 @@
   <p class="muted">Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450. Not ready to buy? <a href="#free">Get a free first look</a> at one consumer or handler.</p>
 
   <h2>See one: Microsoft's eShop</h2>
-  <p>eShop is Microsoft's reference app for .NET microservices. It is a demo, and its authors flag some of these gaps themselves, but the same code copied into a real system behaves like this:</p>
+  <p>eShop is Microsoft's reference app for .NET microservices. It is a demo, and its authors flag the first of these gaps themselves, but the same code copied into a real system behaves like this:</p>
   <table>
     <tr><th>What the review found</th><th>What it would cost in production</th></tr>
     <tr><td>A handler fails and the message is acknowledged anyway</td><td>The order stays in "stock confirmed" and stock is never reduced. One log warning is the only trace.</td></tr>
@@ -109,6 +113,7 @@
     <p style="margin:0"><b>Send me one consumer, handler or outbox relay.</b> Within 3 working days you get a short written reply with the failure cases I see in it.</p>
     <p class="muted" style="margin:8px 0 14px">Up to 4 a month, first come first served. No call, no contract. Send only code you are allowed to share, without names and secrets. <a href="sample-first-look.html" data-goatcounter-click="review/free-sample">See an example reply</a>.</p>
     <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other)%20with%20(MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other).%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20(only%20code%20we%20may%20share).%0AWhat%20worries%20us%3A%20%0A" data-goatcounter-click="review/cta-free">Ask for a free first look</a>
+    <p class="address" style="margin:10px 0 0">hungduong150698@gmail.com</p>
   </div>
 
   <h2>Questions</h2>

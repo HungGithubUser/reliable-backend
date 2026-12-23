@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html
-- Summary: Tested with Confluent.Kafka 2.16: with the default auto.offset.reset (latest), a new consumer group skipped all 10 existing messages, and even 10 written after it was told it owns the partition but before it looked up where to start. With earliest it got all 30.
+- Summary: Confluent.Kafka defaults to latest, so a new group skipped all 10 existing messages and 10 written while it started. With Earliest it got all 30.
 
 Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetResetTests.cs)
 

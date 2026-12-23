@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Updated: 2026-12-23
 - Tested: Measured with a PostgreSQL + MassTransit (in-memory) test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html
-- Summary: Outbox relay strategies against a transient failure, a poison message and a broker outage, on PostgreSQL 17 with MassTransit in-memory: marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.
+- Summary: Retry, then park the row, but never count a broker outage as a try. Marking it done lost a message; stopping blocked 3 messages behind a poison one.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL + MassTransit (in-memory) test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/OutboxPublishFailureTests.cs)
 

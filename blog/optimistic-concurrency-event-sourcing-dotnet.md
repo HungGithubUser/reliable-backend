@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/optim
 - Published: 2026-12-15
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html
-- Summary: The lost update is the oldest concurrency bug in business software, and event sourcing does not prevent it by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten.
+- Summary: Append with the version you read: a unique (stream_id, version) lets one writer win. The loser must reload and decide again, not resend its events.
 
 Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 

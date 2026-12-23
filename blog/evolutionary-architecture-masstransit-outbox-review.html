@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example · Reliable Backend</title>
-<meta name="description" content="A reliability review of the MassTransit messaging in evolutionary-architecture-by-example. With the bus outbox, Publish after SaveChangesAsync silently drops the event: reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Plus an unregistered consumer, a service without an outbox, and the fixes.">
+<title>MassTransit outbox not publishing: Publish after SaveChanges</title>
+<meta name="description" content="With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example">
-<meta property="og:description" content="A reliability review of the MassTransit messaging in evolutionary-architecture-by-example. With the bus outbox, Publish after SaveChangesAsync silently drops the event: reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Plus an unregistered consumer, a service without an outbox, and the fixes.">
+<meta property="og:title" content="MassTransit outbox not publishing: Publish after SaveChanges">
+<meta property="og:description" content="With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example","description":"A reliability review of the MassTransit messaging in evolutionary-architecture-by-example. With the bus outbox, Publish after SaveChangesAsync silently drops the event: reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Plus an unregistered consumer, a service without an outbox, and the fixes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example","description":"With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.","url":"https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -71,6 +89,16 @@
 </ul>
 <p>I found it in <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example">evolutionary-architecture-by-example</a>, a well-loved .NET reference (over 3,500 stars). It takes one fitness-club application from a simple monolith to modules, an extracted microservice and tactical DDD, one chapter at a time. I am thankful for it: the consumer side is a good example to copy, and the code is clear enough to review from the outside.</p>
 <p><strong>What I tested and what I only read:</strong> the bug above is reproduced in a test on PostgreSQL, and the retry order in point 4 was run in a small program of my own. Points 2 and 3 come from reading Chapter 4, the latest, at commit <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47"><code>441a7cd</code></a>. I read it the way I would in a paid <a href="reliability-review-checklist.html">reliability review</a>, and did not run the whole application. On 23 December 2026 that was still the newest commit, so nothing below has changed. I reported the bug to the project in <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/issues/258">issue 258</a>.</p>
+
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#fix">1. Published after SaveChanges, the event is dropped (reproduced)</a></li>
+<li><a href="#what-the-project-already-does-right">What the project already does right</a></li>
+<li><a href="#the-offers-consumer-is-only-registered-in-its-test">2. The Offers consumer is only registered in its test</a></li>
+<li><a href="#the-contracts-service-publishes-without-an-outbox">3. The Contracts service publishes without an outbox</a></li>
+<li><a href="#redelivery">4. The slow redeliveries do not run, and adding a scheduler alone is not enough</a></li>
+<li><a href="#smaller-note">Smaller note</a></li>
+<li><a href="#the-checklist-this-comes-from">The checklist this comes from</a></li>
+</ol></details></nav>
 
 <h2 id="fix">1. Published after SaveChanges, the event is dropped (reproduced)</h2>
 <p>The Passes module turns on the <em>bus</em> outbox too (<a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/Common/EventBus/Outbox/OutboxExtensions.cs#L11"><code>UseBusOutbox()</code></a>), which covers messages published outside a consumer, such as from an HTTP endpoint. The endpoint that marks a pass as expired does this (<a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/MarkPassAsExpired/MarkPassAsExpiredEndpoint.cs#L28-L31">source</a>):</p>
@@ -93,17 +121,17 @@ await persistence.SaveChangesAsync(cancellationToken);</code></pre>
 <h3>Why the project's own test passes</h3>
 <p>The integration tests replace the application's whole MassTransit setup with <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet.Common/Fitnet.Common.IntegrationTestsToolbox/TestEngine/EventBus/EventBusExtensions.cs#L21"><code>AddMassTransitTestHarness</code></a>, which has no outbox, so <code>Publish</code> goes straight to the harness and the "event was published" assertion holds. A test that replaces the outbox cannot find outbox bugs. Keep the real outbox in at least one test, with a real database, as above.</p>
 
-<h2>What the project already does right</h2>
+<h2 id="what-the-project-already-does-right">What the project already does right</h2>
 <ul>
 <li><strong>The Passes consumer uses the consumer outbox and inbox.</strong> <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/RegisterPass/ContractSignedEventConsumerDefinition.cs#L20"><code>UseEntityFrameworkOutbox&lt;PassesPersistence&gt;</code></a> on the receive endpoint means MassTransit <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs#L47-L104">opens a transaction, runs the consumer, saves and commits</a>, with an inbox row per message. The new pass and the <code>PassRegisteredEvent</code> the consumer publishes are stored together, and a redelivered <code>ContractSignedEvent</code> is recognised as a duplicate. In a consumer like this one, publishing after your own <code>SaveChangesAsync</code> is fine, because the middleware saves again.</li>
 <li><strong>The outbox tables live in the module's own DbContext</strong>, so the state change and its messages share one transaction.</li>
 </ul>
 
-<h2>2. The Offers consumer is only registered in its test</h2>
+<h2 id="the-offers-consumer-is-only-registered-in-its-test">2. The Offers consumer is only registered in its test</h2>
 <p>Read, not run. <code>PassExpiredEvent</code> is meant to reach <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L8">PassExpiredEventConsumer</a> in the Offers module, which prepares an offer for the customer. But the monolith has one MassTransit registration, in the Passes module, and it <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/Common/EventBus/EventBusModule.cs#L20">adds consumers from the Passes assembly only</a>. <code>AddOffers</code> registers data access and the mediator, no consumers. The <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Tests/Fitnet.Offers.IntegrationTests/Prepare/PrepareOfferTests.cs#L19">Offers test registers the consumer itself</a>, so it passes. So even with point 1 fixed, I would expect no queue for this consumer and no offers in the running application. A test that boots the host's real bus registration and asserts which consumers it has would catch this class of bug.</p>
 <p>The consumer also <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L18-L21">saves the offer and then publishes directly</a>, without the outbox the Passes consumer uses. If the publish fails, the offer is stored without its event, and running the consumer again stores a second offer. The <code>UseEntityFrameworkOutbox</code> setup of the Passes consumer fixes both the lost event and the duplicate. Offers has its own DbContext, so it needs its own <code>AddEntityFrameworkOutbox</code> registration and its own inbox and outbox tables.</p>
 
-<h2>3. The Contracts service publishes without an outbox</h2>
+<h2 id="the-contracts-service-publishes-without-an-outbox">3. The Contracts service publishes without an outbox</h2>
 <p>Read, not run. The extracted Contracts microservice signs a contract by <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet.Contracts/Src/Fitnet.Contracts.Application/SignContract/SignContractCommandHandler.cs#L20-L25">committing, then publishing <code>ContractSignedEvent</code></a> straight to RabbitMQ; its <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet.Contracts/Src/Fitnet.Contracts.Infrastructure/EventBus/EventBusModule.cs#L15">MassTransit setup</a> has no outbox. If the publish fails or the process stops between the two lines, the contract is signed but the customer never gets a pass: the whole Passes flow starts from this event. This is the classic dual write the <a href="outbox-pattern-dotnet.html">outbox pattern</a> exists for, and the project's own <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Docs/ArchitectureDecisionLog/0022-introducing-inbox-outbox-pattern-for-reliability-contracts-and-passes.adoc">decision record 22</a> chooses that pattern for exactly this link. The Passes module already shows the setup. The Contracts service needs the same: the outbox tables in its own database, <code>UseBusOutbox()</code>, and <code>Publish</code> before the save.</p>
 
 <h2 id="redelivery">4. The slow redeliveries do not run, and adding a scheduler alone is not enough</h2>
@@ -120,18 +148,18 @@ await persistence.SaveChangesAsync(cancellationToken);</code></pre>
 </ul>
 <p>So as it stands, I would expect a database outage longer than a few seconds to send messages to the error queue. Add a scheduler and swap the two calls. Which RabbitMQ versions the plugin still supports, and the same order effect on RabbitMQ: <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">poison messages in MassTransit</a>.</p>
 
-<h2>Smaller note</h2>
+<h2 id="smaller-note">Smaller note</h2>
 <ul>
 <li><strong>The duplicate window is 30 seconds</strong> (<a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/Common/EventBus/Outbox/OutboxExtensions.cs#L12">source</a>), down from MassTransit's <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs#L31">default of 30 minutes</a>. Inbox rows are cleaned up after it, so a duplicate that arrives later is processed again. Fine if duplicates only come from fast redeliveries; for anything slower, keep the default or make the consumer itself idempotent.</li>
 </ul>
 
-<h2>The checklist this comes from</h2>
+<h2 id="the-checklist-this-comes-from">The checklist this comes from</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> With an outbox, every publish outside a consumer happens before the save that should carry it.</li>
-<li><input disabled="" type="checkbox"> Every service that changes state and publishes uses the outbox, not only some of them.</li>
-<li><input disabled="" type="checkbox"> At least one test runs the real bus registration and the real outbox against a real database.</li>
-<li><input disabled="" type="checkbox"> Every consumer the design relies on is registered by the host, not only by its test.</li>
-<li><input disabled="" type="checkbox"> Retry and redelivery settings are tested, including the parts that need a scheduler.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> With an outbox, every publish outside a consumer happens before the save that should carry it.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every service that changes state and publishes uses the outbox, not only some of them.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> At least one test runs the real bus registration and the real outbox against a real database.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every consumer the design relies on is registered by the host, not only by its test.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Retry and redelivery settings are tested, including the parts that need a scheduler.</li>
 </ul>
 
 <p>The project's subject is how an architecture evolves, and it teaches that well; message delivery is a supporting part of it. Its patterns get copied because it is good, so the one swapped pair of lines is worth knowing about. The same method on two other widely copied samples: <a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd's outbox and inbox</a> and <a href="eshop-messaging-reliability-review.html">Microsoft's eShop</a>. All 40 checks on one page: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=eabe">the .NET message processing reliability checklist</a>.</p>
@@ -183,6 +211,28 @@ await persistence.SaveChangesAsync(cancellationToken);</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-evolutionary-architecture-masstransit-outbox-review-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

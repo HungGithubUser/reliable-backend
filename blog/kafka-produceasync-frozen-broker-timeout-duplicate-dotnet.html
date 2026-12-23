@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence · Reliable Backend</title>
-<meta name="description" content="Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.">
+<title>Kafka Local_MsgTimedOut: the message may still be delivered</title>
+<meta name="description" content="With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence">
-<meta property="og:description" content="Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.">
+<meta property="og:title" content="Kafka Local_MsgTimedOut: the message may still be delivered">
+<meta property="og:description" content="With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence","description":"Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence","description":"With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -75,7 +93,17 @@
 <p>So treat every outcome other than success as <em>unknown</em>: keep the row unpublished, send it again with the same message id, and make consumers <a href="idempotent-consumers-dotnet.html">idempotent</a>. And set <code>EnableIdempotence = true</code>: it is off by default, and in this test it was the difference between one copy and two after a long freeze. More under <a href="#do">what to do</a>.</p>
 <p>The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on (<a href="outbox-publish-failure-strategies-dotnet.html">strategy 1</a>), or that alerts someone to "resend it by hand". The strategies I tested earlier assumed that a message whose produce failed is not in the topic. With a broker that stops answering, that is false.</p>
 
-<h2>The test: a broker frozen with docker pause</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-test-a-broker-frozen-with-docker-pause">The test: a broker frozen with docker pause</a></li>
+<li><a href="#default-timeout-still-waiting-after-120-seconds">Default timeout: still waiting after 120 seconds, and two copies in the topic</a></li>
+<li><a href="#10-second-timeout-notpersisted-but-the-message">10-second timeout: "NotPersisted", but the message is in the topic</a></li>
+<li><a href="#cancellation-token-the-task-is-cancelled">Cancellation token: the task is cancelled, the message is not</a></li>
+<li><a href="#do">What to do</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+<li><a href="#related-cases">Related cases</a></li>
+</ol></details></nav>
+
+<h2 id="the-test-a-broker-frozen-with-docker-pause">The test: a broker frozen with docker pause</h2>
 <p>The test runs Confluent.Kafka 2.16.0 on .NET 10 against a real Kafka broker (the <code>confluentinc/cp-kafka:7.7.1</code> image, one broker, a topic with one partition). Each test gets its own broker.</p>
 <ul>
 <li>The producer sends one message first, so its connection and metadata are in place, as in a running service.</li>
@@ -99,7 +127,7 @@
 <li><code>enable.idempotence</code>: default <code>false</code>.</li>
 </ul>
 
-<h2>Default timeout: still waiting after 120 seconds, and two copies in the topic</h2>
+<h2 id="default-timeout-still-waiting-after-120-seconds">Default timeout: still waiting after 120 seconds, and two copies in the topic</h2>
 <pre><code>idempotence off (default)
   after 120.0 s frozen:  ProduceAsync still pending
   after unpause:         completed 1.0 s later, Status=Persisted, offset 2
@@ -119,7 +147,7 @@ idempotence on
 <p>My reading of that, which the test cannot prove because the two copies are identical: the frozen broker's socket still held the first request, the broker processed it when it resumed, and librdkafka's retry on the new connection wrote the second copy.</p>
 <p><strong>With <code>EnableIdempotence = true</code>, there was one copy</strong>, and <code>ProduceAsync</code> returned its real offset. Idempotent producers number their messages, so the broker can drop the retry as a duplicate. Without idempotence it has no way to recognise it.</p>
 
-<h2>10-second timeout: "NotPersisted", but the message is in the topic</h2>
+<h2 id="10-second-timeout-notpersisted-but-the-message">10-second timeout: "NotPersisted", but the message is in the topic</h2>
 <pre><code>idempotence off
   ProduceAsync:         threw ProduceException after 11.0 s
                         Error.Code=Local_MsgTimedOut, IsFatal=False
@@ -143,7 +171,7 @@ idempotence on
 <p>CONFIGURATION.md says produce requests use the lesser of <code>socket.timeout.ms</code> and the remaining <code>message.timeout.ms</code>. So the request timed out when the message did, there was no internal retry, and idempotence had nothing to deduplicate.</p>
 <p>In both variants, the same producer worked again after the unpause: a new message produced afterwards completed as <code>Persisted</code>. The idempotent producer did not end in a fatal error.</p>
 
-<h2>Cancellation token: the task is cancelled, the message is not</h2>
+<h2 id="cancellation-token-the-task-is-cancelled">Cancellation token: the task is cancelled, the message is not</h2>
 <pre><code>token 5 s, default settings
   ProduceAsync:                   threw TaskCanceledException after 5.0 s
   messages still pending in the producer: 1 (right after the cancellation)
@@ -167,7 +195,7 @@ idempotence on
 <li><strong>Alert on the age of the oldest unpublished row.</strong> During the freeze, the only signals were librdkafka log lines and an "all brokers down" error callback.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>One broker, one partition, one version pair (Confluent.Kafka 2.16.0, cp-kafka 7.7.1), and default broker settings. A cluster with replicas and <code>acks=all</code> can behave differently, for example when the leader moves during the outage.</li>
 <li>The broker was frozen and then resumed. If it never comes back, or comes back with its data lost, a message that timed out may or may not exist. A relay's retry covers both.</li>
@@ -176,7 +204,7 @@ idempotence on
 <li>I did not test the default timeout running out: the test unpaused after 120 seconds, well before the 5-minute default.</li>
 </ul>
 
-<h2>Related cases</h2>
+<h2 id="related-cases">Related cases</h2>
 <ul>
 <li>Follow-up: <a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">50 messages in flight during a 70-second freeze: duplicates and reordering without idempotence</a>.</li>
 <li>The HTTP version of "a timeout does not mean it failed": <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient AddStandardResilienceHandler and POST</a>, measured.</li>
@@ -227,6 +255,28 @@ idempotence on
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-produceasync-frozen-broker-timeout-duplicate-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

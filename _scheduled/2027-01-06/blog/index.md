@@ -3,7 +3,7 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ (cite that URL).
 
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/
-- Summary: Practical articles on reliable .NET backends: outbox, idempotency, Kafka, PostgreSQL, testing.
+- Summary: Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.
 
 Practical notes on making .NET backends reliable. Every example is runnable in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog/feed.xml) or [email](https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform) (one short email per new article, unsubscribe any time).
 

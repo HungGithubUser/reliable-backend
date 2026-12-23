@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ordering with Kafka in .NET: partitions, keys and what &quot;in order&quot; really means · Reliable Backend</title>
-<meta name="description" content="Kafka promises order, with conditions. Where messages get reordered between your database and your consumer, the .NET partitioner default that surprises Java teams, and how to design so that order matters less.">
+<title>Kafka message ordering in .NET: five places it can break</title>
+<meta name="description" content="Kafka keeps order only inside one partition. Use the same key and partitioner, publish and handle one at a time, and check a version in the consumer.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Ordering with Kafka in .NET: partitions, keys and what &quot;in order&quot; really means · Reliable Backend">
-<meta property="og:description" content="Kafka promises order, with conditions. Where messages get reordered between your database and your consumer, the .NET partitioner default that surprises Java teams, and how to design so that order matters less.">
+<meta property="og:title" content="Kafka message ordering in .NET: five places it can break">
+<meta property="og:description" content="Kafka keeps order only inside one partition. Use the same key and partitioner, publish and handle one at a time, and check a version in the consumer.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,31 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  @media (max-width:700px) {
+    figure.wide { overflow-x:auto; }
+    figure.wide img { max-width:none; width:760px; }
+    figure.wide figcaption { position:sticky; left:0; max-width:calc(100vw - 48px); }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Ordering with Kafka in .NET: partitions, keys and what \"in order\" really means · Reliable Backend","description":"Kafka promises order, with conditions. Where messages get reordered between your database and your consumer, the .NET partitioner default that surprises Java teams, and how to design so that order matters less.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Ordering with Kafka in .NET: partitions, keys and what \"in order\" really means · Reliable Backend","description":"Kafka keeps order only inside one partition. Use the same key and partitioner, publish and handle one at a time, and check a version in the consumer.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -74,20 +97,33 @@
 <p>This applies to any .NET service that publishes events about one entity to Kafka with <code>Confluent.Kafka</code>. Order can quietly break in five places between your database and your consumer. The sections below take them in the order a message meets them.</p>
 <p><strong>Tested and not tested.</strong> This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. Not tested: the version check, the split of the relay by hash, and the worker sketch in section 5. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.</p>
 
-<h2>Kafka promises order within one partition, and nothing more</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#kafka-promises-order-within-one-partition">Kafka promises order within one partition, and nothing more</a></li>
+<li><a href="#the-five-places-where-order-can-break">The five places where order can break</a></li>
+<li><a href="#before-kafka-two-requests-write-at-the-same-time">1. Before Kafka: two requests write at the same time</a></li>
+<li><a href="#the-relay-publish-one-at-a-time-stop-at-the-first">2. The relay: publish one at a time, stop at the first failure</a></li>
+<li><a href="#the-producer-a-retry-can-land-after-a-later">3. The producer: a retry can land after a later message</a></li>
+<li><a href="#the-partition-the-key-decides-and-net-and-java-can">4. The partition: the key decides, and .NET and Java can disagree</a></li>
+<li><a href="#the-consumer-most-ordering-bugs-live-here">5. The consumer: most ordering bugs live here</a></li>
+<li><a href="#design-the-consumer-so-that-order-matters-less">Design the consumer so that order matters less</a></li>
+<li><a href="#test-order-by-creating-concurrency-and-failure">Test order by creating concurrency and failure</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
+<h2 id="kafka-promises-order-within-one-partition">Kafka promises order within one partition, and nothing more</h2>
 <p><strong>Messages in a single partition are stored, and delivered to a consumer, in the order they were appended.</strong> That is the whole guarantee. There is no order across partitions or topics, and none in which your code <em>finishes</em> handling messages. A topic with twelve partitions is twelve independent ordered logs, not one.</p>
 <p>So the practical question is: <strong>which messages need to be ordered relative to each other, and do they always land in the same partition, in the right sequence, and get processed one after another?</strong></p>
 <p>For almost every business system, the first answer is "messages about the same entity". Events for order 42 must be processed in order; whether they interleave with order 43's does not matter. You only need order <em>per key</em>, and a key maps to one partition. That is what lets Kafka scale.</p>
 
-<h2>The five places where order can break</h2>
-<figure><a href="img/ordering-journey.svg" title="Open full size"><img src="img/ordering-journey.svg" alt="Five stages from database to handler, each with the way it can reorder messages and its fix" loading="lazy"></a><figcaption>Order can break at each numbered step.</figcaption></figure>
+<h2 id="the-five-places-where-order-can-break">The five places where order can break</h2>
+<figure class="wide"><a href="img/ordering-journey.svg" title="Open full size"><img src="img/ordering-journey.svg" alt="Five stages from database to handler, each with the way it can reorder messages and its fix" loading="lazy" width="940" height="360"></a><figcaption>Order can break at each numbered step.</figcaption></figure>
 
-<h2>1. Before Kafka: two requests write at the same time</h2>
+<h2 id="before-kafka-two-requests-write-at-the-same-time">1. Before Kafka: two requests write at the same time</h2>
 <p>If two requests write two events, their "order" is whatever the database decided. Without a version check, both can read version 2, both decide something, and both write. Kafka cannot fix a conflict that happened before it saw anything.</p>
 <p>In <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the example service behind this series, events are appended with an optimistic version check per order. The database enforces a unique <code>(stream_id, version)</code>, so two concurrent writers cannot both append version 3 of the same order. One fails and retries on top of the other's result. There is exactly one sequence per order, and the outbox rows follow it. The next article covers <a href="optimistic-concurrency-event-sourcing-dotnet.html">optimistic concurrency</a> in detail.</p>
 <p>With the <a href="outbox-pattern-dotnet.html">transactional outbox</a>, the order that matters is this version order, not the timestamp on the outbox row. <code>created_at default now()</code> is the transaction's start time, so rows from concurrent transactions can become visible out of timestamp order.</p>
 
-<h2>2. The relay: publish one at a time, stop at the first failure</h2>
+<h2 id="the-relay-publish-one-at-a-time-stop-at-the-first">2. The relay: publish one at a time, stop at the first failure</h2>
 <p>The outbox relay reads unpublished rows in a stable order and publishes them:</p>
 <pre><code class="language-sql">select id, stream_id, type, payload::text
 from outbox
@@ -106,7 +142,7 @@ for update skip locked
 <p>You get two relays without scaling out on purpose. A relay that is a hosted service runs in every replica, and in old and new pods side by side during a rolling deploy. So let one relay publish at a time, with the others as standby. reliable-orders takes a PostgreSQL advisory lock in each batch transaction, and a test with two relays checks the order: <a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay with an advisory lock</a>.</p>
 <p>If you need more than one, partition the work by key, for example with <code>where (hashtext(stream_id::text) &amp; 1) = 0</code> on one instance and <code>= 1</code> on the other. I did not test that split. Do not use <code>% 2</code>: <code>hashtext</code> can be negative, and in PostgreSQL <code>-7 % 2</code> is <code>-1</code>, so about a quarter of the rows (the odd negative hashes) would match neither relay.</p>
 
-<h2>3. The producer: a retry can land after a later message</h2>
+<h2 id="the-producer-a-retry-can-land-after-a-later">3. The producer: a retry can land after a later message</h2>
 <p>A Kafka producer may have several requests in flight to the same partition at once. If request 1 fails with a transient error and request 2 succeeds, a naive retry of request 1 appends it <em>after</em> request 2. Your messages are now reordered inside a single partition, the one place you thought order was guaranteed.</p>
 <p>The fix is one setting, <code>EnableIdempotence</code>, which is off by default in <code>Confluent.Kafka</code>:</p>
 <pre><code class="language-csharp">new ProducerConfig
@@ -120,7 +156,7 @@ for update skip locked
 <p>Without idempotence, the old advice was <code>MaxInFlight = 1</code>, which preserves order at a large throughput cost. There is little reason to run a producer without it. Measured: <a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">what producer retries without idempotence did to 50 messages after a frozen broker</a>.</p>
 <p>Idempotence covers the retries librdkafka makes by itself. A message that your own code sends again after a timeout is a new message to the broker and can land behind newer ones. The version check below covers that.</p>
 
-<h2>4. The partition: the key decides, and .NET and Java can disagree</h2>
+<h2 id="the-partition-the-key-decides-and-net-and-java-can">4. The partition: the key decides, and .NET and Java can disagree</h2>
 <p>Messages with the same key go to the same partition, so the key must be the thing you need ordered by. In reliable-orders it is the order id:</p>
 <pre><code class="language-csharp">await _producer.ProduceAsync(_topic, new Message&lt;string, string&gt;
 {
@@ -152,7 +188,7 @@ for update skip locked
 <p>The partition for a key is a hash modulo the number of partitions. Add partitions, and many keys map somewhere new: about half when the count doubles, more otherwise. Order 42's next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3.</p>
 <p>Kafka lets you add partitions but never remove them, so pick a count with headroom up front. If you must increase it, do it when the topic is drained or when per-key order temporarily does not matter. Drained means the producers are stopped too (with an outbox: the relay). The consumers need <code>AutoOffsetReset.Earliest</code>, or they skip what is written to a new partition before they own it. Measured with 1,000 keys: <a href="kafka-adding-partitions-key-ordering-dotnet.html">adding partitions and per-key order</a>.</p>
 
-<h2>5. The consumer: most ordering bugs live here</h2>
+<h2 id="the-consumer-most-ordering-bugs-live-here">5. The consumer: most ordering bugs live here</h2>
 <p>Within a consumer group, each partition is assigned to exactly one consumer at a time, and <code>Consume()</code> returns its messages in order. The reliable-orders consumer handles each message fully, then stores its offset (the client commits stored offsets in the background), then takes the next:</p>
 <pre><code class="language-csharp">// sketch: no error handling and no Close(); the full loop is in the post linked below
 while (!ct.IsCancellationRequested)
@@ -188,7 +224,7 @@ await worker.Writer.WriteAsync(result, ct);
 <p><strong>Try it yourself:</strong> in the <a href="consumer-simulator.html">interactive consumer simulator</a>, deliver Paid before Placed and watch a plain version check lose the payment, then switch to the versioned upsert.</p>
 </blockquote>
 
-<h2>Design the consumer so that order matters less</h2>
+<h2 id="design-the-consumer-so-that-order-matters-less">Design the consumer so that order matters less</h2>
 <p>Every safeguard above can fail under some combination of deploys, outages and human error. So keep order where it is cheap, and make the consumer <em>tolerate</em> disorder where it is not.</p>
 <h3 id="version">Carry a version and refuse to go backwards</h3>
 <p>If each event carries the version of the entity it describes, which an event-sourced system gives you for free, the consumer can apply only events that move forward:</p>
@@ -212,7 +248,7 @@ where order_summaries.version &lt; excluded.version;
 <h3>Do you need global order? Almost never</h3>
 <p>The usual answer to a request for exact global order is a topic with a single partition. That works, and it caps the whole pipeline at the throughput of one consumer, forever. First ask which pairs of events actually conflict. It is nearly always events about the same entity, and per-key order gives you that without the cap.</p>
 
-<h2>Test order by creating concurrency and failure</h2>
+<h2 id="test-order-by-creating-concurrency-and-failure">Test order by creating concurrency and failure</h2>
 <ul>
 <li>Publish a sequence of events for one key while the relay is made to fail partway, then recover, and assert the consumer saw them in sequence.</li>
 <li>Deliver an old event after a newer one and assert the read model did not go backwards.</li>
@@ -220,17 +256,17 @@ where order_summaries.version &lt; excluded.version;
 </ul>
 <p>Run these against a real broker in a container. In-memory fakes deliver everything instantly and in order, the one condition under which ordering bugs do not appear. The <a href="testing-distributed-failure-testcontainers.html">testing article</a> covers the setup.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul>
-<li><input disabled="" type="checkbox"> You can name the key whose events must stay in order, and every producer sets it.</li>
-<li><input disabled="" type="checkbox"> <code>EnableIdempotence = true</code> on every producer (.NET default: <code>false</code>).</li>
-<li><input disabled="" type="checkbox"> All producers to a topic use the same partitioner (set <code>Partitioner.Murmur2Random</code> in .NET if any Java client produces too).</li>
-<li><input disabled="" type="checkbox"> The partition count has headroom; adding partitions is treated as an event that breaks per-key order.</li>
-<li><input disabled="" type="checkbox"> Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure; <code>SKIP LOCKED</code> alone does not keep order.</li>
-<li><input disabled="" type="checkbox"> Each key is processed in order; parallel consumers commit no further than the oldest unfinished message.</li>
-<li><input disabled="" type="checkbox"> Retry topics are used only for messages where order does not matter.</li>
-<li><input disabled="" type="checkbox"> Consumers carry and check a version, so a late or replayed event cannot move state backwards.</li>
-<li><input disabled="" type="checkbox"> Tests reorder and redeliver messages against a real broker.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> You can name the key whose events must stay in order, and every producer sets it.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>EnableIdempotence = true</code> on every producer (.NET default: <code>false</code>).</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> All producers to a topic use the same partitioner (set <code>Partitioner.Murmur2Random</code> in .NET if any Java client produces too).</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The partition count has headroom; adding partitions is treated as an event that breaks per-key order.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure; <code>SKIP LOCKED</code> alone does not keep order.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Each key is processed in order; parallel consumers commit no further than the oldest unfinished message.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Retry topics are used only for messages where order does not matter.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers carry and check a version, so a late or replayed event cannot move state backwards.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Tests reorder and redeliver messages against a real broker.</li>
 </ul>
 <p>The producer, relay and consumer discussed here are in <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>. The version check is not. All Kafka articles on this site, grouped by where the problem happens: <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</p>
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
@@ -281,6 +317,28 @@ where order_summaries.version &lt; excluded.version;
   <aside class="series"><b>Series: Reliable message processing in .NET</b><ol><li><a href="outbox-pattern-dotnet.html">The outbox pattern: publishing without losing messages</a></li><li><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a></li><li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a></li><li><b>Ordering with Kafka: partitions, keys and what &quot;in order&quot; means</b> (you are here)</li><li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a></li><li><a href="testing-distributed-failure-testcontainers.html">Testing distributed failure with Testcontainers</a></li><li><a href="reliability-review-checklist.html">A reliability review checklist for .NET message processing</a></li><li><a href="fixing-reliability-review-findings.html">Fixing the findings: failing test first, then the smallest fix</a></li></ol><p style="margin:10px 0 0">Case study: <a href="eshop-messaging-reliability-review.html">four of these bugs in Microsoft's eShop, each proven by a failing test</a></p><p class="next">Next: <a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing →</a></p></aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-ordering-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

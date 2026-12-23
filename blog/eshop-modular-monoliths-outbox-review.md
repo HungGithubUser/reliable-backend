@@ -1,4 +1,4 @@
-# EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice
+# EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html (cite that URL).
 
@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 - Published: 2026-12-17
 - Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html
-- Summary: A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.
+- Summary: One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.
 
 Duong Quang Hung · 17 December 2026 · A reliability review of a public sample (commit a6994d9) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs)
 
@@ -14,7 +14,7 @@ Did you copy the outbox from [EshopModularMonoliths](https://github.com/mehmetoz
 
 - **[One failed publish resends the earlier messages.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-1)** The fourth of five publishes failed, and the next pass delivered the first three again: 8 deliveries for 5 checkouts.
 - **[Two replicas can publish the same rows.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-2)** There is no row lock, so two overlapping processors delivered 20 checkouts 40 times.
-- **[The consumer creates a new order for every delivery.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-3)** Nothing on the path carries an id it could use to spot a duplicate. This one is from reading the code.
+- **[The consumer creates a new order for every delivery.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-3)** The event carries no id that stays the same when the outbox publishes it again. This one is from reading the code.
 
 A [tested fix for the processor](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#fix) is below: row locks, a batch limit, and a stop at the first failure. The consumer needs its own fix.
 
@@ -92,11 +92,11 @@ The unbounded query also means that after a long broker outage, one pass loads t
 
 At-least-once delivery means duplicates happen anyway: findings 1 and 2, a redelivery after a consumer crash, a broker failover. The consumer has to make them harmless.
 
-In the Ordering module, [`BasketCheckoutIntegrationEventHandler`](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Ordering/Ordering/Orders/EventHandlers/BasketCheckoutIntegrationEventHandler.cs) builds a `CreateOrderCommand` with `var orderId = Guid.NewGuid();` for every delivery. `CreateOrderHandler` then adds a new order. Nothing ties the order to the checkout it came from, so each duplicate delivery becomes another order. I did not run the Ordering module. This finding is from reading the code.
+In the Ordering module, [`BasketCheckoutIntegrationEventHandler`](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Ordering/Ordering/Orders/EventHandlers/BasketCheckoutIntegrationEventHandler.cs) builds a `CreateOrderCommand` with `var orderId = Guid.NewGuid();` for every delivery. `CreateOrderHandler` then adds a new order. Nothing ties the order to the checkout it came from, so each duplicate delivery becomes another order. The unique index on `OrderName` does not stop it, because the handler adds a random number to the name. I did not run the Ordering module. This finding is from reading the code.
 
 ### The consumer fix takes three changes
 
-There is no stable id anywhere on the path today, so all three are needed:
+The outbox row has a stable id, but it is not sent with the event. MassTransit's own `MessageId` stays the same when the broker redelivers a message, but not when the outbox publishes it again. So all three are needed:
 
 - The base `IntegrationEvent` declares `public Guid EventId => Guid.NewGuid();`, an expression-bodied getter that returns a new value every time it is read. The event needs a stored id, for example the outbox row's `Id`, set when the checkout handler writes it.
 - The consumer must use that id instead of `Guid.NewGuid()`.

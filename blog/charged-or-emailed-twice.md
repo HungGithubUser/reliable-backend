@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/charg
 - Author: Duong Quang Hung
 - Published: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html
-- Summary: A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.
+- Summary: Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer.
 
 Duong Quang Hung · 23 December 2026
 

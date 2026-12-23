@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kafka static membership in .NET (group.instance.id), measured: a rolling restart without a rebalance, and the 45–48 s catch · Reliable Backend</title>
-<meta name="description" content="Measured with Confluent.Kafka: with group.instance.id a restarted consumer caused no rebalance, and without it a killed one stopped the group for 42 s. The catch: a static member that is gone holds its partitions for 45 to 48 s.">
+<title>Kafka group.instance.id in .NET: restart without a rebalance</title>
+<meta name="description" content="With group.instance.id set, a consumer back after 2 s caused no rebalance. The catch: one that stays away holds its partitions for 45 to 48 s by default.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Kafka static membership in .NET (group.instance.id), measured: a rolling restart without a rebalance, and the 45–48 s catch">
-<meta property="og:description" content="Measured with Confluent.Kafka: with group.instance.id a restarted consumer caused no rebalance, and without it a killed one stopped the group for 42 s. The catch: a static member that is gone holds its partitions for 45 to 48 s.">
+<meta property="og:title" content="Kafka group.instance.id in .NET: restart without a rebalance">
+<meta property="og:description" content="With group.instance.id set, a consumer back after 2 s caused no rebalance. The catch: one that stays away holds its partitions for 45 to 48 s by default.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka static membership in .NET (group.instance.id), measured: a rolling restart without a rebalance, and the 45–48 s catch","description":"Measured with Confluent.Kafka: with group.instance.id a restarted consumer caused no rebalance, and without it a killed one stopped the group for 42 s. The catch: a static member that is gone holds its partitions for 45 to 48 s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html","datePublished":"2027-01-04","dateModified":"2027-01-04","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka static membership in .NET (group.instance.id), measured: a rolling restart without a rebalance, and the 45–48 s catch","description":"With group.instance.id set, a consumer back after 2 s caused no rebalance. The catch: one that stays away holds its partitions for 45 to 48 s by default.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html","datePublished":"2027-01-04","dateModified":"2027-01-04","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -75,7 +93,18 @@
 </ul>
 <p>Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from <code>confluentinc/cp-kafka:7.7.1</code>, the default assignor and the classic group protocol. All numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaStaticMembership.Tests">KafkaStaticMembership.Tests</a>.</p>
 
-<h2>The configuration</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-configuration">The configuration</a></li>
+<li><a href="#the-test">The test</a></li>
+<li><a href="#rolling-restart-what-the-other-consumers-saw">Rolling restart: what the other consumers saw</a></li>
+<li><a href="#catch">The catch: a member that does not come back holds its partitions</a></li>
+<li><a href="#the-second-catch-two-consumers-with-the-same-id">The second catch: two consumers with the same id</a></li>
+<li><a href="#when-not-to-use">When not to use it</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+<li><a href="#checklist">Checklist</a></li>
+</ol></details></nav>
+
+<h2 id="the-configuration">The configuration</h2>
 <pre><code>var config = new ConsumerConfig
 {
     BootstrapServers = bootstrapServers,
@@ -89,7 +118,7 @@
 <p><strong>Where <code>instanceId</code> comes from decides whether this works.</strong> It needs a name that survives a restart, such as the pod name of a Kubernetes StatefulSet or a host name on fixed machines. A value that changes on every start, such as a GUID or the pod name of a Deployment, makes every restart a new member. I did not test that case, but the librdkafka introduction lists "a new group member joining the group" among the things that still trigger a rebalance, and the old id stays in the group until its session times out. In the <a href="https://github.com/apache/kafka/blob/3.7.1/core/src/main/scala/kafka/coordinator/group/GroupCoordinator.scala">broker source</a> the new rebalance waits for that old id. With the default assignor that means the whole group stops until the timeout, even after a clean <code>Close</code>, which is worse than no static membership.</p>
 <p><strong>Raising the timeout has two limits.</strong> Above 5 minutes you must raise <code>MaxPollIntervalMs</code> too, because librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4493-L4496">requires it to be at least the session timeout</a>, and the broker allows at most 30 minutes by default (<a href="https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_group.max.session.timeout.ms"><code>group.max.session.timeout.ms</code></a>). Neither was tested here.</p>
 
-<h2>The test</h2>
+<h2 id="the-test">The test</h2>
 <p>Testcontainers starts a broker. A topic has six partitions, and a producer writes to every partition in turn, with a one-millisecond pause between messages, for the whole test. Three consumers share one group, two partitions each. Each consumer records the calls to its <code>SetPartitionsAssignedHandler</code> and <code>SetPartitionsRevokedHandler</code>, and the time of every message it consumes.</p>
 <p>From those times the test computes, for each partition, the longest stretch in which no consumer read a message from it. With nothing restarting, that was 26 to 44 ms, which is the resolution of everything below.</p>
 <p>A restart is: stop one consumer, wait two seconds, start a new one in its place, wait until all six partitions are owned again. A rolling restart does that to each of the three in turn. A consumer stops in one of two ways:</p>
@@ -99,7 +128,7 @@
 </ul>
 <p>With static membership, consumer <em>n</em> always starts with <code>GroupInstanceId = "orders-consumer-n"</code>. Without it, the property is left unset; such a member is called dynamic. The rolling restarts run with <code>session.timeout.ms=10000</code> to keep the test short; the tests with the default say so.</p>
 
-<h2>Rolling restart: what the other consumers saw</h2>
+<h2 id="rolling-restart-what-the-other-consumers-saw">Rolling restart: what the other consumers saw</h2>
 <p>Per restart, over three runs of three restarts each:</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Rebalance events on the other two consumers</th><th>Longest gap, their partitions</th><th>Longest gap, the restarted consumer's partitions</th></tr></thead>
@@ -153,14 +182,14 @@
 </ul>
 <p>The configuration reference recommends a larger <code>session.timeout.ms</code> with static membership to avoid rebalances during restarts. A larger timeout is also a longer wait when a consumer really is dead.</p>
 
-<h2>The second catch: two consumers with the same id</h2>
+<h2 id="the-second-catch-two-consumers-with-the-same-id">The second catch: two consumers with the same id</h2>
 <p>The last test starts a second consumer with <code>GroupInstanceId = "orders-consumer-0"</code> while the first one is still running. The second took over the first one's two partitions, and the other members saw no rebalance. The first one got a fatal error:</p>
 <pre><code>FATAL FencedInstanceId: OffsetCommit failed: Broker: Static consumer fenced by other consumer with same group.instance.id</code></pre>
 <p>A fatal error means that consumer instance is finished; it has to be disposed and created again. That is the right outcome when a replacement starts before the old process is fully gone. It goes wrong when two live instances are given the same id by mistake, for example a copied configuration value or an id taken from something that is not unique per instance. Each one that starts fences the other.</p>
 <p>So the id has to be unique per running consumer and stable across its restarts, and a fatal error in the error handler should stop the process or rebuild the consumer, not be logged and ignored.</p>
 <p>On this client and broker the newcomer wins; the librdkafka introduction notes that with the newer <code>group.protocol=consumer</code> it is the new member that gets fenced. I did not test that protocol.</p>
 
-<h2>When not to use it</h2>
+<h2 id="when-not-to-use">When not to use it</h2>
 <ul>
 <li><strong>Instances without a stable identity.</strong> Without an id that is the same after a restart there is nothing for the broker to recognise.</li>
 <li><strong>Groups that scale down often.</strong> Every removed consumer leaves its partitions unread for the session timeout: 12 s at a 10-second timeout and 45 to 48 s at the default in this test.</li>
@@ -168,7 +197,7 @@
 <li><strong>When the rebalance costs you nothing.</strong> If the revoked handler does no real work and consumers always close cleanly, the clean-restart rows above show little to gain. The gain was in the kill-and-restart row and in the handler work that is skipped.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>One broker on the same machine, three consumers, six partitions, handlers that do nothing. Three runs of each rolling restart; the two default-timeout tests three and eight runs.</li>
 <li>The default assignor (<code>range,roundrobin</code>) only. With <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">CooperativeSticky</a> the other consumers keep the partitions that do not move, so the kill-and-restart row may look different. Not tested here.</li>
@@ -177,13 +206,13 @@
 <li>Real pods. The test stops and starts consumers inside one process; it does not send signals or run a StatefulSet.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Every consumer calls <code>Close</code> on shutdown, and you know what happens in the group when one is killed instead.</li>
-<li><input disabled="" type="checkbox"> With static membership, <code>group.instance.id</code> is unique per running instance and the same after a restart.</li>
-<li><input disabled="" type="checkbox"> <code>session.timeout.ms</code> is longer than a normal restart, and the team knows it is also how long a dead or removed consumer's partitions wait.</li>
-<li><input disabled="" type="checkbox"> A fatal consumer error (<code>FencedInstanceId</code>) stops the process or rebuilds the consumer, and raises an alert.</li>
-<li><input disabled="" type="checkbox"> Scale-down of a static group is planned with the session timeout in mind.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every consumer calls <code>Close</code> on shutdown, and you know what happens in the group when one is killed instead.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> With static membership, <code>group.instance.id</code> is unique per running instance and the same after a restart.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>session.timeout.ms</code> is longer than a normal restart, and the team knows it is also how long a dead or removed consumer's partitions wait.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A fatal consumer error (<code>FencedInstanceId</code>) stops the process or rebuilds the consumer, and raises an alert.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Scale-down of a static group is planned with the session timeout in mind.</li>
 </ul>
 <p>More: <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">Kafka consumer shutdown in .NET, tested</a>, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler and max.poll.interval.ms</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a>.</p>
   </article>
@@ -231,6 +260,28 @@
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-static-membership-group-instance-id-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

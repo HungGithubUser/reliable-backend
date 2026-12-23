@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice · Reliable Backend</title>
-<meta name="description" content="Measured with MassTransit 8.5.13 on RabbitMQ 4.1: when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in this test.">
+<title>MassTransit consumer runs twice after a RabbitMQ restart</title>
+<meta name="description" content="If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice">
-<meta property="og:description" content="Measured with MassTransit 8.5.13 on RabbitMQ 4.1: when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in this test.">
+<meta property="og:title" content="MassTransit consumer runs twice after a RabbitMQ restart">
+<meta property="og:description" content="If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice","description":"Measured with MassTransit 8.5.13 on RabbitMQ 4.1: when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in this test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice","description":"If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -74,7 +92,18 @@
 <p>No retry was configured, so this is not a retry you can switch off, and with two instances the two runs can overlap (by reasoning; I tested one instance). <a href="#todo">Make the side effect idempotent, and pass the cancellation token into your work</a>.</p>
 <p>I tested MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. No redelivery policy and no outbox are configured either. The <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">previous test</a> looked at the publishing side of the same outages.</p>
 
-<h2>The results</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#what-it-means">What it means</a></li>
+<li><a href="#todo">What to do</a></li>
+<li><a href="#the-setup">The setup</a></li>
+<li><a href="#restart">1. A restart: the handler finishes, the ack fails, the message runs again</a></li>
+<li><a href="#freeze">2. Frozen for 20 seconds, default heartbeat: no duplicates in this test</a></li>
+<li><a href="#heartbeat">3. Frozen for 40 seconds, 5-second heartbeat: the same duplicates as a restart</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="the-results">The results</h2>
 <div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Handler starts</th><th>Side effects (plain)</th><th>Side effects (by MessageId)</th><th>First ack</th><th>Queue after settling</th><th>Connection</th><th>Last handler done</th></tr></thead>
 <tbody>
@@ -85,7 +114,7 @@
 </table></div>
 <p>Each scenario ran three times, and every run of a scenario gave the same counts. During the work, the queue showed 0 ready and 2 unacked in every run.</p>
 
-<h2>What it means</h2>
+<h2 id="what-it-means">What it means</h2>
 <ul>
 <li><strong>A successful <code>Consume</code> does not mean the message is done.</strong> The ack comes after it, and it can fail. The side effect has already happened by then.</li>
 <li><strong>Duplicates came from the broker, not from a retry.</strong> RabbitMQ requeues unacked messages when a channel or connection closes, and MassTransit simply received them again.</li>
@@ -109,7 +138,7 @@
 <li>With several consumers of one message, key by message id and consumer.</li>
 </ul>
 
-<h2>The setup</h2>
+<h2 id="the-setup">The setup</h2>
 <p>Two messages, A and B, are published. The consumer:</p>
 <ol>
 <li>records that it started, and whether the message was flagged as redelivered;</li>
@@ -173,7 +202,7 @@
 </ul>
 <p>So in this test, a frozen broker gave duplicates when the client gave up on the connection before the handler acked. It gave none when the ack was queued while the connection was still alive.</p>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, one consumer instance, two messages.</li>
 <li>MassTransit v9. Its <a href="https://masstransit.massient.com/reference/change-log">release notes</a> list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 <a href="https://massient.com/">has 31 December 2026 as its end date</a>, and v9 needs a license.</li>
@@ -231,6 +260,28 @@
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-masstransit-consumer-rabbitmq-restart-mid-message-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

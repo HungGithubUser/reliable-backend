@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Published: 2026-12-23
 - Tested: Measured with a RabbitMQ 4.1 Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html
-- Summary: Tested with RabbitMQ.Client 7.3.1 on 4.1: a throwing handler leaves the message unacked, the channel open, and prefetch 1 stalls the consumer.
+- Summary: In RabbitMQ.Client 7 the message is not retried or dead-lettered; with prefetch 1 the consumer stalls. Catch, then ack, nack or reject on every path.
 
 Duong Quang Hung · 23 December 2026 · Measured with [a RabbitMQ 4.1 Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs)
 

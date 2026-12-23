@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Published: 2027-01-02
 - Tested: Measured with KafkaMessageTooLarge.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html
-- Summary: MsgSizeTooLarge in Confluent.Kafka, measured: the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise and what a relay must do.
+- Summary: MsgSizeTooLarge in Confluent.Kafka: by default the client rejects at 999,958 bytes, the broker at 1,048,510. Which limits to raise, and the relay fix.
 
 Duong Quang Hung · 2 January 2027 · Measured with [KafkaMessageTooLarge.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaMessageTooLarge.Tests)
 

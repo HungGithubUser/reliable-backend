@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message · Reliable Backend</title>
-<meta name="description" content="Tested on PostgreSQL 17 with a real dropped connection: EF Core's retrying strategy refuses explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.">
+<title>EF Core &quot;does not support user-initiated transactions&quot; fix</title>
+<meta name="description" content="Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message">
-<meta property="og:description" content="Tested on PostgreSQL 17 with a real dropped connection: EF Core's retrying strategy refuses explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.">
+<meta property="og:title" content="EF Core &quot;does not support user-initiated transactions&quot; fix">
+<meta property="og:description" content="Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message","description":"Tested on PostgreSQL 17 with a real dropped connection: EF Core's retrying strategy refuses explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message","description":"Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -144,7 +157,7 @@ with the same key value for {'Id'} is already being tracked.
 in the database: 0 orders, 0 outbox messages</code></pre>
 <p>Nothing was written, and the exception is not transient, so the strategy stops there. The message handler fails, and its own retry, with a fresh scope and context, would start clean.</p>
 
-<h2>What retrying cannot fix</h2>
+<h2 id="what-retrying-cannot-fix">What retrying cannot fix</h2>
 <h3>A failure during commit</h3>
 <p>If the connection drops while the commit is in flight, nobody knows whether it committed. By default the strategy assumes it did not, and runs the block again. The docs list the options:</p>
 <ul>
@@ -161,14 +174,14 @@ in the database: 0 orders, 0 outbox messages</code></pre>
 <li><strong>State captured from outside the delegate.</strong> Counters, lists and flags keep their values from the failed attempt, just like the change tracker.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Every explicit transaction under <code>EnableRetryOnFailure</code> runs inside <code>CreateExecutionStrategy().ExecuteAsync</code>.</li>
-<li><input disabled="" type="checkbox"> Each attempt uses a new <code>DbContext</code> (or a cleared one that holds nothing else) and loads its own data.</li>
-<li><input disabled="" type="checkbox"> Keys come from the incoming message, not from inside the delegate.</li>
-<li><input disabled="" type="checkbox"> Nothing in the delegate has side effects outside the database transaction.</li>
-<li><input disabled="" type="checkbox"> Commit failures are handled with stable keys plus a check for the existing row, or with <code>verifySucceeded</code>.</li>
-<li><input disabled="" type="checkbox"> A test kills the connection mid-transaction and counts the rows, not just the exceptions.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every explicit transaction under <code>EnableRetryOnFailure</code> runs inside <code>CreateExecutionStrategy().ExecuteAsync</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Each attempt uses a new <code>DbContext</code> (or a cleared one that holds nothing else) and loads its own data.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Keys come from the incoming message, not from inside the delegate.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Nothing in the delegate has side effects outside the database transaction.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Commit failures are handled with stable keys plus a check for the existing row, or with <code>verifySucceeded</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A test kills the connection mid-transaction and counts the rows, not just the exceptions.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=efretry">the .NET message processing reliability checklist</a>.</p>
 <p>Measured: <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EnableRetryOnFailure against a frozen PostgreSQL doubled an insert and reported success</a>.</p>
@@ -219,6 +232,28 @@ in the database: 0 orders, 0 outbox messages</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-ef-core-retry-strategy-transaction-outbox-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

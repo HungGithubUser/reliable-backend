@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed · Reliable Backend</title>
-<meta name="description" content="Measured with Npgsql 10 against a frozen PostgreSQL 17: with default settings a command fails after Command Timeout plus twice Timeout (60 s), because of the cancel request; a COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.">
+<title>Npgsql timeout takes 60 seconds, not 30: frozen PostgreSQL</title>
+<meta name="description" content="On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed">
-<meta property="og:description" content="Measured with Npgsql 10 against a frozen PostgreSQL 17: with default settings a command fails after Command Timeout plus twice Timeout (60 s), because of the cancel request; a COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.">
+<meta property="og:title" content="Npgsql timeout takes 60 seconds, not 30: frozen PostgreSQL">
+<meta property="og:description" content="On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"Measured with Npgsql 10 against a frozen PostgreSQL 17: with default settings a command fails after Command Timeout plus twice Timeout (60 s), because of the cancel request; a COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -72,7 +85,7 @@
 </ul>
 <p>What to change is under <a href="#set">What to set</a>.</p>
 
-<h2>The results</h2>
+<h2 id="the-results">The results</h2>
 <pre><code>Open, Timeout=5                       failed after  5.0 s   NpgsqlException, IsTransient=True
 Query, defaults                       failed after 60.0 s   NpgsqlException, IsTransient=True
 Query, Cancellation Timeout=-1        failed after 60.0 s
@@ -105,7 +118,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <p>If you set <code>Command Timeout</code> to 5 seconds, expect 35 seconds on a frozen server, unless you also lower <code>Timeout</code> or disable GSS encryption. That applies when the cancel connection hangs. If the host refuses the connection, the cancel attempt fails fast.</p>
 
 <h2 id="commit">2. A COMMIT that times out can still commit</h2>
-<p>The COMMIT was sent, the server was frozen before it answered, and the client gave up with a transient <code>NpgsqlException</code>. When the server was unfrozen, the row was there. This happened in every run and every variant.</p>
+<p>The server was frozen, the COMMIT was sent, and the client gave up with a transient <code>NpgsqlException</code>. When the server was unfrozen, the row was there. This happened in every run and every variant.</p>
 <p>The COMMIT must have reached the server's socket buffer before the client gave up: when the server resumed, it read it and committed. In a partition that drops packets, the COMMIT might never arrive, and the transaction would roll back instead. The client cannot know which way it went. This is the database version of <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">a cancelled publish that is still delivered</a>.</p>
 <h3>A retry then runs the transaction twice</h3>
 <p>The exception is marked <code>IsTransient=True</code>. Retry policies, including EF Core's <code>EnableRetryOnFailure</code>, retry transient errors by running the whole unit again. If the transaction inserts a row with a database-generated key, the retry inserts a second row. If the block sends an email before the COMMIT, the email goes out twice.</p>
@@ -136,7 +149,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <li><strong>On the server</strong>, the three <code>tcp_keepalives_*</code> settings let PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished. <code>tcp_user_timeout</code> alone does not help an idle one.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li><code>docker pause</code> freezes the server process, but the container's network stack keeps accepting bytes. That is also why the cancel connection's TCP connect succeeded and then hung. A real network partition can drop packets instead, which changes when writes fail. The waiting behaviour on reads should be similar, but I have not tested a packet-dropping partition.</li>
 <li>One Npgsql version (10) with default settings apart from those listed. No PgBouncer in between.</li>
@@ -191,6 +204,28 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-npgsql-frozen-postgresql-timeouts-commit-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

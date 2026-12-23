@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL · Reliable Backend</title>
-<meta name="description" content="Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84 to 159 conflicts in a forced burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.">
+<title>EF Core lost updates on PostgreSQL with parallel handlers</title>
+<meta name="description" content="Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL">
-<meta property="og:description" content="Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84 to 159 conflicts in a forced burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.">
+<meta property="og:title" content="EF Core lost updates on PostgreSQL with parallel handlers">
+<meta property="og:description" content="Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL","description":"Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84 to 159 conflicts in a forced burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL","description":"Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -88,7 +101,7 @@ await db.SaveChangesAsync();</code></pre>
     public uint Version { get; set; } // mapped to PostgreSQL's xmin system column
 }</code></pre>
 <p>With a <code>uint</code> marked <code>[Timestamp]</code> (or <code>IsRowVersion()</code> in the model), Npgsql <a href="https://www.npgsql.org/efcore/modeling/concurrency.html">maps it to PostgreSQL's <code>xmin</code></a>. That is a system column holding the id of the transaction that wrote the current row version, so it changes with every committed update and no extra column is needed. EF Core adds the version it read to the <code>WHERE</code> clause, and when no row matches, <code>SaveChangesAsync</code> throws <code>DbUpdateConcurrencyException</code>. Each handler catches it, loads the row again with a new <code>DbContext</code>, and retries.</p>
-<p>The final quantity is <strong>80</strong>, every reservation applied. But it took <strong>84 and 86 conflicts</strong> (two runs) to apply 20 updates, and 151 to 159 in three runs on a server with durable commits. Each conflict costs a failed <code>UPDATE</code> plus a new <code>SELECT</code>.</p>
+<p>The final quantity is <strong>80</strong>, every reservation applied. But it took <strong>84 and 86 conflicts</strong> (two runs) to apply 20 updates, and 151 to 159 in three separate runs on a server with durable commits, which the linked test does not use. Each conflict costs a failed <code>UPDATE</code> plus a new <code>SELECT</code>.</p>
 <h3>Your traffic will see fewer conflicts</h3>
 <p>PostgreSQL ran with the Testcontainers defaults, which turn off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code>, so commits did not wait for the disk. A slower commit gives the other handlers more time to read a version that is about to change.</p>
 <p>The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20.</p>
@@ -155,7 +168,7 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt
 <li><strong>Avoid the concurrency</strong> by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer.</li>
 </ul>
 
-<h2>Which one to use</h2>
+<h2 id="which-one-to-use">Which one to use</h2>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Approach (20 concurrent handlers, 1 row)</th><th>Final quantity</th><th>Conflicts</th></tr></thead>
 <tbody>
@@ -165,12 +178,12 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt
 </tbody>
 </table></div>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Every entity that concurrent handlers can modify has a concurrency token, is changed with a single atomic statement, or is only ever handled by one handler at a time per key.</li>
-<li><input disabled="" type="checkbox"> On <code>DbUpdateConcurrencyException</code> the handler reloads and decides again, with a retry limit.</li>
-<li><input disabled="" type="checkbox"> Counters, stock and balances use atomic updates, with the business rule in the <code>WHERE</code> clause and the message id stored in the same transaction.</li>
-<li><input disabled="" type="checkbox"> A test overlaps two handlers against a real database; a test that never overlaps them cannot show any of this.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every entity that concurrent handlers can modify has a concurrency token, is changed with a single atomic statement, or is only ever handled by one handler at a time per key.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> On <code>DbUpdateConcurrencyException</code> the handler reloads and decides again, with a retry limit.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Counters, stock and balances use atomic updates, with the business rule in the <code>WHERE</code> clause and the message id stored in the same transaction.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A test overlaps two handlers against a real database; a test that never overlaps them cannot show any of this.</li>
 </ul>
 <p>The same handlers also have to cope with the same message arriving twice: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=lostupdates">the .NET message processing reliability checklist</a>.</p>
 <p><code>EnableRetryOnFailure</code> does not retry these conflicts: it retries transient database errors only, so the reload and retry is your own code. If you use it with an explicit transaction, each attempt needs an empty change tracker: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">the retry that writes an orphan outbox message</a>.</p>
@@ -222,6 +235,28 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-ef-core-lost-updates-concurrent-handlers-postgresql-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

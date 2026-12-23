@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What I would change in modular-monolith-with-ddd's outbox and inbox before production · Reliable Backend</title>
-<meta name="description" content="A reliability review of the outbox and inbox in kgrzybek/modular-monolith-with-ddd: the atomic outbox write is right, but a retry after a partial publish fails on the inbox primary key and stalls the module, one bad message blocks all behind it, and two instances process the same rows. With the fixes.">
+<title>modular-monolith-with-ddd: outbox and inbox review</title>
+<meta name="description" content="A retry after a partial publish fails on the inbox primary key and stops the module's outbox. Three problems found by reading the code, with fixes.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="What I would change in modular-monolith-with-ddd's outbox and inbox before production">
-<meta property="og:description" content="A reliability review of the outbox and inbox in kgrzybek/modular-monolith-with-ddd: the atomic outbox write is right, but a retry after a partial publish fails on the inbox primary key and stalls the module, one bad message blocks all behind it, and two instances process the same rows. With the fixes.">
+<meta property="og:title" content="modular-monolith-with-ddd: outbox and inbox review">
+<meta property="og:description" content="A retry after a partial publish fails on the inbox primary key and stops the module's outbox. Three problems found by reading the code, with fixes.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What I would change in modular-monolith-with-ddd's outbox and inbox before production","description":"A reliability review of the outbox and inbox in kgrzybek/modular-monolith-with-ddd: the atomic outbox write is right, but a retry after a partial publish fails on the inbox primary key and stalls the module, one bad message blocks all behind it, and two instances process the same rows. With the fixes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What I would change in modular-monolith-with-ddd's outbox and inbox before production","description":"A retry after a partial publish fails on the inbox primary key and stops the module's outbox. Three problems found by reading the code, with fixes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -80,17 +93,17 @@
 <h3>The path that gets stuck</h3>
 <p>Now let the second insert fail: a deadlock victim, a timeout, a failover, or the process stopped between the inserts. Say Meetings already has the row. The outbox row is still unprocessed, so two seconds later the job publishes it again, and the insert for Meetings fails with a primary key violation. It will fail the same way on every run: the id is stable by design, and nothing treats "already in my inbox" as success. Being stopped after all the inserts but before the final update ends the same way.</p>
 <p>That would be one stuck event if the loop moved on, but it does not. The processor handles rows in order in a plain <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Infrastructure/Configuration/Processing/Outbox/ProcessOutboxCommandHandler.cs#L55"><code>foreach</code></a> without a try/catch, so the exception ends the run, and the next run starts with the same row, ordered first by <code>OccurredOn</code>. Every event that module raises afterwards waits behind it.</p>
-<p>The recurring processing commands skip the logging decorator (<code>IRecurringCommand</code>), so the only trace is what Quartz itself reports about a failed job run, every two seconds.</p>
+<p>The recurring processing commands skip the logging decorator (<code>IRecurringCommand</code>), so the only trace of the error is what Quartz itself reports about a failed job run, every two seconds.</p>
 <h3>The fix: an idempotent inbox insert</h3>
 <p>This is what the stable id is for. The sample is for the Meetings module; every subscribing module has its own copy of the handler and needs the same change:</p>
 <pre><code class="language-sql">INSERT INTO [meetings].[InboxMessages] (Id, OccurredOn, Type, Data)
 SELECT @Id, @OccurredOn, @Type, @Data
 WHERE NOT EXISTS (SELECT 1 FROM [meetings].[InboxMessages] WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id);</code></pre>
 <p>Catching SQL Server error 2627 (and 2601) and treating it as success works too. Either way, a republish becomes a no-op for the modules that already have the event, and the outbox row can complete.</p>
-<p><strong>This covers the inbox only.</strong> A retry runs every handler of the notification again, not only the one that publishes. For this event, <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Application/UserRegistrations/RegisterNewUser/NewUserRegisteredEnqueueEmailConfirmationHandler.cs#L18-L19">another handler queues the confirmation email under a new <code>Guid</code></a> each time. So a user can get that email more than once, and while the row is stuck, possibly on every run. Derive that id from the notification's id too, and make that insert idempotent as well.</p>
+<p><strong>This covers the inbox only.</strong> A retry runs every handler of the notification again, not only the one that publishes. For this event, <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Application/UserRegistrations/RegisterNewUser/NewUserRegisteredEnqueueEmailConfirmationHandler.cs#L18-L19">another handler queues the confirmation email under a new <code>Guid</code></a> each time. So the email can be created more than once, and while the row is stuck, possibly on every run. (The sample's email sender only writes a row to a table; with a real one, the user gets them all.) Derive that <code>Guid</code> from the notification's id too, and make that insert idempotent as well.</p>
 
 <h2 id="loop">2. One failing message stops every message behind it</h2>
-<p>The same <code>foreach</code> has a second effect, independent of the inbox. Any exception blocks the module's outbox until someone fixes the data by hand. Examples are a deserialization error after a type was renamed, or an event type that no module subscribes to (the bus looks it up with <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/EventBus/InMemoryEventBus.cs#L46"><code>_handlersDictionary[eventType]</code></a>, which throws for a missing key).</p>
+<p>The same <code>foreach</code> has a second effect, independent of the inbox. An exception that comes back on every run blocks the module's outbox until someone fixes the code or the data. One example is an event type that no module subscribes to (the bus looks it up with <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/EventBus/InMemoryEventBus.cs#L46"><code>_handlersDictionary[eventType]</code></a>, which throws for a missing key). Renaming a notification class is not such a case: the outbox stores a mapped name, and a check at startup finds a missing mapping.</p>
 <p>The inbox processor has the same shape: around the handler call it catches the exception only to write it to the console and rethrow it.</p>
 <p>Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design is below. In <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> the consumer works this way; its outbox relay stops at the first failure and keeps trying:</p>
 <ul>
@@ -109,27 +122,27 @@ ORDER BY OccurredOn;</code></pre>
 <p>Run this inside a transaction that also sets <code>ProcessedDate</code>, and commit only after publishing. If that transaction rolls back, the whole batch is published again, so the handlers still have to be safe to repeat. Two instances can then publish at the same time, so events can go out in a different order. If order matters, run one processor.</p>
 <p>The <code>TOP (100)</code> fixes a smaller issue on the way: today each run loads every unprocessed row into memory, which after an outage can be a lot of rows at once.</p>
 
-<h2>What the project already does right</h2>
+<h2 id="what-the-project-already-does-right">What the project already does right</h2>
 <ul>
 <li><strong>The outbox write is atomic.</strong> <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/UnitOfWork.cs#L23-L25"><code>UnitOfWork.CommitAsync</code></a> turns domain events into outbox rows and then calls <code>SaveChangesAsync</code>, so the state change and its events are saved in one transaction. This is the part most hand-rolled outboxes get wrong, and here it is right.</li>
 <li><strong>Each module has its own inbox.</strong> An integration event is copied into the inbox of every subscribing module and processed there later, so one module's slow handler does not hold up the module that raised the event.</li>
 <li><strong>The relay reads unprocessed rows</strong> (<code>WHERE ProcessedDate IS NULL</code>), not "rows newer than the last one", so it cannot <a href="outbox-commit-order-postgresql.html">skip rows that commit late</a>.</li>
-<li><strong>Jobs do not overlap within one process:</strong> the Quartz jobs are marked <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Infrastructure/Configuration/Processing/Outbox/ProcessOutboxJob.cs#L5"><code>[DisallowConcurrentExecution]</code></a>.</li>
+<li><strong>The processing jobs do not overlap within one process:</strong> the outbox, inbox and internal-command jobs are marked <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Infrastructure/Configuration/Processing/Outbox/ProcessOutboxJob.cs#L5"><code>[DisallowConcurrentExecution]</code></a>.</li>
 </ul>
 
-<h2>Smaller notes</h2>
+<h2 id="smaller-notes">Smaller notes</h2>
 <ul>
 <li>Processed outbox and inbox rows are never deleted by the application (only by the tests and a manual clear script), so the tables grow without limit. A daily job that deletes processed rows older than a few days (longer than any redelivery window) is enough.</li>
 <li>The inbox processor resolves message types with <code>GetAssemblies().SingleOrDefault(...)</code> by name. If no loaded assembly matches the stored name, for example after a rename, this throws a <code>NullReferenceException</code>, which then blocks the inbox as in point 2.</li>
 </ul>
 
-<h2>The checklist this comes from</h2>
+<h2 id="the-checklist-this-comes-from">The checklist this comes from</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Every consumer of a stable message id treats "already have it" as success.</li>
-<li><input disabled="" type="checkbox"> One failing message cannot block unrelated messages, and a blocked one is visible within minutes.</li>
-<li><input disabled="" type="checkbox"> The relay is safe with two instances running, or provably runs as one.</li>
-<li><input disabled="" type="checkbox"> The relay reads a bounded batch.</li>
-<li><input disabled="" type="checkbox"> Processed rows are cleaned up.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every consumer of a stable message id treats "already have it" as success.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> One failing message cannot block unrelated messages, and a blocked one is visible within minutes.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The relay is safe with two instances running, or provably runs as one.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The relay reads a bounded batch.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Processed rows are cleaned up.</li>
 </ul>
 <p>None of this takes away from what the repository teaches. Its focus is architecture and DDD, it does that well, and its README promises at-least-once delivery, not exactly-once. It is a reminder that the processing loop around an outbox is where reference code and production code part ways. The same method on a MassTransit-based sample, with a bug reproduced in a test: <a href="evolutionary-architecture-masstransit-outbox-review.html">Publish after SaveChanges in evolutionary-architecture-by-example</a>. The same method applied to Microsoft's eShop: <a href="eshop-messaging-reliability-review.html">Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</a>. All 40 checks on one page: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=mmwd">the .NET message processing reliability checklist</a>.</p>
 <p>Another review with the same method: <a href="eshop-modular-monoliths-outbox-review.html">EshopModularMonoliths: a hand-written outbox processor, tested on PostgreSQL</a>.</p>
@@ -178,6 +191,28 @@ ORDER BY OccurredOn;</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-modular-monolith-with-ddd-outbox-review-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

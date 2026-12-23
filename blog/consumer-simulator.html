@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Break it yourself: duplicate and out-of-order messages, interactive · Reliable Backend</title>
-<meta name="description" content="Redeliver a message after a crash, swap the order of two events, replay an old one. Watch four consumer designs handle it, and see which one keeps the read model right and sends the payment email exactly once.">
+<title>Duplicate and out-of-order messages: interactive simulator</title>
+<meta name="description" content="Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Break it yourself: duplicate and out-of-order messages, interactive">
-<meta property="og:description" content="Four consumer designs, three delivery faults. Which one keeps your data right?">
+<meta property="og:title" content="Duplicate and out-of-order messages: interactive simulator">
+<meta property="og:description" content="Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.">
 <meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, senior .NET engineer.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --ok:#1a7f37; --bad:#c62828; --warn:#b26a00; }
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --ok:#1a7f37; --bad:#c62828; --warn:#8a5200; }
   * { box-sizing:border-box; }
   body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
   main { max-width:1040px; margin:0 auto; padding:40px 20px 80px; }
@@ -39,7 +40,7 @@
   @media (max-width:860px){ .grid { grid-template-columns:1fr 1fr; } }
   @media (max-width:520px){ .grid { grid-template-columns:1fr; } }
   .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; min-height:190px; }
-  .panel h3 { margin:0 0 8px; font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; }
+  .panel h2 { margin:0 0 8px; font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; }
   .status { font-size:.72rem; padding:1px 7px; border-radius:99px; background:#e8f5e9; color:var(--ok); text-transform:none; letter-spacing:0; }
   .status.down { background:#fdecea; color:var(--bad); }
   .row { font:13px/1.4 ui-monospace,Consolas,monospace; background:#f6f8fa; border-radius:6px; padding:5px 8px; margin:5px 0; }
@@ -52,7 +53,7 @@
   .steps li.done { color:var(--ink); } .steps li.done::marker { color:var(--ok); }
   .steps li.cur { color:var(--ink); font-weight:600; }
   .steps li.crashed { color:var(--bad); text-decoration:line-through; }
-  .verdict { margin-top:14px; padding:14px 16px; border-radius:10px; font-weight:600; border:1px solid var(--line); background:#fff; }
+  .verdict { margin:0 0 14px; scroll-margin:12px; padding:14px 16px; border-radius:10px; font-weight:600; border:1px solid var(--line); background:#fff; }
   .verdict.ok { border-color:#b7e1c1; background:#f0faf2; color:var(--ok); }
   .verdict.bad { border-color:#f5c2c0; background:#fdf2f2; color:var(--bad); }
   .verdict.warn { border-color:#f3d9a4; background:#fff8ea; color:var(--warn); }
@@ -60,13 +61,16 @@
   .try { margin-top:22px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
   .try li { margin:5px 0; }
   footer { margin-top:44px; border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:.95rem; }
+  /* fix-site */
+  main p, main li { max-width:68ch !important; }
+  /* end fix-site */
 </style>
 <style>
   .grid4 { display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:12px; }
   @media (max-width:860px){ .grid4 { grid-template-columns:1fr 1fr; } }
   @media (max-width:520px){ .grid4 { grid-template-columns:1fr; } }
   .msg { font:13px/1.4 ui-monospace,Consolas,monospace; border-radius:6px; padding:5px 8px; margin:5px 0; background:#f6f8fa; border-left:4px solid #cbd5e1; }
-  .msg.done { opacity:.45; } .msg.next { border-left-color:var(--accent); background:#eef4fb; font-weight:600; }
+  .msg.done { background:#fff; border-left-color:#e3e6ea; } .msg.next { border-left-color:var(--accent); background:#eef4fb; font-weight:600; }
   .msg .tag { font-size:.72rem; color:var(--warn); font-weight:600; }
   .kv { font:13px/1.6 ui-monospace,Consolas,monospace; }
   .kv b { display:inline-block; min-width:78px; color:var(--muted); font-weight:500; }
@@ -77,7 +81,7 @@
   table.matrix th:first-child, table.matrix td:first-child { text-align:left; }
   .y { color:var(--ok); font-weight:700; } .n { color:var(--bad); font-weight:700; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: duplicate and out-of-order messages, interactive","description":"Redeliver a message after a crash, swap the order of two events, replay an old one. Watch four consumer designs handle it, and see which one keeps the read model right and sends the payment email exactly once.","url":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: duplicate and out-of-order messages, interactive","description":"Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.","url":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -105,14 +109,14 @@
     <label class="tg"><input type="checkbox" id="fReorder"> Out of order (Paid arrives before Placed)</label>
     <label class="tg"><input type="checkbox" id="fReplay"> Old Placed replayed at the end</label>
   </div>
+  <div class="verdict" id="verdict" role="status">Deliver the messages to see the result.</div>
 
   <div class="grid4">
-    <div class="panel"><h3>Kafka: deliveries</h3><div id="topic"></div></div>
-    <div class="panel"><h3>Consumer</h3><div id="consumer" class="muted">Waiting for the first message.</div></div>
-    <div class="panel"><h3>Read model: order 42</h3><div id="rm" class="kv"></div></div>
-    <div class="panel"><h3>Side effects</h3><div id="fx" class="kv"></div></div>
+    <div class="panel"><h2>Kafka: deliveries</h2><div id="topic"></div></div>
+    <div class="panel"><h2>Consumer</h2><div id="consumer" class="muted">Waiting for the first message.</div></div>
+    <div class="panel"><h2>Read model: order 42</h2><div id="rm" class="kv"></div></div>
+    <div class="panel"><h2>Side effects</h2><div id="fx" class="kv"></div></div>
   </div>
-  <div class="verdict" id="verdict">Deliver the messages to see the result.</div>
   <div class="log" id="log"></div>
 
   <div class="try">
@@ -255,7 +259,7 @@
   function verdictOk(){ return row && row.status === 'Shipped' && row.customer && emails === 1 ? 'ok' : 'bad'; }
 
   function render(){
-    $('modes').innerHTML = MODES.map(function(m){ return '<button data-m="' + m.id + '" class="' + (m.id === mode ? 'on' : '') + '">' + m.name + '</button>'; }).join('');
+    $('modes').innerHTML = MODES.map(function(m){ return '<button data-m="' + m.id + '" aria-pressed="' + (m.id === mode) + '" class="' + (m.id === mode ? 'on' : '') + '">' + m.name + '</button>'; }).join('');
     $('modeDesc').textContent = MODES.filter(function(m){ return m.id === mode; })[0].desc;
     $('topic').innerHTML = queue.map(function(m, i){
       return '<div class="msg ' + (i < pos ? 'done' : i === pos ? 'next' : '') + '">' + m.e.type + ' v' + m.e.v + (m.tag ? ' <span class="tag">' + m.tag + '</span>' : '') + '</div>';
@@ -282,9 +286,10 @@
     $('next').disabled = $('all').disabled = done;
   }
 
-  $('modes').addEventListener('click', function(e){ var m = e.target.getAttribute('data-m'); if (m) { mode = m; reset(); } });
-  $('next').onclick = next;
-  $('all').onclick = function(){ while (pos < queue.length) next(); };
+  $('modes').addEventListener('click', function(e){ var m = e.target.getAttribute('data-m'); if (m) { mode = m; reset(); document.querySelector('#modes .on').focus(); } });
+  function show(){ $('verdict').scrollIntoView({ block:'nearest' }); }
+  $('next').onclick = function(){ next(); show(); };
+  $('all').onclick = function(){ while (pos < queue.length) next(); show(); };
   $('reset').onclick = reset;
   ['fDup','fReorder','fReplay'].forEach(function(id){ $(id).onchange = reset; });
   reset();

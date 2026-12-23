@@ -204,7 +204,7 @@
       <description>Outbox relay strategies against a transient failure, a poison message and a broker outage, on PostgreSQL 17 with MassTransit in-memory: marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.</description>
     </item>
     <item>
-      <title>EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice</title>
+      <title>EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html</guid>
       <pubDate>Wed, 16 Dec 2026 22:45:00 GMT</pubDate>
@@ -236,7 +236,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 21:15:00 GMT</pubDate>
-      <description>Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.</description>
+      <description>Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.</description>
     </item>
     <item>
       <title>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck</title>

@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Updated: 2026-12-23
 - Tested: Tested with Npgsql 10 on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html
-- Summary: A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 106–110 ms (median) for a 200 ms polling relay, 1.1–1.3 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, which held 32 concurrent writers to about 1,000 commits/s instead of 4,600 to 8,900.
+- Summary: LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.
 
 Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 · Code: [OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs), [RelayLatencyTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayLatencyTests.cs)
 
@@ -34,7 +34,7 @@ The polling numbers are what the arithmetic predicts: a median of about half the
 
 This is the part that is easy to miss. In PostgreSQL 17's `async.c`, `PreCommit_Notify` takes an exclusive lock and holds it until after the commit, so that notifications enter the queue in commit order. The lock is on "database 0", shared by the whole server, so **commits of transactions that sent a notification happen one at a time**. With an outbox trigger, that is every business transaction. The source of [PostgreSQL 19](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c) still takes the same lock; I measured only 17.
 
-I ran 8,000 single-row insert transactions on a table with and without the trigger, alternating which runs first, four runs each:
+I ran 8,000 single-row insert transactions on a table with and without the trigger, alternating which runs first, four runs each. The table and the flush counts below are from a separate check that also read `pg_stat_wal`. The benchmark in the repo does three runs and prints commits a second.
 
 | Concurrent writers | Without trigger | With NOTIFY trigger |
 |---|---|---|

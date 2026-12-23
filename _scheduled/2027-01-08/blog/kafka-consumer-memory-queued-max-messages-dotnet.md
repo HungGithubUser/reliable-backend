@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Published: 2027-01-08
 - Tested: Measured with KafkaConsumerMemory.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html
-- Summary: A Confluent.Kafka consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB. Measured: the limits, and what lowering them costs.
+- Summary: With default settings and 1,000-byte messages, a Confluent.Kafka consumer queued 65 MB outside the managed heap. What lowering the limits costs.
 
 Duong Quang Hung · 8 January 2027 · Measured with [KafkaConsumerMemory.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests)
 

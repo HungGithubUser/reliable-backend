@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+ · Reliable Backend</title>
-<meta name="description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.">
+<title>RabbitMQ dead-letter queue in .NET: setup and delayed retry</title>
+<meta name="description" content="Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+">
-<meta property="og:description" content="How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.">
+<meta property="og:title" content="RabbitMQ dead-letter queue in .NET: setup and delayed retry">
+<meta property="og:description" content="Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,21 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+","description":"How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+","description":"Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -73,7 +86,7 @@
 </ul>
 <p>For errors that may pass, add a <a href="#delayed-retries">delayed retry</a>. I ran the setup, the retries and both traps below against RabbitMQ 4.4.2 in Docker, with RabbitMQ.Client 7 and a small .NET 10 console app.</p>
 
-<h2>Setting up a dead-letter queue</h2>
+<h2 id="setting-up-a-dead-letter-queue">Setting up a dead-letter queue</h2>
 <p>You need a dead-letter exchange, a queue bound to it, and two arguments on the work queue:</p>
 <pre><code>await channel.ExchangeDeclareAsync("demo.dlx", "direct", durable: true);
 await channel.QueueDeclareAsync("orders.dlq", durable: true, exclusive: false, autoDelete: false);
@@ -102,7 +115,7 @@ await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the t
 <h3>When dead-lettering itself can lose the message</h3>
 <p>The broker <a href="https://www.rabbitmq.com/docs/dlx">drops the message silently</a> if the dead-letter exchange does not exist, and by default it can also lose it when the DLQ is unavailable. Quorum queues offer <a href="https://www.rabbitmq.com/docs/quorum-queues#dead-lettering">at-least-once dead-lettering</a> instead (<code>x-dead-letter-strategy: at-least-once</code> with <code>x-overflow: reject-publish</code>).</p>
 
-<h2>Trap 1: you can't add dead-lettering to an existing queue</h2>
+<h2 id="trap-1-you-cant-add-dead-lettering-to-an-existing">Trap 1: you can't add dead-lettering to an existing queue</h2>
 <p>If the queue already exists without those arguments, declaring it again with them does not update it. RabbitMQ refuses and closes the channel:</p>
 <pre><code>406 PRECONDITION_FAILED - inequivalent arg 'x-dead-letter-exchange' for queue 'legacy'
 in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is none</code></pre>
@@ -167,7 +180,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
 <h3>On RabbitMQ 4.3 and later, quorum queues can do this themselves</h3>
 <p>For this, the docs now recommend <a href="https://www.rabbitmq.com/docs/quorum-queues#delayed-retry">delayed retry on the quorum queue</a> (<code>x-delayed-retry-type</code> together with <code>x-delayed-retry-min</code>). Use <code>BasicRejectAsync</code> with <code>requeue: true</code> there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.</p>
 
-<h2>Test it like any other behaviour</h2>
+<h2 id="test-it-like-any-other-behaviour">Test it like any other behaviour</h2>
 <p>Dead-lettering is easy to break by accident, for example by acking in a <code>finally</code>, or after a <code>catch</code> that does not return. A unit test against a fake channel catches that. This is the shape of the test I wrote for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:</p>
 <pre><code>// the harness was built with a handler that throws
 await harness.DeliverAsync(nameof(OrderStatusChangedToPaidIntegrationEvent),
@@ -178,7 +191,7 @@ Assert.DoesNotContain("BasicAckAsync", calls);
 Assert.Contains(calls, c =&gt; c is "BasicNackAsync" or "BasicRejectAsync");</code></pre>
 <p>The full test, and a fake channel that records broker calls, are in <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a>. For the broker-level behaviour (TTL, x-death, delivery limits), test against a real RabbitMQ in a container, as in <a href="testing-distributed-failure-testcontainers.html">testing distributed failure with Testcontainers</a>. Trap 2 is a good reason: no fake would have shown it.</p>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul>
 <li>Ack only after the handler succeeded; never ack in a <code>finally</code>, or after a <code>catch</code> that does not return.</li>
 <li>Every work queue has a dead-letter exchange, set by policy where the queue already exists.</li>
@@ -236,6 +249,28 @@ Assert.Contains(calls, c =&gt; c is "BasicNackAsync" or "BasicRejectAsync");</co
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-rabbitmq-dead-letter-queue-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages · Reliable Backend</title>
-<meta name="description" content="Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.">
+<title>Azure Service Bus session lock lost: stalled or out of order</title>
+<meta name="description" content="With lock renewal off, a slow handler stalled the session on SDK 7.21.0 and, with two processors, broke the order. With default renewal, all in order.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Azure Service Bus session lock lost in .NET: stalls and out-of-order messages">
-<meta property="og:description" content="Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.">
+<meta property="og:title" content="Azure Service Bus session lock lost: stalled or out of order">
+<meta property="og:description" content="With lock renewal off, a slow handler stalled the session on SDK 7.21.0 and, with two processors, broke the order. With default renewal, all in order.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Azure Service Bus session lock lost in .NET: stalls and out-of-order messages","description":"Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.","url":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html","datePublished":"2026-12-27","dateModified":"2026-12-27","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Azure Service Bus session lock lost in .NET: stalls and out-of-order messages","description":"With lock renewal off, a slow handler stalled the session on SDK 7.21.0 and, with two processors, broke the order. With default renewal, all in order.","url":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html","datePublished":"2026-12-27","dateModified":"2026-12-27","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -73,7 +91,20 @@
 <p>So keep renewal on, for longer than you hold one session, not only one message. Renewal can also fail, so add the guard too. If you run 7.21.0 with session processors, read about the bug first: a lost connection can trigger it as well.</p>
 <p>I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">five tests</a>. I then ran the same scenarios three times on 7.20.2 to compare. Unless a section says otherwise, the results are from 7.21.0. All timings below (5.1 s, 8.5 s, 6.0 s) are from the emulator, not from the cloud service.</p>
 
-<h2>The setup: an 8 s handler and a 5 s lock</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-setup-an-8-s-handler-and-a-5-s-lock">The setup: an 8 s handler and a 5 s lock</a></li>
+<li><a href="#case-1-no-auto-renewal-one-processor-the-session">Case 1: no auto-renewal, one processor: the session stalls</a></li>
+<li><a href="#case-2-default-renewal-all-in-order">Case 2: default renewal: all in order</a></li>
+<li><a href="#case-3-no-auto-renewal-two-processors-order-breaks">Case 3: no auto-renewal, two processors: order breaks</a></li>
+<li><a href="#guard">Case 4: a sequence guard in the handler drops the stale message</a></li>
+<li><a href="#case-5-a-plain-session-receiver-cannot-renew">Case 5: a plain session receiver cannot renew a lost lock</a></li>
+<li><a href="#the-exception-depends-on-the-sdk-version">The exception depends on the SDK version</a></li>
+<li><a href="#what-to-do">What to do</a></li>
+<li><a href="#checklist">Checklist</a></li>
+<li><a href="#test-it-yourself">Test it yourself</a></li>
+</ol></details></nav>
+
+<h2 id="the-setup-an-8-s-handler-and-a-5-s-lock">The setup: an 8 s handler and a 5 s lock</h2>
 <p>Every test uses a queue with <code>RequiresSession</code> true, a lock duration of 5 s and <code>MaxDeliveryCount</code> 10. One session, <code>s1</code>, holds three messages: m1, m2, m3, in that order. The handler of m1 works 8 s on its first delivery, which is longer than the lock. Every other delivery works 0.3 s.</p>
 <p>The processor is a <code>ServiceBusSessionProcessor</code> with one session and one call at a time, so order is the only thing in play:</p>
 <pre><code>var p = client.CreateSessionProcessor(queue, new ServiceBusSessionProcessorOptions
@@ -86,7 +117,7 @@
 });</code></pre>
 <p>The handler subscribes to <code>SessionLockLostAsync</code>, does its work, applies a side effect, and then completes the message. The test records whether the complete worked.</p>
 
-<h2>Case 1: no auto-renewal, one processor: the session stalls</h2>
+<h2 id="case-1-no-auto-renewal-one-processor-the-session">Case 1: no auto-renewal, one processor: the session stalls</h2>
 <p>I set <code>MaxAutoLockRenewalDuration</code> to <code>TimeSpan.Zero</code>. Results:</p>
 <ul>
 <li><code>SessionLockLostAsync</code> fired at about 5.1 s.</li>
@@ -110,7 +141,7 @@ Assert.All(s.Errors, e =&gt; Assert.StartsWith("A Receive: ObjectDisposedExcepti
 <li><strong>Replace the processor.</strong> When <code>ProcessErrorAsync</code> gets an <code>ObjectDisposedException</code> with <code>ErrorSource</code> equal to <code>Receive</code>, dispose the processor and create a new one, outside the error handler. According to the issue, stopping and starting the same processor does not help. I did not test this one.</li>
 </ul>
 
-<h2>Case 2: default renewal: all in order</h2>
+<h2 id="case-2-default-renewal-all-in-order">Case 2: default renewal: all in order</h2>
 <p>With the default <code>MaxAutoLockRenewalDuration</code> of 5 minutes (the test asserts that value on a fresh options object), the same 8 s handler is fine. m1 had <code>DeliveryCount</code> 1 and completed at about 8.5 s, then m2 and m3 followed in order. No lock-lost event and no errors.</p>
 <p>Excerpts from the test:</p>
 <pre><code>var options = new ServiceBusSessionProcessorOptions();
@@ -121,7 +152,7 @@ Assert.Empty(s.LockLost);
 Assert.Empty(s.Errors);</code></pre>
 <p>So the default protected this 8 s handler. The danger is in turning it off, or in holding a session for longer than it allows.</p>
 
-<h2>Case 3: no auto-renewal, two processors: order breaks</h2>
+<h2 id="case-3-no-auto-renewal-two-processors-order-breaks">Case 3: no auto-renewal, two processors: order breaks</h2>
 <p>Now run two processors on the same queue, both with renewal off. Processor A starts and takes the session. B starts one second later. Timeline from the run:</p>
 <ul>
 <li>A loses the session lock at about 5.1 s.</li>
@@ -155,21 +186,21 @@ Assert.Equal("ObjectDisposedException", a1.Complete);</code></pre>
 <li><strong>On a gap</strong>, where <code>seq</code> is more than last + 1, never skip, or a message is silently lost. Alert, and park the later messages of that session, for example by deferring them and storing their <code>SequenceNumber</code> (a deferred message can only be fetched by that number), until someone has dealt with the missing one. Only abandoning is not enough: <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-sessions">the same message is served again</a> until <code>MaxDeliveryCount</code> dead-letters it, and the next one meets the same gap. This is from the docs, not tested here.</li>
 </ul>
 
-<h2>Case 5: a plain session receiver cannot renew a lost lock</h2>
+<h2 id="case-5-a-plain-session-receiver-cannot-renew">Case 5: a plain session receiver cannot renew a lost lock</h2>
 <p>Without the processor, with a <code>ServiceBusSessionReceiver</code>, I received m1, waited 6 s (the 5 s lock plus one), and then tried to settle it. Both <code>CompleteMessageAsync</code> and <code>RenewSessionLockAsync</code> threw <code>ObjectDisposedException</code>. The receiver was closed (observed) once the lock expired, so you cannot renew a lock that is already gone. A new receiver got the session back with m1 first, <code>DeliveryCount</code> 2.</p>
 <pre><code>var ex = await Assert.ThrowsAnyAsync&lt;Exception&gt;(() =&gt; receiver.CompleteMessageAsync(m1));
 var renew = await Assert.ThrowsAnyAsync&lt;Exception&gt;(() =&gt; receiver.RenewSessionLockAsync());
 Assert.IsType&lt;ObjectDisposedException&gt;(ex);
 Assert.IsType&lt;ObjectDisposedException&gt;(renew);</code></pre>
 
-<h2>The exception depends on the SDK version</h2>
+<h2 id="the-exception-depends-on-the-sdk-version">The exception depends on the SDK version</h2>
 <p>All of this ran on the emulator. On 7.21.0 the error was <code>ObjectDisposedException</code> every time. On 7.20.2 the same calls threw a <code>ServiceBusException</code> instead; on the complete its <code>Reason</code> was <code>SessionLockLost</code>. I did not test real Azure. Catch both. The test file does this in its complete call:</p>
 <pre><code>try { await args.CompleteMessageAsync(args.Message); complete = "ok"; }
 catch (ServiceBusException e) { complete = $"ServiceBusException Reason={e.Reason}"; }
 catch (Exception e) { complete = e.GetType().Name; }</code></pre>
 <p>Microsoft says <a href="https://learn.microsoft.com/azure/service-bus-messaging/overview-emulator">the emulator is for local development and testing only</a>, so do not read the timings above as a statement about the cloud service.</p>
 
-<h2>What to do</h2>
+<h2 id="what-to-do">What to do</h2>
 <ul>
 <li><strong>Keep <code>MaxAutoLockRenewalDuration</code> longer than you hold one session.</strong> The default is 5 minutes. For a session processor that time starts when it accepts the session and does not start again for each message (<a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/SessionReceiverManager.cs">source of 7.21.0</a>; not tested here). So a busy session with many short messages can outlast it. <code>Timeout.InfiniteTimeSpan</code> is allowed, but then a handler that hangs keeps its session locked, so give the handler its own timeout. Do not set it to zero.</li>
 <li><strong>Assume renewal can still fail.</strong> A network problem or a process pause can lose the lock even with renewal on (general knowledge, not tested here), and case 3 shows what follows.</li>
@@ -180,17 +211,17 @@ catch (Exception e) { complete = e.GetType().Name; }</code></pre>
 <li><strong>Alert on a session that stops moving.</strong> A queue with messages and nobody completing them is the outside view of case 1.</li>
 </ul>
 
-<h2>Checklist</h2>
+<h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> <code>MaxAutoLockRenewalDuration</code> is longer than one session is held, and not zero.</li>
-<li><input disabled="" type="checkbox"> Handlers store a per-session sequence or version with the side effect and skip stale or repeated messages.</li>
-<li><input disabled="" type="checkbox"> Complete handles both <code>ServiceBusException</code> and <code>ObjectDisposedException</code>.</li>
-<li><input disabled="" type="checkbox"> <code>SessionLockLostAsync</code> and <code>ProcessErrorAsync</code> are logged.</li>
-<li><input disabled="" type="checkbox"> Session processors do not run on SDK 7.21.0, or a stuck one is replaced.</li>
-<li><input disabled="" type="checkbox"> Something alerts when messages wait in a session queue and none are completed.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>MaxAutoLockRenewalDuration</code> is longer than one session is held, and not zero.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers store a per-session sequence or version with the side effect and skip stale or repeated messages.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Complete handles both <code>ServiceBusException</code> and <code>ObjectDisposedException</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <code>SessionLockLostAsync</code> and <code>ProcessErrorAsync</code> are logged.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Session processors do not run on SDK 7.21.0, or a stuck one is replaced.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Something alerts when messages wait in a session queue and none are completed.</li>
 </ul>
 
-<h2>Test it yourself</h2>
+<h2 id="test-it-yourself">Test it yourself</h2>
 <p style="overflow-wrap:anywhere">The tests are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs"><code>ServiceBusSessionLockLostTests.cs</code></a>. You need the .NET 10 SDK and Docker. The file starts the emulator 2.0.1 through Testcontainers.ServiceBus (the emulator container also starts SQL Server) and uses Azure.Messaging.ServiceBus 7.21.0. Running it accepts the emulator license on your behalf. The five tests, in the order of the cases above:</p>
 <ul style="overflow-wrap:anywhere">
 <li><code>Handler_slower_than_session_lock_without_renewal</code></li>
@@ -246,6 +277,28 @@ catch (Exception e) { complete = e.GetType().Name; }</code></pre>
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-azure-service-bus-session-lock-lost-order-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

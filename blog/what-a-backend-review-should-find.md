@@ -15,7 +15,7 @@ A backend is the part of your app that users don't see. Fixed-price audits of it
 
 If you already know which bug hurts you, you may not need a review. Ask for that bug to be fixed, [with a test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html).
 
-My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors flag some of these gaps themselves.
+My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors themselves flag one of the gaps I found.
 
 ![Checklist: five things a review report should show. 1, what happens to the business. 2, proof: a test or the steps that lead to the problem. 3, what was fine. 4, a fix list your team can start on: place in the code, smallest fix, estimate. 5, what it does not cover. Example of proof from my review of eShop, a demo application: a test starts with 10 items in stock and delivers the same order of 2 twice; the stock should be 8 and ends at 6.](https://hunggithubuser.github.io/reliable-backend/blog/img/five-things-in-a-review-report.svg)
 

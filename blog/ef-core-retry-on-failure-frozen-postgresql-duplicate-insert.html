@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved · Reliable Backend</title>
-<meta name="description" content="Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.">
+<title>EF Core EnableRetryOnFailure can insert twice (PostgreSQL)</title>
+<meta name="description" content="When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved">
-<meta property="og:description" content="Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.">
+<meta property="og:title" content="EF Core EnableRetryOnFailure can insert twice (PostgreSQL)">
+<meta property="og:description" content="When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -55,8 +55,26 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved","description":"Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved","description":"When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -72,7 +90,17 @@
 <li><strong><a href="#verify">Client key plus <code>verifySucceeded</code></a>:</strong> one row and a correct answer. This is the documented fix.</li>
 </ul>
 
-<h2>The results</h2>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#the-results">The results</a></li>
+<li><a href="#db-key">1. A database-generated key: a silent duplicate</a></li>
+<li><a href="#client-key">2. A client-generated key: saved, but the caller gets an error</a></li>
+<li><a href="#retries-used-up-an-error-and-the-row-saved-later">3. Retries used up: an error, and the row saved later</a></li>
+<li><a href="#verify">4. verifySucceeded: the documented fix worked</a></li>
+<li><a href="#what-to-do">What to do</a></li>
+<li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
+</ol></details></nav>
+
+<h2 id="the-results">The results</h2>
 <div style="overflow-x:auto"><table>
 <tr><th>Case</th><th>What the caller saw</th><th>Rows</th></tr>
 <tr><td>Database-generated key, frozen 12 s</td><td>success after 13.1 s</td><td><strong>2</strong></td></tr>
@@ -83,6 +111,7 @@
 <p>In three of the four cases what the caller was told was misleading or wrong.</p>
 <p>The test uses Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1, <code>postgres:17-alpine</code>, <code>docker pause</code> for the freeze, <code>EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: 1 s)</code>, and <code>Command Timeout=3;Timeout=3</code> on the connection string to keep it short. An interceptor logs each attempt. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs">The test</a> is in reliable-orders.</p>
 <p>The three plain cases gave the same result in all ten runs while I built the test. The final version, with the attempt log and the <code>verifySucceeded</code> case, ran twice; the timelines below are from its second run, with the connection warm-up entries left out.</p>
+<p>On a loaded GitHub Actions runner I have also seen the retries run out before the server was back. The caller then got <code>RetryLimitExceededException</code>, and there was one row. The test accepts that result too in the first two cases.</p>
 
 <h2 id="db-key">1. A database-generated key: a silent duplicate</h2>
 <pre><code>INSERT@0.0s; command failed NpgsqlException@9.0s;
@@ -104,7 +133,7 @@ open@9.1s; INSERT@12.0s; command failed PostgresException@12.0s   -&gt; 23505 af
 <p>With a <code>Guid</code> key set by the application, the retry hit the primary key of the row the first attempt had written. EF does not retry a unique violation, so <code>SaveChanges</code> threw <code>DbUpdateException</code> with SQL state 23505. The payment was saved once, and the caller was told it failed. If the caller tries again with a new id, the duplicate comes back under that new id.</p>
 <p>So a client key turns a silent duplicate into a misleading error. That is better, but the error still needs handling: on a 23505 for your own key, read the row back with a new <code>DbContext</code>, and if it is yours, treat the save as done. Check <code>PostgresException.ConstraintName</code> first, because another unique index gives the same 23505.</p>
 
-<h2>3. Retries used up: an error, and the row saved later</h2>
+<h2 id="retries-used-up-an-error-and-the-row-saved-later">3. Retries used up: an error, and the row saved later</h2>
 <pre><code>INSERT@0.0s; command failed@9.0s;
 open failed@12.0s; open failed@16.0s; open failed@20.0s
 -&gt; RetryLimitExceededException after 20.0 s; 1 row after the unfreeze at 60 s</code></pre>
@@ -132,7 +161,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <li><strong>A check at the start as well, in a message handler.</strong> EF calls <code>verifySucceeded</code> only when the commit itself failed. In an earlier version of this test, where the freeze hit before BEGIN, it was not called. A redelivered message also starts from the top, so first look whether the row is already there. Two at once can both miss it; the loser gets the 23505.</li>
 </ul>
 
-<h2>What to do</h2>
+<h2 id="what-to-do">What to do</h2>
 <ul>
 <li><strong>Do not treat <code>EnableRetryOnFailure</code> as safe for inserts by itself.</strong> In this test it doubled a row with a database-generated key and reported success.</li>
 <li><strong>Give rows an identity the retry cannot change.</strong> A client-generated key, or a unique business key such as a payment reference, turns a duplicate into a 23505 error.</li>
@@ -142,7 +171,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <li>For the retry strategy with explicit transactions and an outbox, see <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core's retry strategy with a transaction and an outbox</a>, and for what counts as transient, <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a>.</li>
 </ul>
 
-<h2>What this test does not cover</h2>
+<h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>Other failures than a frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.</li>
 <li>Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws <code>DbUpdateConcurrencyException</code> for an update that succeeded.</li>
@@ -198,6 +227,28 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
   <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-ef-core-retry-on-failure-frozen-postgresql-duplicate-insert-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
