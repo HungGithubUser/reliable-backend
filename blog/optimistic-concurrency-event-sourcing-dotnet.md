@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/optim
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html
 - Summary: Append with the version you read: a unique (stream_id, version) lets one writer win. The loser must reload and decide again, not resend its events.
 
@@ -174,7 +174,7 @@ public void A_paid_order_cannot_be_cancelled()
 
 ### Idempotent commands make retries free
 
-Look again at the `Cancel` decider: cancelling an order that is already cancelled returns *no events*, not an error. `Pay` does the same for an already paid order. (The example does not compare the `paymentId`. In a real system, compare it: a second payment with another id is not a retry and needs a refund or an alert.) Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times and one `OrderPaid` event in the stream.
+Look again at the `Cancel` decider: cancelling an order that is already cancelled returns *no events*, not an error. `Pay` does the same for an order that was already paid with the same `paymentId`. A second payment with another id is not a retry: it is rejected with an error, because it needs a refund or an alert. Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times and one `OrderPaid` event in the stream.
 
 ### Bound the retries
 

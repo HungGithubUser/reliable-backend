@@ -69,7 +69,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ publisher confirms in .NET: what an unconfirmed publish hides, and what confirms really cost","description":"Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.1 s on a local broker.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ publisher confirms in .NET: what an unconfirmed publish hides, and what confirms really cost","description":"Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.1 s on a local broker.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -125,7 +125,7 @@ catch (PublishException e) when (!e.IsReturn)
 <tr><td>Confirms, batches of 100</td><td>0.07–0.09 s</td><td>about 55,000–70,000 msg/s</td></tr>
 </tbody>
 </table></div>
-<p>Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took about four times as long. On a real network the round trip alone is often a few milliseconds.</p>
+<p>Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took two to six times as long in later runs of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs">the same benchmark</a>, on a busy machine. On a real network the round trip alone is often a few milliseconds.</p>
 <p>Confirms are not what is slow. When several publishes are outstanding, they share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.</p>
 
 <h2 id="publish-in-batches-and-check-every-publish">Publish in batches, and check every publish</h2>

@@ -227,7 +227,7 @@ In a client engagement, this report is followed by a 30-minute walkthrough call.
 - **F3, the throughput part** (16 December): fixed by `linger.ms=0`, with an opt-in pipelined relay ([measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
 - **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). It does not measure consumer lag: take that from Kafka or your monitoring.
 - **F5** (16 December): replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)).
-- **F6:** a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 14 days, longer than Kafka's default 7-day retention.
+- **F6:** a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 21 days, not after the 14 days that the report gives as an example: with default settings, Kafka can keep a message for up to 14 days on a quiet topic.
 - **F7:** the offset is stored after processing and the client commits in the background.
 
 ## Want this for your system?

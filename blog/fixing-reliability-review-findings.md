@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/fixin
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html
 - Summary: A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.
 
@@ -43,12 +43,15 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 
     await Task.Delay(TimeSpan.FromSeconds(15));
 
+    Assert.True(_consumerFailures.Count > 0,   // counted from the consumer's log
+        "The consumer did not try to handle the message during the outage, so this proves nothing");
+
     Assert.False(lifetime.ApplicationStopping.IsCancellationRequested,
         "The service stopped because the database was unavailable for 15 seconds");
 }
 ```
 
-Before the fix it failed with exactly that message.
+Before the fix, the last check failed with exactly that message.
 
 ### The second test: was the message applied?
 
@@ -143,7 +146,7 @@ while (true)
 }
 ```
 
-Retrying "forever" sounds alarming, but it has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. What it does not do is give up on a healthy message because the database had a bad minute. The alert for a long outage is consumer lag, which is finding F4 in the report.
+Retrying "forever" sounds alarming, but it has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. What it does not do is give up on a healthy message because the database had a bad minute. (Since then the repo parks one kind of message: one that times out for 15 minutes while the database answers other queries.) The alert for a long outage is consumer lag, which is finding F4 in the report.
 
 ### The last line of defence: log, seek back, continue
 
@@ -194,7 +197,7 @@ Every API instance runs its own outbox relay, and the relays share the outbox ta
 
 ### The failing test: a slow relay and a fast one
 
-Reproducing a race reliably means controlling its timing. The test runs two relays against the real database, with fake publishers: replica A's publisher is slow, replica B's is instant. A takes the first event and starts publishing it slowly; 100 ms later, B runs.
+Reproducing a race reliably means controlling its timing. The test runs two relays against the real database, with fake publishers: replica A's publisher is slow, replica B's is instant. A takes the first event and starts publishing it slowly; as soon as it does, B runs.
 
 ```csharp
 [Fact]
@@ -207,11 +210,12 @@ public async Task Two_relays_publish_the_events_of_one_order_in_order()
     await store.AppendAsync(id, 1, [new OrderPaid(id, "pay-1", DateTimeOffset.UtcNow)], default);
 
     var published = new ConcurrentQueue<Guid>();
-    var replicaA = new OutboxRelay(infra.Db, new RecordingPublisher(published, TimeSpan.FromMilliseconds(500)), NullLogger<OutboxRelay>.Instance);
+    var publisherA = new RecordingPublisher(published, TimeSpan.FromMilliseconds(500));
+    var replicaA = new OutboxRelay(infra.Db, publisherA, NullLogger<OutboxRelay>.Instance);
     var replicaB = new OutboxRelay(infra.Db, new RecordingPublisher(published, TimeSpan.Zero), NullLogger<OutboxRelay>.Instance);
 
     var slow = replicaA.PublishBatchAsync(1, default); // takes OrderPlaced and publishes it slowly
-    await Task.Delay(100);
+    await publisherA.Started.Task.WaitAsync(TimeSpan.FromSeconds(10)); // it holds the lock now
     await replicaB.PublishBatchAsync(1, default);      // runs while replica A is still busy
     await slow;
     while (await replicaB.PublishBatchAsync(1, default) > 0) { } // publish whatever is left

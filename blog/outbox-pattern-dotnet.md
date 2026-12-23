@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html
 - Summary: Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.
 
@@ -150,7 +150,7 @@ These details matter:
 
 - **One relay at a time.** `FOR UPDATE SKIP LOCKED` lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It is a safety net, not a scaling strategy: two relays can publish events of the same order in parallel, which breaks per-order ordering. Several replicas, or one rolling deploy, already give you two relays. So the repo's relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch.
 - **Stop at the first failure.** If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again.
-- **Decide what happens to a message that can never be published.** This relay retries it forever, and every row behind it waits. [Stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) compares the choices.
+- **Decide what happens to a message that can never be published.** The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. [Stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) compares the choices.
 - **Mark after publishing, never before.** If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.
 - **A sequence number is insert order, not commit order.** For one order that is still the right order here: its transactions insert the event first, and the unique `(stream_id, version)` makes a second writer wait there until the first has committed. Without such a constraint, two writers to one order can take their numbers in either order.
 - **Ask for unpublished rows, never for rows newer than the last one.** Ids are handed out at insert but rows appear at commit, so a relay that remembers the highest id it published skips rows that commit late, silently. Details and tests: [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).

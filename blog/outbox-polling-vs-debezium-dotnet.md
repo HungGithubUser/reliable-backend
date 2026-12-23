@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html
 - Summary: Already running Kafka Connect? Debezium is usually the better relay. If not, polling is far less work to run. Latency, WAL retention and failover.
 
@@ -42,7 +42,7 @@ The technical comparison is close. The deciding factor is usually operational.
 
 Debezium means a Kafka Connect cluster (or Debezium Server, which runs it standalone), its configuration and offset storage, connector upgrades and JVM tuning, plus someone on call who understands replication slots. Its embedded engine is a Java library, so a .NET service cannot host it in-process the way a Java service can.
 
-A polling relay is about 150 lines of C# ([OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs)) in your own repository, deployed with the service, visible in your traces and logs, and testable with Testcontainers like the rest of your code. When it breaks, the person who gets paged can read it.
+A polling relay is about 150 lines of C# without comments ([OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs)) in your own repository, deployed with the service, visible in your traces and logs, and testable with Testcontainers like the rest of your code. When it breaks, the person who gets paged can read it.
 
 ## Where a polling relay fails
 

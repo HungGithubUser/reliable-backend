@@ -4,12 +4,12 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
-- Tested: Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1
+- Updated: 2026-12-24
+- Tested: Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1, and again with 7.3.1
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html
 - Summary: Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.
 
-Duong Quang Hung · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1
+Duong Quang Hung · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1, and again with 7.3.1 · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/DeadLetterQueueTests.cs)
 
 Your RabbitMQ consumer in .NET fails to process a message. Which answer to the broker keeps the message, without blocking the queue or looping?
 
@@ -17,7 +17,7 @@ Your RabbitMQ consumer in .NET fails to process a message. Which answer to the b
 - **Nack with `requeue: true`** delivers the message again immediately. Fine for a one-off blip, terrible for a message that will never succeed: on RabbitMQ 4.4.2, one message came back [993 times in two seconds](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#hot-loop), past a quorum queue's delivery limit of 3.
 - **Ack anyway**, and the message is lost. Microsoft's eShop sample does this today, with a comment saying a real app should use a dead-letter exchange; I wrote about it in [four messaging bugs in eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html).
 
-For errors that may pass, add a [delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#delayed-retries). I ran the setup, the retries and both traps below against RabbitMQ 4.4.2 in Docker, with RabbitMQ.Client 7 and a small .NET 10 console app.
+For errors that may pass, add a [delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#delayed-retries). I ran the setup, the retries and both traps below against RabbitMQ 4.4.2 in Docker, with RabbitMQ.Client 7 and a small .NET 10 console app. [Public tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/DeadLetterQueueTests.cs) now reproduce the behaviour; where their timings differ, I say so.
 
 ## Setting up a dead-letter queue
 
@@ -87,7 +87,7 @@ consumer.ReceivedAsync += async (_, ea) =>
 };
 ```
 
-In two seconds the same message was delivered **993 times**, and nothing reached the dead-letter queue. On RabbitMQ 4.4.2, a `BasicNack` with `requeue: true` was not counted against the limit.
+In two seconds the same message was delivered **993 times**, and nothing reached the dead-letter queue. The public test, on a busy machine, gave 300 to 880 deliveries, also with an empty dead-letter queue. On RabbitMQ 4.4.2, a `BasicNack` with `requeue: true` was not counted against the limit.
 
 The limit did work for a consumer that takes the message and then dies before acking (I closed the channel without an ack). After the fourth delivery, the message went to the DLQ as it should.
 
@@ -122,7 +122,7 @@ await channel.QueueDeclareAsync("work.wait-1s", durable: true, exclusive: false,
 await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");
 ```
 
-Now a `BasicNackAsync(requeue: false)` sends the message on a one-second detour. In my run, attempts two and three arrived 1,099 ms and 1,102 ms after the previous rejection, and the `x-death` header counted them: `queue=work reason=rejected count=2` on the third attempt.
+Now a `BasicNackAsync(requeue: false)` sends the message on a one-second detour. In the public test, attempts two and three arrived about 1,005 ms after the previous rejection, and the `x-death` header counted them: `queue=work reason=rejected count=2` on the third attempt.
 
 ### Stop after a few attempts
 
@@ -151,7 +151,7 @@ Three refinements:
 
 ### On RabbitMQ 4.3 and later, quorum queues can do this themselves
 
-For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` set to `failed` or `all`, together with `x-delayed-retry-min` in milliseconds). Use `BasicRejectAsync` with `requeue: true` there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.
+For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` set to `failed` or `all`, together with `x-delayed-retry-min` in milliseconds). Use `BasicRejectAsync` with `requeue: true` there: in the same tests on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.
 
 ## Test it like any other behaviour
 

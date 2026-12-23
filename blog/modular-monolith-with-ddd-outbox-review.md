@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/modul
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html
 - Summary: A retry after a partial publish fails on the inbox primary key and stops the module's outbox. Three problems found by reading the code, with fixes.
 
@@ -56,7 +56,7 @@ The same `foreach` has a second effect, independent of the inbox. An exception t
 
 The inbox processor has the same shape: around the handler call it catches the exception only to write it to the console and rethrow it.
 
-Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design is below. In [reliable-orders](https://github.com/HungGithubUser/reliable-orders) the consumer works this way; its outbox relay stops at the first failure and keeps trying:
+Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design is below. In [reliable-orders](https://github.com/HungGithubUser/reliable-orders) the consumer works this way; its outbox relay parks only a message that Kafka refuses as too large, and at any other failure it stops and keeps trying:
 
 - Count attempts per message (an `Attempts` and `Error` column on the outbox and inbox tables), and back off between them.
 - After a few attempts, park the message instead of retrying it forever, and keep processing the others. If per-entity order matters, park the later messages of the same entity behind it, and only those. Details: [Retries and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).

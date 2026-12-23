@@ -69,7 +69,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured","description":"LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured","description":"LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -130,7 +130,7 @@ create or replace trigger outbox_notify
 </code></pre>
 <p>Three properties make this safe:</p>
 <ul>
-<li><strong><code>NOTIFY</code> is transactional.</strong> The notification is delivered when the inserting transaction commits, and never if it rolls back, so the relay is not woken for rows it cannot see yet. A test inserts a row, rolls back, and checks nothing is published.</li>
+<li><strong><code>NOTIFY</code> is transactional.</strong> The notification is delivered when the inserting transaction commits, and never if it rolls back, so the relay is not woken for rows it cannot see yet. A test inserts a row, rolls back, and checks that a listening connection hears nothing and nothing is published.</li>
 <li><strong>Identical notifications within one transaction are collapsed</strong> into one.</li>
 <li><strong>The payload is empty on purpose.</strong> The notification only says &quot;look&quot;. The relay still reads the table, so nothing depends on notifications being complete.</li>
 </ul>

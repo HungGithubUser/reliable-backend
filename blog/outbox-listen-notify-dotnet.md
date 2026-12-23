@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Npgsql 10 on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html
 - Summary: LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.
@@ -75,7 +75,7 @@ create or replace trigger outbox_notify
 
 Three properties make this safe:
 
-- **`NOTIFY` is transactional.** The notification is delivered when the inserting transaction commits, and never if it rolls back, so the relay is not woken for rows it cannot see yet. A test inserts a row, rolls back, and checks nothing is published.
+- **`NOTIFY` is transactional.** The notification is delivered when the inserting transaction commits, and never if it rolls back, so the relay is not woken for rows it cannot see yet. A test inserts a row, rolls back, and checks that a listening connection hears nothing and nothing is published.
 - **Identical notifications within one transaction are collapsed** into one.
 - **The payload is empty on purpose.** The notification only says "look". The relay still reads the table, so nothing depends on notifications being complete.
 

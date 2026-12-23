@@ -197,7 +197,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
       <li><b>F3, the throughput part</b> (16 December): fixed by <code>linger.ms=0</code>, with an opt-in pipelined relay (<a href="blog/kafka-outbox-relay-linger-ms-dotnet.html">measured</a>).</li>
       <li><b>F4:</b> a monitor exports outbox age and open dead letters as metrics and drives <code>/health/ready</code> (<a href="https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics">README</a>). It does not measure consumer lag: take that from Kafka or your monitoring.</li>
       <li><b>F5</b> (16 December): replay and skip endpoints and per-order parking (<a href="blog/retries-dead-letters-dotnet.html">details</a>).</li>
-      <li><b>F6:</b> a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 14 days, longer than Kafka's default 7-day retention.</li>
+      <li><b>F6:</b> a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 21 days, not after the 14 days that the report gives as an example: with default settings, Kafka can keep a message for up to 14 days on a quiet topic.</li>
       <li><b>F7:</b> the offset is stored after processing and the client commits in the background.</li>
     </ul>
   </div>

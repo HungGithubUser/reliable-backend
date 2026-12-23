@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html
 - Summary: Messages missing, processed twice or looping in RabbitMQ? Find the symptom, read the one-line answer, then open the test and the fix for .NET.
 
@@ -39,7 +39,7 @@ The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured clai
 - [A failing message comes back at once, again and again](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): a nack with `requeue: true` is a loop, and from RabbitMQ 4.3 the delivery limit no longer stops it (confirmed on 4.4). Use a dead-letter exchange, and a wait queue for delayed retries.
 - [PRECONDITION_FAILED after adding a dead-letter exchange](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): you cannot add arguments to an existing queue. Set the exchange with a policy.
 - [MassTransit `Publish` hangs while the broker is down](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): without a cancellation token it never threw. Pass a token with a deadline, and treat a cancelled publish as "maybe delivered".
-- [Publishing became slow with confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html): awaiting each confirm on a classic queue capped at about 2,500 messages a second, and batches of 100 brought it back to 55,000 or more. A classic queue confirms without an fsync ([4.1.8 source](https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473)). A quorum queue waits for one, and awaiting each confirm took about four times as long.
+- [Publishing became slow with confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html): awaiting each confirm on a classic queue capped at about 2,500 messages a second, and batches of 100 brought it back to 55,000 or more. A classic queue confirms without an fsync ([4.1.8 source](https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473)). A quorum queue waits for one, and awaiting each confirm took [two to six times as long](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs).
 - [When to retry, and when to give up](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html): retry only what a later attempt can fix, wait longer each time, then park the message where someone looks at it. The examples use Kafka.
 
 ## The settings that matter most

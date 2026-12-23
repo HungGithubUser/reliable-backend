@@ -42,7 +42,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html</loc><lastmod>2026-12-23</lastmod></url>
@@ -56,30 +56,30 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/checklist.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-review.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-first-look.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/postgresql.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/review.html</loc><lastmod>2026-12-15</lastmod></url>

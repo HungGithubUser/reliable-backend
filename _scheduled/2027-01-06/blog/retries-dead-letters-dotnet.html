@@ -79,7 +79,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Retries, backoff and dead letters in .NET: failing without losing messages · Reliable Backend","description":"Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.","url":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Retries, backoff and dead letters in .NET: failing without losing messages · Reliable Backend","description":"Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.","url":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -144,6 +144,7 @@
 {
     TimeoutException =&gt; true,
     NpgsqlException { IsTransient: true } =&gt; true,
+    PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } =&gt; true,   // statement_timeout on the server: Npgsql does not call it transient
     HttpRequestException { StatusCode: null } =&gt; true,             // connection-level failure
     HttpRequestException { StatusCode: { } status } =&gt; (int)status is 408 or 429 or 502 or 503 or 504,
     KafkaException k =&gt; k.Error.Code is ErrorCode.Local_Transport or ErrorCode.Local_TimedOut
@@ -162,7 +163,7 @@
 <li><strong>Polly is missing here.</strong> If your handler calls HTTP through a Polly pipeline or the standard handler below, add <code>TimeoutRejectedException</code> and <code>BrokenCircuitException</code>: <a href="https://learn.microsoft.com/dotnet/core/resilience/http-resilience#add-custom-resilience-handlers">Polly's timeout is not a <code>TimeoutException</code></a>, so this code would call both permanent.</li>
 <li><strong>The default is <code>false</code> on purpose.</strong> An exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.</li>
 </ul>
-<p>The consumer in reliable-orders uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception gets a fixed number of attempts.</p>
+<p>The consumer in reliable-orders uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception gets a fixed number of attempts. One case needs more care, a message that is always too slow: see <a href="#give-up">below</a>.</p>
 
 <h2 id="wait">Question 2: how long to wait</h2>
 <h3>Immediate retries add load to a struggling dependency</h3>
@@ -268,8 +269,10 @@ while (true)
     }
 }
 </code></pre>
-<p><strong>Be careful what you count as an outage here.</strong> A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a <code>select 1</code>. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers <code>select 1</code>. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries.</p>
+<p><strong>Be careful what you count as an outage here.</strong> A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a <code>select 1</code>. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers <code>select 1</code>. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries. reliable-orders parks such a message after 15 minutes of timeouts (<code>Kafka:ParkSlowMessageAfter</code>). If the database is overloaded for that long, healthy messages are parked too, so replay those afterwards.</p>
+<p>Such a limit can be longer than <code>max.poll.interval.ms</code>. The message then comes again after it was parked, and the waiting starts from zero. So before you handle a message, check whether its id is already an open dead letter. The check by key <a href="#dead-letters">below</a> does not cover a message without a key.</p>
 <p>Afterwards the consumer commits the offset, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. (Which offset gets committed, and why a failure must be followed by a <code>Seek</code> rather than the next message: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>.)</p>
+<p>If the dead-letter table is in PostgreSQL, replace NUL characters in every text you send to it: payload, key, type and error, and also the key in a lookup. Store an empty text for a missing payload. A <code>text not null</code> column accepts neither, and a statement that always fails blocks the partition. Replacing characters damages a binary payload, so read that as <code>byte[]</code> and keep it in a <code>bytea</code> column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.</p>
 <p><strong>Kafka sets a time limit of its own.</strong> If one message keeps the loop away from <code>Consume</code> for longer than <code>max.poll.interval.ms</code>, 5 minutes by default, the group gives the partition to another instance, which starts the same message again, and this consumer's next commit or <code>Consume</code> throws: catch that, or the loop and the host stop. For longer waits, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">pause the assignment and keep polling</a>.</p>
 
 <h2 id="timeouts-retry-budgets-and-circuit-breakers">Timeouts, retry budgets and circuit breakers</h2>
@@ -368,21 +371,24 @@ public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10
 <p>The Kafka client does not dead-letter anything for you. Kafka Connect has a built-in dead-letter-queue setting for connectors, but a plain <code>Confluent.Kafka</code> consumer gets exactly what you write.</p>
 <h3>When order matters, park the entity, not just the message</h3>
 <p>Dead-lettering one message and moving on means later messages for the same entity can be processed while an earlier one is parked. Sometimes that is fine: a read model can catch up when the parked event is replayed, especially with a version check. Sometimes it is not: if <code>OrderPaid</code> is parked, <code>OrderShipped</code> should probably not proceed.</p>
-<p>In that case, check before handling a message whether its key already has an open dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it. In reliable-orders that takes four columns and one check:</p>
+<p>In that case, check before handling a message whether its key already has an open dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it. In reliable-orders that takes four columns and one check. The insert in the retry loop above must now also store the message key in <code>entity_key</code>, or the check never finds anything:</p>
 <pre><code class="language-sql">alter table dead_letters add column entity_key  text;        -- the Kafka key (order id)
 alter table dead_letters add column parked_seq  bigint generated always as identity;
 alter table dead_letters add column resolved_at timestamptz; -- set when replayed or skipped
 alter table dead_letters add column resolution  text;        -- &#39;replayed&#39; | &#39;skipped&#39;
-create index dead_letters_open_by_key on dead_letters (entity_key, parked_seq) where resolved_at is null;
+create index dead_letters_open_by_key_hash on dead_letters using hash (entity_key) where resolved_at is null;
 </code></pre>
+<p>It is a hash index because a B-tree index refuses a key over about 2,700 bytes. A message with such a key could then not be parked.</p>
 <pre><code class="language-csharp">// In the consumer, after reading the headers and before calling the handler:
 if (message.Key is { } key &amp;&amp; await HasOpenDeadLettersAsync(key, ct))
 {
-    await DeadLetterAsync(messageId, key, type, message.Value,
-        $&quot;Parked behind an earlier dead-lettered message of {key}&quot;, ct);
-    return; // the offset is committed: the partition moves on, this order waits
+    // Inserts only while an earlier message is still open, and locks that row, so a replay cannot finish in between.
+    if (await ParkBehindOpenAsync(messageId, key, type, message.Value, ct)) return; // the partition moves on, this order waits
+    if (await HasOpenDeadLettersAsync(key, ct)) return;                             // an earlier delivery parked it already
+    // Otherwise a replay has just resolved the last open message: handle this one.
 }
 </code></pre>
+<p>The SQL of <code>ParkBehindOpenAsync</code> is in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">OrderEventsConsumer.cs</a>.</p>
 <p>A test proves it on a real broker: a malformed <code>OrderPaid</code> arrives first, then the same order's <code>OrderPlaced</code> and another order's <code>OrderPlaced</code>. The other order is applied. The first one is not applied at all, because applying <code>OrderPlaced</code> while its earlier message is parked is exactly the reordering we wanted to avoid.</p>
 <h3>Build the replay path too</h3>
 <p>A dead-letter store without a replay path is a log file with extra steps. The replay can be modest. reliable-orders has three admin endpoints (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/DeadLetterReplayer.cs">DeadLetterReplayer.cs</a>):</p>
@@ -390,10 +396,10 @@ if (message.Key is { } key &amp;&amp; await HasOpenDeadLettersAsync(key, ct))
 POST /admin/dead-letters/messages/{messageId}/skip    # a message that should never be applied
 POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the rest in order
 </code></pre>
-<p>Replay calls the handler directly for each parked message in <code>parked_seq</code> order and marks it resolved.</p>
+<p>Replay calls the handler directly for each parked message in <code>parked_seq</code> order and marks it resolved. Skip also records the message id as processed. Otherwise a redelivery after the bug is fixed would apply the skipped message.</p>
 <ul>
 <li><strong>It keeps the order.</strong> It stops at the first message that still fails and returns 409, so nothing behind it is applied.</li>
-<li><strong>It re-reads the list after every message</strong>, because the consumer may park more for the same order while the replay runs.</li>
+<li><strong>It re-reads the list after every message</strong>, because the consumer may park more for the same order while the replay runs. The consumer locks the open row when it parks, so no message can end up behind an order that the replay just reported as done.</li>
 <li><strong>It is safe to run twice.</strong> Marking a row resolved happens after the handler commits. If the process dies in between, the handler's <code>processed_messages</code> check turns the second attempt into a no-op.</li>
 </ul>
 <p>In the test, replaying before the fix returns 409 and changes nothing. After skipping the malformed message, replay applies the parked <code>OrderPlaced</code>, and the order's next event flows straight through because nothing is open for it any more. Put these endpoints behind your admin authorization; the sample leaves them open.</p>
@@ -447,6 +453,7 @@ POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the
 <p>Which database errors are worth retrying, and why the unit of retry is the whole transaction: <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors in .NET</a>.</p>
 <p>Measured: <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">what the RabbitMQ quorum delivery limit does to a poison message</a>.</p>
 <p>Measured: <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">MassTransit retry and redelivery with a poison message</a> (handler calls, error queue headers, and what happens without the delayed-exchange plugin).</p>
+<p>Correction, 24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock.</p>
 <p>Redis Streams has no built-in dead-letter queue: <a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">what that looks like, measured</a>.</p>
 <p>A message that fails before the handler runs, in the deserializer: <a href="kafka-poison-message-deserialization-error-dotnet.html">a Kafka poison message in .NET, measured</a>.</p>
   </article>

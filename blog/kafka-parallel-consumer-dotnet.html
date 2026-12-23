@@ -69,7 +69,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets","description":"Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets","description":"Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -91,14 +91,19 @@
 <li><strong><a href="#offsets">Commit the lowest offset still in flight</a></strong>, never the offset of the message that just finished. Otherwise a crash loses messages without an error.</li>
 <li><strong><a href="#rebalance">On a rebalance, wait for the running messages</a></strong> and commit before you give the partitions away.</li>
 </ul>
-<p>The numbers are for 1,000 messages over 100 keys, all in <strong>one</strong> partition, with a handler that takes 5 ms (<code>Task.Delay(5)</code> standing in for a database call). The consumer is about 200 lines of C#. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs">KeyedParallelConsumerTests.cs</a> tests both rules on a real broker, in the repo&#39;s normal test suite with Kafka in Testcontainers.</p>
+<p>The numbers are for 1,000 messages over 100 keys, all in <strong>one</strong> partition, with a handler that takes 5 ms (<code>Task.Delay(5)</code> standing in for a database call). The consumer is about 200 lines of C# without comments. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs">KeyedParallelConsumerTests.cs</a> tests both rules on a real broker, in the repo&#39;s normal test suite with Kafka in Testcontainers.</p>
 <p>The usual advice, &quot;add partitions&quot;, works too. But it is a broker-side change with its own costs, and it only helps once you have consumers to match. Ordering in Kafka is per key in practice anyway, because the key decides the partition.</p>
 
 <h2 id="same-key-in-order-chain-the-tasks">Same key in order: chain the tasks</h2>
 <p>The ordering rule fits in a dictionary from key to the last task scheduled for that key. A new message waits for that task before it runs, and becomes the new tail:</p>
-<pre><code class="language-csharp">var previous = _tails.GetValueOrDefault(key, Task.CompletedTask);
+<pre><code class="language-csharp">// Dispatch, inside lock (_gate). state belongs to the partition. No state: the partition is gone, so free the slot and return.
+state.InFlight.Add(offset);           // before the task starts: the offset rule below depends on it
+state.Next = offset + 1;
+
+var previous = _tails.GetValueOrDefault(key, Task.CompletedTask);
 var task = Task.Run(() =&gt; RunAfterAsync(previous, result, state, offset, ct));
 _tails[key] = task;
+state.Tasks.Add(task);                // a rebalance waits for these
 
 async Task RunAfterAsync(Task previous, ConsumeResult&lt;string, string&gt; result, ...)
 {
@@ -108,8 +113,36 @@ async Task RunAfterAsync(Task previous, ConsumeResult&lt;string, string&gt; resu
     lock (_gate) state.InFlight.Remove(offset);
 }
 </code></pre>
-<p>Different keys have different tails, so they run in parallel. A <code>SemaphoreSlim</code> caps the number of messages in flight. That is also the backpressure: when all slots are busy, the loop stops fetching. A message that waits for an earlier one of its key holds a slot too, so one hot key can fill all slots and stall the other keys. While all slots are full the loop does not call <code>Consume</code>, and <code>max.poll.interval.ms</code> (5 minutes by default) keeps counting.</p>
-<p>Two small details matter:</p>
+<p>Different keys have different tails, so they run in parallel. A <code>SemaphoreSlim</code> caps the number of messages in flight. That is also the backpressure: when no slot is free, the loop takes no new message. A message that waits for an earlier one of its key holds a slot too, so one hot key can fill all slots and stall the other keys.</p>
+<p>When all slots have been busy for about 5 seconds, the loop pauses its partitions and calls <code>Consume</code> again:</p>
+<pre><code class="language-csharp">if (!_slots.Wait(TimeSpan.FromMilliseconds(100), ct))
+{
+    slotsFull.Start();                               // a Stopwatch: how long has no slot been free?
+    if (slotsFull.Elapsed &gt;= _pauseAfter)            // 5 s, or half of max.poll.interval.ms if that is less
+    {
+        consumer.Pause(consumer.Assignment);         // each time: a rebalance may have added a partition
+        paused = true;
+        if (consumer.Consume(TimeSpan.Zero) is { IsPartitionEOF: false } early)
+        {
+            _slots.Wait(ct);                         // very rare: from a partition added in this very call
+            Dispatch(early, ct);
+        }
+    }
+    StoreIfDue(consumer, ref lastStore);             // every second, see the next section
+    continue;
+}
+slotsFull.Reset();
+if (paused) { consumer.Resume(consumer.Assignment); paused = false; }
+// a slot is taken now: Consume and dispatch, or release the slot if nothing came
+</code></pre>
+<p>This is only part of the loop. <code>Dispatch</code> is the task code above, and <code>StoreIfDue</code> runs the offset code below for every partition. Not shown: the loop stops when <code>_failure</code> is set, and at shutdown it waits for the running tasks and then calls <code>Close()</code>. To use it, start from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs">the whole class</a>, not from the snippets.</p>
+<p>With the pause, the consumer still notices a rebalance or lost partitions, within about 5 seconds, and a handler may take longer than <code>max.poll.interval.ms</code> (5 minutes by default). The price: a handler that hangs forever keeps its partition, so give handlers a timeout.</p>
+<p>Two things to know about a pause:</p>
+<ul>
+<li><strong>Do not pause too soon.</strong> A pause drops what the client has fetched ahead. Pausing after 100 ms made a backlog with a 200 ms handler five times slower. If your handlers often take longer than 5 seconds, lower <code>QueuedMaxMessagesKbytes</code>, so that less is fetched twice.</li>
+<li><strong>A pause survives a rebalance.</strong> A partition that is paused when it is taken away stays paused when it comes back. So call <code>Resume</code> in the revoked and lost handlers, as <a href="#rebalance">below</a>. In the assigned handler it throws for a partition the client has never had.</li>
+</ul>
+<p>Two small details of the task chain matter:</p>
 <ul>
 <li><code>Task.Run</code> makes sure the handler never starts on the thread that holds the lock.</li>
 <li>A continuation removes the key from the dictionary once its tail completes, so the dictionary holds only keys with work in progress.</li>
@@ -119,12 +152,17 @@ async Task RunAfterAsync(Task previous, ConsumeResult&lt;string, string&gt; resu
 <p>This is where most hand-rolled parallel consumers lose messages. Messages finish out of order, so &quot;commit the offset of the message that just finished&quot; is wrong. If message 10 is slow and 11 finishes first, committing 12 tells Kafka that 10 is done. If the process dies now, 10 is never processed. Nobody gets an error.</p>
 <p>The rule that is always safe: per partition, commit <strong>the lowest offset still in flight</strong>, or the offset after the last dispatched message if nothing is in flight.</p>
 <pre><code class="language-csharp">var position = s.InFlight.Count &gt; 0 ? s.InFlight.Min : s.Next;   // SortedSet&lt;long&gt;
-if (position &gt; s.Committed) offsets.Add(new TopicPartitionOffset(tp, position));
-...
-try { consumer.Commit(offsets); }        // every second, on the polling thread
-catch (KafkaException ex) when (!ex.Error.IsFatal) { }   // log it, try again at the next tick
+if (position &gt; s.Stored)
+{
+    try
+    {
+        consumer.StoreOffset(new TopicPartitionOffset(tp, position));   // local; the client commits it in the background
+        s.Stored = position;
+    }
+    catch (KafkaException ex) when (!ex.Error.IsFatal) { }   // no longer ours: the revoked or lost handler runs in a moment
+}
 </code></pre>
-<p>Set <code>EnableAutoCommit = false</code> with this, as the class does. Its default is true, and then the client also commits every message <code>Consume</code> returned, finished or not.</p>
+<p>Set <code>EnableAutoOffsetStore = false</code> with this and leave <code>EnableAutoCommit</code> on, as the class does. The default for the first is true, and then the client also commits every message <code>Consume</code> returned, finished or not. An earlier version called <code>Commit</code> here. While the broker was frozen, that call blocked the only thread that can notice lost partitions, and queued messages kept starting.</p>
 <h3>The test: message 10 hangs, and the committed offset stays at 10</h3>
 <p>The test makes message 10 hang while 11 to 99 complete, waits for a periodic commit, and stops the consumer. The committed offset is <strong>10</strong>. A new instance in the same group then receives 10 to 99: 10 is finally processed, and 11 to 99 arrive a second time.</p>
 <p>That is the trade: never loss, sometimes duplicates. A normal consumer makes the same trade after a crash, just with a smaller window. So the handler must be idempotent: the <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> pattern makes the duplicates harmless.</p>
@@ -133,23 +171,23 @@ catch (KafkaException ex) when (!ex.Error.IsFatal) { }   // log it, try again at
 
 <h2 id="rebalance">Rebalances: finish the work before handing over</h2>
 <p>When a second instance joins the group, Kafka takes partitions away from the first one and gives them to the second. The first instance may still be running messages from those partitions. If the second instance starts at the last committed offset straight away, the same key can run on both instances at once, or a key&#39;s later message can finish before its earlier one.</p>
-<p>Confluent.Kafka lets you run code at that moment. The revoke handler is called before the partitions move, so the consumer waits for their in-flight messages (with a timeout), commits what finished, and only then returns:</p>
-<pre><code class="language-csharp">.SetPartitionsRevokedHandler((c, parts) =&gt; DrainAndRelease(c, parts.Select(p =&gt; p.TopicPartition).ToList(), commit: true))
-.SetPartitionsLostHandler((c, parts) =&gt; DrainAndRelease(c, parts.Select(p =&gt; p.TopicPartition).ToList(), commit: false))
+<p>Confluent.Kafka lets you run code at that moment. The revoke handler is called before the partitions move, so the consumer waits for their in-flight messages (with a timeout), stores the offsets of what finished, and only then returns. The client commits them before the partitions move:</p>
+<pre><code class="language-csharp">.SetPartitionsRevokedHandler((c, parts) =&gt; DrainAndRelease(c, parts.Select(p =&gt; p.TopicPartition).ToList(), store: true))
+.SetPartitionsLostHandler((c, parts) =&gt; DrainAndRelease(c, parts.Select(p =&gt; p.TopicPartition).ToList(), store: false))
 
-void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&gt; parts, bool commit)
+void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&gt; parts, bool store)
 {
     var tasks = TasksOf(parts);
-    if (commit)
+    if (store)
     {
         Task.WaitAll(tasks, _drainTimeout);
-        try { Commit(c, parts); }        // our lowest offsets in flight, not the positions Kafka passes in
-        catch (KafkaException) { }       // the group moved on; the next owner reads them again
+        Store(c, parts);                 // our lowest offsets in flight, not the positions Kafka passes in
     }
     Forget(parts);                       // also marks them released: queued messages do not start
+    c.Resume(parts);                     // the client remembers a pause, also after the partition is gone
 }
 </code></pre>
-<p>&quot;Lost&quot; is different from &quot;revoked&quot;: this instance is already out of the group, because it missed its session timeout or did not call <code>Consume</code> within <code>max.poll.interval.ms</code>. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.</p>
+<p>&quot;Lost&quot; is different from &quot;revoked&quot;: this instance is already out of the group, because it missed its session timeout. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.</p>
 <h3>The test: a second instance joins in the middle of the work</h3>
 <p>Over three runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 764 of the messages.</p>
 <p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. (My first version did not wait for that, and on the slower GitHub runner A finished everything before B had joined.) Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
@@ -166,7 +204,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> Messages of the same key never run concurrently, and run in partition order.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The committed offset is the lowest offset still in flight, never the latest one finished.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> On revoke, in-flight messages are drained and committed before returning; on lost, nothing is committed.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> On revoke, in-flight messages are drained and their offsets stored before returning; on lost, nothing is committed.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent, because a crash replays everything after the oldest unfinished message.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> There is an alert on the age of the oldest in-flight message, not only on consumer lag.</li>
 </ul>
@@ -177,6 +215,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <li>What the revoked handler is given, and why switching to CooperativeSticky needs a stop-and-start in .NET: <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">Kafka cooperative-sticky rebalancing in .NET</a>.</li>
 <li>All Kafka articles on this site, grouped by where the problem happens: <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</li>
 </ul>
+<p>Correction, 24 December 2026: the first version did not call <code>Consume</code> while all slots were busy, so slow handlers could cost it its partitions. It also called <code>Commit</code>, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. The class and the snippets are fixed.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-parallel-consumer-dotn#free" data-goatcounter-click="free/freelook-kafka-parallel-consumer-dotn">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-kafka-parallel-consumer-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

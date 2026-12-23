@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html
 - Summary: Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.1 s on a local broker.
@@ -72,7 +72,7 @@ The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blo
 | Confirms, await each publish | 1.98–2.06 s | about 2,400–2,500 msg/s |
 | Confirms, batches of 100 | 0.07–0.09 s | about 55,000–70,000 msg/s |
 
-Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took about four times as long. On a real network the round trip alone is often a few milliseconds.
+Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took two to six times as long in later runs of [the same benchmark](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs), on a busy machine. On a real network the round trip alone is often a few milliseconds.
 
 Confirms are not what is slow. When several publishes are outstanding, they share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html
 - Summary: If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.
@@ -72,7 +72,7 @@ With the idempotent producer, messages for one partition stay in order even with
 
 librdkafka has a setting that sounds like the cure, `enable.gapless.guarantee`. Its [documentation](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) marks it experimental and says that messages failing on `message.timeout.ms` are not covered, which is exactly this case. The repository still sets it when it pipelines, for other failures.
 
-So in reliable-orders, pipelining is a switch (`Kafka:PipelinedPublish`) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering.
+So in reliable-orders, pipelining is a switch (`Kafka:PipelinedPublish`) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an `OrderPaid` that arrives before its `OrderPlaced`.
 
 ## On a real network, expect well under 1,000 a second without pipelining
 
