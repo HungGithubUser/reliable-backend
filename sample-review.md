@@ -5,9 +5,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-rev
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/sample-review.html
 - Summary: What the €450 reliability review delivers: a real review of an open-source .NET 10 service on Kafka and PostgreSQL, with 7 prioritised findings, a reproduction test, fixes and effort estimates.
 
-This is what the one-week, €450 review delivers. To show it with real code, I reviewed my own open-source service the way I review a client's.
+This is what the one-week, €450 review delivers. To show it with real code, I reviewed my own open-source service exactly as I would review yours.
 
-**About this sample.** The system reviewed is [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the open-source example behind my [blog series](https://hunggithubuser.github.io/reliable-backend/blog/), at commit `2e1b411`. It was written to demonstrate good practice, and it still has the findings below. Client reports are confidential and never published; this one is public because the code is mine. Section 1 is for whoever decides what to fix; section 4 is for whoever fixes it.
+**About this sample.** The system reviewed is [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the open-source example behind my [blog series](https://hunggithubuser.github.io/reliable-backend/blog/), at commit `2e1b411`. It was written to demonstrate good practice, and it still has the findings below. A report on your code stays confidential; this one is public because the code is mine. Section 1 is for whoever decides what to fix; section 4 is for whoever fixes it.
 
 **Update:** all seven findings have since been fixed. [What was done for each](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update) is at the end of this page. The report below is as it was delivered.
 

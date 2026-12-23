@@ -109,7 +109,7 @@
 - [The .NET Message Processing Reliability Checklist](https://hunggithubuser.github.io/reliable-backend/checklist.md): 40 checks that catch lost messages, double charges, out-of-order events and silent data corruption in event-driven .NET systems. Free PDF.
 - [I find and fix backend bugs, and prove it with a test.](https://hunggithubuser.github.io/reliable-backend/en.md): I find and fix backend bugs in .NET systems and prove each fix with a test: lost or duplicate messages, race conditions, jobs that run twice. Fixed-price review, €450.
 - [Your .NET application and PostgreSQL disagree about what was saved](https://hunggithubuser.github.io/reliable-backend/postgresql.md): Fixed-price help when a .NET application on PostgreSQL loses updates, writes rows twice or runs out of connections. Serious findings come with a failing test or a scenario.
-- [Find the messages your .NET system loses, duplicates or reorders, before your customers do](https://hunggithubuser.github.io/reliable-backend/review.md): A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report with reproduced findings. No useful findings, no fee.
+- [Duplicate invoices, lost messages, events out of order: find out why your .NET system does it](https://hunggithubuser.github.io/reliable-backend/review.md): A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report with reproduced findings. No useful findings, no fee.
 
 ## Optional
 

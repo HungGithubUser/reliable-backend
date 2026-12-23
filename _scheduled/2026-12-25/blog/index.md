@@ -7,6 +7,8 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ (cit
 
 Practical notes on making .NET backends reliable. Every example is runnable in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog/feed.xml) or [email](https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform) (one short email per new article, unsubscribe any time).
 
+**Is this happening in your own system?** Send me one consumer or handler and I reply in writing within 3 working days, free. [How the free first look works](https://hunggithubuser.github.io/reliable-backend/review.html#free) · [All services and prices](https://hunggithubuser.github.io/reliable-backend/en.html)
+
 ## Newest posts
 
 - Claude Code[Claude Code + Jira: from ticket to a green PR, with a human on every outward step](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026

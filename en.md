@@ -7,15 +7,19 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/en.html (c
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-Orders processed twice, messages that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I work part-time, during your afternoons (12:00–17:00 CET).
+Orders processed twice, messages that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I am available 15–20 hours a week, 12:00–17:00 CET.
 
-[Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
+[Describe your problem](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AOur%20stack%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-I reply to every email within one working day. One bug fixed costs from $60 (on Upwork); a one-week review is €450 fixed.
+I reply to every email within one working day. A one-week review is €450 fixed: no useful findings, no fee. One bug fixed costs from $60 (on Upwork).
 
 Not ready to talk? [Send me one piece of message-handling code (one consumer) for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
 
 ## What I can do for you
+
+**Message-processing reliability review**Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how your .NET services publish and consume them, and you get a written report with the fixes in order of priority.
+
+€450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 
 **One bug fixed**Send me the bug and how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce it, I tell you what I tried and you don't pay for a fix.
 
@@ -25,33 +29,29 @@ from $60 fixed · [Order on Upwork](https://www.upwork.com/services/product/2135
 
 from $60 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
-**Message-processing reliability review**Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how your .NET services publish and consume them, and you get a written report with the fixes in order of priority.
+**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
 
-€450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
+€40/hour · monthly · [Ask if I am available](mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A)
 
 **Fix sprint**I implement the fixes from the report: outbox, idempotent consumers, retries and dead-letter handling, with tests against real infrastructure.
 
 €40/hour
 
-**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring.
+## Selected work
 
-€40/hour · monthly
+- **Refund fraud detection** (Thoughtworks, Australian energy retailer): led a 5-person backend team; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.
+- **Car booking & cancellation** (Ascenda, travel/loyalty platform): traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL; reduced the flight payment error rate.
+- **Monolith to microservices** (Ansarada, Australian SaaS).
+- **Open source:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders): outbox with a LISTEN/NOTIFY relay, idempotent and per-key parallel Kafka consumers, dead-letter parking and replay, Testcontainers tests.
+- **Constructed example, not client work:** [rails-payment-webhook-bugfix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix): a Rails payment webhook that credits an order twice, with the failing test and the fix.
+
+C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers
 
 ## What happens after you write
 
 1. [Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) what goes wrong and what you expected instead. You do not need to know the cause or the technical words for it.
 2. To look at your code I need read-only access, with passwords and keys removed. I never need production data or credentials, and I will sign an NDA.
 3. You pay for a review after delivery: I invoice it once you have the report.
-
-## Selected work
-
-- **Refund fraud detection** (Thoughtworks, Australian energy retailer): led a 5-person backend team; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.
-- **Car booking & cancellation** (Ascenda, travel/loyalty platform): traceable event-driven transaction model; reduced the flight payment error rate.
-- **Monolith to microservices** (Ansarada, Australian SaaS).
-- **Open source:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders): outbox with a LISTEN/NOTIFY relay, idempotent and per-key parallel Kafka consumers, dead-letter parking and replay, Testcontainers tests.
-- **Constructed example, not client work:** [rails-payment-webhook-bugfix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix): a Rails payment webhook that credits an order twice, with the failing test and the fix.
-
-C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers
 
 ## Writing
 

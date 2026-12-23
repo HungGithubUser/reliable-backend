@@ -1,4 +1,4 @@
-# Find the messages your .NET system loses, duplicates or reorders, before your customers do
+# Duplicate invoices, lost messages, events out of order: find out why your .NET system does it
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/review.html (cite that URL).
 
@@ -11,7 +11,7 @@ A fixed-price review of one service that uses Kafka, RabbitMQ, Azure Service Bus
 
 I reply to every email within one working day.
 
-Not ready to buy? [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free) at one consumer or handler.
+Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450. Not ready to buy? [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free) at one consumer or handler.
 
 ## See one: Microsoft's eShop
 
@@ -43,6 +43,8 @@ Two weeks. Every publisher, the outbox, the broker setup and every consumer on t
 **No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery.
 
 Want the fixes done too? €40/hour, scoped from the report.
+
+Does someone else decide? Forward them the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html): section 1 is written for the person who decides what to fix, section 4 for the person who fixes it.
 
 [Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
