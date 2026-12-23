@@ -36,6 +36,13 @@
       <description>A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.</description>
     </item>
     <item>
+      <title>Is AI-written code ready for production? 30 versions of one payment service, tested</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html</guid>
+      <pubDate>Wed, 23 Dec 2026 06:53:44 GMT</pubDate>
+      <description>30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.</description>
+    </item>
+    <item>
       <title>Customers are charged or emailed twice: how to find out why</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html</guid>

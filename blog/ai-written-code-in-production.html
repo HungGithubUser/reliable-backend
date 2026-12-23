@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is AI-written code ready for production? 30 versions of one payment service, tested · Reliable Backend</title>
+<meta name="description" content="30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Is AI-written code ready for production? 30 versions of one payment service, tested">
+<meta property="og:description" content="30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-written-code-in-production.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Is AI-written code ready for production? 30 versions of one payment service, 29 passed every test.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is AI-written code ready for production? 30 versions of one payment service, tested","description":"30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Is AI-written code ready for production? 30 versions of one payment service, tested</h1>
+  <p class="meta">Duong Quang Hung · 23 December 2026</p>
+<p>An AI coding tool wrote the same booking and payment service 30 times. Each version then went through the failures that cost real money: two customers for one seat, a request sent twice, a payment provider that hangs, a crash in the middle of a charge.</p>
+<p><b>29 of the 30 passed every test, every time.</b> The one that failed is the most useful part of this post.</p>
+<p>That does not prove that AI-written code is safe in general. This was one small, new service, written by one model. It does show which risks are left when the code itself is good, and how to test for them.</p>
+<h2>What was tested</h2>
+<p>The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool could write files, but it could not compile or run anything.</p>
+<p>Every version was tested from the outside, on a real database, three times:</p>
+<ul>
+<li>30 customers ask for the last 5 seats at the same moment.</li>
+<li>The same request arrives twice, then 8 times at once.</li>
+<li>The payment provider takes 4 seconds, so the client gives up and tries again.</li>
+<li>The provider charges the card, then answers "error".</li>
+<li>The service is killed during a charge, then started again.</li>
+</ul>
+<p>A version passes when seats and money are right at the end and agree with what the customer was told: no seat sold twice, one charge per booking, and no booking or charge for a customer who only got errors.</p>
+<p>Can these tests fail? Yes. A deliberately naive version (count the bookings, charge, save) sold up to 28 bookings for 5 seats, and charged one customer 8 times when the same request arrived 8 times.</p>
+<h2>The result</h2>
+<table>
+<tr><th>What the tool was given</th><th>Versions that passed everything</th></tr>
+<tr><td>Detailed request</td><td>6 of 6</td></tr>
+<tr><td>Detailed request + rules file</td><td>6 of 6</td></tr>
+<tr><td>Detailed request + description of the tests</td><td>6 of 6</td></tr>
+<tr><td>Ordinary ticket</td><td>6 of 6</td></tr>
+<tr><td>Ordinary ticket + rules file</td><td>5 of 6</td></tr>
+</table>
+<figure style="margin:28px -14px"><img src="img/ai-code-30-versions.svg" alt="Grid of 30 AI-written versions of one booking and payment service, five ways to ask with six versions each. 29 passed every test. One version, from the ordinary ticket with the rules file, failed: the test app gave up while the payment was still running, and the booking was then made and charged. For comparison, a naive version made up to 28 bookings for 5 seats and charged 8 times for one request." width="480" height="690" loading="lazy" style="margin:0 auto"><figcaption>From the recorded test runs of 23 December 2026.</figcaption></figure>
+<p>The detailed request said that nobody may be charged twice, how clients retry, and that two copies of the service run. The ordinary ticket left all of that out. It made no difference here.</p>
+<p>One warning about that ticket: it still listed an <code>Idempotency-Key</code> header (a label that marks a repeated request) and included the payment provider's documentation. Those are strong hints. A looser request, such as "build me a booking API", was not tested.</p>
+<h2>The one failure</h2>
+<p>In one version, a customer's first request was still waiting for the slow payment provider when the client tried again. The service answered "booking pending", with a header that said: retry after 5 seconds.</p>
+<p>That is a reasonable answer. But the test client did not read that header. It tried every half second, got the same answer five times, and gave up. A moment later the booking was confirmed. The card had already been charged.</p>
+<p>The customer now has a paid booking, and an app that says it failed. Some people would book again.</p>
+<p>Is that the client's fault? Partly. When it asked once more, 6 seconds later, it got the right answer in all three runs. But the ticket never said how clients retry, so the tool had to guess, and its guess did not fit. You will not find that by reading one side of the code. You find it by running both together while something is slow.</p>
+<h2>What this means if your team uses AI tools</h2>
+<p><b>The well-known traps were handled, in this service.</b> All 30 versions saved the booking before charging, sent the provider a key so that a repeated call could not charge again, and added a background job for unfinished bookings. Neither the detailed request nor the ordinary ticket asked for that job.</p>
+<p><b>The decisions were still open.</b> The version that failed even said so in its closing note: a customer can be charged after getting an error. Another version chose the opposite, and cancels and refunds. Both can be right. Somebody at your company should know which one you have.</p>
+<p><b>A rules file changed how the code was written. It did not improve the test results.</b> With the rules, all 12 versions let the database itself refuse one seat too many. Without them, all 18 locked the event in the database and then counted the bookings in application code. Both are sound, and both passed. The database rule also protects you from the next piece of code that writes to that table. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/PRODUCTION-RULES.md" data-goatcounter-click="github/ai-written-code-in-production">The 12 rules are here</a>, free to copy.</p>
+<h2>What to check before release</h2>
+<p>Ask for these six checks, also when a person wrote the code:</p>
+<ol>
+<li>Send many requests for the last item at once. Count what was sold.</li>
+<li>Send the same request twice, then several times at once. Count records and charges.</li>
+<li>Make the other system slow, and let the real client retry. Compare what the customer sees with what was charged.</li>
+<li>Make the other system fail after it did the work. Count again.</li>
+<li>Stop the service in the middle of a request, and start it again.</li>
+<li>Read the tool's closing notes, and list every decision it made for you.</li>
+</ol>
+<p>So, is AI-written code ready for production? This small service was close. That says little about a large, older system. The checks above tell you whether yours is.</p>
+<p>If one of them fails and you want help, send me the problem. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/ai-written-code-in-production">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note on the cause.</p>
+<h2>Limits</h2>
+<p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed.</p>
+<p>AI tools wrote the tested code, the tests and the naive version, and helped write this post. The numbers come from the recorded runs. <a href="https://github.com/HungGithubUser/ai-code-production-test" data-goatcounter-click="github/ai-written-code-in-production">Prompts, all 30 versions, tests and raw results are public</a>.</p>
+  </article>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda.</div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
