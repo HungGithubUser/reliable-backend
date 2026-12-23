@@ -76,7 +76,7 @@ Credentials come from `JIRA_BASE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN`. The sc
 
 The skill's rules are instructions, and an instruction can be ignored or misread. `.claude/settings.json` adds a second layer that Claude Code enforces. It has three lists.
 
-**Allow**, with no prompt: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.
+**Allow**, with no prompt once you have trusted the folder: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.
 
 ```json
 "allow": [
@@ -107,7 +107,7 @@ If merging must be impossible, that belongs in the repository itself, not in the
 
 Use both of these. They come from GitHub's docs; I have not tried this setup with the workflow.
 
-1. **Give the agent its own GitHub account** with the Write role (not Admin) on the repository. Put that account's token in `GH_TOKEN`, and make `git push` use the same account (an HTTPS remote and `gh auth setup-git`). If the push goes out as you, your own approval no longer counts for it. A fine-grained token (Contents and Pull requests: read and write) is the narrower choice, but [GitHub lists two gaps](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens): it cannot call the Checks API, so `gh pr checks` may fail with it, and it does not work for an outside or repository collaborator, so the account must be a member of the organization that owns the repository. Where that blocks you, a classic token with the `repo` scope is the fallback. It reaches every repository that account can, so give the account access to nothing else.
+1. **Give the agent its own GitHub account** with the Write role (not Admin) on the repository. Put that account's token in `GH_TOKEN`, and make `git push` use the same account (an HTTPS remote and `gh auth setup-git`). If the push goes out as you, your own approval no longer counts for it. Run the agent where your own GitHub login is not stored (a separate OS user, container or VM): `GH_TOKEN` only overrides a stored `gh` login, so an agent that can reach yours could approve and merge as you. A fine-grained token (Contents and Pull requests: read and write) is the narrower choice, but [GitHub lists two gaps](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens): it cannot call the Checks API, so `gh pr checks` may fail with it, and it does not work for an outside or repository collaborator, so the account must be a member of the organization that owns the repository. Where that blocks you, a classic token with the `repo` scope is the fallback. It reaches every repository that account can, so give the account access to nothing else.
 2. **Protect the target branch** with a ruleset or a branch protection rule. Tick **Require a pull request before merging** with **Required approvals** set to 1, and **Require approval of the most recent reviewable push**. Keep the agent's account off the ruleset's bypass list (in a classic branch protection rule, tick **Do not allow bypassing the above settings**).
 
 GitHub does not let an author approve their own pull request, so the agent's PR cannot be merged until you approve it from your account, and a push after your approval needs a new approval. What you approved can then be merged by either account.
@@ -139,7 +139,7 @@ gh api repos/{owner}/{repo}/pulls/<n>/comments    # inline comments
 gh api repos/{owner}/{repo}/pulls/<n>/reviews     # review summaries and states
 ```
 
-`gh api` returns 30 items per page unless you add `--paginate`, which the allow pattern won't match, so it prompts.
+`gh api` returns 30 items per page unless you add `--paginate`, which the allow pattern won't match. In Manual mode it then prompts; in auto mode a classifier decides instead.
 
 For each comment the skill has the agent propose the code change and a draft reply for the human. A reply is posted only after approval. The REST calls list comments but don't say whether a thread is resolved, so the agent addresses every comment and you check the threads before merging.
 
@@ -155,7 +155,9 @@ When checks are green and every comment is addressed, step 10 summarises the cha
 
 ## Try it
 
-1. Copy `.claude/skills/ticket-to-pr/` and `scripts/jira-ticket.mjs` into your project; the script is required, because the skill calls it. Merge the `permissions` block from `.claude/settings.json` into your own settings; don't overwrite them.
+You need Node 20+, git, Claude Code and the GitHub CLI, signed in as the account the agent will use.
+
+1. Copy `.claude/skills/ticket-to-pr/` and `scripts/jira-ticket.mjs` into your project; the script is required, because the skill calls it. Merge the `permissions` block from `.claude/settings.json` into your own settings; don't overwrite them. Add your own test command to the allow list if it is not `npm test` or `node --test`.
 2. Set the three `JIRA_*` environment variables. Never put them in a file in the repo, and use a token for an account with read access only. Create it without scopes: Atlassian serves tokens with scopes from a different URL (`api.atlassian.com`), which this setup does not handle. Tokens [expire after at most a year](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
 3. Check the script with a key from your own Jira, then run `/ticket-to-pr KEY`.
 

@@ -140,7 +140,7 @@
 
 <h2 id="the-permissions-allow-ask-deny">The permissions: allow, ask, deny</h2>
 <p>The skill's rules are instructions, and an instruction can be ignored or misread. <code>.claude/settings.json</code> adds a second layer that Claude Code enforces. It has three lists.</p>
-<p><strong>Allow</strong>, with no prompt: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.</p>
+<p><strong>Allow</strong>, with no prompt once you have trusted the folder: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.</p>
 <pre><code class="language-json">"allow": [
   "Bash(node scripts/jira-ticket.mjs *)",
   "Bash(node --test *)",
@@ -162,7 +162,7 @@
 <p>If merging must be impossible, that belongs in the repository itself, not in the token. A fine-grained token has no merge permission to leave out: merging a pull request needs <code>Contents: write</code>, the same permission as <code>git push</code> (<a href="https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens">GitHub's list</a>). And with plain <code>gh auth login</code> the agent acts as you, so a rule that lets you merge lets it merge.</p>
 <p>Use both of these. They come from GitHub's docs; I have not tried this setup with the workflow.</p>
 <ol>
-<li><strong>Give the agent its own GitHub account</strong> with the Write role (not Admin) on the repository. Put that account's token in <code>GH_TOKEN</code>, and make <code>git push</code> use the same account (an HTTPS remote and <code>gh auth setup-git</code>). If the push goes out as you, your own approval no longer counts for it. A fine-grained token (Contents and Pull requests: read and write) is the narrower choice, but <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">GitHub lists two gaps</a>: it cannot call the Checks API, so <code>gh pr checks</code> may fail with it, and it does not work for an outside or repository collaborator, so the account must be a member of the organization that owns the repository. Where that blocks you, a classic token with the <code>repo</code> scope is the fallback. It reaches every repository that account can, so give the account access to nothing else.</li>
+<li><strong>Give the agent its own GitHub account</strong> with the Write role (not Admin) on the repository. Put that account's token in <code>GH_TOKEN</code>, and make <code>git push</code> use the same account (an HTTPS remote and <code>gh auth setup-git</code>). If the push goes out as you, your own approval no longer counts for it. Run the agent where your own GitHub login is not stored (a separate OS user, container or VM): <code>GH_TOKEN</code> only overrides a stored <code>gh</code> login, so an agent that can reach yours could approve and merge as you. A fine-grained token (Contents and Pull requests: read and write) is the narrower choice, but <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">GitHub lists two gaps</a>: it cannot call the Checks API, so <code>gh pr checks</code> may fail with it, and it does not work for an outside or repository collaborator, so the account must be a member of the organization that owns the repository. Where that blocks you, a classic token with the <code>repo</code> scope is the fallback. It reaches every repository that account can, so give the account access to nothing else.</li>
 <li><strong>Protect the target branch</strong> with a ruleset or a branch protection rule. Tick <strong>Require a pull request before merging</strong> with <strong>Required approvals</strong> set to 1, and <strong>Require approval of the most recent reviewable push</strong>. Keep the agent's account off the ruleset's bypass list (in a classic branch protection rule, tick <strong>Do not allow bypassing the above settings</strong>).</li>
 </ol>
 <p>GitHub does not let an author approve their own pull request, so the agent's PR cannot be merged until you approve it from your account, and a push after your approval needs a new approval. What you approved can then be merged by either account.</p>
@@ -182,7 +182,7 @@
 <pre><code class="language-bash">gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/comments    # inline comments
 gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and states
 </code></pre>
-<p><code>gh api</code> returns 30 items per page unless you add <code>--paginate</code>, which the allow pattern won't match, so it prompts.</p>
+<p><code>gh api</code> returns 30 items per page unless you add <code>--paginate</code>, which the allow pattern won't match. In Manual mode it then prompts; in auto mode a classifier decides instead.</p>
 <p>For each comment the skill has the agent propose the code change and a draft reply for the human. A reply is posted only after approval. The REST calls list comments but don't say whether a thread is resolved, so the agent addresses every comment and you check the threads before merging.</p>
 <p>When checks are green and every comment is addressed, step 10 summarises the change and tells you the PR is ready for you to merge.</p>
 
@@ -196,8 +196,9 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
 </ul>
 
 <h2 id="try">Try it</h2>
+<p>You need Node 20+, git, Claude Code and the GitHub CLI, signed in as the account the agent will use.</p>
 <ol>
-<li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them.</li>
+<li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them. Add your own test command to the allow list if it is not <code>npm test</code> or <code>node --test</code>.</li>
 <li>Set the three <code>JIRA_*</code> environment variables. Never put them in a file in the repo, and use a token for an account with read access only. Create it without scopes: Atlassian serves tokens with scopes from a different URL (<code>api.atlassian.com</code>), which this setup does not handle. Tokens <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/">expire after at most a year</a>.</li>
 <li>Check the script with a key from your own Jira, then run <code>/ticket-to-pr KEY</code>.</li>
 </ol>
