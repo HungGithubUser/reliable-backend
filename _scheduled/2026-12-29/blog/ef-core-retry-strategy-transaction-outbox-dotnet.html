@@ -134,7 +134,8 @@ ChangeTracker.Clear() first:        attempts 2, 1 order, 1 outbox message, 0 orp
 <li><strong><code>ChangeTracker.Clear()</code></strong> at the top of the delegate fits a scoped, injected context, but it throws away everything else tracked in that scope: entities loaded earlier, changes not yet saved, and anything a framework added before your handler ran. MassTransit's EF Core bus outbox, for example, puts its own outbox rows into your <code>DbContext</code> (see <a href="evolutionary-architecture-masstransit-outbox-review.html">the MassTransit outbox review</a>). Use it only when you know the context holds nothing but what the block itself adds.</li>
 </ul>
 <p>Either way, load what the block needs inside the block.</p>
-<p>The first option in full, for a handler whose order id comes from the message (<a href="#stable-key">why that matters</a>). The test did not include the check for an existing order; I only compiled it. Two deliveries at the same moment can both pass that check. One then fails on the primary key, and its redelivery is skipped.</p>
+<p>The first option in full, for a handler whose order id comes from the message (<a href="#stable-key">why that matters</a>). The linked test does not include the check for an existing order. In a separate test I ran the same steps, but with both rows in one <code>SaveChanges</code>, and cut the connection before, during and after the commit. The order and its message were saved exactly once.</p>
+<p>The handler can still fail for an order that was saved. Two deliveries at the same moment, or a retry that starts while the first commit is still running, can both pass the check. One then fails on the primary key (23505), and the strategy does not retry that. Let the message be delivered again: it is then skipped. Or avoid the error with <a href="npgsql-transient-errors-retries-dotnet.html#commit">an insert with <code>on conflict do nothing</code></a>.</p>
 <pre><code>await using var outer = await factory.CreateDbContextAsync(ct);
 var strategy = outer.Database.CreateExecutionStrategy();
 await strategy.ExecuteAsync(async () =&gt;
@@ -167,7 +168,7 @@ in the database: 0 orders, 0 outbox messages</code></pre>
 </ul>
 <p>The keys must be stable across attempts, generated outside the delegate (for example from the incoming message id). A <code>Guid.NewGuid()</code> inside the delegate, as in the first, wrong version, gives every attempt a new key, and a duplicate would go in without an error.</p>
 <p>With a stable key, also check at the start of the block whether the order is already there, and stop if it is. Otherwise every redelivery fails on the duplicate key, until the message is dead-lettered although its order was saved.</p>
-<p>This test killed the connection before the commit, not during it. The <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors post</a> covers that case with plain Npgsql, simulated by running the same keyed insert twice.</p>
+<p>This test killed the connection before the commit, not during it. The <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors post</a> covers that case, with plain Npgsql and with EF Core, by cutting the connection during the commit.</p>
 <h3>Side effects and state outside the block</h3>
 <ul>
 <li><strong>Side effects inside the delegate.</strong> An HTTP call or a direct publish to the broker inside it happens again on every attempt. That is one more reason to go through the outbox.</li>

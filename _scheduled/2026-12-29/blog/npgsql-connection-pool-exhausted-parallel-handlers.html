@@ -103,7 +103,7 @@
 </ol></details></nav>
 
 <h2 id="the-setup-30-handlers-10-connections">The setup: 30 handlers, 10 connections</h2>
-<p>The pool has <code>Max Pool Size=10</code> and <code>Timeout=3</code> (<a href="https://www.npgsql.org/doc/connection-string-parameters.html">the defaults</a> are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.</p>
+<p>The pool has <code>Maximum Pool Size=10</code> (Npgsql's error message calls it <code>Max Pool Size</code>, but a connection string with that spelling is refused) and <code>Timeout=3</code> (<a href="https://www.npgsql.org/doc/connection-string-parameters.html">the defaults</a> are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.</p>
 <p>Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool and not <a href="#timeout">opening connections</a>.</p>
 
 <h2 id="held">Holding the connection across the slow call: 20 of 30 fail after 3 seconds</h2>

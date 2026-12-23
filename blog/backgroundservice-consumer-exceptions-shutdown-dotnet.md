@@ -109,7 +109,7 @@ handler finished: not yet; offset committed: no
 
 The host waits up to `ShutdownTimeout` and then stops anyway. The loop is not stopped, only left behind: when `StopAsync` returned, the message had not been committed and the consumer had not been closed.
 
-In a real process, `Main` returns at that point and the process exits, so two things go wrong:
+In a real process, `Main` returns at that point and the process exits. [In a container test](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do) the exit code was 0, so it looks like a clean stop. Two things go wrong:
 
 - The handler dies partway through, and the next instance gets the same message again from the committed offset. That is a duplicate at best, or work left half done, which is why handlers [have to be idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) anyway.
 - Because the consumer never closed, it never left the group. The partition waits for the session timeout (45 s by default in librdkafka) before anyone else gets it.
@@ -144,13 +144,15 @@ The message is not committed, so the next instance handles it again from the sta
 
 ### The middle ground: finish within a budget
 
-For a handler with side effects, cancelling halfway can be worse than finishing. I did not test this one:
+For a handler with side effects, cancelling halfway can be worse than finishing. I tested this one separately, with a real SIGTERM one second into an 8-second handler. With a budget of 10 seconds the handler finished, the message was committed, and the next instance went on with the next message at once. With 5 seconds it was cancelled after 6 of its 8 steps, and the next instance got the same message within 0.2 seconds.
+
+To build it:
 
 - When `stoppingToken` fires, stop calling `Consume`.
-- Give the current handler its own `CancellationTokenSource` with a budget well below `ShutdownTimeout`.
+- Give the current handler its own `CancellationTokenSource`, and start its budget only at that moment: `using var reg = stoppingToken.Register(() => own.CancelAfter(budget));`. Create both for each message, `reg` after `own`, so that the callback is removed before `own` is disposed. Otherwise every handled message leaves a callback behind, and at shutdown each one throws on its disposed source. Keep the budget well below `ShutdownTimeout`. A budget that starts with the handler also cancels slow messages when nothing is stopping.
 - If the handler finished, commit. Close the consumer in either case and return.
 
-The handler must not get `stoppingToken` itself, or the "finish" part never happens.
+The handler must not get `stoppingToken` itself, or the "finish" part never happens. It must obey its own token: when it did not, the host gave up at `ShutdownTimeout`, the consumer was never closed, and the next instance waited 43 seconds.
 
 ## Kubernetes can kill the pod before ShutdownTimeout ends
 

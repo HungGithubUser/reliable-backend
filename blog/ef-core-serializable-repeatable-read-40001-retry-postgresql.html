@@ -86,7 +86,7 @@
 <p><strong>Yes, but only if the retry repeats the read.</strong> From a starting quantity of 100:</p>
 <ul>
 <li><strong><a href="#levels">The isolation level alone</a>:</strong> nothing was lost, but 19 of 20 handlers failed with SQLSTATE <code>40001</code>.</li>
-<li><strong><a href="#whole-unit">The whole unit retried</a></strong> (begin, read, decide, write, commit): all 20 succeeded and the quantity was 80. It took 38 to 43 retries and about 4 seconds, almost all of it waiting.</li>
+<li><strong><a href="#whole-unit">The whole unit retried</a></strong> (begin, read, decide, write, commit): all 20 succeeded and the quantity was 80. It took 38 to 43 retries and about 4 seconds, almost all of it waiting. <strong>On a slower network it was much worse:</strong> with 5 ms added in each direction, the last of 20 handlers needed almost a minute, and 11 to 15 of 50 failed.</li>
 <li><strong><a href="#trap">Only the write retried</a>:</strong> all 20 reported success, and 19 reservations were lost, even at serializable.</li>
 </ul>
 <p>For a plain counter, stock or balance, <a href="#what-to-do">an atomic <code>UPDATE</code></a> is simpler and had no conflicts at all.</p>
@@ -189,7 +189,7 @@ await strategy.ExecuteAsync(async () =&gt;
 <p>One handler won the first round. Nineteen retried at once (the first retry has no delay), and two of them got through. The rest waited about 1 second, and twelve succeeded then. The last five waited about 3 more seconds and finished at about 4.2 seconds, on their fourth attempt.</p>
 <p>The database work is a small part of that. Without retries, the burst at repeatable read and serializable was over in 0.02 to 0.07 seconds. And the random factor only spreads each wave by 10 percent: the 1-second wave spread over about 0.1 seconds, so its handlers collided again with each other.</p>
 <h3>How close it came to the limit</h3>
-<p>The worst handler used 4 of its 7 attempts. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. My inference, not tested: with more handlers on one row, some would wait those out and, after about a minute, fail with <code>RetryLimitExceededException</code>.</p>
+<p>The worst handler used 4 of its 7 attempts. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. In a separate test with more handlers, some did wait those out and then failed with <code>RetryLimitExceededException</code> after about a minute: 3 of 200 handlers in one of three runs. A slower network makes it much worse. With 5 ms added in each direction, 20 handlers all succeeded but needed up to 59 seconds, and 11 to 15 of 50 failed.</p>
 <h3>Compared with a concurrency token</h3>
 <p>The lost updates post did the same with an <code>xmin</code> token and a tight retry loop, with no delay: 84 to 86 conflicts, or 151 to 159 with durable commits. The backoff here cut that to 38 to 48, but the handlers waited for seconds. The atomic <code>ExecuteUpdateAsync</code> there had no conflicts at all.</p>
 
@@ -232,11 +232,11 @@ Failed attempt x5: at second UPDATE: PostgresException 40P01 'deadlock detected'
         throw new OutOfStockException();
     await tx.CommitAsync();
 });</code></pre></li>
-<li><strong>Expect the default delays.</strong> 0, 1, 3, 7, 15, 30 seconds. Under contention, handlers wait seconds, not milliseconds. If that is too slow for a hot row, pass your own <code>maxRetryDelay</code>, or retry with your own loop and a shorter backoff. Neither was tested here.</li>
+<li><strong>Expect the default delays.</strong> 0, 1, 3, 7, 15, 30 seconds. Under contention, handlers wait seconds, not milliseconds. If that is too slow for a hot row, pass a shorter <code>maxRetryDelay</code> <strong>and</strong> a higher <code>maxRetryCount</code>. In a separate test with at most 500 ms, 11 or 12 of 20 handlers failed with the default 6 retries, and none with 30 retries; those took 8 to 9 seconds. That is <code>EnableRetryOnFailure(maxRetryCount: 30, maxRetryDelay: TimeSpan.FromMilliseconds(500), errorCodesToAdd: null)</code>. The same setting covers lost connections, and by <a href="#rules">the formula</a> it waits about 15 seconds in total instead of about a minute. So it can give up during a failover. Use it only on the <code>DbContext</code> of the handlers that need it.</li>
 <li><strong>Without <code>EnableRetryOnFailure</code>, catch by SQLSTATE, not by type.</strong> In provider 10 the 40001 arrived as <code>InvalidOperationException</code> → <code>DbUpdateException</code> → <code>PostgresException</code>. Walk the chain and check <code>SqlState</code> or <code>IsTransient</code>.</li>
 <li><strong>Keep side effects out of the retried block.</strong> It ran up to 4 times per handler here. An HTTP call or a broker publish inside it runs that often too. Use an <a href="outbox-pattern-dotnet.html">outbox</a>.</li>
 <li><strong>Lock rows in a fixed order.</strong> A retried deadlock still cost one second each time.</li>
-<li><strong>Give a failure after the last retry somewhere to go.</strong> <code>RetryLimitExceededException</code> did not happen with 20 handlers, but nothing stops it with more. Send that message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries <a href="retries-dead-letters-dotnet.html#give-up">multiply</a>.</li>
+<li><strong>Give a failure after the last retry somewhere to go.</strong> <code>RetryLimitExceededException</code> did not happen with 20 handlers and the default settings, but it did with 50 on a slower network. Send that message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries <a href="retries-dead-letters-dotnet.html#give-up">multiply</a>.</li>
 </ul>
 
 <h2 id="rules">The rules behind the results, from the docs and the source</h2>
@@ -256,10 +256,10 @@ Failed attempt x5: at second UPDATE: PostgresException 40P01 'deadlock detected'
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
-<li>More than one hot row, or more than twenty handlers. Everything ran against one PostgreSQL 17 container on the same machine, in two runs of the final test.</li>
+<li>More than one hot row. More than twenty handlers ran only in the separate test described above. Everything else ran against one PostgreSQL 17 container on the same machine, in two runs of the final test.</li>
 <li>Normal overlap. The barrier forces the worst case: every handler reads before any writes. With less overlap there would be fewer failures and retries; how many fewer depends on your traffic.</li>
 <li>Serializable failures from read/write dependencies (write skew), which show up typically at commit. All failures here were write-write conflicts on the <code>UPDATE</code>. The <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors post</a> has one write skew case.</li>
-<li>Reaching <code>RetryLimitExceededException</code>, and a custom <code>maxRetryCount</code> or <code>maxRetryDelay</code>.</li>
+<li>Reaching <code>RetryLimitExceededException</code>, and a custom <code>maxRetryCount</code> or <code>maxRetryDelay</code>. Both ran in the separate test described above.</li>
 <li>A failed commit whose outcome is unknown. That is a different problem, covered in the <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">frozen PostgreSQL post</a>.</li>
 <li><code>SELECT ... FOR UPDATE</code>, which makes handlers wait instead of fail. I measured it separately, in the <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">lost updates post</a>.</li>
 <li>One strategy instance shared by concurrent handlers. The strategy keeps its list of exceptions in the instance, so the test made one per handler. I did not test sharing one.</li>

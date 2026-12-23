@@ -53,7 +53,7 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 |---|---|---|
 | `EnableRetryOnFailure` (off) | On, once inserts have a key that the caller chooses and your own transactions run inside the strategy | Off: a restart fails requests. On without the key: a retry can insert twice |
 | Concurrency token (none) | `[Timestamp]` on a `uint` property (PostgreSQL's xmin), for entities that concurrent handlers modify | The last writer silently wins |
-| `Max Pool Size` (100) | Small enough that pool × instances, plus other clients, stays below `max_connections` (also 100) | PostgreSQL refuses new connections |
+| `Maximum Pool Size` (100) | Small enough that pool × instances, plus other clients, stays below `max_connections` (also 100) | PostgreSQL refuses new connections |
 | `Command Timeout` (30 s) and `Timeout` (15 s) | Choose them together: a frozen server costs the first plus twice the second | A request waits a full minute |
 | `No Reset On Close` (false) | `true` behind PgBouncer in transaction mode, with no plain SET, session lock or LISTEN | The reset hits other clients |
 | `idle_in_transaction_session_timeout` (off) | Longer than your longest job or outbox relay batch | Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours |

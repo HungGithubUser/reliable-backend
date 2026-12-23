@@ -14,7 +14,7 @@ Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.Entity
 A burst of `OrderPlaced` messages is handled in parallel, and each handler reserves stock for the same product with the usual EF Core code: load the row, subtract, `SaveChangesAsync`. Every handler succeeds, nothing is logged, and the stock count is wrong. How wrong, and what do the fixes cost? I let twenty handlers each take one unit from a stock of 100, so the right answer is 80:
 
 - **[No concurrency token](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#none):** the stock ends at 99. 19 of 20 reservations are lost, without an error.
-- **[An `xmin` token with retries](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#xmin):** 80, at the price of 84 and 86 conflicts in two runs, and 151 to 159 with durable commits.
+- **[An `xmin` token with retries](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#xmin):** 80, at the price of 84 and 86 conflicts in two runs, and 151 to 159 with durable commits. With a short random wait before each retry it was 29 to 35.
 - **[One atomic `ExecuteUpdateAsync`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#atomic):** 80, with no conflicts and no retries. Use this for stock, counters and balances.
 
 Measured with EF Core 10 and Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs). A `Barrier` makes all twenty handlers overlap, so it is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers. The concept, and how it applies to event sourcing, is in [optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
@@ -50,7 +50,7 @@ The final quantity is **80**, every reservation applied. But it took **84 and 86
 
 PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. A slower commit gives the other handlers more time to read a version that is about to change.
 
-The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20.
+The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it grows faster than the number of handlers. The loop below, which waits between attempts, had 29 to 35 conflicts with 20 handlers, 119 to 133 with 50, and 371 to 388 with 100.
 
 As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order edited by its own customer. It gets costly for hot rows such as a popular product's stock, a counter or a balance.
 
@@ -58,7 +58,7 @@ As a rule of thumb, a token with retries suits rows that rarely see contention, 
 
 Rerunning only `SaveChangesAsync` with the same entity fails again, because it still carries the version it read. The retry also needs a limit, so a handler under heavy contention eventually gives up and lets the message go to [the retry and dead-letter path](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). (The test's retry loop has no limit, for brevity.)
 
-The loop with a limit (compiled, not run):
+The loop with a limit and a random wait:
 
 ```csharp
 for (var attempt = 1; ; attempt++)
@@ -79,6 +79,10 @@ for (var attempt = 1; ; attempt++)
     }
 }
 ```
+
+Keep the random wait. With it, all 20 handlers succeeded in 3 of 3 runs with durable commits, in at most 4 attempts each. Without it, 5 to 7 of the 20 reached the limit.
+
+A limit of 10 is not always enough: with 50 handlers and a slower network (5 ms added in each direction), up to 3 of 50 reached it. They threw `DbUpdateConcurrencyException` and changed nothing, so the message can be delivered again.
 
 ## With an atomic update: correct, no conflicts, no retries
 

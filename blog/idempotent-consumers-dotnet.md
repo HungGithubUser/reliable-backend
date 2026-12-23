@@ -79,7 +79,7 @@ set status = $2, version = $3
 where order_id = $1 and version < $3;
 ```
 
-Duplicates and stale events both update zero rows, so this also fixes the ordering trap above, and it needs no extra table. If the row may not exist yet when an event arrives, use an upsert with the same version condition; the [ordering article](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) shows why a plain update is not enough.
+Duplicates and stale events both update zero rows, so this also fixes the ordering trap above, and it needs no extra table. Make the `version` column `not null`: on a row without a version the comparison is never true, and every event is ignored without an error ([tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#version)). If the row may not exist yet when an event arrives, use an upsert with the same version condition; the [ordering article](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) shows why a plain update is not enough.
 
 It works well for read models fed by an event-sourced system, where every event already has a stream version. It does not work when messages are not versioned per entity, or when the handler's effect is not a single row.
 
@@ -217,7 +217,7 @@ A Kafka partition is processed in order. If one message fails every time (a payl
 So the consumer treats two kinds of failure differently:
 
 - **The message fails:** retry a few times with exponential backoff, then park it in a dead-letter table and move on.
-- **The database or the network fails:** that is not the message's fault and must not count. Wait and retry until the dependency is back, and never dead-letter. Without the first `catch` below, a database restart longer than the few seconds of retries would park healthy messages.
+- **The database or the network fails:** that is not the message's fault and must not count. Wait and retry until the dependency is back, and never dead-letter. Without the first `catch` below, a simulated API outage of 20 seconds made my test park more than 200 of 300 healthy messages. With the database itself down nothing was parked, because the dead letters are in that same database: the insert failed as well, and the consume loop ended.
 
 ```csharp
 var attempts = 0;
@@ -272,7 +272,7 @@ static bool IsTransient(Exception ex) => ex switch
 };
 ```
 
-I compiled this code and the commit loop above, and ran this retry block with fakes. I did not run either against a Kafka broker.
+I ran this code and the commit loop above against a real Kafka broker and PostgreSQL, 3 runs per case. Every message took effect once: after a SIGKILL between the database commit and the offset commit, with two copies handling the same message at once, and with the database stopped for 25 seconds. Without the processed-messages insert, some messages were applied twice in every run. If one copy freezes inside its transaction, the other waits until it wakes up: the claim row is locked. `idle_in_transaction_session_timeout` on the server should limit that wait (not tested here). Set it longer than your slowest handler.
 
 One message can also look like an outage: a query that is always too slow for it ends in a timeout, and this loop would repeat it forever. Before you wait without a limit, [check that the database is really down](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
 
@@ -353,7 +353,7 @@ MassTransit's EF Core inbox does this for you, within limits: [a duplicate that 
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
 
-Correction, 23 December 2026: the dead-letter loop shown here counted every exception, so a database outage of a few seconds would have dead-lettered healthy messages; it now has the separate `catch` for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.
+Correction, 23 December 2026: the dead-letter loop shown here counted every exception, so an outage of an API that the handler calls would have dead-lettered healthy messages; it now has the separate `catch` for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.
 
 * * *
 

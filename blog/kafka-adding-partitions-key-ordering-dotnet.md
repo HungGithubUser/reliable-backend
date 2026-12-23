@@ -20,7 +20,7 @@ You want to add partitions to a Kafka topic that is in use. Are "all events for 
 
 To add partitions safely, [stop the producers, drain, add, and wait for the consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe). To share a topic with Java producers, [set `Partitioner.Murmur2Random`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#java).
 
-The tests ran on a real broker with Confluent.Kafka 2.16 and the keys `order-1` to `order-1000`, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs). The numbers were identical over two runs. The tests measure where keys land; I did not run the safe procedure below as a test.
+The tests ran on a real broker with Confluent.Kafka 2.16 and the keys `order-1` to `order-1000`, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs). The numbers were identical over two runs. Those tests measure where keys land. I ran the safe procedure below in a separate test, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.
 
 ## Adding partitions moves half the keys
 
@@ -71,18 +71,18 @@ Create topics with enough partitions for the expected consumer parallelism from 
 
 ### If you must add partitions: stop, drain, add, wait, start
 
-1. **Set `auto.offset.reset = earliest` on the consumers first.** The new partitions have no committed offset, and librdkafka's default is `largest`. Messages written there before the group has a position are then skipped without an error. Check first that the group has a committed offset on every old partition: one without it is read from the start.
+1. **Set `auto.offset.reset = earliest` on the consumers first.** The new partitions have no committed offset, and librdkafka's default is `largest`. Messages written there before the group has a position are then skipped without an error. In my test that happened even when the producers waited for step 5: up to 51 messages were lost, in 2 of 3 runs. Check first that the group has a committed offset on every old partition: one without it is read from the start.
 2. **Stop the producers gracefully**, all of them, with a flush, so no retries are pending.
-3. **Drain:** let every consumer group finish: zero lag on every partition, empty retry topics, no work still running.
+3. **Drain:** let every consumer group finish: zero lag on every partition, empty retry topics, no work still running. Adding the partitions before the group was drained put 38 of 100 keys out of order.
 4. **Add the partitions.**
-5. **Wait until the consumer group owns the new partitions.** Consumers also find them only on their metadata refresh.
-6. **Start the producers again**, all of them restarted, so no old instance keeps the old mapping.
+5. **Wait until the consumer group owns the new partitions.** Consumers also find them only on their metadata refresh, up to 5 minutes later by default: 230 seconds in my test. To shorten that, restart one consumer: the group then had the new partitions in 2 seconds. Do this for every consumer group; I tested one. If you skip this step with `earliest` set, order is still kept, and the messages in the new partitions only wait. Without `earliest` they are lost: more than 14,800 of 41,000 messages in each of 3 runs.
+6. **Start the producers again**, all of them restarted, so no old instance keeps the old mapping. With one old instance left, 42 to 51 of 100 keys were out of order.
 
 Draining protects only groups that are caught up. Kafka [does not move the existing messages](https://kafka.apache.org/37/operations/basic-kafka-operations/), so a group that later reads the topic from the start, or a compacted topic, still finds one key in two partitions, in no fixed order. Such a reader needs the version check below, or a new topic filled from the old one.
 
 ### If you cannot stop producing: switch to a new topic
 
-Create a new topic with the new partition count. Stop all producers of the old topic before the first write to the new one: in a rolling switch, a later event can still go to the old topic and be read first. Have consumers start on the new topic only once every producer has switched and the old topic is drained. They need `earliest` here too: with the default, they skip everything written to the new topic before they start.
+Create a new topic with the new partition count. Stop all producers of the old topic before the first write to the new one: in a rolling switch, a later event can still go to the old topic and be read first. Have consumers start on the new topic only once every producer has switched and the old topic is drained: tested, 0 of 100 keys out of order, against 66 when a consumer started there at once. They need `earliest` here too: with the default, they skip everything written to the new topic before they start.
 
 That needs an explicit cut-over signal, and new messages wait during the switch. So it trades a producer stop for consumer latency rather than avoiding the cost.
 

@@ -20,7 +20,7 @@ An order is placed and then cancelled a few seconds later. Downstream, the read 
 
 This applies to any .NET service that publishes events about one entity to Kafka with `Confluent.Kafka`. Order can quietly break in five places between your database and your consumer. The sections below take them in the order a message meets them.
 
-**Tested and not tested.** This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. The split of the relay by hash has its own test, described below. Not tested: the version check, and the worker sketch in section 5. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.
+**Tested and not tested.** This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. The split of the relay by hash has its own test, described below. The version check and the worker sketch in section 5 have their own tests against the same versions, 3 runs each. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.
 
 ## Kafka promises order within one partition, and nothing more
 
@@ -140,7 +140,7 @@ On a topic that is already in use, this moves most keys to another partition. Ch
 
 The partition for a key is a hash modulo the number of partitions. Add partitions, and many keys map somewhere new: about half when the count doubles, more otherwise. Order 42's next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3.
 
-Kafka lets you add partitions but never remove them, so pick a count with headroom up front. If you must increase it, do it when the topic is drained or when per-key order temporarily does not matter. Drained means the producers are stopped too (with an outbox: the relay). The consumers need `AutoOffsetReset.Earliest`, or they skip what is written to a new partition before they own it. Measured with 1,000 keys: [adding partitions and per-key order](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html).
+Kafka lets you add partitions but never remove them, so pick a count with headroom up front. If you must increase it, do it when the topic is drained or when per-key order temporarily does not matter. Drained means the producers are stopped too (with an outbox: the relay). The consumers need `AutoOffsetReset.Earliest`, or they can skip messages in the new partitions, even if the producers wait until the group owns them. Measured with 1,000 keys: [adding partitions and per-key order](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html).
 
 ## 5. The consumer: most ordering bugs live here
 
@@ -177,7 +177,9 @@ var worker = workers[(int)((uint)key.GetHashCode() % workers.Length)];   // the 
 await worker.Writer.WriteAsync(result, ct);
 ```
 
-The hard part is offsets. Workers finish out of order across keys, so you can only commit up to the lowest offset that *every* earlier message has finished. That bookkeeping is easy to get subtly wrong. Java teams have Confluent's Parallel Consumer library for it, while .NET does not have an equivalent with the same maturity.
+The hard part is offsets. Workers finish out of order across keys, so you can only commit up to the lowest offset that *every* earlier message has finished. The sketch above leaves that out, so do not use it as it is: with the default settings, a crash loses the messages that are still in the channels.
+
+In a test the sketch kept all 100 keys in order. But when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. Java teams have Confluent's Parallel Consumer library for this bookkeeping, while .NET does not have an equivalent with the same maturity.
 
 First check whether more partitions and more consumer instances would give you the same throughput with the simple loop. Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests that bookkeeping.
 
@@ -224,11 +226,15 @@ This is an upsert, not a plain `update`, and the opening story shows why. `Order
 - A plain `update ... where version < 2` finds no row and does nothing, and the late `OrderPlaced` then inserts a Placed order.
 - The upsert creates the row as Cancelled at version 2. When `OrderPlaced` (version 1) arrives, the `where` clause rejects it.
 
-"Messages must arrive in order" becomes "late messages are ignored", a much weaker and easier requirement.
+"Messages must arrive in order" becomes "late messages are ignored", a much weaker and easier requirement. In a test with 200 orders whose events arrived out of order, all 200 ended with the right status. Without the `where` clause, 93 to 113 were wrong.
+
+**If the table is already in use**, add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right. If you already added a nullable column, run `update order_summaries set version = 0 where version is null` and then make it `not null`.
+
+A row at version 0 accepts any event, also an old one that is delivered again. If you can, fill the column with the real versions before the consumer starts to use it (not tested).
 
 ### The limit: a version check does not handle a gap
 
-In the story, the row created by the early cancellation has no customer or amount yet, because those arrive with `OrderPlaced`. In general, if version 3 arrives before version 2, applying 3 and later ignoring 2 is fine for a status field but wrong if version 2 carried data that version 3 does not.
+In the story, the row created by the early cancellation has no customer or amount yet, because those arrive with `OrderPlaced`. They never come: the late event is ignored, also when it is delivered again. In general, if version 3 arrives before version 2, applying 3 and later ignoring 2 is fine for a status field but wrong if version 2 carried data that version 3 does not.
 
 For those cases, either make each event self-contained (carry the full state, not a delta) or buffer and wait for the *gap* to fill, with a timeout that alerts.
 

@@ -16,7 +16,7 @@ Twenty message handlers reserve stock on the same product at the same moment. Ea
 **Yes, but only if the retry repeats the read.** From a starting quantity of 100:
 
 - **[The isolation level alone](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#levels):** nothing was lost, but 19 of 20 handlers failed with SQLSTATE `40001`.
-- **[The whole unit retried](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#whole-unit)** (begin, read, decide, write, commit): all 20 succeeded and the quantity was 80. It took 38 to 43 retries and about 4 seconds, almost all of it waiting.
+- **[The whole unit retried](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#whole-unit)** (begin, read, decide, write, commit): all 20 succeeded and the quantity was 80. It took 38 to 43 retries and about 4 seconds, almost all of it waiting. **On a slower network it was much worse:** with 5 ms added in each direction, the last of 20 handlers needed almost a minute, and 11 to 15 of 50 failed.
 - **[Only the write retried](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#trap):** all 20 reported success, and 19 reservations were lost, even at serializable.
 
 For a plain counter, stock or balance, [an atomic `UPDATE`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#what-to-do) is simpler and had no conflicts at all.
@@ -145,7 +145,7 @@ The database work is a small part of that. Without retries, the burst at repeata
 
 ### How close it came to the limit
 
-The worst handler used 4 of its 7 attempts. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. My inference, not tested: with more handlers on one row, some would wait those out and, after about a minute, fail with `RetryLimitExceededException`.
+The worst handler used 4 of its 7 attempts. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. In a separate test with more handlers, some did wait those out and then failed with `RetryLimitExceededException` after about a minute: 3 of 200 handlers in one of three runs. A slower network makes it much worse. With 5 ms added in each direction, 20 handlers all succeeded but needed up to 59 seconds, and 11 to 15 of 50 failed.
 
 ### Compared with a concurrency token
 
@@ -209,7 +209,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
   });
   ```
 
-- **Expect the default delays.** 0, 1, 3, 7, 15, 30 seconds. Under contention, handlers wait seconds, not milliseconds. If that is too slow for a hot row, pass your own `maxRetryDelay`, or retry with your own loop and a shorter backoff. Neither was tested here.
+- **Expect the default delays.** 0, 1, 3, 7, 15, 30 seconds. Under contention, handlers wait seconds, not milliseconds. If that is too slow for a hot row, pass a shorter `maxRetryDelay` **and** a higher `maxRetryCount`. In a separate test with at most 500 ms, 11 or 12 of 20 handlers failed with the default 6 retries, and none with 30 retries; those took 8 to 9 seconds. That is `EnableRetryOnFailure(maxRetryCount: 30, maxRetryDelay: TimeSpan.FromMilliseconds(500), errorCodesToAdd: null)`. The same setting covers lost connections, and by [the formula](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#rules) it waits about 15 seconds in total instead of about a minute. So it can give up during a failover. Use it only on the `DbContext` of the handlers that need it.
 
 - **Without `EnableRetryOnFailure`, catch by SQLSTATE, not by type.** In provider 10 the 40001 arrived as `InvalidOperationException` → `DbUpdateException` → `PostgresException`. Walk the chain and check `SqlState` or `IsTransient`.
 
@@ -217,7 +217,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 - **Lock rows in a fixed order.** A retried deadlock still cost one second each time.
 
-- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers, but nothing stops it with more. Send that message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries [multiply](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
+- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers and the default settings, but it did with 50 on a slower network. Send that message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries [multiply](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
 
 ## The rules behind the results, from the docs and the source
 
@@ -236,10 +236,10 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 ## What this test does not cover
 
-- More than one hot row, or more than twenty handlers. Everything ran against one PostgreSQL 17 container on the same machine, in two runs of the final test.
+- More than one hot row. More than twenty handlers ran only in the separate test described above. Everything else ran against one PostgreSQL 17 container on the same machine, in two runs of the final test.
 - Normal overlap. The barrier forces the worst case: every handler reads before any writes. With less overlap there would be fewer failures and retries; how many fewer depends on your traffic.
 - Serializable failures from read/write dependencies (write skew), which show up typically at commit. All failures here were write-write conflicts on the `UPDATE`. The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) has one write skew case.
-- Reaching `RetryLimitExceededException`, and a custom `maxRetryCount` or `maxRetryDelay`.
+- Reaching `RetryLimitExceededException`, and a custom `maxRetryCount` or `maxRetryDelay`. Both ran in the separate test described above.
 - A failed commit whose outcome is unknown. That is a different problem, covered in the [frozen PostgreSQL post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html).
 - `SELECT ... FOR UPDATE`, which makes handlers wait instead of fail. I measured it separately, in the [lost updates post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html).
 - One strategy instance shared by concurrent handlers. The strategy keeps its list of exceptions in the instance, so the test made one per handler. I did not test sharing one.

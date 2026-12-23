@@ -25,7 +25,7 @@ I measured the three cases in the list with Npgsql against real PostgreSQL 17, i
 
 ## The setup: 30 handlers, 10 connections
 
-The pool has `Max Pool Size=10` and `Timeout=3` ([the defaults](https://www.npgsql.org/doc/connection-string-parameters.html) are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.
+The pool has `Maximum Pool Size=10` (Npgsql's error message calls it `Max Pool Size`, but a connection string with that spelling is refused) and `Timeout=3` ([the defaults](https://www.npgsql.org/doc/connection-string-parameters.html) are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.
 
 Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool and not [opening connections](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#timeout).
 

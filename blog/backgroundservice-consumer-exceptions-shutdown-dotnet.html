@@ -142,7 +142,7 @@ Ignore:             host kept running; the failed service's task is Faulted
 handler finished: not yet; offset committed: no
 (the abandoned loop finished the handler at 8.0 s, committed, and only then closed the consumer)</code></pre>
 <p>The host waits up to <code>ShutdownTimeout</code> and then stops anyway. The loop is not stopped, only left behind: when <code>StopAsync</code> returned, the message had not been committed and the consumer had not been closed.</p>
-<p>In a real process, <code>Main</code> returns at that point and the process exits, so two things go wrong:</p>
+<p>In a real process, <code>Main</code> returns at that point and the process exits. <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">In a container test</a> the exit code was 0, so it looks like a clean stop. Two things go wrong:</p>
 <ul>
 <li>The handler dies partway through, and the next instance gets the same message again from the committed offset. That is a duplicate at best, or work left half done, which is why handlers <a href="idempotent-consumers-dotnet.html">have to be idempotent</a> anyway.</li>
 <li>Because the consumer never closed, it never left the group. The partition waits for the session timeout (45 s by default in librdkafka) before anyone else gets it.</li>
@@ -164,13 +164,14 @@ handler cancelled at 1.0 s; offset committed: no; consumer closed at 1.0 s</code
 <p>The message is not committed, so the next instance handles it again from the start. That is right for an idempotent handler and for work that is safe to cancel.</p>
 
 <h3>The middle ground: finish within a budget</h3>
-<p>For a handler with side effects, cancelling halfway can be worse than finishing. I did not test this one:</p>
+<p>For a handler with side effects, cancelling halfway can be worse than finishing. I tested this one separately, with a real SIGTERM one second into an 8-second handler. With a budget of 10 seconds the handler finished, the message was committed, and the next instance went on with the next message at once. With 5 seconds it was cancelled after 6 of its 8 steps, and the next instance got the same message within 0.2 seconds.</p>
+<p>To build it:</p>
 <ul>
 <li>When <code>stoppingToken</code> fires, stop calling <code>Consume</code>.</li>
-<li>Give the current handler its own <code>CancellationTokenSource</code> with a budget well below <code>ShutdownTimeout</code>.</li>
+<li>Give the current handler its own <code>CancellationTokenSource</code>, and start its budget only at that moment: <code>using var reg = stoppingToken.Register(() =&gt; own.CancelAfter(budget));</code>. Create both for each message, <code>reg</code> after <code>own</code>, so that the callback is removed before <code>own</code> is disposed. Otherwise every handled message leaves a callback behind, and at shutdown each one throws on its disposed source. Keep the budget well below <code>ShutdownTimeout</code>. A budget that starts with the handler also cancels slow messages when nothing is stopping.</li>
 <li>If the handler finished, commit. Close the consumer in either case and return.</li>
 </ul>
-<p>The handler must not get <code>stoppingToken</code> itself, or the "finish" part never happens.</p>
+<p>The handler must not get <code>stoppingToken</code> itself, or the "finish" part never happens. It must obey its own token: when it did not, the host gave up at <code>ShutdownTimeout</code>, the consumer was never closed, and the next instance waited 43 seconds.</p>
 
 <h2 id="kubernetes-can-kill-the-pod-before-shutdowntimeout">Kubernetes can kill the pod before ShutdownTimeout ends</h2>
 <p>Kubernetes gives a terminating pod a grace period, <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/">by default 30 seconds</a>, before it sends SIGKILL. The clock starts when the pod is marked for termination. A <code>preStop</code> hook runs inside that period, and SIGTERM comes only after it.</p>

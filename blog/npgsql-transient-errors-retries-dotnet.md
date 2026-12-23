@@ -17,7 +17,7 @@ A .NET service on PostgreSQL usually has a retry somewhere: a Polly policy, or E
 - **Not transient:** PostgreSQL's `statement_timeout`, a unique violation, and [any statement you retry inside a failed transaction](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#transaction). Retry the whole transaction instead.
 - **Transient does not mean "nothing was saved".** [A failed commit may have committed](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit), so a write needs a key or a check before you repeat it.
 
-I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). The unknown commit is simulated there, by running the same insert twice.
+I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). The unknown commit is simulated there, by running the same insert twice. The two samples below ran in a separate test, where the connection was really cut during the commit.
 
 ## What IsTransient says, tested
 
@@ -58,12 +58,12 @@ await strategy.ExecuteAsync(async () =>
         return;                                                    // an earlier attempt or delivery already committed
     // load, decide, change: everything, because a retry starts again from here
     db.Orders.Add(new Order { Id = message.OrderId, Customer = message.Customer });
-    await db.SaveChangesAsync(ct);
+    await db.SaveChangesAsync(ct);                                 // 23505 here: the order may already be saved, see below
     await tx.CommitAsync(ct);
 });
 ```
 
-The new `DbContext` per attempt matters: [with a reused one, the retry saved a leftover outbox message](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html). This sample compiles, but was not run.
+The new `DbContext` per attempt matters: [with a reused one, the retry saved a leftover outbox message](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html). In a separate test I cut the connection before, during and after the `COMMIT`, and the order was saved exactly once each time. But the sample can still report an error for a saved order: if the first commit is still running when the retry starts, `AnyAsync` does not see the order, and the insert fails with 23505, which is not retried. Let the message be delivered again: it was then skipped. Or insert the order with `on conflict do nothing` and stop at 0 rows, [as below](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit); that gave no error.
 
 With plain Npgsql and Polly the shape is the same: the policy wraps a method that opens the connection, begins the transaction and commits, never a single command inside it. In the killed-connection test the connection died before the commit, and nothing from the transaction was in the table. So that retry is safe. The next case is different.
 
@@ -82,14 +82,14 @@ on conflict (id) do nothing;
 
 **Then look at the number of rows inserted.** If it is 0, an earlier attempt already committed, so stop there: `do nothing` protects this one row, and an outbox message or a stock update later in the same transaction would be written a second time.
 
-The whole unit with plain Npgsql and Polly 8 (compiled, not run):
+The whole unit with plain Npgsql and Polly 8. In a separate test I cut the connection before, during and after the `COMMIT`: the order and its outbox message were saved exactly once, in 9 of 9 runs. With an id made by the database, a cut during or after the commit saved both twice:
 
 ```csharp
 var retry = new ResiliencePipelineBuilder()
     .AddRetry(new RetryStrategyOptions
     {
         ShouldHandle = new PredicateBuilder().Handle<NpgsqlException>(e => e.IsTransient),
-        MaxRetryAttempts = 5,                // about 6 s in total: longer if you must outlast a failover
+        MaxRetryAttempts = 5,                // waits 2 to 5 s in total; 8 retries wait 18 to 36 s. Must outlast a failover
         Delay = TimeSpan.FromMilliseconds(200),
         BackoffType = DelayBackoffType.Exponential,
         UseJitter = true,
@@ -112,7 +112,7 @@ await retry.ExecuteAsync(async token =>
 }, ct);
 ```
 
-The last test runs the same keyed insert twice, as a retry after an unknown commit would, and ends with exactly one row. The same idea protects message handlers, where a redelivered message is the same problem: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
+The last of the six linked tests runs the same keyed insert twice, as a retry after an unknown commit would, and ends with exactly one row. The same idea protects message handlers, where a redelivered message is the same problem: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 
 ## Checklist
 

@@ -92,7 +92,7 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58
 
 A's work went through the session that held the lock, so nothing A wrote could land after the lock was gone. Its next insert failed, and A stopped.
 
-The 0.19 seconds is not how long the session lived after the kill. The test reads its clock before it sends `pg_terminate_backend`, and in this variant it first had to open a connection for that command. A wrote 3 to 4 more rows in that time, all before B took over. I did not measure how long the session lived after the signal. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.
+The 0.19 seconds is not how long the session lived after the kill. The test reads its clock before it sends `pg_terminate_backend`, and in this variant it first had to open a connection for that command. A wrote 3 to 4 more rows in that time, all before B took over. In a separate test, measured on the server, such a session was gone about 2 milliseconds after the signal, and at most 13 in 60 kills. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.
 
 ## When the connection dies silently, each side finds out at its own time
 
@@ -128,7 +128,14 @@ commit;
 
 With the `update` alone, the new leader can wait for ever while the old one writes in parallel, because each new `for share` gets in ahead of it. With eight overlapping writers it still had not succeeded after 20 seconds, in 3 of 3 runs. With the table lock it took 0.2 seconds.
 
-Two limits, not tested. The lock covers the whole table, so give each leader election its own fence table. And the new leader still waits for writes that are already running: one that hangs with its transaction open blocks it. Set `idle_in_transaction_session_timeout` for the writers to limit that.
+With eight parallel writers on each side, this whole recipe gave no late row in 30 takeovers. Without the check there were about 90 per takeover.
+
+It has two limits, also tested:
+
+- **The lock covers the whole table**, so give each leader election its own fence table. With one shared table, a hanging writer of the other election blocked the takeover.
+- **The new leader waits for writes that are already running.** When one of them hung, the `lock table` failed after 30 seconds, Npgsql's default command timeout, and nobody could write meanwhile. Set `transaction_timeout` for the writers (PostgreSQL 17 and later): with 3 seconds the takeover went through. Make it longer than your longest healthy write, because it closes the connection of any transaction that takes longer. On PostgreSQL 16 and earlier, set `statement_timeout` and `idle_in_transaction_session_timeout` together (not tested). `idle_in_transaction_session_timeout` helps only when the transaction sits idle, not when a statement hangs.
+
+If raising the term fails, do not write. Roll back and try again, or close the lock connection so that another instance can lead. Closing helps only if that connection has `Pooling=false`: a pooled one keeps the lock.
 
 Two more failures this test does not cover:
 
