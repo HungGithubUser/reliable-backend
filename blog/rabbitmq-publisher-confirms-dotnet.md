@@ -52,7 +52,7 @@ catch (PublishException e) when (!e.IsReturn)
 
 With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131).
 
-For a persistent message on a durable queue, the broker [confirms after writing it to disk](https://www.rabbitmq.com/docs/confirms). So the confirm is the point where it is safe to mark an outbox row as sent, or to ack the message you are handling.
+For a persistent message on a durable queue, the broker confirms after writing it to a file. A classic queue in RabbitMQ 4.1 does not wait for an fsync; a quorum queue does. The confirm is the point where you can mark an outbox row as sent, or ack the message you are handling. If a power loss must not lose a confirmed message, use a quorum queue.
 
 The client sets no time limit on that wait. Pass a `CancellationToken` with a timeout, and treat a timeout as "maybe stored".
 
@@ -72,9 +72,9 @@ The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blo
 | Confirms, await each publish | 1.98–2.06 s | about 2,400–2,500 msg/s |
 | Confirms, batches of 100 | 0.07–0.09 s | about 55,000–70,000 msg/s |
 
-Awaiting each publish costs about 0.4 ms per message here: a full round trip plus the broker's disk write. On a real network the round trip alone is often a few milliseconds.
+Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took about four times as long. On a real network the round trip alone is often a few milliseconds.
 
-Confirms are not what is slow. RabbitMQ [writes messages to disk in batches](https://www.rabbitmq.com/docs/confirms) to save fsync calls, so when several publishes are outstanding they share the wait. In batches of 100 the cost almost disappears, and every message is still confirmed.
+Confirms are not what is slow. When several publishes are outstanding, they share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
 
 ## Publish in batches, and check every publish
 

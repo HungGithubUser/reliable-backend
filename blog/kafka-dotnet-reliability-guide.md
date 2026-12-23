@@ -40,7 +40,7 @@ This page collects everything on this site about running Kafka from .NET with Co
 
 - [Lost updates in parallel handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html): 19 of 20 reservations lost with read-modify-write in EF Core, none with an atomic update.
 - ["The connection pool has been exhausted"](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html): holding a connection across a slow call failed 20 of 30 handlers; making the call outside the connection served all 30.
-- [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): with a naive claim nearly every job ran 8 times; `FOR UPDATE SKIP LOCKED` ran each once with all 8 workers busy.
+- [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): with a naive claim each job ran 5 to 8 times on average; `FOR UPDATE SKIP LOCKED` ran each once with all 8 workers busy.
 - [Which Npgsql errors are transient](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html), and what to retry.
 
 ## Checking your own service

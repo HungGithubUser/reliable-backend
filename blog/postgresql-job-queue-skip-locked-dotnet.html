@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured · Reliable Backend</title>
-<meta name="description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.">
+<meta name="description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured">
-<meta property="og:description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.">
+<meta property="og:description" content="Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -69,9 +69,9 @@
 <pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update skip locked;</code></pre>
 <p>Keep that transaction open until the job is done. Eight workers, 400 jobs of 5 ms each, three ways to claim:</p>
 <ul>
-<li><strong>Select, then update:</strong> nearly every job ran eight times.</li>
+<li><strong>Select, then update:</strong> nearly every job ran eight times (5 to 6 times on average with durable commits).</li>
 <li><strong><code>FOR UPDATE</code>:</strong> each job ran once, but one at a time, in 3.20 s. Three of the eight workers never got a job.</li>
-<li><strong><code>FOR UPDATE SKIP LOCKED</code>:</strong> each job ran once, with every worker busy, in 0.40 s.</li>
+<li><strong><code>FOR UPDATE SKIP LOCKED</code>:</strong> each job ran once, with every worker busy, in 0.40 s. With durable commits it was 4 to 5 times faster than <code>FOR UPDATE</code>, not 8.</li>
 </ul>
 <p>I measured this with Npgsql on real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">one test</a> with three variants. No worker crashed and no job failed in it. For those cases, and for jobs that take minutes, read <a href="#before-using">what to know before using it</a>.</p>
 
@@ -85,7 +85,8 @@
 <li>Stop when the select returns nothing. (A real worker waits and asks again.)</li>
 </ol>
 <p>The work happens inside the transaction, which is what keeps a claimed job locked while it runs. Here the "job" is a 5 ms <code>Task.Delay</code>, so it costs the database nothing. The only difference between the variants is the select.</p>
-<p>The test also counts how many jobs each worker ran. It checks that no worker stopped while jobs were still pending, and in no run did one.</p>
+<p>The test also counts how many jobs each worker ran, and records whether a worker stopped while jobs were still pending. In later runs some <code>SKIP LOCKED</code> workers did, most likely because the last few jobs were locked by other workers. Those workers finished them.</p>
+<p>PostgreSQL ran with the Testcontainers defaults, which turn off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code>, so commits did not wait for the disk. I repeated the test three times with all three settings on: the naive version ran 1,967 to 2,520 executions, <code>FOR UPDATE</code> took 4.11 to 4.58 s, and <code>SKIP LOCKED</code> 0.78 to 1.07 s. The numbers below are from the runs with the defaults.</p>
 <h3>Workers must overlap, or a broken queue passes the test</h3>
 <p>All eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others.</p>
 <p>The numbers below come from the runs with warm connections, six in all. Their results were close to identical every time.</p>
@@ -107,7 +108,7 @@ jobs per worker, one run: 67, 0, 59, 0, 0, 108, 101, 65
 another run:              53, 0, 73, 0, 122, 0, 57, 95
 a third run:              44, 128, 0, 0, 0, 28, 106, 94</code></pre>
 <p>Each job ran once, but the eight workers worked as if they were one. They all want the same first row, so one gets the lock and the other seven wait for it. When the winner commits, PostgreSQL rechecks the row for each waiter, sees it no longer matches <code>not done</code>, and moves on to the next row. Every waiter now wants that next row, so they wait again.</p>
-<p>The run took eight times longer than the next variant. With eight workers kept busy that equals the jobs running one after another, at about 8 ms each (the 5 ms job plus the database round trips). I worked that 8 ms out from the SKIP LOCKED run; I did not time a single worker separately.</p>
+<p>The run took eight times longer than the next variant. With eight workers kept busy that equals the jobs running one after another, at about 8 ms each (the 5 ms job plus the database round trips; the commits did not wait for the disk). I worked that 8 ms out from the SKIP LOCKED run; I did not time a single worker separately.</p>
 <p>In all three runs where I counted, three of the eight workers never got a single job. Waiting for a row lock is not a fair queue: a worker that wakes up and moves on to the next row competes for it again with the others. Adding workers to this queue adds no throughput, only waiting.</p>
 
 <h2>FOR UPDATE SKIP LOCKED: once each, all workers busy</h2>
@@ -115,7 +116,7 @@ a third run:              44, 128, 0, 0, 0, 28, 106, 94</code></pre>
 <pre><code>400 executions of 400 jobs, 0.40 s
 jobs per worker: 50 each</code></pre>
 <p><code>SKIP LOCKED</code> makes the query skip rows that another transaction has locked, instead of waiting for them. Each worker takes the next free row, nobody waits, and the eight workers really run in parallel.</p>
-<p>The speed-up is eight times because there were eight workers and the jobs did no database work. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.</p>
+<p>The speed-up is eight times because there were eight workers, the jobs did no database work, and commits did not wait for the disk. With durable commits it was 4 to 5 times. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.</p>
 
 <h2 id="before-using">Things to know before using it</h2>
 <h3>"Once" means once per committed claim</h3>

@@ -116,7 +116,7 @@
       <li><span class="tech">HttpClient</span><a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html"><code>AddStandardResilienceHandler</code> defaults: a 12 s server made 3 orders from one POST</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">EF Core</span><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html"><code>EnableRetryOnFailure</code> against a frozen PostgreSQL: the retry doubled a row and reported success</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Redis Streams</span><a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">A consumer slower than the claim's min-idle-time gets its message processed twice</a> <span class="when">17 Dec 2026</span></li>
-      <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: a naive select-then-update ran nearly every job 8 times</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: a naive select-then-update ran each job 5 to 8 times</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
   </ul>
   <h2 id="stuck">The consumer is stuck, slow or keeps failing</h2>
@@ -176,7 +176,7 @@
       <li><span class="tech">Npgsql</span><a href="npgsql-transient-errors-retries-dotnet.html">What <code>IsTransient</code> covers, and a retry inside an aborted transaction that fails with 25P02</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">PostgreSQL</span><a href="postgresql-advisory-lock-leader-election-dotnet.html">Leader election with an advisory lock: which connection holds it matters</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">PgBouncer</span><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock</a> <span class="when">17 Dec 2026</span></li>
-      <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: <code>FOR UPDATE SKIP LOCKED</code> ran each of 400 jobs once, 8 times faster</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: <code>FOR UPDATE SKIP LOCKED</code> ran each of 400 jobs once, 4 to 8 times faster</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> of one row is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
   </ul>
   <h2 id="guides">Guides: every post for one technology</h2>

@@ -68,7 +68,7 @@
 
 <h2>Publishing</h2>
 <ul>
-<li><a href="rabbitmq-publisher-confirms-dotnet.html">Publisher confirms</a>: without confirms, 20 publishes to a full queue all succeeded and 10 messages vanished; confirms do not catch unroutable messages; awaiting each confirm capped at about 2,500 messages a second, batches of 100 brought it back above 55,000.</li>
+<li><a href="rabbitmq-publisher-confirms-dotnet.html">Publisher confirms</a>: without confirms, 20 publishes to a full queue all succeeded and 10 messages vanished; confirms do not catch unroutable messages; awaiting each confirm on a classic queue capped at about 2,500 messages a second, batches of 100 brought it back above 55,000.</li>
 <li><a href="evolutionary-architecture-masstransit-outbox-review.html">MassTransit's bus outbox and Publish after SaveChanges</a>: the event is silently dropped, reproduced on MassTransit 8.3.2 and 8.5.13.</li>
 <li><a href="outbox-pattern-dotnet.html">The outbox pattern without a framework</a>: why saving and publishing need to be one write.</li>
 </ul>

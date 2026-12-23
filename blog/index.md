@@ -49,7 +49,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - HttpClient[`AddStandardResilienceHandler` defaults: a 12 s server made 3 orders from one POST](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html) 17 Dec 2026
 - EF Core[`EnableRetryOnFailure` against a frozen PostgreSQL: the retry doubled a row and reported success](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html) 17 Dec 2026
 - Redis Streams[A consumer slower than the claim's min-idle-time gets its message processed twice](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
-- PostgreSQL[Job queue: a naive select-then-update ran nearly every job 8 times](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
+- PostgreSQL[Job queue: a naive select-then-update ran each job 5 to 8 times](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
 
 ## The consumer is stuck, slow or keeps failing
 
@@ -105,7 +105,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Npgsql[What `IsTransient` covers, and a retry inside an aborted transaction that fails with 25P02](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) 16 Dec 2026
 - PostgreSQL[Leader election with an advisory lock: which connection holds it matters](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) 17 Dec 2026
 - PgBouncer[PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html) 17 Dec 2026
-- PostgreSQL[Job queue: `FOR UPDATE SKIP LOCKED` ran each of 400 jobs once, 8 times faster](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
+- PostgreSQL[Job queue: `FOR UPDATE SKIP LOCKED` ran each of 400 jobs once, 4 to 8 times faster](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
 
 ## Guides: every post for one technology
 

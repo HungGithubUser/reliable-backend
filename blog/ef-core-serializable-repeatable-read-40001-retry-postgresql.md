@@ -21,7 +21,7 @@ Twenty message handlers reserve stock on the same product at the same moment. Ea
 
 For a plain counter, stock or balance, [an atomic `UPDATE`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#what-to-do) is simpler and had no conflicts at all.
 
-I measured this with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (Npgsql 10.0.2, EF Core 10.0.4) on the `postgres:17-alpine` image in Testcontainers. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs) has seven cases in four methods, and the final version passed twice in a row. The numbers below are from those two runs.
+I measured this with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (Npgsql 10.0.2, EF Core 10.0.4) on the `postgres:17-alpine` image in Testcontainers. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs) has seven cases in four methods, and the final version passed twice in a row. The numbers below are from those two runs. PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. With durable commits, retrying only the write took 11 to 29 seconds and 42 to 57 retries, and still lost 19 updates.
 
 ## The results
 
@@ -143,11 +143,11 @@ The database work is a small part of that. Without retries, the burst at repeata
 
 ### How close it came to the limit
 
-The worst handler used 4 of its 7 attempts. The next delays would have been about 7, 15 and 30 seconds. My inference, not tested: with more handlers on one row, some would wait those out and, after about a minute, fail with `RetryLimitExceededException`.
+The worst handler used 4 of its 7 attempts. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. My inference, not tested: with more handlers on one row, some would wait those out and, after about a minute, fail with `RetryLimitExceededException`.
 
 ### Compared with a concurrency token
 
-The lost updates post did the same with an `xmin` token and a tight retry loop, with no delay: 84 to 86 conflicts. The backoff here roughly halved that, to 38 to 43, but the handlers waited for seconds. The atomic `ExecuteUpdateAsync` there had no conflicts at all.
+The lost updates post did the same with an `xmin` token and a tight retry loop, with no delay: 84 to 86 conflicts, or 151 to 159 with durable commits. The backoff here cut that to 38 to 48, but the handlers waited for seconds. The atomic `ExecuteUpdateAsync` there had no conflicts at all.
 
 ## 4. The trap: retry only the write, and serializable loses updates too
 

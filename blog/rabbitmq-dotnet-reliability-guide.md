@@ -14,7 +14,7 @@ This page collects the articles on this site about RabbitMQ in .NET, with Rabbit
 
 ## Publishing
 
-- [Publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html): without confirms, 20 publishes to a full queue all succeeded and 10 messages vanished; confirms do not catch unroutable messages; awaiting each confirm capped at about 2,500 messages a second, batches of 100 brought it back above 55,000.
+- [Publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html): without confirms, 20 publishes to a full queue all succeeded and 10 messages vanished; confirms do not catch unroutable messages; awaiting each confirm on a classic queue capped at about 2,500 messages a second, batches of 100 brought it back above 55,000.
 - [MassTransit's bus outbox and Publish after SaveChanges](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): the event is silently dropped, reproduced on MassTransit 8.3.2 and 8.5.13.
 - [The outbox pattern without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html): why saving and publishing need to be one write.
 

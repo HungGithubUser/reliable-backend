@@ -7,14 +7,14 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Updated: 2026-12-23
 - Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html
-- Summary: Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84-86 conflicts in a forced worst-case burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.
+- Summary: Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84 to 159 conflicts in a forced burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.
 
 Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs)
 
 A burst of `OrderPlaced` messages is handled in parallel, and each handler reserves stock for the same product with the usual EF Core code: load the row, subtract, `SaveChangesAsync`. Every handler succeeds, nothing is logged, and the stock count is wrong. How wrong, and what do the fixes cost? I let twenty handlers each take one unit from a stock of 100, so the right answer is 80:
 
 - **[No concurrency token](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#none):** the stock ends at 99. 19 of 20 reservations are lost, without an error.
-- **[An `xmin` token with retries](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#xmin):** 80, at the price of 84 and 86 conflicts in two runs.
+- **[An `xmin` token with retries](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#xmin):** 80, at the price of 84 and 86 conflicts in two runs, and 151 to 159 with durable commits.
 - **[One atomic `ExecuteUpdateAsync`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#atomic):** 80, with no conflicts and no retries. Use this for stock, counters and balances.
 
 Measured with EF Core 10 and Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs). A `Barrier` makes all twenty handlers overlap, so it is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers. The concept, and how it applies to event sourcing, is in [optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
@@ -44,11 +44,13 @@ public class Stock
 
 With a `uint` marked `[Timestamp]` (or `IsRowVersion()` in the model), Npgsql [maps it to PostgreSQL's `xmin`](https://www.npgsql.org/efcore/modeling/concurrency.html). That is a system column holding the id of the transaction that wrote the current row version, so it changes with every committed update and no extra column is needed. EF Core adds the version it read to the `WHERE` clause, and when no row matches, `SaveChangesAsync` throws `DbUpdateConcurrencyException`. Each handler catches it, loads the row again with a new `DbContext`, and retries.
 
-The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and each conflict costs a failed `UPDATE` plus a new `SELECT`.
+The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and 151 to 159 in three runs on a server with durable commits. Each conflict costs a failed `UPDATE` plus a new `SELECT`.
 
 ### Your traffic will see fewer conflicts
 
-That number is a worst case made by the test: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20.
+PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. A slower commit gives the other handlers more time to read a version that is about to change.
+
+The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20.
 
 As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order edited by its own customer. It gets costly for hot rows such as a popular product's stock, a counter or a balance.
 
@@ -138,7 +140,7 @@ Two other options, not tested here:
 | Approach (20 concurrent handlers, 1 row) | Final quantity | Conflicts |
 |---|---|---|
 | Read, modify, `SaveChangesAsync` | 99 (19 lost) | none reported |
-| `[Timestamp]` xmin token + retry | 80 | 84–86 (forced worst case) |
+| `[Timestamp]` xmin token + retry | 80 | 84–86 (forced burst; 151–159 with durable commits) |
 | `ExecuteUpdateAsync` with the rule in `WHERE` | 80 | 0 |
 
 ## Checklist

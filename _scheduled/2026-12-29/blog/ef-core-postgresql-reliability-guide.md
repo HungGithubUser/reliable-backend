@@ -19,7 +19,7 @@ The database behind a message handler fails in its own ways: two handlers overwr
 
 ## Lost updates and concurrency
 
-- [Lost updates in parallel .NET message handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html): twenty concurrent handlers reserving stock with EF Core on PostgreSQL 17. Without a concurrency token 19 of 20 updates vanished silently; an xmin token with retries was correct but hit 84–86 conflicts in a forced worst-case burst; `ExecuteUpdateAsync` with the rule in WHERE was correct with none.
+- [Lost updates in parallel .NET message handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html): twenty concurrent handlers reserving stock with EF Core on PostgreSQL 17. Without a concurrency token 19 of 20 updates vanished silently; an xmin token with retries was correct but hit 84 to 159 conflicts in a forced burst; `ExecuteUpdateAsync` with the rule in WHERE was correct with none.
 - [EF Core with SERIALIZABLE on PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html): with Npgsql EF Core 10, 20 concurrent read-modify-write handlers on one row. Read committed lost updates; repeatable read and serializable failed with 40001 instead. Wrapping the whole unit in the retrying execution strategy gave the right total; retrying only the write still lost 19 updates, even at serializable.
 - [Optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html): event sourcing does not prevent the lost update by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten.
 
@@ -39,7 +39,7 @@ The database behind a message handler fails in its own ways: two handlers overwr
 
 ## Queues, locks and the outbox on Postgres
 
-- [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): eight workers claiming 400 short jobs. A naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; `FOR UPDATE SKIP LOCKED` ran each once with every worker busy, 8 times faster.
+- [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): eight workers claiming 400 short jobs. A naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; `FOR UPDATE SKIP LOCKED` ran each once with every worker busy, 4 to 8 times faster.
 - [Leader election with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html): a lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.
 - [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html): a relay that reads "id > last seen id" loses rows that commit late, with no error, because sequence order is not commit order in PostgreSQL. Three fixes, each proven with tests on PostgreSQL 17.
 
