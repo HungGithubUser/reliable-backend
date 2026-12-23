@@ -140,7 +140,7 @@ foreach (var logEvt in pendingLogEvents)
 
 <h2>3. "Published" before the broker says it has it</h2>
 
-<p>The publish channel is created with <code>CreateChannelAsync()</code> and no options, so publisher confirms are off. <code>BasicPublishAsync</code> returns once the message is written to the socket, and the event is marked published. If the broker restarts before it has stored the message, the event is lost, and the outbox says it was sent.</p>
+<p>The publish channel is created with <code>CreateChannelAsync()</code> and no options, so publisher confirms are off. <code>BasicPublishAsync</code> returns once the client has queued the message for sending, and the event is marked published. If the broker restarts before it has stored the message, the event is lost, and the outbox says it was sent.</p>
 
 <p>There is a second gap. eShop publishes with <code>mandatory: true</code>, which tells RabbitMQ to send back messages that no queue is bound for. But nothing subscribes to those returns, so they vanish too.</p>
 

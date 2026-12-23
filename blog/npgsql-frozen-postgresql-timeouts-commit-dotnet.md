@@ -76,7 +76,7 @@ The caller also waits longer. With the defaults the first attempt takes a minute
 
 ### The fixes are the ones for any unknown commit
 
-- Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is [tested here](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html), and the [EF Core retry post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) shows why the key must be stable across attempts.
+- Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is [tested here](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#client-key), and the [EF Core retry post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) shows why the key must be stable across attempts.
 - Or, before retrying, check whether the commit happened. EF Core's `ExecuteInTransaction` with a `verifySucceeded` callback does this.
 - Keep side effects out of the transaction's retry loop. Put them in an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), written in the same transaction.
 

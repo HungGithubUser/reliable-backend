@@ -87,7 +87,7 @@ The publish code has a retry with backoff for two network exceptions, but it nev
 
 ## 3. "Published" before the broker says it has it
 
-The publish channel is created with `CreateChannelAsync()` and no options, so publisher confirms are off. `BasicPublishAsync` returns once the message is written to the socket, and the event is marked published. If the broker restarts before it has stored the message, the event is lost, and the outbox says it was sent.
+The publish channel is created with `CreateChannelAsync()` and no options, so publisher confirms are off. `BasicPublishAsync` returns once the client has queued the message for sending, and the event is marked published. If the broker restarts before it has stored the message, the event is lost, and the outbox says it was sent.
 
 There is a second gap. eShop publishes with `mandatory: true`, which tells RabbitMQ to send back messages that no queue is bound for. But nothing subscribes to those returns, so they vanish too.
 

@@ -112,7 +112,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <p>The caller also waits longer. With the defaults the first attempt takes a minute, and each later one fails after 15 seconds, when it tries to open a new connection. With EF Core's six default retries and their delays, that adds up to about three and a half minutes (calculated, not run).</p>
 <h3>The fixes are the ones for any unknown commit</h3>
 <ul>
-<li>Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is <a href="npgsql-transient-errors-retries-dotnet.html">tested here</a>, and the <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core retry post</a> shows why the key must be stable across attempts.</li>
+<li>Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#client-key">tested here</a>, and the <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core retry post</a> shows why the key must be stable across attempts.</li>
 <li>Or, before retrying, check whether the commit happened. EF Core's <code>ExecuteInTransaction</code> with a <code>verifySucceeded</code> callback does this.</li>
 <li>Keep side effects out of the transaction's retry loop. Put them in an <a href="outbox-pattern-dotnet.html">outbox</a>, written in the same transaction.</li>
 </ul>

@@ -56,7 +56,7 @@ The same `foreach` has a second effect, independent of the inbox. Any exception 
 
 The inbox processor has the same shape: around the handler call it catches the exception only to write it to the console and rethrow it.
 
-Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design, and the one I use in [reliable-orders](https://github.com/HungGithubUser/reliable-orders):
+Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design is below. In [reliable-orders](https://github.com/HungGithubUser/reliable-orders) the consumer works this way; its outbox relay stops at the first failure and keeps trying:
 
 - Count attempts per message (an `Attempts` and `Error` column on the outbox and inbox tables), and back off between them.
 - After a few attempts, park the message instead of retrying it forever, and keep processing the others. If per-entity order matters, park the later messages of the same entity behind it, and only those. Details: [Retries and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
@@ -75,7 +75,7 @@ WHERE ProcessedDate IS NULL
 ORDER BY OccurredOn;
 ```
 
-Run this inside a transaction that also sets `ProcessedDate`, and commit only after publishing. If that transaction rolls back, the whole batch is published again, so the handlers still have to be safe to repeat.
+Run this inside a transaction that also sets `ProcessedDate`, and commit only after publishing. If that transaction rolls back, the whole batch is published again, so the handlers still have to be safe to repeat. Two instances can then publish at the same time, so events can go out in a different order. If order matters, run one processor.
 
 The `TOP (100)` fixes a smaller issue on the way: today each run loads every unprocessed row into memory, which after an outage can be a lot of rows at once.
 

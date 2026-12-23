@@ -67,11 +67,11 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## The broker or the database went down or froze
 
-- MassTransit[Publish without a token on a frozen RabbitMQ never threw (pending 150+ s), and a cancelled publish was still delivered](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html) 16 Dec 2026
+- MassTransit[Publish without a token on a frozen RabbitMQ never threw (pending 150+ s), and a cancelled publish was still delivered](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html) 17 Dec 2026
 - Wolverine[20 s RabbitMQ outage: the durable outbox delivered 200 of 200, Inline and Buffered lost messages](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html) 17 Dec 2026
 - Kafka[`ProduceAsync` on a frozen broker with a 10 s timeout: NotPersisted, yet the message was in the topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html) 17 Dec 2026
 - Kafka[`Commit` blocked for the full 20, 60 or 90 s broker freeze](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html) 17 Dec 2026
-- Npgsql[Frozen PostgreSQL: a 30-second command timeout takes 60 s, and a COMMIT that failed had committed](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html) 16 Dec 2026
+- Npgsql[Frozen PostgreSQL: a 30-second command timeout takes 60 s, and a COMMIT that failed had committed](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html) 17 Dec 2026
 - Npgsql[After a PostgreSQL restart: 1 of 20 sequential requests failed, and all 10 of a concurrent burst](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html) 17 Dec 2026
 - EF Core[`EnableRetryOnFailure` against a frozen PostgreSQL: 23505 for a row that was saved](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html) 17 Dec 2026
 
@@ -85,7 +85,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 ## Outbox: save the data and publish the message together
 
 - Kafka, PostgreSQL[The outbox pattern without a framework, and the 3 bugs it prevents](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) 15 Dec 2026
-- PostgreSQL[When a publish fails: marking the row processed lost a message, stopping left 3 stuck](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) 16 Dec 2026
+- PostgreSQL[When a publish fails: marking the row processed lost a message, stopping left 3 stuck](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) 17 Dec 2026
 - PostgreSQL[The relay that silently skips messages: sequence order is not commit order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) 16 Dec 2026
 - EF Core[`EnableRetryOnFailure` around an outbox transaction left 1 order and 2 outbox messages](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) 17 Dec 2026
 - Wolverine[Durable outbox: 200 orders committed during a 20 s RabbitMQ outage, all 200 delivered](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html) 17 Dec 2026

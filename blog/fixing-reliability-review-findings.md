@@ -160,7 +160,7 @@ catch (Exception ex)
 
 The Kafka client tracks its position in memory. After a failure, the next `Consume` returns the **next** message. When that one succeeds, `Commit` stores its offset, and the committed position moves past the message that failed. It is skipped, silently, forever. "The service crashed" has become "the service lost a message without telling anyone", which is worse.
 
-The fix is one line: rewind the consumer to the message that failed, so it is read again. This needs `EnableAutoCommit = false`, as in the service: with the default, the client can commit the message before it is handled.
+The fix is one line: rewind the consumer to the message that failed, so it is read again. This needs an offset that moves only after the message is handled. Here that is `EnableAutoCommit = false` with `Commit`. The service now uses `EnableAutoOffsetStore = false` with `StoreOffset` ([why](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html)). With the default settings, the client can commit the message before it is handled.
 
 ```csharp
 ConsumeResult<string, string>? result = null;

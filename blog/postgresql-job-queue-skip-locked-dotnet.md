@@ -41,7 +41,7 @@ The work happens inside the transaction, which is what keeps a claimed job locke
 
 The test also counts how many jobs each worker ran, and records whether a worker stopped while jobs were still pending. In later runs some `SKIP LOCKED` workers did, most likely because the last few jobs were locked by other workers. Those workers finished them.
 
-PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. I repeated the test three times with all three settings on: the naive version ran 1,967 to 2,520 executions, `FOR UPDATE` took 4.11 to 4.58 s, and `SKIP LOCKED` 0.78 to 1.07 s. The numbers below are from the runs with the defaults.
+PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. I repeated the test three times with all three settings on: the naive version ran 1,967 to 2,520 executions, `FOR UPDATE` took 4.11 to 4.58 s and left 2 to 4 workers without a job, and `SKIP LOCKED` 0.78 to 1.07 s. The numbers below are from the runs with the defaults.
 
 ### Workers must overlap, or a broken queue passes the test
 

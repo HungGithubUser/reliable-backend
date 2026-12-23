@@ -92,7 +92,7 @@ WHERE NOT EXISTS (SELECT 1 FROM [meetings].[InboxMessages] WITH (UPDLOCK, HOLDLO
 <h2 id="loop">2. One failing message stops every message behind it</h2>
 <p>The same <code>foreach</code> has a second effect, independent of the inbox. Any exception blocks the module's outbox until someone fixes the data by hand. Examples are a deserialization error after a type was renamed, or an event type that no module subscribes to (the bus looks it up with <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/BuildingBlocks/Infrastructure/EventBus/InMemoryEventBus.cs#L46"><code>_handlersDictionary[eventType]</code></a>, which throws for a missing key).</p>
 <p>The inbox processor has the same shape: around the handler call it catches the exception only to write it to the console and rethrow it.</p>
-<p>Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design, and the one I use in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>:</p>
+<p>Blocking can be the right call when strict ordering matters more than progress. But it should be a decision, with a visible signal, not a side effect. The usual design is below. In <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> the consumer works this way; its outbox relay stops at the first failure and keeps trying:</p>
 <ul>
 <li>Count attempts per message (an <code>Attempts</code> and <code>Error</code> column on the outbox and inbox tables), and back off between them.</li>
 <li>After a few attempts, park the message instead of retrying it forever, and keep processing the others. If per-entity order matters, park the later messages of the same entity behind it, and only those. Details: <a href="retries-dead-letters-dotnet.html">Retries and dead letters in .NET</a>.</li>
@@ -106,7 +106,7 @@ WHERE NOT EXISTS (SELECT 1 FROM [meetings].[InboxMessages] WITH (UPDLOCK, HOLDLO
 FROM [meetings].[OutboxMessages] WITH (UPDLOCK, READPAST, ROWLOCK)
 WHERE ProcessedDate IS NULL
 ORDER BY OccurredOn;</code></pre>
-<p>Run this inside a transaction that also sets <code>ProcessedDate</code>, and commit only after publishing. If that transaction rolls back, the whole batch is published again, so the handlers still have to be safe to repeat.</p>
+<p>Run this inside a transaction that also sets <code>ProcessedDate</code>, and commit only after publishing. If that transaction rolls back, the whole batch is published again, so the handlers still have to be safe to repeat. Two instances can then publish at the same time, so events can go out in a different order. If order matters, run one processor.</p>
 <p>The <code>TOP (100)</code> fixes a smaller issue on the way: today each run loads every unprocessed row into memory, which after an outage can be a lot of rows at once.</p>
 
 <h2>What the project already does right</h2>

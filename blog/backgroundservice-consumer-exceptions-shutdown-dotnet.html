@@ -105,7 +105,7 @@ Ignore:             host kept running; the failed service's task is Faulted
 <p>Before .NET 6 this was the default, and back then the exception was not even logged (see Microsoft's <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling">.NET 6 breaking change note</a>).</p>
 <h3>What to do</h3>
 <ul>
-<li>Catch exceptions per message inside the loop, and send the failed message to a retry or <a href="retries-dead-letters-dotnet.html">dead-letter</a> path. Only infrastructure failures should escape the loop.</li>
+<li>Catch exceptions inside the loop. When the database or the network is down, wait and retry until it is back. Send a bad message to a <a href="retries-dead-letters-dotnet.html">dead-letter</a> path. Only an error that the consumer cannot recover from, such as a fatal Kafka client error, should escape the loop.</li>
 <li>Keep <code>StopHost</code> and make sure a fatal error exits non-zero.</li>
 <li>If you use <code>Ignore</code>, a health check has to watch each consumer's <code>ExecuteTask</code>, or the time of its last successful poll.</li>
 </ul>
@@ -166,7 +166,7 @@ handler cancelled at 1.0 s; offset committed: no; consumer closed at 1.0 s</code
 
 <h2>Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> Exceptions are caught per message inside the consumer loop; only infrastructure failures reach the host.</li>
+<li><input disabled="" type="checkbox"> Exceptions are caught inside the consumer loop, and an outage is waited out there; only an error that the consumer cannot recover from reaches the host.</li>
 <li><input disabled="" type="checkbox"> A faulted consumer either stops the host with a non-zero exit code, or a health check notices it.</li>
 <li><input disabled="" type="checkbox"> On .NET 8 or 9, the first line of <code>ExecuteAsync</code> yields before anything blocking.</li>
 <li><input disabled="" type="checkbox"> Every handler is awaited inside <code>ExecuteAsync</code>, with a deliberate shutdown policy: finish within a budget and commit, or cancel, with auto-commit off and an idempotent handler. With the default auto-commit, a cancelled message can be lost.</li>

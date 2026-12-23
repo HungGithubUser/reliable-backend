@@ -225,7 +225,7 @@ In a client engagement, this report is followed by a 30-minute walkthrough call.
 
 - **F1, F2:** fixed, each with a test that failed before the fix. **F3:** fixed with one setting, without a new test. How, and why those fixes: [Fixing the findings](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). On 23 December the F1 fix was extended: a database outage longer than five minutes still stopped the service, and no longer does.
 - **F3, the throughput part** (16 December): fixed by `linger.ms=0`, with an opt-in pipelined relay ([measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
-- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)).
+- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). It does not measure consumer lag: take that from Kafka or your monitoring.
 - **F5** (16 December): replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)).
 - **F6:** a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 14 days, longer than Kafka's default 7-day retention.
 - **F7:** the offset is stored after processing and the client commits in the background.
