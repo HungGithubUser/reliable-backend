@@ -114,7 +114,7 @@ static void PollUntilDone(IConsumer<string, string> consumer, Task handler)
 }
 ```
 
-The handler runs on a worker task. If it is not finished within a second, the consumer pauses everything it owns and keeps calling `Consume`, which returns nothing for paused partitions but resets the poll interval. When the handler is done, it resumes and stores the offset, which the client commits in the background. That part is the loop from [the offset commit post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).
+The handler runs on a worker task. If it is not finished within a second, the consumer pauses everything it owns and keeps calling `Consume`, which returns nothing for paused partitions but resets the poll interval. When the handler is done, it resumes and stores the offset, which the client commits in the background. That part is the loop from [the offset commit post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html), without its `catch` around `Consume` and `Seek`.
 
 [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/MaxPollIntervalTests.cs) runs a shorter version of this loop: the same pause and poll, with `Commit`, no rebalance and no failing handler. It has four partitions, so that each of the two consumers owns two, twenty messages, and the same 12-second handler on order-1:
 

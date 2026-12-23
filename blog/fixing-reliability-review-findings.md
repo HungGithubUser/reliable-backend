@@ -4,26 +4,31 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/fixin
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html
 - Summary: Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock.
 
 Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
-The [previous article](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html) reviewed a .NET order service and produced a [report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) with seven findings. Two were rated High: a fifteen-second database outage stopped the whole service, and two replicas could publish one order's events out of order. A report is only worth what gets fixed, so this article fixes the three findings that matter most, in the order a fix sprint would.
+A fifteen-second database outage stopped this .NET Kafka service, and two replicas could publish one order's events out of order. Those were the two High findings in the [report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) from the [previous article](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), which reviewed my own example service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders). This article fixes them, and the most urgent Medium one:
 
-Every fix follows the same rhythm, and the rhythm is the point of the article:
+- **[F1, the outage](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f1):** retry for as long as the database is away, and dead-letter only bad messages. After an unexpected error, `Seek` back, so no message is skipped.
+- **[F2, the order of events](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f2):** let one relay publish at a time, with a PostgreSQL advisory lock.
+- **[F3, a hanging broker](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f3):** give up on a send after 30 seconds instead of five minutes.
+
+The fixes for F1 and F2 follow the same rhythm:
 
 1. **A test that fails for the right reason.** Not "a test for this area": a test whose failure message describes the bug.
 2. **The smallest change that makes it pass.** Reliability fixes that rewrite a component bring new failure modes of their own.
-3. **The whole suite, twice.** Fixes to failure handling are exactly the changes that break other failure handling, and timing-dependent tests should be stable before anyone trusts them.
+3. **The whole suite, twice.** A change to failure handling can easily break other failure handling, and timing-dependent tests should be stable before anyone trusts them.
 
-The service is [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example behind this series. The suite went from fifteen tests to eighteen, all green, on two consecutive runs.
+The suite went from fifteen tests to eighteen, all green, on two consecutive runs.
 
 ## F1: a database outage stopped the service
 
-### The failing test
+The consumer treated every exception alike: four retries over about three seconds, then the message was dead-lettered. When the database was down, the dead-letter write failed too, inside the `catch` block, and the exception escaped the `BackgroundService`. Since .NET 6 that stops the host.
 
-The finding: the consumer treated every exception alike. Four retries over about three seconds, then the message was dead-lettered. When the database was down, the dead-letter write failed too, inside the `catch` block, and the exception escaped the `BackgroundService`. Since .NET 6 that stops the host.
+### The failing test: does the service survive?
 
 The reproduction stops PostgreSQL, publishes one valid message and checks, fifteen seconds later, that the service is still running:
 
@@ -43,14 +48,18 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 }
 ```
 
-Before the fix it failed with exactly that message. But "the service did not stop" is a weak definition of correct. A consumer that survives the outage by dead-lettering every message it sees during it would pass this test and still be broken. So the fix also needs a test for the **outcome**: freeze the database, deliver a message during the outage, unfreeze it, and check that the message was applied and nothing was parked.
+Before the fix it failed with exactly that message.
+
+### The second test: was the message applied?
+
+"The service did not stop" is a weak definition of correct. A consumer that survives the outage by dead-lettering every message it sees would pass that test and still be broken. So the fix also needs a test for the **outcome**: freeze the database, deliver a message during the outage, unfreeze it, and check that the message was applied and nothing was parked. The test app connects with `Timeout=2;Command Timeout=2`, much shorter than the pause:
 
 ```csharp
 [Fact]
 public async Task A_message_received_during_a_database_outage_is_applied_after_it_recovers()
 {
     var client = _app.CreateClient();
-    await _postgres.PauseAsync(); // the database freezes: queries hang until they time out
+    await _postgres.PauseAsync(); // the database freezes: queries hang until they time out, here after 2 seconds
 
     var id = Guid.NewGuid();
     await ProduceOrderPlacedAsync(id);
@@ -71,16 +80,18 @@ public async Task A_message_received_during_a_database_outage_is_applied_after_i
 }
 ```
 
-The two tests use different faults on purpose. `StopAsync` refuses connections immediately, which is the fast path through the retry code. `PauseAsync` makes queries hang until Npgsql's timeouts fire, which is what a database under failover or extreme load looks like. The difference between the two is explained in the [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html).
+The two tests use different faults on purpose. `StopAsync` refuses connections immediately, which is the fast path through the retry code. `PauseAsync` makes queries hang until Npgsql's timeouts fire, if they are shorter than the pause, which is what a database under failover or extreme load can look like. The [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) explains the difference.
+
+**Correction, 23 December 2026:** my first version of the second test could not fail. It used Npgsql's default timeouts, 30 seconds for a command, and paused the database for 20. The query simply waited, and succeeded after the pause, so the test was green on the broken consumer too. With 2-second timeouts it fails on the old consumer (three runs of three: the message is dead-lettered) and passes on the fixed one.
 
 ### The fix: an outage is not a poison message
 
-The root cause was a missing distinction. There are two kinds of failure in a consumer, and they need opposite treatment:
+There are two kinds of failure in a consumer, and they need opposite treatment:
 
 - **The message is bad** (it cannot be parsed, it breaks a domain rule). Retrying will never help. Retry a few times in case it was something else, then park it and move on, so the partition is not blocked.
-- **The infrastructure is unavailable** (connection refused, timeout, failover). The message is fine. Parking it is wrong: the read model would silently miss it. Retry until the dependency is back, and let the partition wait, because every message behind this one would fail the same way.
+- **The infrastructure is unavailable** (connection refused, timeout, failover). The message is fine, and parking it is wrong: the read model would silently miss it. Retry until the dependency is back, and let the partition wait, because every message behind this one would fail the same way.
 
-The [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) made exactly this argument, and the example service did not follow it. Here is the classification, using the flag Npgsql already provides:
+The [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) made exactly this argument, and the example service did not follow it. Npgsql already provides the flag that tells the two apart:
 
 ```csharp
 /// <summary>Failures of the infrastructure, not of the message: connection refused or reset, timeouts, failover.</summary>
@@ -92,7 +103,7 @@ private static bool IsTransient(Exception ex) => ex switch
 };
 ```
 
-And the retry loop, with one counter per kind of failure:
+The retry loop then has one counter per kind of failure:
 
 ```csharp
 var attempts = 0;
@@ -132,11 +143,11 @@ while (true)
 }
 ```
 
-Retrying "forever" sounds alarming, so it is worth being precise about what it means. The wait is capped at thirty seconds between attempts, it only applies to failures classified as transient, and it stops immediately on shutdown through the cancellation token. What it does not do is give up on a healthy message because the database had a bad minute. The alerting signal for a long outage is consumer lag, which is finding F4 in the report, and the right place for it.
+Retrying "forever" sounds alarming, but it has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. What it does not do is give up on a healthy message because the database had a bad minute. The alert for a long outage is consumer lag, which is finding F4 in the report.
 
-### The second fix: a last line of defence that does not skip
+### The last line of defence: log, seek back, continue
 
-Classification handles the expected failures. Something unexpected can still escape, for example the dead-letter write itself failing because the database went down at that exact moment. The consume loop needs a final `catch` so that no exception can ever stop the host again. The obvious version has a subtle bug:
+Something unexpected can still escape, for example the dead-letter write itself, if the database goes down at that exact moment. So the consume loop needs a final `catch` that keeps the host running. The obvious version has a subtle bug:
 
 ```csharp
 // Looks safe. Is not.
@@ -147,35 +158,41 @@ catch (Exception ex)
 }
 ```
 
-The Kafka client tracks its position in memory. After a failure, the next `Consume` returns the **next** message. When that one succeeds, `Commit` stores its offset, and the committed position moves past the message that failed. It is skipped, silently, forever. A catch-all that logs and continues turns "the service crashed" into "the service lost a message without telling anyone", which is worse.
+The Kafka client tracks its position in memory. After a failure, the next `Consume` returns the **next** message. When that one succeeds, `Commit` stores its offset, and the committed position moves past the message that failed. It is skipped, silently, forever. "The service crashed" has become "the service lost a message without telling anyone", which is worse.
 
-The fix is one line: rewind the consumer to the message that failed, so it is read again.
+The fix is one line: rewind the consumer to the message that failed, so it is read again. This needs `EnableAutoCommit = false`, as in the service: with the default, the client can commit the message before it is handled.
 
 ```csharp
-var result = consumer.Consume(ct);
+ConsumeResult<string, string>? result = null;
 try
 {
+    result = consumer.Consume(ct); // inside the try: after a long outage it throws once, then rejoins the group
     await HandleWithRetryAsync(result, ct);
     consumer.Commit(result);
 }
-catch (Exception ex) when (!ct.IsCancellationRequested)
+catch (Exception ex) when (!ct.IsCancellationRequested && ex is not KafkaException { Error.IsFatal: true })
 {
-    // Last line of defence. An exception must never stop the host, and must never skip the message:
+    // Last line of defence. Only a fatal client error may stop the host, and nothing may skip the message:
     // without the Seek, the next Consume would return the following message and its commit would
     // silently move past this one.
-    log.LogError(ex, "Unexpected failure at {Position}, reading it again", result.TopicPartitionOffset);
-    consumer.Seek(result.TopicPartitionOffset);
+    log.LogError(ex, "Unexpected failure at {Position}, reading it again", result?.TopicPartitionOffset);
+    try { if (result is not null) consumer.Seek(result.TopicPartitionOffset); }
+    catch (KafkaException) { } // the partition was taken away: its next owner reads from the committed offset
     await Task.Delay(TimeSpan.FromSeconds(5), ct);
 }
 ```
 
 If you take one thing from this article, take this: **search your consumers for a `catch` that continues the loop, and check that it seeks back.** It is one of the searches in the [review checklist](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), and it is a common way for a "resilient" consumer to lose data.
 
+### What my first fix did not cover: an outage longer than five minutes
+
+While the loop retries, it does not call `Consume`. After [`max.poll.interval.ms`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html), five minutes by default, the client leaves its consumer group, and the next `Consume` throws. In my first version that call sat outside the `try`, so the host stopped after all. I found this on 23 December, with the limit set to 10 seconds and the database frozen for 40. With `Consume` inside the `try`, as above, the service kept running in the same check, and the message was applied.
+
 ## F2: two replicas could publish one order out of order
 
-### The failing test
+Every API instance runs its own outbox relay, and the relays share the outbox table with `FOR UPDATE SKIP LOCKED`. While replica A is publishing a batch that contains `OrderPlaced` for order 42, replica B skips those locked rows, picks up the later `OrderPaid` for the same order, and can publish it first.
 
-The finding: every API instance runs its own outbox relay, and the relays share the outbox table with `FOR UPDATE SKIP LOCKED`. While replica A is publishing a batch that contains `OrderPlaced` for order 42, replica B skips those locked rows, picks up the later `OrderPaid` for the same order, and can publish it first.
+### The failing test: a slow relay and a fast one
 
 Reproducing a race reliably means controlling its timing. The test runs two relays against the real database, with fake publishers: replica A's publisher is slow, replica B's is instant. A takes the first event and starts publishing it slowly; 100 ms later, B runs.
 
@@ -206,21 +223,21 @@ public async Task Two_relays_publish_the_events_of_one_order_in_order()
 
 Before the fix: `Assert.Equal() Failure: Collections differ`. Replica B published `OrderPaid` before replica A finished `OrderPlaced`.
 
-The fake publishers are a deliberate choice here. What is being tested is the coordination between relays through PostgreSQL, so the database is real and the broker is not. A real Kafka would add seconds and no information.
+The fake publishers are a deliberate choice. What is being tested is the coordination between relays through PostgreSQL, so the database is real and the broker is not. A real Kafka would add seconds and no information.
 
 ### Three ways to fix it
 
-The report named two options. A fix sprint should say why it picked one:
+The report named the last two options. A fix sprint should say why it picked one:
 
 - **Run the relay as a separate deployment with one replica.** Simple and clear, but it moves the problem to deployment configuration, where nothing tests it. The day someone scales that deployment to two for "high availability", the bug is back.
 - **Partition the outbox by key**: relay *n* only takes rows where `(hashtext(stream_id::text) & 1) = n`. This keeps order per order and scales publishing. It also needs a fixed number of relays and a way to assign partitions to instances, which is real machinery for a throughput this service does not need.
-- **Let only one relay publish at a time**, coordinated through the database the relays already share. Every replica keeps running a relay, so there is no single point of failure; at any moment exactly one of them works.
+- **Let only one relay publish at a time**, coordinated through the database the relays already share. Every replica keeps running a relay, and at any moment only one holds the lock, so another can take over.
 
 The third is the smallest change that removes the bug, so that is the fix.
 
 ### The fix: a transaction-scoped advisory lock
 
-PostgreSQL advisory locks are named locks that mean whatever the application decides. The transaction-scoped variant is released automatically when the transaction ends, so there is nothing to clean up and no lock left behind by a crashed process:
+PostgreSQL advisory locks are named locks that mean whatever the application decides. The transaction-scoped variant is released automatically when the transaction ends, so the code has nothing to clean up:
 
 ```csharp
 await using var tx = await conn.BeginTransactionAsync(ct);
@@ -235,13 +252,15 @@ await using (var lockCmd = new NpgsqlCommand("select pg_try_advisory_xact_lock($
 }
 ```
 
-`pg_try_advisory_xact_lock` does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later. If the replica holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll. That is leader election in five lines, with the database as the referee.
+`pg_try_advisory_xact_lock` does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later in this version. If the process holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll. That is leader election in five lines, with the database as the referee.
+
+If the whole machine vanishes without closing its connection, PostgreSQL keeps the lock until TCP keepalive notices, [about two hours with Linux defaults](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html). Set `tcp_keepalives_idle` on the server to shorten that.
 
 `FOR UPDATE SKIP LOCKED` stays in the query. With the advisory lock it never skips anything, but it costs nothing and still guarantees that two relays can never publish the same row at the same time if the lock is ever removed by mistake.
 
 ## F3: a hanging broker held a transaction for five minutes
 
-This one needed no new test, because its effect is a configuration value: the relay holds its transaction open while it waits for Kafka, and the producer did not set `MessageTimeoutMs`, so librdkafka's default applied: five minutes. The fix is one setting:
+The relay holds its transaction open while it waits for Kafka, and the producer did not set `MessageTimeoutMs`, so librdkafka's default applied: five minutes. The fix is one setting, so it got no new test:
 
 ```csharp
 EnableIdempotence = true,   // broker drops producer retries, and keeps per-partition order
@@ -249,15 +268,15 @@ MessageTimeoutMs = 30_000,  // give up on a hanging broker after 30 s instead of
                             // the relay's transaction stays open while it waits
 ```
 
-The existing frozen-broker test from the [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) covers the behaviour around it: requests are still accepted while the broker hangs, and messages are delivered once it recovers. The structural part of the finding, publishing one message at a time inside the transaction, is left for later. It limits throughput, not correctness, and the report rated it accordingly.
+The existing frozen-broker test from the [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) covers the behaviour around it: requests are still accepted while the broker hangs, and messages are delivered once it recovers. The structural part of the finding, publishing one message at a time inside the transaction, was left for later. It limits throughput, not correctness.
 
 ## What was deliberately not fixed
 
-A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client's monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them.
+A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client's monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them. (All four have been [fixed since](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update), so today's code differs from these samples.)
 
 ## Checklist
 
-- [ ]  Every fix starts with a test that fails for the reason in the finding, and the failure message says so.
+- [ ]  Every fix of a serious finding starts with a test that fails for the reason in the finding, and the failure message says so.
 - [ ]  For failure handling, test the **outcome** (the message was applied, nothing was parked), not only survival.
 - [ ]  Consumers separate transient failures (retry until the dependency returns) from poison messages (retry a few times, then park).
 - [ ]  A catch-all in the consume loop seeks back to the failed message; it never just logs and continues.

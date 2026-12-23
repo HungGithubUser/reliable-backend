@@ -4,15 +4,34 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Tested: Measured with a Kafka Testcontainers test; Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html
 - Summary: Tested with Confluent.Kafka 2.16 on .NET 10 against a frozen broker: with default settings ProduceAsync was still pending after 120 s and the message was written twice; with a 10 s timeout it threw Local_MsgTimedOut with status NotPersisted, yet the message was in the topic; a cancelled ProduceAsync was also delivered.
 
 Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs)
 
-An outbox relay, or any code that produces to Kafka after a database commit, has to decide what a failed `ProduceAsync` means. The [strategies I tested earlier](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) assume that a failure is an exception, and that a message whose produce failed is not in the topic. With Confluent.Kafka and a broker that stops answering, my test showed the second assumption is false. It also produced a duplicate with the default producer settings.
+Your outbox relay, or any code that produces to Kafka after a database commit, gets a failed `ProduceAsync`. Is the message in the topic or not?
 
-The test runs Confluent.Kafka 2.16.0 on .NET 10 against a real Kafka broker (the `confluentinc/cp-kafka:7.7.1` image, one broker, a topic with one partition). Each test gets its own broker. The producer sends one message first, so its connection and metadata are in place, as in a running service. Then the test freezes the broker with `docker pause`: the TCP connection stays open and nothing answers, as in a hung VM or a network partition. During the freeze it calls `ProduceAsync` once, then unpauses the broker and reads the topic from the beginning with a new consumer group, counting copies of that message by key.
+**After a timeout or a cancel you cannot know, whatever the status says.** I froze a Kafka broker, called `ProduceAsync` once, let the broker continue, and counted the copies in the topic:
+
+| What ProduceAsync did | Was the message in the topic? |
+|---|---|
+| Still pending after 120 s (default timeout) | Yes, twice without idempotence, once with it |
+| `ProduceException`, `Local_MsgTimedOut`, `NotPersisted` | Yes, once |
+| `TaskCanceledException` from the token | Yes, once |
+
+So treat every outcome other than success as *unknown*: keep the row unpublished, send it again with the same message id, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). And set `EnableIdempotence = true`: it is off by default, and in this test it was the difference between one copy and two after a long freeze. More under [what to do](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html#do).
+
+The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on ([strategy 1](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html)), or that alerts someone to "resend it by hand". The strategies I tested earlier assumed that a message whose produce failed is not in the topic. With a broker that stops answering, that is false.
+
+## The test: a broker frozen with docker pause
+
+The test runs Confluent.Kafka 2.16.0 on .NET 10 against a real Kafka broker (the `confluentinc/cp-kafka:7.7.1` image, one broker, a topic with one partition). Each test gets its own broker.
+
+- The producer sends one message first, so its connection and metadata are in place, as in a running service.
+- `docker pause` freezes the broker: the TCP connection stays open and nothing answers, as in a hung VM or a network partition.
+- During the freeze the test calls `ProduceAsync` once. Then it unpauses the broker and reads the topic from the beginning with a new consumer group, counting copies of that message by key.
 
 Three variants:
 
@@ -22,16 +41,14 @@ Three variants:
 
 [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs) is in reliable-orders. Each variant ran three or four times with the same outcomes, and the timings varied by at most 0.1 s. The native librdkafka version, logged by the test, was 2.16.0. (In one run a test failed before it started: the new broker was not yet ready to create the topic. The test now retries that step.) The test asserts these outcomes, so it fails if a new version behaves differently.
 
-## The defaults, from the docs
+### The defaults, from the docs
 
-From [librdkafka's CONFIGURATION.md](https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md), which Confluent.Kafka uses underneath:
+From [librdkafka's CONFIGURATION.md](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md), which Confluent.Kafka uses underneath:
 
-- `message.timeout.ms` (alias `delivery.timeout.ms`): default 300000, that is 5 minutes. "This is the maximum time librdkafka may use to deliver a message (including retries)."
+- `message.timeout.ms` (alias `delivery.timeout.ms`): default 300000, that is 5 minutes. "This is the maximum time librdkafka may use to deliver a message (including retries)." In `ProducerConfig`, `MessageTimeoutMs` is `null` unless you set it, so this default applies.
 - `socket.timeout.ms`: default 60000. "Default timeout for network requests."
 - `message.send.max.retries` (alias `retries`): default 2147483647.
 - `enable.idempotence`: default `false`.
-
-In `ProducerConfig`, `MessageTimeoutMs` is `null` unless you set it, so the 5-minute default applies.
 
 ## Default timeout: still waiting after 120 seconds, and two copies in the topic
 
@@ -49,7 +66,7 @@ idempotence on
 
 **ProduceAsync does not return during the freeze.** With the default 5-minute message timeout, it was still pending after 120 seconds. A relay that awaits it holds whatever it holds (a transaction, row locks, a pooled connection) for that long.
 
-**Without idempotence, the message was written twice.** librdkafka's log shows what happened:
+**Without idempotence, the message was written twice.** librdkafka's log shows the start of it:
 
 ```
 60.0 s  Timed out ProduceRequest in flight (after 60016ms, timeout #0)
@@ -58,11 +75,11 @@ idempotence on
         (a reconnect attempt times out every 10 s until the unpause)
 ```
 
-The log shows the start of it: after 60 seconds (`socket.timeout.ms`) librdkafka timed out the produce request that was in flight. It then tried to reconnect (`socket.max.fails` defaults to 1, so one timeout fails the connection) and kept the message for a retry, because the message itself had not timed out yet. After the unpause, the topic held the message twice, at offsets 1 and 2, and `ProduceAsync` reported offset 2.
+After 60 seconds (`socket.timeout.ms`) librdkafka timed out the produce request that was in flight. It then tried to reconnect (`socket.max.fails` defaults to 1, so one timeout fails the connection) and kept the message for a retry, because the message itself had not timed out yet. After the unpause, the topic held the message twice, at offsets 1 and 2, and `ProduceAsync` reported offset 2.
 
-My reading of that, which the test cannot prove because the two copies are identical: the frozen broker's socket still held the first request, the broker processed it when it resumed, and librdkafka's retry on the new connection wrote the second copy. Without idempotence the broker has no way to recognise the retry as a duplicate. With idempotence it did, and there was one copy.
+My reading of that, which the test cannot prove because the two copies are identical: the frozen broker's socket still held the first request, the broker processed it when it resumed, and librdkafka's retry on the new connection wrote the second copy.
 
-With `EnableIdempotence = true`, the retry did not add a second copy (idempotent producers number their messages so the broker can drop duplicates). There was one copy, and `ProduceAsync` returned its real offset.
+**With `EnableIdempotence = true`, there was one copy**, and `ProduceAsync` returned its real offset. Idempotent producers number their messages, so the broker can drop the retry as a duplicate. Without idempotence it has no way to recognise it.
 
 ## 10-second timeout: "NotPersisted", but the message is in the topic
 
@@ -82,7 +99,9 @@ idempotence on
 
 With a 10-second message timeout, `ProduceAsync` failed after 11 seconds with `Local_MsgTimedOut`. The delivery result said `NotPersisted`. Yet after the unpause, the message was in the topic, with idempotence on and off, in every run.
 
-This contradicts the documentation. Confluent.Kafka's `PersistenceStatus` (mirroring librdkafka) defines `NotPersisted` as a message that "was never transmitted to the broker, or failed with an error indicating it was not written to the log", where retrying "risks ordering, but not duplication". `PossiblyPersisted` is for a message "transmitted to broker, but no acknowledgement was received". That second case is what happened here.
+### The status contradicts the documentation
+
+Confluent.Kafka's `PersistenceStatus` (mirroring librdkafka) defines `NotPersisted` as a message that "was never transmitted to the broker, or failed with an error indicating it was not written to the log", where retrying "risks ordering, but not duplication". `PossiblyPersisted` is for a message "transmitted to broker, but no acknowledgement was received". That second case is what happened here, and [librdkafka's manual](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#message-timeout-considerations) says a message that times out in flight gets that status.
 
 librdkafka's own debug log agrees. With `Debug = "msg,protocol"`, the 10-second case logged:
 
@@ -92,9 +111,11 @@ librdkafka's own debug log agrees. With `Debug = "msg,protocol"`, the 10-second 
 11.0 s TIMEOUT:  timed out 0+1 message(s) ...: message.timeout.ms exceeded
 ```
 
-So internally the message was marked as possibly persisted, and then expired because `message.timeout.ms` had passed. Yet the delivery report the application received said `NotPersisted`. I have not traced where the status is lost. It looks like a librdkafka bug in this path, at least in 2.16.0. Either way, a relay that reads `NotPersisted` after a timeout as "safe to record as never sent" can be wrong.
+So internally the message was marked as possibly persisted, and then expired because `message.timeout.ms` had passed. Yet the delivery report the application received said `NotPersisted`. I have not traced where the status is lost. It looks like a librdkafka bug in this path, at least in 2.16.0; I reported it as [issue 5735](https://github.com/confluentinc/librdkafka/issues/5735), which is open on 23 December 2026. Either way, a relay that reads `NotPersisted` after a timeout as "safe to record as never sent" can be wrong.
 
-The 11 seconds also has an explanation: CONFIGURATION.md says produce requests use the lesser of `socket.timeout.ms` and the remaining `message.timeout.ms`. So the request timed out when the message did, there was no internal retry, and idempotence had nothing to deduplicate. That is why the copy count was 1 with and without it.
+### Why 11 seconds, and one copy without idempotence
+
+CONFIGURATION.md says produce requests use the lesser of `socket.timeout.ms` and the remaining `message.timeout.ms`. So the request timed out when the message did, there was no internal retry, and idempotence had nothing to deduplicate.
 
 In both variants, the same producer worked again after the unpause: a new message produced afterwards completed as `Persisted`. The idempotent producer did not end in a fatal error.
 
@@ -109,7 +130,7 @@ token 5 s, default settings
 
 The token cancelled the returned task after 5 seconds. The message stayed in librdkafka's queue (`Flush(TimeSpan.Zero)` returned 1) and was delivered when the broker came back.
 
-That matches the source. The XML doc of the `cancellationToken` parameter in [IProducer.cs](https://github.com/confluentinc/confluent-kafka-dotnet/blob/master/src/Confluent.Kafka/IProducer.cs) says it is "A cancellation token to observe whilst waiting the returned task to complete." In [Producer.cs](https://github.com/confluentinc/confluent-kafka-dotnet/blob/master/src/Confluent.Kafka/Producer.cs), the token is only wired to the task:
+That matches the source. The XML doc of the `cancellationToken` parameter in [IProducer.cs](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/IProducer.cs) says it is "A cancellation token to observe whilst waiting the returned task to complete." In [Producer.cs](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Producer.cs), the token is only wired to the task:
 
 ```
 if (cancellationToken.CanBeCanceled)
@@ -119,29 +140,15 @@ if (cancellationToken.CanBeCanceled)
 }
 ```
 
-Nothing removes the message from librdkafka's queue. Cancelling stops your wait, not the delivery.
-
-## What it means
-
-For a producer that talks to a broker which stops answering, every outcome other than success means *unknown*:
-
-| What ProduceAsync did | Was the message in the topic? |
-|---|---|
-| Still pending after 120 s (default timeout) | Yes, twice without idempotence, once with it |
-| `ProduceException`, `Local_MsgTimedOut`, `NotPersisted` | Yes, once |
-| `TaskCanceledException` from the token | Yes, once |
-
-That is fine for an outbox relay, which is at-least-once anyway, as long as it retries and consumers are [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). It is not fine for code that marks a message as failed and moves on ([strategy 1](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html)), or that alerts someone to "resend it by hand".
-
-The same pattern showed up with [MassTransit on a frozen RabbitMQ](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): a cancelled publish was still delivered.
+Nothing removes the message from librdkafka's queue. Cancelling stops your wait, not the delivery. The same pattern showed up with [MassTransit on a frozen RabbitMQ](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): a cancelled publish was still delivered.
 
 ## What to do
 
-- **Set `EnableIdempotence = true`.** In this test it was the difference between one copy and two after a long freeze. It needs no code change, but it requires `acks=all` (already librdkafka's default), at most 5 requests in flight and retries enabled; conflicting settings fail at startup. It only deduplicates librdkafka's internal retries, not the ones your own code makes.
-- **Set `MessageTimeoutMs` to what your caller can wait.** The default is 5 minutes. A relay that holds a database transaction or a lease should fail sooner, for example in 10 to 30 seconds, and try again. Note the trade-off: a shorter timeout turns librdkafka's internal retries, which idempotence deduplicates, into retries by your code, which it cannot. Consumers must deduplicate either way. A transactional producer with `read_committed` consumers is the other way to handle this; it is a bigger change.
+- **Set `EnableIdempotence = true`.** It needs no code change, but it requires `acks=all` (already librdkafka's default), at most 5 requests in flight and retries enabled; conflicting settings fail at startup. It only deduplicates librdkafka's internal retries, not the ones your own code makes.
+- **Set `MessageTimeoutMs` to what your caller can wait.** The default is 5 minutes. A relay that holds a database transaction or a lease should fail sooner, for example in 10 to 30 seconds, and try again. Note the trade-off: a shorter timeout turns librdkafka's internal retries, which idempotence deduplicates, into retries by your code, which it cannot. Consumers must deduplicate either way. A transactional producer with `read_committed` consumers is the other way to handle the timeout; it is a bigger change, and a relay that crashes after the Kafka commit but before it marks the row still sends the message twice.
 - **Treat `Local_MsgTimedOut`, `NotPersisted` and cancellation as "maybe delivered".** Keep the row unpublished, retry with the same message id, and let consumers deduplicate.
 - **Do not count these as message failures.** They are broker-level failures. In a retry-then-park relay, counting them parks healthy messages.
-- **Do not rely on the token to stop a send.** Use it to stop waiting, for example on shutdown, and expect the message to arrive anyway.
+- **Do not rely on the token to stop a send.** Use it only to stop waiting, and expect that the message may still arrive. On shutdown it may also be lost: [messages still in the producer are dropped](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#termination) when it is disposed without a successful `Flush`.
 - **Alert on the age of the oldest unpublished row.** During the freeze, the only signals were librdkafka log lines and an "all brokers down" error callback.
 
 ## What this test does not cover
@@ -152,11 +159,11 @@ The same pattern showed up with [MassTransit on a frozen RabbitMQ](https://hungg
 - Each test produced a single message during the freeze. With many messages in flight, batching and ordering add more cases. With idempotence off, retries can also reorder messages, as CONFIGURATION.md notes.
 - I did not test the default timeout running out: the test unpaused after 120 seconds, well before the 5-minute default.
 
-More: [the Kafka .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html), [linger.ms in an outbox relay](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
+## Related cases
 
-Follow-up: [50 messages in flight during a 70-second freeze: duplicates and reordering without idempotence](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
-
-The HTTP version of "a timeout does not mean it failed": [HttpClient AddStandardResilienceHandler and POST](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html), measured.
+- Follow-up: [50 messages in flight during a 70-second freeze: duplicates and reordering without idempotence](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
+- The HTTP version of "a timeout does not mean it failed": [HttpClient AddStandardResilienceHandler and POST](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html), measured.
+- More: [the Kafka .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html), [linger.ms in an outbox relay](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
 * * *
 

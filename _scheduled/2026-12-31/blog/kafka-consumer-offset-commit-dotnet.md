@@ -4,13 +4,14 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html
 - Summary: Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.
 
 Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · Code: [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs)
 
-**In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and one call: set `EnableAutoOffsetStore = false` and call `StoreOffset(result)` after the handler has finished. Four tests against a real broker and a benchmark show it, in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
+**In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and two calls: set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the handler has finished, and `Seek` back when it fails. Four tests against a real broker and a benchmark show it, in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
 
 This applies to you if your consumer sets no offset options, or only `EnableAutoCommit = true`. If you already call `Commit(result)` after every message, you lose nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker.
 
@@ -30,16 +31,18 @@ try
 {
     while (!ct.IsCancellationRequested)
     {
-        var result = consumer.Consume(ct);
+        ConsumeResult<string, string>? result = null;
         try
         {
+            result = consumer.Consume(ct);     // inside the try: it throws after a long outage, then rejoins the group
             await HandleAsync(result, ct);     // your processing, e.g. a database transaction
             consumer.StoreOffset(result);      // done: will be committed with the next background commit
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not KafkaException { Error.IsFatal: true })
         {
-            log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
-            consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
+            log.LogError(ex, "Failed at {Position}", result?.TopicPartitionOffset);
+            try { if (result is not null) consumer.Seek(result.TopicPartitionOffset); }  // read it again, never step over it
+            catch (KafkaException) { }         // the partition was taken away: its next owner reads the message again
             await Task.Delay(TimeSpan.FromSeconds(5), ct);
         }
     }
@@ -75,7 +78,7 @@ The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` afte
 | `Commit(result)` after every message | 1.7–2.1 s | 2,400–3,000 msg/s |
 | `StoreOffset(result)` + background commit | under 0.01 s | limited only by `Consume` |
 
-That is 0.33–0.42 ms per commit with the broker less than a millisecond away, two runs each (`ORDERS_BENCH=1` runs the benchmark).
+That is 0.33–0.42 ms per commit on one broker less than a millisecond away, two runs each (`ORDERS_BENCH=1` runs the benchmark). In a cluster, each commit also waits for the replicas.
 
 With a real handler doing a database transaction, the commit is a smaller share of the time. On a real network, each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition. The sample review of reliable-orders listed this as finding F7: correct, but a throughput ceiling for no benefit.
 
@@ -101,6 +104,14 @@ The fix is a `Seek` back to the failed message before the next `Consume`. The fo
 
 Combine the seek with a delay or a retry limit. A message that fails for its own reasons should go to a dead-letter store (a place for messages you gave up on), so it cannot block the partition forever. That part is in [Retries and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
 
+## Why `Consume` is inside the `try`
+
+`Consume` reports the consumer's own errors as a `ConsumeException`. Outside the inner `try`, that exception would end the loop, and if the loop is a `BackgroundService`, [the whole host then stops](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html) by default. A long outage is enough: if the handler keeps retrying while the database is down and there is no `Consume` call for `max.poll.interval.ms` (5 minutes by default), the consumer is removed from the group, and the next `Consume` throws, because the maximum poll interval was exceeded. I checked this separately on reliable-orders, with the limit lowered to 10 seconds and PostgreSQL paused for 40 seconds. With `Consume` outside the `try` the host stopped. With the loop above the service stayed up: the call threw once, the consumer joined the group again, and the message was applied.
+
+Two exceptions to that `catch`. A fatal client error, such as a fenced `group.instance.id`, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a `ConsumeException`: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in [the poison message post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html).
+
+The `Seek` has its own `catch` because it throws a `KafkaException` when the client is no longer fetching that partition (`rd_kafka_toppar_seek` in librdkafka 2.16.0). I did not see that happen in the check. If the partition is gone, its next owner starts from the committed offset and reads the message again.
+
 ## Limit: this assumes one message at a time per partition
 
 If you process messages of one partition in parallel, offset 9 can finish before offset 8, and storing 9 commits past 8 while it is still running. You have to commit the lowest offset that is still in flight, not the one that just finished. That needs its own bookkeeping: [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html), with a test that hangs offset 10 and checks the committed offset never passes it.
@@ -112,6 +123,7 @@ If you process messages of one partition in parallel, offset 9 can finish before
 - [ ]  A failed message is never followed by a stored offset past it: `Seek` back, retry, or dead-letter.
 - [ ]  The consumer calls `Close()` on shutdown, so stored offsets are committed and the group rebalances at once.
 - [ ]  Handlers are idempotent: a crash replays up to one commit interval.
+- [ ]  An exception from `Consume` or `Seek` does not end the loop or stop the host.
 - [ ]  With parallel processing, the committed offset is the lowest one still in flight.
 
 ## Related cases, each tested
@@ -121,9 +133,10 @@ If you process messages of one partition in parallel, offset 9 can finish before
 - If any producer of your topics is transactional, one unfinished transaction can stop your consumers: [Kafka transactions and read_committed in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html).
 - Measured: [what Commit does when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html) (it blocked for the whole outage, and UnknownMemberId did not say whether the offset was saved).
 - What happens to the in-flight offset when the pod is stopped: [SIGTERM, SIGKILL and Close(), measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
+- A new consumer group has no committed offset yet, and by default it starts at the end of the topic: [auto.offset.reset for a new group, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html). Set `AutoOffsetReset.Earliest` in the config above.
 - A message that cannot be deserialized never reaches your handler: [a Kafka poison message in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) (dropped with lag 0, skipped by a crash, or 60 messages stuck behind it).
 
-Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The code now matches the one in reliable-orders.
+Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The loop also had `Consume` outside the inner `try`, so an exception from `Consume` ended it. The code now matches the one in reliable-orders.
 
 * * *
 
