@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -64,46 +64,18 @@
   <article>
   <h1>MassTransit EF Core inbox, measured: it drops duplicates inside the window, not after it or with a new MessageId</h1>
   <p class="meta">Duong Quang Hung · 19 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs">a RabbitMQ and PostgreSQL Testcontainers test</a></p>
-<p>MassTransit's Entity Framework Core outbox has an inbox built in. Put <code>UseEntityFrameworkOutbox</code> on a receive endpoint, and every message the consumer handles gets a row in an <code>InboxState</code> table, keyed by its <code>MessageId</code> and the consumer. If the same message arrives again, the consumer is not called. The docs call this "exactly-once consumer behavior".</p>
-<p>That sounds like the end of duplicates. It is not quite. The row is deleted after a while, and the key is the <code>MessageId</code>, not your order. So I measured three questions. Does a duplicate inside the window really skip the consumer? What happens when the same <code>MessageId</code> comes back after the window? And what about a producer that sends the same thing again with a new <code>MessageId</code>?</p>
-<p>This builds on two earlier tests. In the <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">broker restart test</a>, a lost ack made the handler run twice, and I wrote that the inbox "handles this case for some side effects". In the <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">publish outage test</a>, one publish that completed once was delivered twice. This post simulates both kinds of duplicate, with the inbox on. MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17, Npgsql's EF Core provider 10.0.</p>
-
-<h2>What the source says</h2>
-<p>I read the MassTransit source at the <code>v8.5.13</code> tag:</p>
+<p>You put <code>UseEntityFrameworkOutbox</code> on a MassTransit receive endpoint, and it comes with an inbox. Every message the consumer handles gets a row in an <code>InboxState</code> table, and if the same message arrives again, the consumer is not called. The docs call this "exactly-once consumer behavior". Which duplicates does it really stop?</p>
+<p><strong>Only copies with the same <code>MessageId</code> that arrive while the row still exists: 30 minutes after the message was finished, by default.</strong></p>
 <ul>
-<li><strong>The key.</strong> <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs"><code>EntityFrameworkOutboxContextFactory</code></a> takes the message id from <code>GetOriginalMessageId()</code>. That is the <code>MT-OriginalMessageId</code> header if the message has one, otherwise its <code>MessageId</code> (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit.Abstractions/Contexts/SendContextExtensions.cs"><code>SendContextExtensions</code></a>). It locks the <code>InboxState</code> row for that id and the consumer id, with <code>SELECT ... FOR UPDATE</code> on PostgreSQL (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs"><code>PostgresLockStatementFormatter</code></a>). If there is no row, it inserts one. The consumer id is a hash of the consumer type, the message type and the queue name (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Configuration/Configuration/InMemoryOutbox/OutboxConsumePipeSpecificationObserver.cs"><code>OutboxConsumePipeSpecificationObserver</code></a>, <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/JobService/JobService/JobMetadataCache.cs"><code>JobMetadataCache</code></a>).</li>
-<li><strong>The skip.</strong> <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/OutboxMessagePipe.cs"><code>OutboxMessagePipe</code></a> calls the consumer only if the row is not marked consumed. If the row is consumed and its outbox messages were delivered, it removes leftover outbox messages and stops.</li>
-<li><strong>The window.</strong> <code>DuplicateDetectionWindow</code> defaults to 30 minutes, and <code>QueryDelay</code> to 10 seconds (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs"><code>EntityFrameworkOutboxConfigurator</code></a>). The receive path never looks at the window. Only the cleanup does.</li>
-<li><strong>The cleanup.</strong> <code>AddEntityFrameworkOutbox</code> registers a hosted service, <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/InboxCleanupService.cs"><code>InboxCleanupService</code></a>, unless you call <code>DisableInboxCleanupService()</code>. Every <code>QueryDelay</code> (at once again, while it keeps finding rows) it deletes up to 100 rows (<code>QueryMessageLimit</code>) whose <code>Delivered</code> time is older than the window. So the window counts from when the message was finished, not from when it was received. A row that never got a <code>Delivered</code> time is never deleted.</li>
+<li><strong>Dropped:</strong> <a href="#inside">the same <code>MessageId</code> published three times, and a broker redelivery after a lost ack</a>. The consumer ran once.</li>
+<li><strong>Not dropped:</strong> <a href="#after">the same <code>MessageId</code> after the window</a>. The row was gone and the consumer ran a second time.</li>
+<li><strong>Not dropped:</strong> <a href="#newid">the same order with a new <code>MessageId</code></a>, for example from a client that retries a request. The consumer ran twice.</li>
 </ul>
-<p>The <a href="https://masstransit.massient.com/concepts/outbox">current docs</a> say the inbox locks the message "by its inbox identity (normally the original <code>MessageId</code> for that attempt)".</p>
-
-<h2>The setup</h2>
-<p>One receive endpoint, <code>ship-order</code>, with the EF Core outbox and inbox on PostgreSQL:</p>
-<pre><code>x.AddEntityFrameworkOutbox&lt;InboxDb&gt;(o =&gt; o.UsePostgres());
-
-cfg.ReceiveEndpoint("ship-order", e =&gt;
-{
-    e.UseEntityFrameworkOutbox&lt;InboxDb&gt;(context);
-    e.ConfigureConsumer&lt;ShipOrderConsumer&gt;(context);
-});</code></pre>
-<p>The consumer does three things for each <code>ShipOrder</code> message:</p>
-<ul>
-<li>it adds a <code>Shipment</code> row through the same <code>DbContext</code>, so in the inbox transaction;</li>
-<li>it publishes <code>OrderShipped</code>, which goes through the outbox; a second endpoint without the outbox counts those events;</li>
-<li>it increments a counter outside the transaction. That counter stands in for an email or a card charge: anything that is not in your database.</li>
-</ul>
-<p>The <code>Shipment</code> table has no unique constraint, so it shows every time the consumer ran. Four cases, each with its own RabbitMQ and PostgreSQL containers:</p>
-<ol>
-<li><strong>Same MessageId, three times:</strong> the test publishes <code>ShipOrder</code> with a fixed <code>MessageId</code>, waits until it is handled, then publishes it twice more with the same <code>MessageId</code> (<code>ctx.MessageId = id</code> in the publish pipe).</li>
-<li><strong>Broker redelivery after the commit:</strong> a filter on the endpoint, outside the outbox, holds the message after the inbox and outbox work has committed and the event was sent. The test runs <code>rabbitmqctl close_all_connections</code>, waits until the old connection is gone, and lets the filter return. The message was still unacked when the connection closed, so the broker requeues it and redelivers it. This is the case from the <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">broker restart test</a>, with the inbox on.</li>
-<li><strong>Same MessageId after the window:</strong> <code>DuplicateDetectionWindow = 3 s</code> (default 30 min) and <code>QueryDelay = 1 s</code>. The test waits until the cleanup service has deleted the <code>InboxState</code> row, then publishes the same <code>MessageId</code> again.</li>
-<li><strong>New MessageId, same order:</strong> the same <code>ShipOrder</code>, same order id, published again with a new <code>MessageId</code>. This is what an application-level retry does, or a request that a client sends twice.</li>
-</ol>
-<p>After each case, the test waits 2 seconds and until the queue shows 0 ready and 0 unacked, then reads the tables. It asserts the counts below and a few invariants: one <code>Shipment</code> row and one <code>OrderShipped</code> per consumer call, an empty queue, and no rows left in <code>OutboxMessage</code>. The final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs">the test</a> passed twice in a row. Every count was the same in both runs.</p>
+<p>So set <code>DuplicateDetectionWindow</code> to the longest time a copy can still come back, and keep a unique constraint on the business key for the rest. The details are in <a href="#todo">what to do</a>.</p>
+<p>I measured this with MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17 and Npgsql's EF Core provider 10.0. In <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs">the test</a>, each duplicate came after the first copy was finished, and the window was shortened to 3 seconds. Copies that arrive at the same time are in <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">a separate test</a>.</p>
 
 <h2>The results</h2>
-<table>
+<div style="overflow-x:auto"><table>
 <thead><tr><th>Case</th><th>Deliveries</th><th>Consumer calls (emails)</th><th><code>Shipment</code> rows</th><th><code>OrderShipped</code> events</th><th><code>InboxState</code> rows</th></tr></thead>
 <tbody>
 <tr><td>Same MessageId, three times</td><td>3</td><td><strong>1</strong></td><td>1</td><td>1</td><td>1, <code>ReceiveCount</code> 6</td></tr>
@@ -111,8 +83,9 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
 <tr><td>Same MessageId after a 3 s window (default 30 min)</td><td>2</td><td><strong>2</strong></td><td>2 (same MessageId)</td><td>2</td><td>1 (the new one), <code>ReceiveCount</code> 4</td></tr>
 <tr><td>New MessageId, same order</td><td>2</td><td><strong>2</strong></td><td>2</td><td>2</td><td>2, <code>ReceiveCount</code> 4 each</td></tr>
 </tbody>
-</table>
-<p>In every case, <code>OutboxMessage</code> and <code>OutboxState</code> had 0 rows at the end, and the queue was empty. The four cases took 41.7 and 40.7 seconds in the two runs, container starts included. Each whole run, with the build, took 55 and 56 seconds.</p>
+</table></div>
+<p>The consumer adds one <code>Shipment</code> row, publishes one <code>OrderShipped</code> event and increments a counter outside the transaction, the "email". <a href="#setup">The setup</a> has the details.</p>
+<p>In every case, <code>OutboxMessage</code> and <code>OutboxState</code> had 0 rows at the end, and the queue was empty. The final version of the test passed twice in a row, and every count was the same in both runs. The four cases took 41.7 and 40.7 seconds, container starts included. Each whole run, with the build, took 55 and 56 seconds.</p>
 <p>The redelivery case, as the test prints it (shortened):</p>
 <pre><code>BrokerRedeliveryAfterCommit:
   deliveries to ship-order: 2 (1 flagged redelivered)
@@ -128,50 +101,94 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
     delivery (redelivered)@2.60s; receive+ack ok@2.60s
   warnings/errors:          1 first: Error Consumer Channel Shutdown: ...</code></pre>
 
-<h2>1. Inside the window, the consumer ran once</h2>
-<p>Three copies with the same <code>MessageId</code> reached the endpoint. The consumer ran for the first one only. One <code>Shipment</code> row, one <code>OrderShipped</code>, one "email". The two later copies were acked without calling the consumer, about 10–20 ms after they arrived.</p>
-<p>The broker redelivery went the same way. The connection closed while the message was unacked, so the broker requeued it. When the filter let go, the receive faulted with <code>OperationInterruptedException</code> and MassTransit logged "Consumer Channel Shutdown" at error level. That this fault is the failed ack is my inference: the test only sees that the receive faulted after the consumer had finished. The redelivered copy arrived 1.0 second after that fault, in both runs, flagged as redelivered. The inbox found the row, marked consumed and delivered, and acked it. In the <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">broker restart test</a>, without the inbox, the same lost ack ran the handler twice. Here it ran once. The email ran once too, because the consumer was not called at all.</p>
-<p>So for a duplicate that keeps its <code>MessageId</code>, the inbox does what it says. That covers a broker redelivery, and a publisher that sends the same message twice with the same <code>MessageId</code>. I did not check whether the two copies in the <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">publish outage test</a> shared a <code>MessageId</code>. If they did, the inbox would drop the second one.</p>
+<h2 id="inside">1. Inside the window, the consumer ran once</h2>
+<p><strong>Same <code>MessageId</code>, three times.</strong> The consumer ran for the first copy only. One <code>Shipment</code> row, one <code>OrderShipped</code>, one "email". The two later copies were acked without calling the consumer, about 10–20 ms after they arrived.</p>
+<p><strong>Broker redelivery.</strong> The connection closed while the message was unacked, so the broker requeued it. The redelivered copy arrived 1.0 second after the receive faulted, in both runs, flagged as redelivered. The inbox found the row, marked consumed and delivered, and acked the copy. In the <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">broker restart test</a>, without the inbox, the same lost ack ran the handler twice. Here it ran once, and so did the email, because the consumer was not called at all.</p>
+<p>In the log, the lost ack shows as a receive fault with <code>OperationInterruptedException</code> and "Consumer Channel Shutdown" at error level. That this fault is the failed ack is my inference: the test only sees that the receive faulted after the consumer had finished.</p>
+<p>In the <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">publish outage test</a>, one publish that completed once was delivered twice. I did not check whether those two copies shared a <code>MessageId</code>. If they did, the inbox would drop the second one.</p>
 
-<h2>2. After the window, the same MessageId ran again</h2>
+<h2 id="after">2. After the window, the same MessageId ran again</h2>
 <p>With a 3-second window and a 1-second <code>QueryDelay</code>, the cleanup service deleted the row 3.7 and 3.6 seconds after its <code>Delivered</code> time, in the two runs. That fits the source: the row becomes old enough after 3 seconds, and the next sweep comes within a second. The test polled every 100 ms.</p>
-<p>Then the same <code>MessageId</code> was published again, and the consumer ran a second time. Two <code>Shipment</code> rows with the same <code>MessageId</code>, two <code>OrderShipped</code> events, two emails. Right after the second copy was handled, the inbox had one fresh row for it, with <code>ReceiveCount</code> 4, as if it had never seen the message. The <a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture review</a> said from reading the code that a later duplicate is processed again; this is that case, measured.</p>
-<p>With the default of 30 minutes this needs a duplicate that comes back 30 minutes after the first copy was finished. Two ways that can happen, both inferred from the source and not tested:</p>
+<p>Then the same <code>MessageId</code> was published again, and the consumer ran a second time. Two <code>Shipment</code> rows with the same <code>MessageId</code>, two <code>OrderShipped</code> events, two emails. The inbox had one fresh row, with <code>ReceiveCount</code> 4, as if it had never seen the message. The <a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture review</a> said this from reading the code; now it is measured.</p>
+<h3>How a copy can come back after 30 minutes</h3>
+<p>Two ways, both inferred from the source and not tested:</p>
 <ul>
-<li><strong>A replay from <code>_error</code>.</strong> A message that faulted was never consumed, so replaying it is meant to run it. But one endpoint can have several consumers. Each has its own inbox row. If consumer A succeeds and consumer B faults, the message goes to <code>_error</code>. Replay it the next day, after A's row is gone, and A runs again. The same goes for an operator who replays a copy that was in fact processed.</li>
-<li><strong>A late redelivery.</strong> An ack lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, the row is still there when the message comes back.</li>
+<li><strong>A replay from <code>_error</code>.</strong> A message that faulted was never consumed, so replaying it is meant to run it. But one endpoint can have several consumers, each with its own inbox row. If consumer A succeeds and consumer B faults, the message goes to <code>_error</code>. Replay it the next day, after A's row is gone, and A runs again. The same goes for an operator who replays a copy that was in fact processed.</li>
+<li><strong>A late redelivery.</strong> An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, the row is still there when the message comes back.</li>
 </ul>
-<p>The <a href="idempotent-consumers-dotnet.html">idempotent consumers post</a> has the rule for how long to keep processed ids: at least as long as a duplicate can still arrive.</p>
 
-<h2>3. A new MessageId is a new message</h2>
-<p>The same order, sent again with a new <code>MessageId</code>, was processed twice. Two <code>InboxState</code> rows, one per <code>MessageId</code>. The inbox has no idea that both are about the same order. It never looked at the body.</p>
-<p>This is the duplicate the inbox cannot catch, and it is a common one: a client that retries a request after a timeout, an HTTP handler that publishes once per call, a job that runs twice. Each makes a new <code>Publish</code>, and MassTransit gives each a new <code>MessageId</code>. For those you need a business key: a unique constraint on the order id in the <code>Shipment</code> table, or the <code>processed_messages</code> claim from the <a href="outbox-pattern-dotnet.html">outbox pattern post</a>, keyed by the order id instead of the message id.</p>
+<h2 id="newid">3. A new MessageId is a new message</h2>
+<p>The same order, sent again with a new <code>MessageId</code>, was processed twice. There were two <code>InboxState</code> rows, one per <code>MessageId</code>. The inbox never looks at the body, so it cannot know that both are about the same order.</p>
+<p>This duplicate is a common one: a client that retries a request after a timeout, an HTTP handler that publishes once per call, a job that runs twice. Each makes a new <code>Publish</code>, and MassTransit gives each a new <code>MessageId</code>.</p>
+<p>For those you need a business key: a unique constraint on the order id in the <code>Shipment</code> table, or the <code>processed_messages</code> claim from the <a href="outbox-pattern-dotnet.html">outbox pattern post</a>, keyed by the order id instead of the message id.</p>
 
-<h2>4. What the tables look like</h2>
-<p>At the end of every case, <code>OutboxMessage</code> was empty. The consumer outbox stores the <code>OrderShipped</code> it publishes there, sends it after the consumer completes, and then deletes it (<code>RemoveOutboxMessages</code> in <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/DbContextOutboxConsumeContext.cs"><code>DbContextOutboxConsumeContext</code></a>). <code>OutboxState</code> was empty too. The docs say it is used by the bus outbox's delivery service, which this test did not use.</p>
-<p><code>InboxState</code> keeps one row per message and consumer, with <code>Received</code>, <code>Consumed</code> and <code>Delivered</code> times, until the cleanup removes it. With the default window, that is everything your consumers handled in the last 30 minutes or so, plus rows that never got a <code>Delivered</code> time.</p>
-<p>One thing surprised me: <code>ReceiveCount</code> was 4 after a single delivery. It is not a delivery count. From the source: the factory runs its loop several times for one message, each time in its own transaction. Insert the row, call the consumer, send the outbox messages, mark them delivered, and finish. Each pass after the first adds 1. With the default <code>MessageDeliveryLimit</code> of 1, each pass sends one outbox message, so a consumer that publishes N messages ends at N + 3. This consumer published one event, so 4. Each duplicate added 1 more: 6 after three copies, 5 after the redelivery. Do not alert on <code>ReceiveCount &gt; 1</code>.</p>
-
-<h2>What to do</h2>
+<h2 id="todo">What to do</h2>
 <ul>
 <li><strong>Use the inbox for what it catches.</strong> A broker redelivery, or the same message sent twice with the same <code>MessageId</code>, called the consumer once in this test. Writes through the same <code>DbContext</code> and messages published through the outbox happened once.</li>
-<li><strong>Set <code>DuplicateDetectionWindow</code> from your real redelivery horizon.</strong> Thirty minutes is short next to an <code>_error</code> queue that someone replays tomorrow, or an outage that holds messages for hours. A longer window means a bigger <code>InboxState</code> table. Keep the cleanup service running, or nothing is ever deleted.</li>
-<li><strong>Keep a business key for the rest.</strong> A new <code>MessageId</code> is a new message to the inbox. Put a unique constraint on the thing that must happen once, such as the shipment for an order, and treat the violation as "already done".</li>
-<li><strong>Send a stable id to external systems.</strong> The email counter ran once in the cases where the inbox worked, only because the consumer was not called. If the consumer is called twice, for any of the reasons above, the email goes twice. Pass the order id or the message id as the idempotency key, if the API takes one.</li>
+<li><strong>Set <code>DuplicateDetectionWindow</code> to the longest time a copy can still arrive.</strong> Thirty minutes is short next to an <code>_error</code> queue that someone replays tomorrow, or an outage that holds messages for hours. The rule from the <a href="idempotent-consumers-dotnet.html">idempotent consumers post</a>: keep processed ids at least as long as a duplicate can still arrive. A longer window means a bigger <code>InboxState</code> table. Keep the cleanup service running, or nothing is ever deleted.</li>
+<li><strong>Keep a business key for the rest.</strong> Put a unique constraint on the thing that must happen once, such as the shipment for an order, and insert with <code>ON CONFLICT DO NOTHING</code>. Do not catch the violation of a normal <code>Add</code>: the failed row stays in the <code>DbContext</code>, and the inbox tries to save it again (from the source, not tested).</li>
+<li><strong>Configure a message retry before the inbox.</strong> Without one, a copy that arrives while the first is still running <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">fails and goes to <code>_error</code></a>.</li>
+<li><strong>Do not call <code>context.Redeliver()</code> in a consumer behind this inbox on 8.5.13: the message is lost.</strong> The first attempt counts as consumed, so the inbox drops the later copy. I saw this in a small check outside the test (in-memory transport, PostgreSQL 17); the <a href="https://masstransit.massient.com/support/upgrade/">release notes</a> list the fix in 9.3.1.</li>
+<li><strong>Send a stable id to external systems.</strong> The email went once only because the consumer was not called. If the consumer is called twice, for any of the reasons above, the email goes twice. Pass the order id or the message id as the idempotency key, if the API takes one.</li>
 <li><strong>Make publishers reuse the <code>MessageId</code> when they retry the same message.</strong> If a producer has to resend after a timeout, set the same <code>MessageId</code> on the new publish. Then the inbox can drop the copy. Better: publish through the <a href="outbox-pattern-dotnet.html">outbox</a>, which resends the stored message with its id.</li>
-<li><strong>Do not read <code>ReceiveCount</code> as "times delivered".</strong> It was 4 for a message that published one event and was delivered once.</li>
-<li><strong>Watch for <code>InboxState</code> rows without a <code>Delivered</code> time.</strong> From the source, the cleanup never deletes them. The main example: a consumer that keeps faulting until the message goes to <code>_error</code>. Its row was inserted and committed before the consumer ran, and never marked consumed or delivered.</li>
-<li><strong>Wait for the bus before you publish in tests.</strong> In two early runs, before the final version, three of the four cases never received their first message (the test timed out with 0 deliveries and 0 consumer calls). <code>MassTransitHostOptions.WaitUntilStarted</code> is <code>false</code> by default, and the source says that if it is <code>true</code>, the hosted service "will not return from StartAsync until the bus has started". The test publishes right after <code>StartAsync</code>, most likely before the queue was bound. With <code>WaitUntilStarted = true</code> it did not happen again. The final test also sets <code>StartTimeout</code> to 60 seconds, so a slow start fails instead of hanging.</li>
+<li><strong>Do not read <code>ReceiveCount</code> as "times delivered", or alert on <code>ReceiveCount &gt; 1</code>.</strong> It was 4 for a message that published one event and was delivered once. <a href="#receivecount">Why</a>.</li>
+<li><strong>Watch for <code>InboxState</code> rows without a <code>Delivered</code> time.</strong> From the source, the cleanup never deletes them. The main example is a consumer that keeps faulting until the message goes to <code>_error</code>. Its row was inserted and committed before the consumer ran, and never marked consumed or delivered.</li>
+<li><strong>Wait for the bus before you publish in tests.</strong> In two early runs, before the final version, three of the four cases never received their first message (the test timed out with 0 deliveries and 0 consumer calls). The test publishes right after <code>StartAsync</code>, most likely before the queue was bound. <code>MassTransitHostOptions.WaitUntilStarted</code> is <code>false</code> by default; the source says that if it is <code>true</code>, the hosted service "will not return from StartAsync until the bus has started". With <code>WaitUntilStarted = true</code> it did not happen again. The final test also sets <code>StartTimeout</code> to 60 seconds, so a slow start fails instead of hanging.</li>
 </ul>
+
+<h2 id="setup">The setup</h2>
+<p>One receive endpoint, <code>ship-order</code>, with the EF Core outbox and inbox on PostgreSQL. The window and the retry line are not in the test; add them in production:</p>
+<pre><code class="language-csharp">x.AddEntityFrameworkOutbox&lt;InboxDb&gt;(o =&gt;
+{
+    o.UsePostgres();
+    o.DuplicateDetectionWindow = TimeSpan.FromDays(7);   // not in the test, default 30 minutes; choose your own
+});
+
+cfg.ReceiveEndpoint("ship-order", e =&gt;
+{
+    e.UseMessageRetry(r =&gt; r.Interval(5, TimeSpan.FromMilliseconds(500)));   // not in the test; before the outbox, so each attempt is a new inbox pass
+    e.UseEntityFrameworkOutbox&lt;InboxDb&gt;(context);
+    e.ConfigureConsumer&lt;ShipOrderConsumer&gt;(context);
+});</code></pre>
+<p>The consumer does three things for each <code>ShipOrder</code> message:</p>
+<ul>
+<li>it adds a <code>Shipment</code> row through the same <code>DbContext</code>, so in the inbox transaction. The table has no unique constraint, so it shows every time the consumer ran;</li>
+<li>it publishes <code>OrderShipped</code>, which goes through the outbox; a second endpoint without the outbox counts those events;</li>
+<li>it increments a counter outside the transaction. That counter stands in for an email or a card charge: anything that is not in your database.</li>
+</ul>
+<p>Four cases, each with its own RabbitMQ and PostgreSQL containers:</p>
+<ol>
+<li><strong>Same MessageId, three times:</strong> the test publishes <code>ShipOrder</code> with a fixed <code>MessageId</code>, waits until it is handled, then publishes it twice more with the same <code>MessageId</code> (<code>ctx.MessageId = id</code> in the publish pipe).</li>
+<li><strong>Broker redelivery after the commit:</strong> a filter on the endpoint, outside the outbox, holds the message after the inbox and outbox work has committed and the event was sent. The test runs <code>rabbitmqctl close_all_connections</code>, waits until the old connection is gone, and lets the filter return. The message was still unacked when the connection closed, so the broker requeues it and redelivers it.</li>
+<li><strong>Same MessageId after the window:</strong> <code>DuplicateDetectionWindow = 3 s</code> (default 30 min) and <code>QueryDelay = 1 s</code>. The test waits until the cleanup service has deleted the <code>InboxState</code> row, then publishes the same <code>MessageId</code> again.</li>
+<li><strong>New MessageId, same order:</strong> the same <code>ShipOrder</code>, same order id, published again with a new <code>MessageId</code>. This is what an application-level retry does, or a request that a client sends twice.</li>
+</ol>
+<p>After each case, the test waits 2 seconds and until the queue shows 0 ready and 0 unacked, then reads the tables. It asserts the consumer calls and rows in the results table and a few invariants: one <code>Shipment</code> row and one <code>OrderShipped</code> per consumer call, an empty queue, and no rows left in <code>OutboxMessage</code>.</p>
+
+<h2>How the inbox works, from the source</h2>
+<p>I read the MassTransit source at the <code>v8.5.13</code> tag:</p>
+<ul>
+<li><strong>The key</strong> is the message id plus the consumer id. <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs"><code>EntityFrameworkOutboxContextFactory</code></a> takes the message id from <code>GetOriginalMessageId()</code>. That is the <code>MT-OriginalMessageId</code> header if the message has one, otherwise its <code>MessageId</code> (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit.Abstractions/Contexts/SendContextExtensions.cs"><code>SendContextExtensions</code></a>). The consumer id is a hash of the consumer type, the message type and the queue name (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Configuration/Configuration/InMemoryOutbox/OutboxConsumePipeSpecificationObserver.cs"><code>OutboxConsumePipeSpecificationObserver</code></a>, <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/JobService/JobService/JobMetadataCache.cs"><code>JobMetadataCache</code></a>).</li>
+<li><strong>The lock.</strong> The factory locks the <code>InboxState</code> row for that key, with <code>SELECT ... FOR UPDATE</code> on PostgreSQL (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs"><code>PostgresLockStatementFormatter</code></a>). If there is no row, it inserts one.</li>
+<li><strong>The skip.</strong> <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/OutboxMessagePipe.cs"><code>OutboxMessagePipe</code></a> calls the consumer only if the row is not marked consumed. If the row is consumed and its outbox messages were delivered, it removes leftover outbox messages and stops.</li>
+<li><strong>The window.</strong> <code>DuplicateDetectionWindow</code> defaults to 30 minutes, and <code>QueryDelay</code> to 10 seconds (<a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs"><code>EntityFrameworkOutboxConfigurator</code></a>). The receive path never looks at the window. Only the cleanup does.</li>
+<li><strong>The cleanup.</strong> <code>AddEntityFrameworkOutbox</code> registers a hosted service, <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/InboxCleanupService.cs"><code>InboxCleanupService</code></a>, unless you call <code>DisableInboxCleanupService()</code>. Every <code>QueryDelay</code> (at once again, while it keeps finding rows) it deletes up to 100 rows (<code>QueryMessageLimit</code>) whose <code>Delivered</code> time is older than the window. So the window counts from when the message was finished, not from when it was received. A row that never got a <code>Delivered</code> time is never deleted.</li>
+</ul>
+<p>The <a href="https://masstransit.massient.com/concepts/outbox">current docs</a>, which describe v9, say the inbox locks the message "by its inbox identity (normally the original <code>MessageId</code> for that attempt)".</p>
+<h3>What stays in the tables</h3>
+<p><code>InboxState</code> keeps one row per message and consumer, with <code>Received</code>, <code>Consumed</code> and <code>Delivered</code> times, until the cleanup removes it. With the default window, that is everything your consumers handled in the last 30 minutes or so, plus rows that never got a <code>Delivered</code> time.</p>
+<p><code>OutboxMessage</code> was empty at the end of every case. The consumer outbox stores the <code>OrderShipped</code> it publishes there, sends it after the consumer completes, and then deletes it (<code>RemoveOutboxMessages</code> in <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/DbContextOutboxConsumeContext.cs"><code>DbContextOutboxConsumeContext</code></a>). <code>OutboxState</code> was empty too: the docs say it is used by the bus outbox's delivery service, which this test did not use.</p>
+<h3 id="receivecount">Why <code>ReceiveCount</code> was 4 after one delivery</h3>
+<p>From the source: the factory runs its loop several times for one message, each time in its own transaction. Insert the row, call the consumer, send the outbox messages, mark them delivered, and finish. Each pass after the first adds 1. With the default <code>MessageDeliveryLimit</code> of 1, each pass sends one outbox message, so a consumer that publishes N messages ends at N + 3. This consumer published one event, so 4. Each duplicate added 1 more: 6 after three copies, 5 after the redelivery. v9 counts differently, according to its release notes.</p>
 
 <h2>What this test does not cover</h2>
 <ul>
-<li>One consumer, one message at a time, a single-node broker and database. MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17. Two runs of the final test with the same counts.</li>
-<li>Copies that arrive at the same time. In this test each duplicate came after the first copy was finished. Two copies handled in parallel by two instances race for the same <code>InboxState</code> row; I did not test what the loser sees here. The <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">concurrent duplicates test</a> does: the consumer still ran once, but without a retry the losing copy failed and went to <code>_error</code>.</li>
+<li>One consumer, one message at a time, a single-node broker and database, two runs of the final test.</li>
+<li>MassTransit v9. It <a href="https://massient.com/">needs a license, and support for v8 ends on 31 December 2026</a>.</li>
 <li>A consumer that fails after its email but before the commit. Then the transaction rolls back, the message is retried, and the email runs again. The inbox cannot help with that, but I did not measure it here.</li>
 <li>A duplicate that arrives after the window but before the cleanup sweep. From the source, it would still be dropped, because only the cleanup looks at the window. I did not test that timing.</li>
-<li>Rows that never get a <code>Delivered</code> time, such as a consumer that faults until <code>_error</code>, or an outbox delivery that keeps failing. From the source, the cleanup never deletes them.</li>
-<li>The bus outbox (<code>UseBusOutbox</code>), sagas, SQL Server, multiple consumers on one message, an <code>_error</code> replay, retry or redelivery settings, and the 30-minute default itself. The window was shortened to 3 seconds to measure what happens after it.</li>
+<li>Rows that never get a <code>Delivered</code> time because an outbox delivery keeps failing. From the source, the cleanup never deletes those either.</li>
+<li>The bus outbox (<code>UseBusOutbox</code>), sagas, SQL Server, multiple consumers on one message, an <code>_error</code> replay, retry or redelivery settings, and the 30-minute default itself.</li>
 </ul>
 <p>More: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>, <a href="outbox-pattern-dotnet.html">the outbox pattern without a framework</a>, <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">a MassTransit consumer when RabbitMQ restarts mid-message</a> and <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish during a broker outage</a>.</p>
   </article>
