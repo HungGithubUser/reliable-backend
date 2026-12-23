@@ -50,6 +50,20 @@
       <description>A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.</description>
     </item>
     <item>
+      <title>Is the bug really fixed? Ask for the test that failed before</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html</guid>
+      <pubDate>Wed, 23 Dec 2026 04:35:00 GMT</pubDate>
+      <description>A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.</description>
+    </item>
+    <item>
+      <title>Paying for a backend review? Check these five things first</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html</guid>
+      <pubDate>Wed, 23 Dec 2026 04:30:00 GMT</pubDate>
+      <description>Fixed-price code audit offers look alike. Five things to check in a sample report before you pay, with examples from a public review of Microsoft's eShop.</description>
+    </item>
+    <item>
       <title>RabbitMQ.Client 7: what happens to a message when your async handler throws</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html</guid>
