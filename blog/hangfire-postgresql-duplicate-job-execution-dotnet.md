@@ -13,11 +13,11 @@ Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontaine
 
 A Hangfire job sends an e-mail, then the process dies. Does the job run again? On which server, and how long after? And what about a job that is just slow, or a deploy that stops the app halfway through a job?
 
-**In all of these cases the job body ran again, from the start.** With Hangfire.PostgreSql's default settings:
+**In each of these cases the job body can run again, from the start.** With Hangfire.PostgreSql's default settings:
 
 - **Killed worker:** any live worker runs the job after the invisibility timeout, 30 minutes by default.
 - **Slow job, nothing crashed:** a job that runs longer than that timeout is started a second time while the first copy is still running.
-- **Graceful shutdown:** the job is re-queued at once and runs again when a server is up.
+- **Graceful shutdown:** a job that honours its `CancellationToken` is re-queued at once and runs again when a server is up. A job that ignores it and does not end within 15 seconds waits as long as after a crash.
 - **A job that throws:** it is retried up to 10 times, so it can run 11 times.
 
 So make every job safe to run twice, also at the same time. Then set `UseSlidingInvisibilityTimeout = true`, which is off by default: with it on, the slow job ran once.
@@ -58,7 +58,9 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **If you keep sliding off, keep the timeout far above your longest job.** Otherwise you get two copies at once, or more with more idle workers. A job that honours its token is worse off: it is restarted and cancelled forever.
 
-- **Take a `CancellationToken` and pass it on.** On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one has no way to hear about the shutdown; `BackgroundJobServerOptions.ShutdownTimeout` is 15 s by default. If the process exits before that job ends, expect the same wait as after a crash. I did not test that case.
+- **Take a `CancellationToken` and pass it on.** On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one has no way to hear about the shutdown; `BackgroundJobServerOptions.ShutdownTimeout` is 15 s by default. A job that ends within that time is fine: it ran once. If it needs longer, the process exits, and the job waits as long as after a crash. I tested this with sliding on and a 40-second `InvisibilityTimeout`, 3 runs each. The second run started about 37 seconds after the shutdown signal, the same as after a `SIGKILL`.
+
+- **Keep `InvisibilityTimeout` well above `ShutdownTimeout`.** The keep-alive stops at the shutdown signal, not when the process ends. With a shorter timeout, another server could start the job while the first copy is still finishing (by reasoning, not tested).
 
 - **Do not trust "Succeeded" as "nothing is running" when a job outlives the invisibility timeout.** In scenario 2, the job was Succeeded while a second copy ran for 10 to 13 more seconds.
 
@@ -218,9 +220,9 @@ Hangfire is upfront about all this:
 ## What this test does not cover
 
 - Other versions than Hangfire.Core and Hangfire.NetCore 1.8.25, Hangfire.PostgreSql 1.21.1, Npgsql 10.0.2 and PostgreSQL 17, on one database. Other storages (SQL Server, Redis) have their own fetch logic, and I did not test them.
-- The default timings. I used a 10 s `InvisibilityTimeout` and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.
+- The default timings. I used an `InvisibilityTimeout` of 10 s (40 s in the separate shutdown test) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.
 - `UseNativeDatabaseTransactions = false`, which uses a different fetch query (`Dequeue_UpdateCount`), and `EnableLongPolling`.
-- A job that ignores its token during a graceful shutdown, and what happens when `ShutdownTimeout` or the host's own shutdown timeout runs out.
+- What happens when the host's own shutdown timeout runs out before Hangfire's.
 - More than one worker per server, or more than one job at a time.
 - Recurring jobs, continuations, batches, and the `DisableConcurrentExecution` filter.
 - A database outage or a network split between a server and PostgreSQL, where the keep-alive cannot reach the database.

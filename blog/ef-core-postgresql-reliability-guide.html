@@ -143,7 +143,7 @@
 <ul>
 <li>Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause.</li>
 <li>Under repeatable read or serializable, or with an explicit transaction under <code>EnableRetryOnFailure</code>, the whole unit is retried (begin, read, decide, write, commit) with a new DbContext per attempt, and nothing is read before the retried block.</li>
-<li>Inserts are not trusted to <code>EnableRetryOnFailure</code> alone: rows have a client-generated or unique business key, or the write uses <code>ExecuteInTransaction</code> with <code>verifySucceeded</code>.</li>
+<li>Inserts are not trusted to <code>EnableRetryOnFailure</code> alone: rows have a client-generated or unique business key. <code>ExecuteInTransaction</code> with <code>verifySucceeded</code> comes on top of that key and does not replace it: without the key, a COMMIT that arrived late still gave two rows.</li>
 <li>A failed or timed-out COMMIT is treated as unknown, not failed, and retried transactions are idempotent.</li>
 <li>Transient errors are retried with backoff, and the retry budget is longer than a restart; one immediate retry is not enough.</li>
 <li>No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.</li>

@@ -228,7 +228,7 @@ await worker.Writer.WriteAsync(result, ct);
 <li>your handlers run in the background while the loop keeps calling <code>Consume</code>.</li>
 </ul>
 <p>Then instance B starts from the last committed offset while A is still finishing.</p>
-<p><a href="idempotent-consumers-dotnet.html">Idempotency</a> makes the duplicate harmless; the version check below makes the overlap harmless. Cooperative rebalancing (<code>PartitionAssignmentStrategy = CooperativeSticky</code>) moves only the partitions that change owner, but a running group <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">cannot be switched to it with a rolling deploy</a>.</p>
+<p><a href="idempotent-consumers-dotnet.html">Idempotency</a> makes the duplicate harmless; the version check below makes the overlap harmless. Cooperative rebalancing (<code>PartitionAssignmentStrategy = CooperativeSticky</code>) moves only the partitions that change owner, but a running group <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">cannot be switched to it with a rolling deploy</a>. Nor can it move from there to the newer <code>group.protocol=consumer</code> that way.</p>
 <blockquote>
 <p><strong>Try it yourself:</strong> in the <a href="consumer-simulator.html">interactive consumer simulator</a>, deliver Paid before Placed and watch a plain version check lose the payment, then switch to the versioned upsert.</p>
 </blockquote>

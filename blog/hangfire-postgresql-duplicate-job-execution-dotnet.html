@@ -83,11 +83,11 @@
   <h1>Hangfire with PostgreSQL: when a background job runs twice (killed worker, job longer than the invisibility timeout, shutdown, retries), measured</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Hangfire.Tests/HangfireDuplicateExecutionTests.cs">a PostgreSQL Testcontainers test</a></p>
 <p>A Hangfire job sends an e-mail, then the process dies. Does the job run again? On which server, and how long after? And what about a job that is just slow, or a deploy that stops the app halfway through a job?</p>
-<p><strong>In all of these cases the job body ran again, from the start.</strong> With Hangfire.PostgreSql's default settings:</p>
+<p><strong>In each of these cases the job body can run again, from the start.</strong> With Hangfire.PostgreSql's default settings:</p>
 <ul>
 <li><strong>Killed worker:</strong> any live worker runs the job after the invisibility timeout, 30 minutes by default.</li>
 <li><strong>Slow job, nothing crashed:</strong> a job that runs longer than that timeout is started a second time while the first copy is still running.</li>
-<li><strong>Graceful shutdown:</strong> the job is re-queued at once and runs again when a server is up.</li>
+<li><strong>Graceful shutdown:</strong> a job that honours its <code>CancellationToken</code> is re-queued at once and runs again when a server is up. A job that ignores it and does not end within 15 seconds waits as long as after a crash.</li>
 <li><strong>A job that throws:</strong> it is retried up to 10 times, so it can run 11 times.</li>
 </ul>
 <p>So make every job safe to run twice, also at the same time. Then set <code>UseSlidingInvisibilityTimeout = true</code>, which is off by default: with it on, the slow job ran once.</p>
@@ -134,7 +134,8 @@
         InvisibilityTimeout = TimeSpan.FromMinutes(5),    // second deploy; default 30 min
     }));</code></pre></li>
 <li><strong>If you keep sliding off, keep the timeout far above your longest job.</strong> Otherwise you get two copies at once, or more with more idle workers. A job that honours its token is worse off: it is restarted and cancelled forever.</li>
-<li><strong>Take a <code>CancellationToken</code> and pass it on.</strong> On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one has no way to hear about the shutdown; <code>BackgroundJobServerOptions.ShutdownTimeout</code> is 15 s by default. If the process exits before that job ends, expect the same wait as after a crash. I did not test that case.</li>
+<li><strong>Take a <code>CancellationToken</code> and pass it on.</strong> On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one has no way to hear about the shutdown; <code>BackgroundJobServerOptions.ShutdownTimeout</code> is 15 s by default. A job that ends within that time is fine: it ran once. If it needs longer, the process exits, and the job waits as long as after a crash. I tested this with sliding on and a 40-second <code>InvisibilityTimeout</code>, 3 runs each. The second run started about 37 seconds after the shutdown signal, the same as after a <code>SIGKILL</code>.</li>
+<li><strong>Keep <code>InvisibilityTimeout</code> well above <code>ShutdownTimeout</code>.</strong> The keep-alive stops at the shutdown signal, not when the process ends. With a shorter timeout, another server could start the job while the first copy is still finishing (by reasoning, not tested).</li>
 <li><strong>Do not trust "Succeeded" as "nothing is running" when a job outlives the invisibility timeout.</strong> In scenario 2, the job was Succeeded while a second copy ran for 10 to 13 more seconds.</li>
 <li><strong>Set retries per job.</strong> The default is 10 retries over 4.3 to 4.7 hours. For a job with a side effect that cannot be made idempotent, <code>[AutomaticRetry(Attempts = 0)]</code> stops the retries, as the docs show. That does not stop the crash and shutdown re-runs above.</li>
 </ul>
@@ -249,9 +250,9 @@ var options = new PostgreSqlStorageOptions
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>Other versions than Hangfire.Core and Hangfire.NetCore 1.8.25, Hangfire.PostgreSql 1.21.1, Npgsql 10.0.2 and PostgreSQL 17, on one database. Other storages (SQL Server, Redis) have their own fetch logic, and I did not test them.</li>
-<li>The default timings. I used a 10 s <code>InvisibilityTimeout</code> and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.</li>
+<li>The default timings. I used an <code>InvisibilityTimeout</code> of 10 s (40 s in the separate shutdown test) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.</li>
 <li><code>UseNativeDatabaseTransactions = false</code>, which uses a different fetch query (<code>Dequeue_UpdateCount</code>), and <code>EnableLongPolling</code>.</li>
-<li>A job that ignores its token during a graceful shutdown, and what happens when <code>ShutdownTimeout</code> or the host's own shutdown timeout runs out.</li>
+<li>What happens when the host's own shutdown timeout runs out before Hangfire's.</li>
 <li>More than one worker per server, or more than one job at a time.</li>
 <li>Recurring jobs, continuations, batches, and the <code>DisableConcurrentExecution</code> filter.</li>
 <li>A database outage or a network split between a server and PostgreSQL, where the keep-alive cannot reach the database.</li>

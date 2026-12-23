@@ -89,8 +89,8 @@
 <li><strong><a href="#outside">Slow call before opening the connection</a>:</strong> all 30 succeeded in 5 seconds, with the same pool.</li>
 <li><strong><a href="#limit">Only 10 handlers at a time</a>:</strong> no errors, but 15 seconds.</li>
 </ul>
-<p>If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help (not tested here).</p>
-<p>I measured this with Npgsql against real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs">three tests</a> that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a <code>select 1</code> and the slow call is a delay.</p>
+<p>If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help. Look for a connection opened without <code>await using</code>. In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.</p>
+<p>I measured the three cases in the list with Npgsql against real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs">three tests</a> that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a <code>select 1</code> and the slow call is a delay.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#the-setup-30-handlers-10-connections">The setup: 30 handlers, 10 connections</a></li>

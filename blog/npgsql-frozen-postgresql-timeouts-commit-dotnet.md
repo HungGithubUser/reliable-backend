@@ -51,10 +51,11 @@ With `GSS Encryption Mode=Prefer`, the default, Npgsql then tries once more with
 
 The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15).
 
-### Two settings that do not shorten the wait
+### What does not shorten the wait
 
 - **`Cancellation Timeout=-1`** made no difference. The [documentation](https://www.npgsql.org/doc/connection-string-parameters.html) describes it as skipping the wait for a cancellation response, and that wait only starts *after* a cancel request has been delivered.
-- **A `CancellationToken`** takes the same route: when it fires, Npgsql first tries the same cancel request (from the source, not tested). A 5-second token does not give you a 5-second limit here.
+- **A `CancellationToken`** takes the same route: when it fires, Npgsql first tries the same cancel request. In a separate test a 5-second token ended the query after 35 seconds with the defaults, and after 15 with `Timeout=5`: the token's time plus twice `Timeout`.
+- **`WaitAsync(TimeSpan.FromSeconds(5))`** on the command's task did return after 5 seconds, but it only stops the waiting. The query keeps running and holds its connection, and a write can still take effect later. I did not test what happens when your code then disposes that connection.
 
 The source also shows that the cancel attempt runs synchronously, so for those seconds it blocks a thread-pool thread even in async code.
 
@@ -77,7 +78,7 @@ The caller also waits longer. With the defaults the first attempt takes a minute
 ### The fixes are the ones for any unknown commit
 
 - Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is [tested here](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#client-key), and the [EF Core retry post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) shows why the key must be stable across attempts.
-- Or, before retrying, check whether the commit happened. EF Core's `ExecuteInTransaction` with a `verifySucceeded` callback does this.
+- With that key in place, you can also check before a retry whether the commit happened. EF Core's `ExecuteInTransaction` with a `verifySucceeded` callback does this. The check alone is not enough: [a COMMIT that arrives after it](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify) still gives a second row.
 - Keep side effects out of the transaction's retry loop. Put them in an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), written in the same transaction.
 
 ## 3. The pool hands out connections to a frozen server
@@ -93,15 +94,14 @@ A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, als
 - **Choose `Command Timeout` and `Timeout` together.** On a frozen server, expect `Command Timeout + 2 × Timeout` with default encryption settings. If you do not use GSS encryption (Kerberos), `GSS Encryption Mode=Disable` removed one `Timeout` in the test. Leave SSL on. `Timeout` also limits the wait for a free connection [when the pool is exhausted](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html), so do not set it too low. Test your own values with `docker pause`.
 - **Treat a failed COMMIT as *unknown***, not *failed*, and make retried transactions idempotent.
 - **Health checks should run a query**, not just open a connection. Give them a low `Command Timeout` and a low `Timeout`, or the check itself hangs for the extra time in section 1.
-- **Do not count on keepalives for a running command.**
-  - TCP keepalive (Npgsql's `Tcp Keepalive`) detects a peer that is unreachable, not a server process that hangs while its network stack still answers, as in this test.
-  - Npgsql's `Keepalive` is a round trip to the server on an idle connection. Against a hung server it should time out after `Command Timeout` and break that idle connection. It does not shorten the wait of a command that is already running.
-  - I did not test either setting here.
+- **Know what each keepalive can do.** I tested both separately, also with a firewall rule that drops all packets.
+  - TCP keepalive (Npgsql's `Tcp Keepalive`) did nothing on a frozen server, because its network stack still answers. When packets were dropped, it ended a query that was already running after 23 seconds instead of 39. That was with `Tcp Keepalive=true`, `Tcp Keepalive Time=5`, `Tcp Keepalive Interval=1` and `Timeout=5`. With `Tcp Keepalive=true` alone, the operating system's times count: on Linux, about two hours before the first probe. It did not help a query sent after the cut.
+  - Npgsql's `Keepalive` is a round trip to the server on an idle connection. With `Keepalive=5` and `Command Timeout=3`, the idle connection was closed after 8 seconds, on a frozen and on an unreachable server. It did not shorten the wait of a running command.
 - **On the server**, the three `tcp_keepalives_*` settings let PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished. `tcp_user_timeout` alone does not help an idle one.
 
 ## What this test does not cover
 
-- `docker pause` freezes the server process, but the container's network stack keeps accepting bytes. That is also why the cancel connection's TCP connect succeeded and then hung. A real network partition can drop packets instead, which changes when writes fail. The waiting behaviour on reads should be similar, but I have not tested a packet-dropping partition.
+- `docker pause` freezes the server process, but the container's network stack keeps accepting bytes. That is also why the cancel connection's TCP connect succeeded and then hung. A real network partition can drop packets instead, which changes when writes fail. For a query the wait was the same in a separate test: 60 seconds with the defaults. I have not tested a COMMIT that way.
 - One Npgsql version (10) with default settings apart from those listed. No PgBouncer in between.
 
 More: [Npgsql connection pool exhaustion](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
@@ -112,7 +112,7 @@ The opposite case, a server that restarts and closes connections: [the Npgsql po
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
 
-Correction, 23 December 2026: this article said Npgsql's `Keepalive`, like TCP keepalive, cannot detect a hung server process. It is a round trip to the server, so it should; the keepalive point above now says so. Not tested.
+Correction, 23 December 2026: this article said Npgsql's `Keepalive`, like TCP keepalive, cannot detect a hung server process. That was wrong. It is a round trip to the server, and in a test it closed an idle connection to a frozen server.
 
 * * *
 

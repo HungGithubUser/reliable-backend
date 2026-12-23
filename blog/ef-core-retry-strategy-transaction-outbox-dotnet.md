@@ -152,7 +152,7 @@ This test killed the connection before the commit, not during it. The [Npgsql tr
 - [ ]  Each attempt uses a new `DbContext` (or a cleared one that holds nothing else) and loads its own data.
 - [ ]  Keys come from the incoming message, not from inside the delegate.
 - [ ]  Nothing in the delegate has side effects outside the database transaction.
-- [ ]  Commit failures are handled with stable keys plus a check for the existing row, or with `verifySucceeded`.
+- [ ]  Commit failures are handled with stable, unique keys plus a check for the existing row. `verifySucceeded` can be that check, but [it is not enough without the key](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify).
 - [ ]  A test kills the connection mid-transaction and counts the rows, not just the exceptions.
 
 All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

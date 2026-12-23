@@ -19,9 +19,9 @@ A consumer that processes messages in parallel works fine in testing. Then, unde
 - **[Slow call before opening the connection](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#outside):** all 30 succeeded in 5 seconds, with the same pool.
 - **[Only 10 handlers at a time](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#limit):** no errors, but 15 seconds.
 
-If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help (not tested here).
+If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help. Look for a connection opened without `await using`. In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.
 
-I measured this with Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs) that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a `select 1` and the slow call is a delay.
+I measured the three cases in the list with Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs) that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a `select 1` and the slow call is a delay.
 
 ## The setup: 30 handlers, 10 connections
 

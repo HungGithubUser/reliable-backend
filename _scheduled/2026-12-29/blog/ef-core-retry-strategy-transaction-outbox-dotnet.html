@@ -180,7 +180,7 @@ in the database: 0 orders, 0 outbox messages</code></pre>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Each attempt uses a new <code>DbContext</code> (or a cleared one that holds nothing else) and loads its own data.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Keys come from the incoming message, not from inside the delegate.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Nothing in the delegate has side effects outside the database transaction.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Commit failures are handled with stable keys plus a check for the existing row, or with <code>verifySucceeded</code>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Commit failures are handled with stable, unique keys plus a check for the existing row. <code>verifySucceeded</code> can be that check, but <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify">it is not enough without the key</a>.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> A test kills the connection mid-transaction and counts the rows, not just the exceptions.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=efretry">the .NET message processing reliability checklist</a>.</p>

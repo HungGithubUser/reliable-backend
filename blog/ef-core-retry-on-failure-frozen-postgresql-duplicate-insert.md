@@ -109,7 +109,10 @@ Had that open timed out, EF would have retried the check: it runs `verifySucceed
 ### What `verifySucceeded` needs from you
 
 - **Something to look for.** With a client-generated key that is easy. With a database-generated key, check a unique business reference, such as the payment reference, or, as the docs suggest, write a row with a known id in the same transaction and check for that.
-- **A unique constraint on it.** The check can answer "no" while the first COMMIT is still on its way. Then the constraint stops it with a 23505; handle it as in case 2 (by reasoning, not tested).
+- **A unique constraint on it.** The check can answer "no" while the first COMMIT is still on its way. I tested that in a separate test, with a proxy that held the COMMIT back, 3 runs each:
+  - **No unique constraint:** two rows, and EF reported success.
+  - **Client key as primary key:** one row. The retry's `INSERT` waited for the first transaction and then failed with a 23505. Handle it as in case 2.
+  - **The same key, but the COMMIT did not arrive while EF retried:** each `INSERT` timed out, and the caller got a `RetryLimitExceededException`. That too means "maybe": the COMMIT can still arrive.
 - **A check at the start as well, in a message handler.** EF calls `verifySucceeded` only when the commit itself failed. In an earlier version of this test, where the freeze hit before BEGIN, it was not called. A redelivered message also starts from the top, so first look whether the row is already there. Two at once can both miss it; the loser gets the 23505.
 
 ## What to do
@@ -126,7 +129,7 @@ Had that open timed out, EF would have retried the check: it runs `verifySucceed
 - Other failures than a frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.
 - Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws `DbUpdateConcurrencyException` for an update that succeeded.
 - That the first INSERT ran when the server resumed is inferred from the row counts and the 23505, not observed on the server.
-- The `verifySucceeded` case ran twice, and in both its check connected with about 0.1 seconds to spare.
+- The `verifySucceeded` case with the frozen server ran twice, and in both its check connected with about 0.1 seconds to spare.
 - One machine, Docker on WSL2, short timeouts. With the defaults the times are longer.
 
 More: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

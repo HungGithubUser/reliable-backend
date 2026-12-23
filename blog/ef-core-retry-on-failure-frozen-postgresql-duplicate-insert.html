@@ -157,7 +157,12 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <h3>What <code>verifySucceeded</code> needs from you</h3>
 <ul>
 <li><strong>Something to look for.</strong> With a client-generated key that is easy. With a database-generated key, check a unique business reference, such as the payment reference, or, as the docs suggest, write a row with a known id in the same transaction and check for that.</li>
-<li><strong>A unique constraint on it.</strong> The check can answer "no" while the first COMMIT is still on its way. Then the constraint stops it with a 23505; handle it as in case 2 (by reasoning, not tested).</li>
+<li><strong>A unique constraint on it.</strong> The check can answer "no" while the first COMMIT is still on its way. I tested that in a separate test, with a proxy that held the COMMIT back, 3 runs each:
+<ul>
+<li><strong>No unique constraint:</strong> two rows, and EF reported success.</li>
+<li><strong>Client key as primary key:</strong> one row. The retry's <code>INSERT</code> waited for the first transaction and then failed with a 23505. Handle it as in case 2.</li>
+<li><strong>The same key, but the COMMIT did not arrive while EF retried:</strong> each <code>INSERT</code> timed out, and the caller got a <code>RetryLimitExceededException</code>. That too means "maybe": the COMMIT can still arrive.</li>
+</ul></li>
 <li><strong>A check at the start as well, in a message handler.</strong> EF calls <code>verifySucceeded</code> only when the commit itself failed. In an earlier version of this test, where the freeze hit before BEGIN, it was not called. A redelivered message also starts from the top, so first look whether the row is already there. Two at once can both miss it; the loser gets the 23505.</li>
 </ul>
 
@@ -176,7 +181,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <li>Other failures than a frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.</li>
 <li>Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws <code>DbUpdateConcurrencyException</code> for an update that succeeded.</li>
 <li>That the first INSERT ran when the server resumed is inferred from the row counts and the 23505, not observed on the server.</li>
-<li>The <code>verifySucceeded</code> case ran twice, and in both its check connected with about 0.1 seconds to spare.</li>
+<li>The <code>verifySucceeded</code> case with the frozen server ran twice, and in both its check connected with about 0.1 seconds to spare.</li>
 <li>One machine, Docker on WSL2, short timeouts. With the defaults the times are longer.</li>
 </ul>
 <p>More: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=efretryfrozen">the .NET message processing reliability checklist</a>.</p>

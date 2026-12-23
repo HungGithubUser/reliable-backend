@@ -15,6 +15,7 @@ With Confluent.Kafka's default settings, each time a consumer joins or leaves, e
 
 - **Your rebalance handlers get changes, not the whole assignment.** When a second consumer joined a group with four partitions, the default took all four from the first one. CooperativeSticky took only the two that moved. [Code that replaces its list of partitions breaks.](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html#handlers)
 - **You cannot switch a running group with a rolling deploy.** While one consumer with the old setting is left, new ones fail with `InconsistentGroupProtocol` and get no partitions. [Stop all consumers, wait until the group is empty, then start the new version.](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html#switch) The Java client does not have this trap.
+- **On a broker of version 4.0 or later, look at the new consumer protocol first.** A group with the default setting moved to it with a rolling deploy. A group that uses CooperativeSticky could not: [it needs a full stop again](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html#on-newer-brokers-group-protocol-consumer).
 - **It was not faster in this test**, where the handlers had nothing to do.
 
 I tested this on a real broker with Confluent.Kafka 2.16, in [five tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs).
@@ -64,7 +65,7 @@ In the fourth test, once every eager member has left the group, a CooperativeSti
 
 So scale the consumers to zero (or deploy with a recreate strategy), wait until the group is empty (`kafka-consumer-groups --describe --group my-group --state` shows `Empty`), then start the new version. A consumer that was killed, or stopped without `Close()`, still counts as a member until its session times out, 45 seconds by default. In my test the new version got `InconsistentGroupProtocol` for about 45 seconds after such an exit, and its partition within about a second after a `Close()`.
 
-A rollback needs the same stop (the same rule the other way round, not tested). If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.
+A rollback needs the same stop. I tested it separately, 3 runs each: next to a running CooperativeSticky consumer, the eager one got only `InconsistentGroupProtocol`. It got its partitions about a second after the other one closed, and 43 seconds after it was killed. If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.
 
 ## Is it faster? Not in this test
 
@@ -78,9 +79,22 @@ If the rebalances you want to avoid come from restarts, there is a separate sett
 
 librdkafka also supports the new consumer group protocol from KIP-848 (`group.protocol=consumer`), where the broker computes assignments and rebalances are incremental by design. With it, `partition.assignment.strategy` is not used and `group.remote.assignor` replaces it. librdkafka's docs ask for [a broker of version 4.0 or later](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#next-generation-consumer-group-protocol-kip-848).
 
-If you have such a broker, look at this before you plan a stop for CooperativeSticky: the Kafka docs say a group can move to the new protocol [with a rolling deploy, without downtime](https://kafka.apache.org/41/operations/consumer-rebalance-protocol/), but only if its current assignor does not embed custom metadata. Remove `session.timeout.ms`, `heartbeat.interval.ms` and `partition.assignment.strategy` first: the new protocol does not accept them. I have not tested it here.
+If you have such a broker, look at this *before* you switch to CooperativeSticky. A group with the default assignor can move to the new protocol [with a rolling deploy](https://kafka.apache.org/41/operations/consumer-rebalance-protocol/). In a separate test I replaced three consumers one by one, with Confluent.Kafka 2.16 on Kafka 4.1, 3 runs: all 3,500 messages were handled once, and no partition waited longer than 5 seconds. Rolling back worked too.
 
-The [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) says the default is still `classic` but will change in later releases, so the incremental handler model above is worth getting right now either way.
+**A group that already uses CooperativeSticky cannot do this.** Every new consumer stopped with a fatal `GroupIdNotFound` error. The broker's log says "Cannot upgrade classic group", because this assignor embeds its own metadata. The new consumers did not recover: after the last old one had left, nobody consumed.
+
+For such a group, stop all consumers, wait until the group is [empty](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html#switch), and then start the new version. With a stop in between, the new consumers went on at the committed offsets, in 3 of 3 runs.
+
+In the same change that sets `group.protocol=consumer`, remove `session.timeout.ms`, `heartbeat.interval.ms` and `partition.assignment.strategy`. With any of them the consumer does not start (`InvalidOperationException`). Do not remove `CooperativeSticky` in a rolling deploy of its own: that is a switch back to the default, with the same `InconsistentGroupProtocol`.
+
+Check the broker version before that: on Kafka 3.7 a consumer with the new protocol got no partitions and gave no error at all, in 60 seconds.
+
+The [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) says the default is still `classic`, but will change to `consumer` in a later release. Then a package upgrade alone would change the protocol. I cannot test that yet, but from the results above I expect:
+
+- A consumer with `CooperativeSticky` in its settings does not start, because the new protocol refuses that setting.
+- A consumer on an old broker, such as Kafka 3.7, may get no partitions and no error.
+
+So set `GroupProtocol = GroupProtocol.Classic` yourself now, and move to the new protocol when you choose to. The handlers get only changes there too, so the handler rules above stay useful.
 
 Rebalances move partitions between consumers; changing the partition count moves keys between partitions, which is a bigger change: [adding Kafka partitions breaks per-key ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html).
 
@@ -88,7 +102,7 @@ Rebalances move partitions between consumers; changing the partition count moves
 
 - [ ]  Rebalance handlers treat their lists as changes (add, remove), not as the full assignment, and accept an empty list.
 - [ ]  The revoked handler finishes or abandons in-flight work and stores offsets for exactly the partitions it is given (not when they were lost).
-- [ ]  Switching assignor is planned as a stop-and-start, not a rolling deploy, and the new version starts only when the group is empty.
+- [ ]  Switching assignor is planned as a stop-and-start, not a rolling deploy, and the new version starts only when the group is empty. The same goes for a move from CooperativeSticky to `group.protocol=consumer`.
 - [ ]  `InconsistentGroupProtocol` and a consumer with no partitions for minutes raise an alert.
 
 The offsets your revoked handler stores are the subject of [Kafka consumer offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html), and keeping per-key order while processing in parallel is in [the parallel consumer post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

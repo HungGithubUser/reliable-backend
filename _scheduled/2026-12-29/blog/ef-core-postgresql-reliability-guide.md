@@ -62,7 +62,7 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 
 - Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause.
 - Under repeatable read or serializable, or with an explicit transaction under `EnableRetryOnFailure`, the whole unit is retried (begin, read, decide, write, commit) with a new DbContext per attempt, and nothing is read before the retried block.
-- Inserts are not trusted to `EnableRetryOnFailure` alone: rows have a client-generated or unique business key, or the write uses `ExecuteInTransaction` with `verifySucceeded`.
+- Inserts are not trusted to `EnableRetryOnFailure` alone: rows have a client-generated or unique business key. `ExecuteInTransaction` with `verifySucceeded` comes on top of that key and does not replace it: without the key, a COMMIT that arrived late still gave two rows.
 - A failed or timed-out COMMIT is treated as unknown, not failed, and retried transactions are idempotent.
 - Transient errors are retried with backoff, and the retry budget is longer than a restart; one immediate retry is not enough.
 - No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.

@@ -201,7 +201,7 @@ Two instances can still handle the same message, and the same key, at the same t
 
 Then instance B starts from the last committed offset while A is still finishing.
 
-[Idempotency](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) makes the duplicate harmless; the version check below makes the overlap harmless. Cooperative rebalancing (`PartitionAssignmentStrategy = CooperativeSticky`) moves only the partitions that change owner, but a running group [cannot be switched to it with a rolling deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html).
+[Idempotency](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) makes the duplicate harmless; the version check below makes the overlap harmless. Cooperative rebalancing (`PartitionAssignmentStrategy = CooperativeSticky`) moves only the partitions that change owner, but a running group [cannot be switched to it with a rolling deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html). Nor can it move from there to the newer `group.protocol=consumer` that way.
 
 > **Try it yourself:** in the [interactive consumer simulator](https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html), deliver Paid before Placed and watch a plain version check lose the payment, then switch to the versioned upsert.
 
