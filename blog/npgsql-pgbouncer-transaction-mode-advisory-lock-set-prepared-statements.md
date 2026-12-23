@@ -30,7 +30,7 @@ You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. Wha
 | Npgsql default reset on close | One instance's reset wiped another instance's setting and released its advisory lock | Silent |
 | Explicit `Prepare()`, `max_prepared_statements=0` | 42P05 "already exists"; with a pool of 2, an instance got another instance's query result | Loud, and silent |
 | Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05 (plus one more error in one run); in one run a 4th returned another instance's result for all its 150 commands | Both |
-| Prepared statements, `max_prepared_statements=200` | All correct | Works |
+| Prepared statements, `max_prepared_statements=200` | All correct; after a migration, `select *` [can fail until `RECONNECT`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do) | Works |
 | `LISTEN` | The notification never arrived | Silent |
 | `pg_advisory_xact_lock` | Worked: the second instance waited, then got it | Works |
 | `SET LOCAL` | Worked: gone after the transaction | Works |
@@ -179,7 +179,7 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
 - **Then set `No Reset On Close` to `true`, knowing the cost.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling; I did not test that.
 
-- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with. After a migration that adds a column or changes a column type, run `RECONNECT` on the PgBouncer admin console. Otherwise prepared statements can fail with `cached plan must not change result type` ([PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements), not tested).
+- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with. After a migration that adds a column, run `RECONNECT` on the PgBouncer admin console if you prepare `select *` queries. Without it, about half of those queries kept failing with `cached plan must not change result type` in my test, and restarting the app did not help. Queries that name their columns were not affected. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice for a changed column type, which I did not test.
 
 - **Upgrade to PgBouncer 1.26.2 or later.** Its [changelog](https://www.pgbouncer.org/changelog.html) (released 15 December 2026) lists ten security fixes. Two matter most here:
 

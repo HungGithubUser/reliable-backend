@@ -189,9 +189,9 @@ I measured that trade in [a test of retry in place, pausing the partition and a 
 
 ### Rebalances
 
-When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next `Consume`, after the message it is handling, and until then the whole group waits (from the source code, not tested here).
+When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next `Consume`, after the message it is handling, and until then the whole group waits. In my test, with a 60-second handler, a new instance waited until that handler was done in 3 of 3 runs, and a third consumer with another partition stood still too.
 
-Two instances can still handle the same message, and the same key, at the same time in three cases:
+Two instances can still handle the same message, and the same key, at the same time in three cases (I measured the first and the last; the second is from the source code):
 
 - the handler runs longer than `max.poll.interval.ms` ([5 minutes by default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html));
 - A loses contact with the broker for longer than the session timeout;

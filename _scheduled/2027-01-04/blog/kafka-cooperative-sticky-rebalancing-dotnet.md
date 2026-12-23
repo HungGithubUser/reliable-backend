@@ -62,7 +62,7 @@ The Java client avoids this with a two-step rollout: first deploy with both assi
 
 In the fourth test, once every eager member has left the group, a CooperativeSticky consumer with the **same group id** joins cleanly and gets all partitions, with no errors. The group keeps its committed offsets.
 
-So scale the consumers to zero (or deploy with a recreate strategy), wait until the group is empty (`kafka-consumer-groups --describe --group my-group --state` shows `Empty`), then start the new version. A consumer that was killed, or stopped without `Close()`, still counts as a member until its session times out, 45 seconds by default (from the source code, not tested here).
+So scale the consumers to zero (or deploy with a recreate strategy), wait until the group is empty (`kafka-consumer-groups --describe --group my-group --state` shows `Empty`), then start the new version. A consumer that was killed, or stopped without `Close()`, still counts as a member until its session times out, 45 seconds by default. In my test the new version got `InconsistentGroupProtocol` for about 45 seconds after such an exit, and its partition within about a second after a `Close()`.
 
 A rollback needs the same stop (the same rule the other way round, not tested). If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.
 

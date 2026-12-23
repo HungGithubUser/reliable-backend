@@ -13,7 +13,7 @@ Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on Rab
 
 A handler holds a RabbitMQ message for longer than the consumer timeout, 30 minutes by default, without acking it. **The broker takes the message back and gives it to another consumer, so it is processed twice.** Whether your code notices depends on the broker version. With a quorum queue, manual acks and RabbitMQ.Client 7.3.1, I measured:
 
-- **RabbitMQ 4.4: quiet.** The broker cancels the consumer when the timeout expires. The channel stays open, and the late ack raises no error.
+- **RabbitMQ 4.4: quiet.** The broker cancels the consumer when the timeout expires. The channel stays open, and the late ack raises no error. That is with prefetch 1; [with a higher prefetch](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html#prefetch-above-1) the channel can still close.
 - **RabbitMQ 4.1: loud.** The broker checks once a minute, then closes the whole channel with `406 PRECONDITION_FAILED`. The late ack throws `AlreadyClosedException`.
 
 The change came in RabbitMQ 4.3, according to its [release notes](https://github.com/rabbitmq/rabbitmq-server/blob/main/release-notes/4.3.0.md). From that version **classic queues have no consumer timeout at all**. I did not test classic queues, 4.2 or 4.3.
@@ -50,6 +50,16 @@ Two things go wrong without an error in your handler:
 - **The message is handled twice.** The slow handler finished and acked, and the channel was still open a second later. AMQP acks get no reply, so the test cannot tell whether the broker applied or discarded this one. The other consumer had already processed the same order.
 - **The consumer stops consuming.** A cancelled consumer gets no further deliveries. If it was the instance's only consumer on that queue, the process keeps running and does nothing. This follows from what a cancel is; the test did not wait to observe it.
 
+### With prefetch above 1, the channel can still close
+
+The test above uses prefetch 1, and its handler returns at once. I ran 4.4.2 again with handlers that really take their time, a 5-second timeout and 45 seconds of watching. Each case gave the same result in 3 of 3 runs:
+
+- **Prefetch 5, 30 messages, 2 seconds each:** the broker closed the channel after 7 seconds with `406 PRECONDITION_FAILED`, and the next ack threw `AlreadyClosedException`. The first timeout, at 5 seconds, cancels the consumer. A message delivered at 2 seconds, after the first ack, times out at 7. By then the consumer is gone, so the broker closes the channel (the reason is from the [source code](https://github.com/rabbitmq/rabbitmq-server/blob/v4.4.2/deps/rabbit/src/rabbit_channel.erl#L2936); it fits the times).
+- **Prefetch 20, 20 messages, 7 seconds each:** no error at all. The consumer kept handling messages it no longer owned, and `UnregisteredAsync` had not fired after 45 seconds.
+- **Prefetch 1, 7 or 25 seconds:** no error, but `UnregisteredAsync` fired only when the handler was done, not at the timeout.
+
+So do not count on `UnregisteredAsync` as an early warning: by default RabbitMQ.Client runs one callback at a time, and the event waits behind the running handler and the messages already in the client's buffer.
+
 ## RabbitMQ 4.1: checked once a minute, and the whole channel closes
 
 ```
@@ -66,10 +76,10 @@ Closing the channel ends every consumer on it (the test had one). The unregister
 
 ## What to do
 
-- **Know which version and queue type you run.** Up to 4.2: a closed channel and an exception on the late ack (measured on 4.1). From 4.3, quorum queues: a cancelled consumer and a late ack with no error (measured on 4.4). From 4.3, classic queues: no timeout at all (from the docs).
-- **Handle consumer cancellation.** In RabbitMQ.Client 7, subscribe to the consumer's `UnregisteredAsync` event and the channel's `ChannelShutdownAsync`. Log both. If the connection is still open, re-subscribe or let the instance restart; after a lost connection, recovery restores the consumer itself, and re-subscribing as well gives you two. After a consumer timeout, automatic recovery will not do it for you: it [restores lost connections](https://www.rabbitmq.com/client-libraries/dotnet-api-guide#automatic-recovery-limitations), not channels the broker closed or consumers it cancelled.
+- **Know which version and queue type you run.** Up to 4.2: a closed channel and an exception on the late ack (measured on 4.1). From 4.3, quorum queues: a cancelled consumer and a late ack with no error, but with a prefetch above 1 the channel can still close (both measured on 4.4). From 4.3, classic queues: no timeout at all (from the docs).
+- **Handle consumer cancellation.** In RabbitMQ.Client 7, subscribe to the consumer's `UnregisteredAsync` event and the channel's `ChannelShutdownAsync`. Log both, but expect `UnregisteredAsync` [only after the running handler](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html#prefetch-above-1) and any buffered messages. If the connection is still open, re-subscribe or let the instance restart; after a lost connection, recovery restores the consumer itself, and re-subscribing as well gives you two. After a consumer timeout, automatic recovery will not do it for you: it [restores lost connections](https://www.rabbitmq.com/client-libraries/dotnet-api-guide#automatic-recovery-limitations), not channels the broker closed or consumers it cancelled.
 - **Or ask for the loud version.** From 4.3.7 and in 4.4, `consumer_timeout_response = close_channel` in `rabbitmq.conf` [closes the channel again](https://github.com/rabbitmq/rabbitmq-server/blob/main/release-notes/4.3.7.md). I did not test this.
-- **Set the timeout deliberately.** Measure your slowest legitimate handler and multiply it by the prefetch (divide by the number of handlers that run at once). The clock starts when the broker sends the message, so it also runs while the message waits in your process (from the source code; the test here used prefetch 1). Set the timeout well above that for that queue, rather than raising the global default for everything. For slow handlers, a prefetch of 1 is simplest.
+- **Set the timeout deliberately.** Measure your slowest legitimate handler and multiply it by the prefetch (divide by the number of handlers that run at once). The clock starts when the broker sends the message, so it also runs while the message waits in your process. With a 60-second timeout and 10-second handlers, prefetch 20 hit the timeout in 3 of 3 runs on both 4.1 and 4.4; prefetch 1 never did. Set that queue's timeout well above the result of the multiplication, rather than raising the global default for everything. For slow handlers, a prefetch of 1 is simplest.
 - **Prefer a `consumer-timeout` policy.** You can change it on existing queues. The `x-consumer-timeout` argument is fixed when the queue is declared, and a policy cannot raise it afterwards: the smaller value wins. Only one policy applies to a queue, so add the key to the policy it already has. From 4.3, restart the consumers after a change: they read the timeout when they subscribe (from the source code, not tested here). From 4.3, quorum queues also accept a [timeout per consumer](https://www.rabbitmq.com/docs/quorum-queues#consumer-timeout), which overrides both, so it can raise a value that is fixed on the queue (also from the source code).
 - **Do not count on the dead-letter queue.** From 4.3 a consumer timeout [does not count](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling) towards the [quorum queue delivery limit](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). By the docs, a message that is always too slow comes back without end.
 - **Keep handlers idempotent.** A timeout is one more way for a message to be processed twice.

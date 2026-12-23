@@ -219,8 +219,8 @@ await worker.Writer.WriteAsync(result, ct);
 <p>With non-blocking retries (<a href="retries-dead-letters-dotnet.html">the previous article</a>), a failed message goes to a retry topic such as <code>orders.retry.1m</code> and the consumer moves on. That trades order for availability. If the failed message was <code>OrderPlaced</code> and the next is <code>OrderCancelled</code>, the cancellation is processed first, against an order the consumer has never seen.</p>
 <p>Use retry topics only where each message stands alone. Where order matters, park the whole entity, not just the message. reliable-orders does that: while an order has an open dead letter, its later messages are parked behind it and replayed in order, and a test checks it.</p>
 <h3>Rebalances</h3>
-<p>When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next <code>Consume</code>, after the message it is handling, and until then the whole group waits (from the source code, not tested here).</p>
-<p>Two instances can still handle the same message, and the same key, at the same time in three cases:</p>
+<p>When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next <code>Consume</code>, after the message it is handling, and until then the whole group waits. In my test, with a 60-second handler, a new instance waited until that handler was done in 3 of 3 runs, and a third consumer with another partition stood still too.</p>
+<p>Two instances can still handle the same message, and the same key, at the same time in three cases (I measured the first and the last; the second is from the source code):</p>
 <ul>
 <li>the handler runs longer than <code>max.poll.interval.ms</code> (<a href="kafka-max-poll-interval-slow-handler-dotnet.html">5 minutes by default</a>);</li>
 <li>A loses contact with the broker for longer than the session timeout;</li>

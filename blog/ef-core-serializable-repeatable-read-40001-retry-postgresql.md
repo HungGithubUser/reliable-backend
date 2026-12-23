@@ -73,9 +73,9 @@ Every handler read before the first write, so everyone but the winner was workin
 
 ### In provider 10, `catch (DbUpdateException)` does not catch it
 
-Without `EnableRetryOnFailure`, version 10 of the provider uses its default `NpgsqlExecutionStrategy`. It wraps any transient error in an `InvalidOperationException` with the message above ([NpgsqlExecutionStrategy.cs, v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs)). To find the 40001, walk the inner exceptions down to the `PostgresException`.
+Without `EnableRetryOnFailure`, version 10 of the provider uses its default `NpgsqlExecutionStrategy`. It wraps a transient error from a query or `SaveChanges` in an `InvalidOperationException` with the message above ([NpgsqlExecutionStrategy.cs, v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs)). To find the 40001, walk the inner exceptions down to the `PostgresException`.
 
-Version 11 changed this ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html), not tested here): the wrapper is gone, and a 40001 or 40P01 during `SaveChanges` arrives as a `DbUpdateConcurrencyException` with the `PostgresException` inside. A 40001 from your own `CommitAsync` is not converted. Checking the SQLSTATE works in both versions.
+Version 11 changed this ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html); tested on 11.0.0): the wrapper is gone, and a 40001 or 40P01 during `SaveChanges` arrives as a `DbUpdateConcurrencyException` with the `PostgresException` inside. A 40001 from your own `CommitAsync` is a plain `PostgresException` in both versions. Checking the SQLSTATE works in all these cases.
 
 ### Serializable reported the same error here
 

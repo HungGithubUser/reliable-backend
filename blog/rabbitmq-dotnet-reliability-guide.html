@@ -94,7 +94,7 @@
 <h2 id="twice">Messages are processed twice</h2>
 <ul>
 <li><a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">RabbitMQ restarted while a handler was running</a>: the ack failed and the handler ran again. A 20-second freeze with the default heartbeat caused no duplicate. Measured with MassTransit.</li>
-<li><a href="rabbitmq-consumer-timeout-dotnet.html">A handler ran longer than the consumer timeout</a> (30 minutes by default): the broker gives the message to another consumer. The time a message waits in the prefetch counts too. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error; 4.1 checked once a minute and closed the whole channel.</li>
+<li><a href="rabbitmq-consumer-timeout-dotnet.html">A handler ran longer than the consumer timeout</a> (30 minutes by default): the broker gives the message to another consumer. The time a message waits in the prefetch counts too. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error (with a prefetch above 1 the channel can still close); 4.1 checked once a minute and closed the whole channel.</li>
 <li><a href="idempotent-consumers-dotnet.html">Whatever the cause</a>: each of these ends in a duplicate unless the handler makes it harmless. Insert the message id in the same transaction as the change.</li>
 </ul>
 

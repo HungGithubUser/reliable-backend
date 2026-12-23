@@ -49,7 +49,7 @@ One consumer's bug stops the whole host. The healthy heartbeat stops too: not be
 - A Kubernetes Job, `restartPolicy: OnFailure`, or systemd's `Restart=on-failure` sees a clean exit and does not restart it.
 - A dashboard shows "Completed", not "Error".
 
-If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in `ExecuteAsync` (building the consumer and `Subscribe` can fail too), set `Environment.ExitCode = 1`, and rethrow. This only works if your `Program.cs` returns nothing. If it ends in `return 0;`, .NET [ignores `Environment.ExitCode`](https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode): write `return Environment.ExitCode;` there instead (from the docs, not tested here).
+If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in `ExecuteAsync` (building the consumer and `Subscribe` can fail too), set `Environment.ExitCode = 1`, and rethrow. This only works if your `Program.cs` returns nothing. If it ends in `return 0;`, .NET [ignores `Environment.ExitCode`](https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode): write `return Environment.ExitCode;` there instead. I tested both on .NET 10.0.16: with `return 0;` the process exited with 0, with `return Environment.ExitCode;` it exited with 1.
 
 Skip the `catch` when `stoppingToken` is cancelled, or a normal stop looks like a failure.
 

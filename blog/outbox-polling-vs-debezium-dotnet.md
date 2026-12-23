@@ -17,7 +17,7 @@ Something must read the outbox rows your transactions wrote and publish them to 
 
 **If your team already runs Kafka Connect, Debezium is usually the better relay.** If it does not, a polling relay with the right query gives you most of the benefit for a fraction of the operational work, and LISTEN/NOTIFY adds low latency below about 1,000 commits a second. Both are correct when done right, but they fail in different places.
 
-The polling side comes from running it in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The Debezium side comes from its documentation (version 3.x), not from a test of mine.
+The polling side comes from running it in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The Debezium side comes from its documentation (version 3.x). I tested only one part of it: what [the publication settings](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html#switching-from-polling-to-debezium-later) do to tables without a primary key.
 
 ## The short answer
 
@@ -81,7 +81,7 @@ The WAL is then the only copy of the message. If you lose the slot before Debezi
 
 Both read the same outbox table. Debezium can take it over if the columns match what the Outbox Event Router expects (or you configure its field names), and if the topic, key, payload and `id` header match what your consumers read today.
 
-Create the publication first, for the outbox table only (`create publication dbz_publication for table outbox`), then the replication slot. If you use a heartbeat table (`heartbeat.action.query`), [add that table to the publication too](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space). If you let Debezium create it, set `publication.autocreate.mode` to `filtered` and list the outbox table with its schema in `table.include.list` (`public.outbox`). The default, `all_tables`, publishes every table, and PostgreSQL then [refuses updates and deletes](https://www.postgresql.org/docs/17/logical-replication-publication.html) on any table without a primary key or another replica identity (from the docs, not tested).
+Create the publication first, for the outbox table only (`create publication dbz_publication for table outbox`), then the replication slot. If you use a heartbeat table (`heartbeat.action.query`), [add that table to the publication too](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space). If you let Debezium create it, set `publication.autocreate.mode` to `filtered` and list the outbox table with its schema in `table.include.list` (`public.outbox`). The default, `all_tables`, publishes every table, and PostgreSQL then [refuses updates and deletes](https://www.postgresql.org/docs/17/logical-replication-publication.html) on any table without a primary key or another replica identity. With Debezium 3.8 and PostgreSQL 17, updates and deletes on such a table failed with SQLSTATE 55000 in 3 of 3 runs.
 
 Stop the polling relay only after it has published every row older than the slot: with `no_data`, Debezium starts at the slot and never sees those rows. Expect duplicates while both run, and a router warning for each row the relay marks as published.
 

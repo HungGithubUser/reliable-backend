@@ -143,10 +143,11 @@ static long RejectedCount(IReadOnlyBasicProperties props, string queue)
 
 Note that header strings arrive as `byte[]` in RabbitMQ.Client, not `string`. That one costs an hour the first time.
 
-Two refinements:
+Three refinements:
 
 - **Classify errors first.** A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), with Kafka examples; the decisions are the same for RabbitMQ.
 - **Use several wait queues** (1 s, 10 s, 60 s) if you want backoff.
+- **Leave the `x-death` header out when you replay a parked message.** RabbitMQ keeps the header you send, so the old count is still there and the message is parked again at once, without a new attempt (tested with quorum queues on 4.1.8 and 4.4.2).
 
 ### On RabbitMQ 4.3 and later, quorum queues can do this themselves
 

@@ -13,7 +13,7 @@ Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Conf
 
 **In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and two calls: set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the handler has finished, and `Seek` back when it fails. Four tests against a real broker and a benchmark show it, in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
 
-This applies to you if your consumer sets no offset options, or only `EnableAutoCommit = true`. If you set `EnableAutoCommit = false` and call `Commit(result)` after every message, a crash loses nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker. With `Commit(result)` alone you are still affected: auto-commit is on by default and keeps running next to it.
+This applies to you if your consumer sets no offset options, or only `EnableAutoCommit = true`. If you set `EnableAutoCommit = false` and call `Commit(result)` after every message, a crash loses nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker. With `Commit(result)` alone you are still affected: auto-commit is on by default and keeps running next to it. In my test, a consumer killed in the middle of a slow handler lost that message in 5 of 5 runs, and in 0 of 5 with `EnableAutoCommit = false`.
 
 An *offset* is the position of a message in a partition. To *commit* an offset is to tell the broker how far your consumer group has read, so the committed offset is the next message the group will get.
 

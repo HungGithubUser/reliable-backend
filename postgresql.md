@@ -37,7 +37,7 @@ Three days. I check one handler, job or endpoint for duplicate runs, concurrent 
 
 One week. Transactions, concurrency, retries, connection use, jobs and outbox. You get a written report with prioritised fixes. Includes a 45-minute walkthrough call.
 
-See what a report looks like: [a sample PostgreSQL report](https://github.com/HungGithubUser/postgresql-review-sample/blob/main/REPORT.md), with tests and fixes you can run. The service was written for the sample, its four problems were put in on purpose, and AI tools were used to make it. There is also [a full sample review](https://hunggithubuser.github.io/reliable-backend/sample-review.html) of my own open-source service. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
+See what a report looks like: [a sample PostgreSQL report](https://github.com/HungGithubUser/postgresql-review-sample/blob/main/REPORT.md), with tests and fixes you can run. The service was written for the sample, four of its six problems were put in on purpose (a later check found the other two), and AI tools were used to make it. There is also [a full sample review](https://hunggithubuser.github.io/reliable-backend/sample-review.html) of my own open-source service. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 
 For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery.
 

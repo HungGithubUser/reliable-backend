@@ -172,10 +172,11 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
         .Sum(d =&gt; (long)d["count"]!);
 }</code></pre>
 <p>Note that header strings arrive as <code>byte[]</code> in RabbitMQ.Client, not <code>string</code>. That one costs an hour the first time.</p>
-<p>Two refinements:</p>
+<p>Three refinements:</p>
 <ul>
 <li><strong>Classify errors first.</strong> A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>, with Kafka examples; the decisions are the same for RabbitMQ.</li>
 <li><strong>Use several wait queues</strong> (1 s, 10 s, 60 s) if you want backoff.</li>
+<li><strong>Leave the <code>x-death</code> header out when you replay a parked message.</strong> RabbitMQ keeps the header you send, so the old count is still there and the message is parked again at once, without a new attempt (tested with quorum queues on 4.1.8 and 4.4.2).</li>
 </ul>
 <h3>On RabbitMQ 4.3 and later, quorum queues can do this themselves</h3>
 <p>For this, the docs now recommend <a href="https://www.rabbitmq.com/docs/quorum-queues#delayed-retry">delayed retry on the quorum queue</a> (<code>x-delayed-retry-type</code> set to <code>failed</code> or <code>all</code>, together with <code>x-delayed-retry-min</code> in milliseconds). Use <code>BasicRejectAsync</code> with <code>requeue: true</code> there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.</p>

@@ -154,7 +154,7 @@ From the dead-letter queue, the two failures look the same. A handler that threw
 - **Look at the logs before you replay the dead-letter queue.** `MaxDeliveryCountExceeded` came from both a throwing handler and a slow one. Replaying a "failed" message whose side effect already ran 10 times makes it 11.
 - **Wait a moment before you rethrow a transient error.** 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.
 
-RabbitMQ has a similar problem with a different shape. There, a slow consumer runs into the [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). In my tests with a quorum queue, RabbitMQ 4.1 then closed the channel. RabbitMQ 4.4 cancelled the consumer and left the channel open.
+RabbitMQ has a similar problem with a different shape. There, a slow consumer runs into the [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). In my tests with a quorum queue, RabbitMQ 4.1 then closed the channel. RabbitMQ 4.4 cancelled the consumer and, with prefetch 1, left the channel open.
 
 ## What this test does not cover
 

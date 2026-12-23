@@ -213,7 +213,7 @@ processor.ProcessMessageAsync += async args =>
 <li><strong>Look at the logs before you replay the dead-letter queue.</strong> <code>MaxDeliveryCountExceeded</code> came from both a throwing handler and a slow one. Replaying a "failed" message whose side effect already ran 10 times makes it 11.</li>
 <li><strong>Wait a moment before you rethrow a transient error.</strong> 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.</li>
 </ul>
-<p>RabbitMQ has a similar problem with a different shape. There, a slow consumer runs into the <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a>. In my tests with a quorum queue, RabbitMQ 4.1 then closed the channel. RabbitMQ 4.4 cancelled the consumer and left the channel open.</p>
+<p>RabbitMQ has a similar problem with a different shape. There, a slow consumer runs into the <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a>. In my tests with a quorum queue, RabbitMQ 4.1 then closed the channel. RabbitMQ 4.4 cancelled the consumer and, with prefetch 1, left the channel open.</p>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>

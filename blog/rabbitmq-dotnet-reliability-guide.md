@@ -30,7 +30,7 @@ The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured clai
 ## Messages are processed twice
 
 - [RabbitMQ restarted while a handler was running](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html): the ack failed and the handler ran again. A 20-second freeze with the default heartbeat caused no duplicate. Measured with MassTransit.
-- [A handler ran longer than the consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) (30 minutes by default): the broker gives the message to another consumer. The time a message waits in the prefetch counts too. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error; 4.1 checked once a minute and closed the whole channel.
+- [A handler ran longer than the consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) (30 minutes by default): the broker gives the message to another consumer. The time a message waits in the prefetch counts too. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error (with a prefetch above 1 the channel can still close); 4.1 checked once a minute and closed the whole channel.
 - [Whatever the cause](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): each of these ends in a duplicate unless the handler makes it harmless. Insert the message id in the same transaction as the change.
 
 ## The queue is stuck, slow, or one message loops
