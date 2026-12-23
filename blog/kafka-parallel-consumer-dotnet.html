@@ -135,7 +135,7 @@ slotsFull.Reset();
 if (paused) { consumer.Resume(consumer.Assignment); paused = false; }
 // a slot is taken now: Consume and dispatch, or release the slot if nothing came
 </code></pre>
-<p>This is only part of the loop. <code>Dispatch</code> is the task code above, and <code>StoreIfDue</code> runs the offset code below for every partition. Not shown: the loop stops when <code>_failure</code> is set, and at shutdown it waits for the running tasks and then calls <code>Close()</code>. To use it, start from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs">the whole class</a>, not from the snippets.</p>
+<p>This is only part of the loop. <code>Dispatch</code> is the task code above, and <code>StoreIfDue</code> runs the offset code below for every partition. Not shown: the loop stops when <code>_failure</code> is set, and the <a href="#rolling-deploy">shutdown</a> is further down. To use it, start from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs">the whole class</a>, not from the snippets.</p>
 <p>With the pause, the consumer still notices a rebalance or lost partitions, within about 5 seconds, and a handler may take longer than <code>max.poll.interval.ms</code> (5 minutes by default). The price: a handler that hangs forever keeps its partition, so give handlers a timeout.</p>
 <p>Two things to know about a pause:</p>
 <ul>
@@ -180,7 +180,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
     var tasks = TasksOf(parts);
     if (store)
     {
-        Task.WaitAll(tasks, _drainTimeout);
+        Task.WaitAll(tasks, TimeLeft()); // _drainTimeout, or what is left of it during a stop
         Store(c, parts);                 // our lowest offsets in flight, not the positions Kafka passes in
     }
     Forget(parts);                       // also marks them released: queued messages do not start
@@ -192,10 +192,28 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <p>Over three runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 764 of the messages.</p>
 <p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. (My first version did not wait for that, and on the slower GitHub runner A finished everything before B had joined.) Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
 
+<h3 id="rolling-deploy">In a rolling deploy, keep calling Consume while you stop</h3>
+<p>In a rolling deploy, a new instance often joins while the old one finishes its last messages. My first version waited for its tasks at shutdown without calling <code>Consume</code>. The rebalance then had to wait too, <code>Close()</code> left the group before the last offsets were committed, and the broker refused them. In my test, 32 to 56 of 180 messages ran a second time. Nothing was lost, and every key stayed in order.</p>
+<p>Now the class pauses its partitions and keeps calling <code>Consume</code> until the running messages are done (<code>pending</code> holds the tasks of all its partitions):</p>
+<pre><code class="language-csharp">_stopping.Start();                                       // a Stopwatch
+while (_stopping.Elapsed &lt; _drainTimeout &amp;&amp; pending.Any(t =&gt; !t.IsCompleted))
+{
+    try
+    {
+        consumer.Pause(consumer.Assignment);
+        consumer.Consume(TimeSpan.FromMilliseconds(100)); // a message returned here is not started and not stored: the next owner gets it
+        StoreIfDue(consumer, ref lastStore);
+    }
+    catch (Exception) { WaitQuietly(pending, TimeSpan.FromMilliseconds(100)); }   // Close must still run
+}
+consumer.Close();
+</code></pre>
+<p>The revoked handler now runs inside <code>Consume</code>, while this instance is still in the group, so its offsets are committed. In 6 stops where the new instance joined half a second after the stop signal, 6 to 12 of 180 messages ran twice, about as many as when nobody joined (10 and 11). In 4 stops where it joined 1 to 3 seconds before the signal, it was 0 to 11. Those are finished messages behind a queued one that did not start.</p>
+<p><strong>In a consumer with a revoked handler, do not call <code>Commit()</code> before <code>Close()</code> instead.</strong> It also brings the duplicates down, but <code>Close()</code> can then hang. The class itself never hung in my tests, but a variant did: with a <code>SetLogHandler</code> and without its <code>SetOffsetsCommittedHandler</code>. When an instance joined during the stop, <code>Close()</code> did not return within about 50 seconds in 6 of 6 stops with <code>Commit()</code> first, in 4 of 6 without it, and in 0 of 6 with the loop above. A small gap stays: a rebalance that starts between the last <code>Consume</code> and <code>Close()</code>. I did not hit it. For a simple loop without a revoked handler, <code>Commit()</code> before <code>Close()</code> is the right fix: see <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">Kafka consumer shutdown in .NET</a>.</p>
 <h2 id="what-it-does-not-do">What it does not do</h2>
 <ul>
-<li><strong>Retries are the handler&#39;s job.</strong> An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts. Put retries, backoff and dead-lettering inside the handler, as in <a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>, including parking later messages of a key whose earlier message was dead-lettered.</li>
-<li><strong>The drain timeout is a promise you choose.</strong> If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below <code>max.poll.interval.ms</code>, and long enough for the longest queue of one key, not only for your slowest normal handler.</li>
+<li><strong>Retries are the handler&#39;s job.</strong> An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts, so finished messages behind it in the partition run again after the restart. Put retries, backoff and dead-lettering inside the handler, as in <a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>, including parking later messages of a key whose earlier message was dead-lettered.</li>
+<li><strong>The drain timeout is a promise you choose.</strong> If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below <code>max.poll.interval.ms</code>, a few seconds below the host's <code>ShutdownTimeout</code> and the Kubernetes grace period (all three are 30 s by default, so change one), and long enough for the longest queue of one key, not only for your slowest normal handler.</li>
 <li><strong>Hot keys stay serial.</strong> One key with most of the traffic still runs one message at a time; parallelism comes from many keys.</li>
 <li><strong>It is a building block.</strong> In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at what your framework offers first, and at Confluent&#39;s <a href="https://github.com/confluentinc/parallel-consumer">parallel-consumer</a> for Java, which takes the same key-ordered approach much further.</li>
 </ul>
@@ -205,7 +223,8 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <li><input aria-hidden="true" disabled="" type="checkbox"> Messages of the same key never run concurrently, and run in partition order.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The committed offset is the lowest offset still in flight, never the latest one finished.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> On revoke, in-flight messages are drained and their offsets stored before returning; on lost, nothing is committed.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent, because a crash replays everything after the oldest unfinished message.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent, because a crash replays everything after the oldest unfinished message, and a normal stop can repeat messages too.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> At shutdown, the consumer keeps calling <code>Consume</code>, with its partitions paused, until the running messages are done.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> There is an alert on the age of the oldest in-flight message, not only on consumer lag.</li>
 </ul>
 
@@ -215,7 +234,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <li>What the revoked handler is given, and why switching to CooperativeSticky needs a stop-and-start in .NET: <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">Kafka cooperative-sticky rebalancing in .NET</a>.</li>
 <li>All Kafka articles on this site, grouped by where the problem happens: <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</li>
 </ul>
-<p>Correction, 24 December 2026: the first version did not call <code>Consume</code> while all slots were busy, so slow handlers could cost it its partitions. It also called <code>Commit</code>, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. The class and the snippets are fixed.</p>
+<p>Correction, 24 December 2026: the first version did not call <code>Consume</code> while all slots were busy, so slow handlers could cost it its partitions. It also called <code>Commit</code>, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. And it did not call <code>Consume</code> during a stop, so a rolling deploy repeated more messages than needed. The class and the snippets are fixed.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-parallel-consumer-dotn#free" data-goatcounter-click="free/freelook-kafka-parallel-consumer-dotn">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-kafka-parallel-consumer-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

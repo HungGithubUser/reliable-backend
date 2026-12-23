@@ -78,7 +78,7 @@ if (paused) { consumer.Resume(consumer.Assignment); paused = false; }
 // a slot is taken now: Consume and dispatch, or release the slot if nothing came
 ```
 
-This is only part of the loop. `Dispatch` is the task code above, and `StoreIfDue` runs the offset code below for every partition. Not shown: the loop stops when `_failure` is set, and at shutdown it waits for the running tasks and then calls `Close()`. To use it, start from [the whole class](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs), not from the snippets.
+This is only part of the loop. `Dispatch` is the task code above, and `StoreIfDue` runs the offset code below for every partition. Not shown: the loop stops when `_failure` is set, and the [shutdown](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#rolling-deploy) is further down. To use it, start from [the whole class](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs), not from the snippets.
 
 With the pause, the consumer still notices a rebalance or lost partitions, within about 5 seconds, and a handler may take longer than `max.poll.interval.ms` (5 minutes by default). The price: a handler that hangs forever keeps its partition, so give handlers a timeout.
 
@@ -138,7 +138,7 @@ void DrainAndRelease(IConsumer<string, string> c, List<TopicPartition> parts, bo
     var tasks = TasksOf(parts);
     if (store)
     {
-        Task.WaitAll(tasks, _drainTimeout);
+        Task.WaitAll(tasks, TimeLeft()); // _drainTimeout, or what is left of it during a stop
         Store(c, parts);                 // our lowest offsets in flight, not the positions Kafka passes in
     }
     Forget(parts);                       // also marks them released: queued messages do not start
@@ -154,10 +154,35 @@ Over three runs, no key ever ran on both instances at once, every key's messages
 
 The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. (My first version did not wait for that, and on the slower GitHub runner A finished everything before B had joined.) Every handler checks a shared dictionary to see whether the same key is already running anywhere.
 
+### In a rolling deploy, keep calling Consume while you stop
+
+In a rolling deploy, a new instance often joins while the old one finishes its last messages. My first version waited for its tasks at shutdown without calling `Consume`. The rebalance then had to wait too, `Close()` left the group before the last offsets were committed, and the broker refused them. In my test, 32 to 56 of 180 messages ran a second time. Nothing was lost, and every key stayed in order.
+
+Now the class pauses its partitions and keeps calling `Consume` until the running messages are done (`pending` holds the tasks of all its partitions):
+
+```csharp
+_stopping.Start();                                       // a Stopwatch
+while (_stopping.Elapsed < _drainTimeout && pending.Any(t => !t.IsCompleted))
+{
+    try
+    {
+        consumer.Pause(consumer.Assignment);
+        consumer.Consume(TimeSpan.FromMilliseconds(100)); // a message returned here is not started and not stored: the next owner gets it
+        StoreIfDue(consumer, ref lastStore);
+    }
+    catch (Exception) { WaitQuietly(pending, TimeSpan.FromMilliseconds(100)); }   // Close must still run
+}
+consumer.Close();
+```
+
+The revoked handler now runs inside `Consume`, while this instance is still in the group, so its offsets are committed. In 6 stops where the new instance joined half a second after the stop signal, 6 to 12 of 180 messages ran twice, about as many as when nobody joined (10 and 11). In 4 stops where it joined 1 to 3 seconds before the signal, it was 0 to 11. Those are finished messages behind a queued one that did not start.
+
+**In a consumer with a revoked handler, do not call `Commit()` before `Close()` instead.** It also brings the duplicates down, but `Close()` can then hang. The class itself never hung in my tests, but a variant did: with a `SetLogHandler` and without its `SetOffsetsCommittedHandler`. When an instance joined during the stop, `Close()` did not return within about 50 seconds in 6 of 6 stops with `Commit()` first, in 4 of 6 without it, and in 0 of 6 with the loop above. A small gap stays: a rebalance that starts between the last `Consume` and `Close()`. I did not hit it. For a simple loop without a revoked handler, `Commit()` before `Close()` is the right fix: see [Kafka consumer shutdown in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do).
+
 ## What it does not do
 
-- **Retries are the handler's job.** An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts. Put retries, backoff and dead-lettering inside the handler, as in [Retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), including parking later messages of a key whose earlier message was dead-lettered.
-- **The drain timeout is a promise you choose.** If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below `max.poll.interval.ms`, and long enough for the longest queue of one key, not only for your slowest normal handler.
+- **Retries are the handler's job.** An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts, so finished messages behind it in the partition run again after the restart. Put retries, backoff and dead-lettering inside the handler, as in [Retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), including parking later messages of a key whose earlier message was dead-lettered.
+- **The drain timeout is a promise you choose.** If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below `max.poll.interval.ms`, a few seconds below the host's `ShutdownTimeout` and the Kubernetes grace period (all three are 30 s by default, so change one), and long enough for the longest queue of one key, not only for your slowest normal handler.
 - **Hot keys stay serial.** One key with most of the traffic still runs one message at a time; parallelism comes from many keys.
 - **It is a building block.** In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at what your framework offers first, and at Confluent's [parallel-consumer](https://github.com/confluentinc/parallel-consumer) for Java, which takes the same key-ordered approach much further.
 
@@ -166,7 +191,8 @@ The test uses three partitions and 1,500 messages over 150 keys, with a slower h
 - [ ]  Messages of the same key never run concurrently, and run in partition order.
 - [ ]  The committed offset is the lowest offset still in flight, never the latest one finished.
 - [ ]  On revoke, in-flight messages are drained and their offsets stored before returning; on lost, nothing is committed.
-- [ ]  Handlers are idempotent, because a crash replays everything after the oldest unfinished message.
+- [ ]  Handlers are idempotent, because a crash replays everything after the oldest unfinished message, and a normal stop can repeat messages too.
+- [ ]  At shutdown, the consumer keeps calling `Consume`, with its partitions paused, until the running messages are done.
 - [ ]  There is an alert on the age of the oldest in-flight message, not only on consumer lag.
 
 ## Related cases
@@ -175,7 +201,7 @@ The test uses three partitions and 1,500 messages over 150 keys, with a slower h
 - What the revoked handler is given, and why switching to CooperativeSticky needs a stop-and-start in .NET: [Kafka cooperative-sticky rebalancing in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html).
 - All Kafka articles on this site, grouped by where the problem happens: [Kafka in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).
 
-Correction, 24 December 2026: the first version did not call `Consume` while all slots were busy, so slow handlers could cost it its partitions. It also called `Commit`, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. The class and the snippets are fixed.
+Correction, 24 December 2026: the first version did not call `Consume` while all slots were busy, so slow handlers could cost it its partitions. It also called `Commit`, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. And it did not call `Consume` during a stop, so a rolling deploy repeated more messages than needed. The class and the snippets are fixed.
 
 * * *
 
