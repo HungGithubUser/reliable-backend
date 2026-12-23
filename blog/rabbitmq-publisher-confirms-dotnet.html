@@ -95,7 +95,7 @@ catch (PublishException e) when (!e.IsReturn)
     // basic.nack: the broker did not take the message. Retry, park it, or fail the operation.
 }</code></pre>
 <p>With tracking on, <code>BasicPublishAsync</code> completes only when the broker confirms the message, and a nack becomes a <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131"><code>PublishException</code></a>.</p>
-<p>For a persistent message on a durable queue, the broker confirms after writing it to a file. A classic queue in RabbitMQ 4.1 does not wait for an fsync; a quorum queue does. The confirm is the point where you can mark an outbox row as sent, or ack the message you are handling. If a power loss must not lose a confirmed message, use a quorum queue.</p>
+<p>For a persistent message on a durable queue, the broker confirms after writing it to a file. A classic queue in RabbitMQ 4.1 does not wait for an fsync (<a href="https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473">4.1.8 source</a>, although the <a href="https://www.rabbitmq.com/docs/confirms">confirms page</a> still describes one); a quorum queue does. The confirm is the point where you can mark an outbox row as sent, or ack the message you are handling. If a power loss must not lose a confirmed message, use a quorum queue.</p>
 <p>The client sets no time limit on that wait. Pass a <code>CancellationToken</code> with a timeout, and treat a timeout as "maybe stored".</p>
 
 <h2>Confirms do not catch an unroutable message</h2>
