@@ -4,17 +4,30 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html
 - Summary: 30 parallel handlers, a pool of 10, a 5 s API call: holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. Tested on PostgreSQL 17.
 
 Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs)
 
-A consumer that processes messages in parallel works fine in testing, then under a burst in production a large share of handlers fail with *"The connection pool has been exhausted"*. Often the cause is not the pool size but what the handlers do while they hold a connection. I measured it with Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs) that each ran twice with identical results. The handlers are 30 concurrent tasks standing in for a consumer with 30-way parallelism, and the code below is illustrative: in the tests the database work is a `select 1` and the slow call is a delay.
+A consumer that processes messages in parallel works fine in testing. Then, under a burst in production, a large share of handlers fail with *"The connection pool has been exhausted"*. Should you raise `Max Pool Size`?
 
-## The setup
+**Often not. First look at what the handlers do while they hold a connection.** I ran 30 handlers at once against a pool of 10. Each did one short query and one slow call of 5 seconds:
 
-Thirty handlers run at once, against a pool with `Max Pool Size=10` and `Timeout=3`. Each handler needs the database briefly (one query inside a transaction) and also makes a slow call that takes 5 seconds, standing in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where the slow call happens. Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool rather than opening connections (more on that below).
+- **[Slow call while holding the connection](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#held):** 20 of 30 failed after 3 seconds.
+- **[Slow call before opening the connection](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#outside):** all 30 succeeded in 5 seconds, with the same pool.
+- **[Only 10 handlers at a time](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#limit):** no errors, but 15 seconds.
+
+If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help (not tested here).
+
+I measured this with Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs) that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a `select 1` and the slow call is a delay.
+
+## The setup: 30 handlers, 10 connections
+
+The pool has `Max Pool Size=10` and `Timeout=3` ([the defaults](https://www.npgsql.org/doc/connection-string-parameters.html) are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.
+
+Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool and not [opening connections](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#timeout).
 
 ## Holding the connection across the slow call: 20 of 30 fail after 3 seconds
 
@@ -34,9 +47,11 @@ NpgsqlException (inner TimeoutException): "The connection pool has been exhauste
 (currently 10) or 'Timeout' (currently 3 seconds) in your connection string."
 ```
 
-The ten that got a connection did one trivial query each. All the time went to the slow call, while ten connections, each with an open transaction, would have been sitting idle in transaction.
+The ten that got a connection did one trivial query each. All the time went to the slow call, and in a real handler those ten connections would sit idle in transaction.
 
-A detail that makes this worse: the test asserts that these exceptions have `IsTransient = true`, because the inner exception is a `TimeoutException` ([Npgsql marks those as transient](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html)). A retry policy, or EF Core's retrying execution strategy if you enabled it, will therefore retry them. With a backoff that can even succeed once the first wave finishes, but under sustained load each retry is one more waiter on a full pool. I did not measure retries here.
+### Retries can make it worse
+
+The test asserts that these exceptions have `IsTransient = true`, because the inner exception is a `TimeoutException` ([Npgsql marks those as transient](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html)). So a retry policy that checks it, or EF Core's retrying execution strategy if you enabled it, will retry them. With a backoff that can even succeed once the first wave finishes, but under sustained load each retry is one more waiter on a full pool. I did not measure retries here.
 
 ## Making the slow call outside the connection: 30 of 30 in 5 seconds
 
@@ -45,29 +60,42 @@ var receipt = await paymentApi.ChargeAsync(order, idempotencyKey: order.Id);  //
 
 await using var conn = await db.OpenConnectionAsync();
 await using var tx = await conn.BeginTransactionAsync();
-await SaveSomething(conn, tx, receipt);
+await SaveSomething(conn, tx, receipt);   // insert keyed by order.Id, on conflict do nothing: a redelivery runs this again
 await tx.CommitAsync();
 ```
 
 Same thirty handlers, same pool of ten: **all 30 succeeded, all done after 5.0 seconds**, the length of the slow call. Each handler needs a connection only briefly (the 5.0 s total implies a few milliseconds each), so ten connections serve thirty handlers without anyone waiting long. The pool was never the bottleneck; holding connections during I/O was.
 
-Moving the call out of the transaction changes what happens on failure: the charge can succeed and the database write fail afterwards. That is a real design question, and the usual answers are an idempotency key on the external call, as in the snippet, so a redelivered message can retry it safely, or a different flow that records the intent first and calls the API from [an outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). Keeping the transaction open across the call does not solve it anyway: a commit can fail after the charge just the same.
+### What changes on failure
+
+Now the charge can succeed and the database write can fail afterwards. There are two usual answers:
+
+- **An idempotency key on the external call**, as in the snippet, so a redelivered message can retry it safely. Keys expire: Stripe removes them [after at least 24 hours](https://docs.stripe.com/api/idempotent_requests), and a message replayed later than that charges again, so look the payment up at the provider first. Your own database has no receipt: that write is the one that failed.
+- **Record the intent first** and call the API from [an outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
+
+Keeping the transaction open across the call does not solve it: a commit can fail after the charge just the same.
 
 ## Limiting concurrency to the pool size: no errors, three times slower
 
 ```csharp
-await limit.WaitAsync();          // SemaphoreSlim(10)
+await limit.WaitAsync();          // one SemaphoreSlim(10), shared by all handlers
 try { /* the first version: connection held across the slow call */ }
 finally { limit.Release(); }
 ```
 
-Keeping the original handler but letting only ten run at once: **30 of 30 succeeded, all done after 15.0 seconds**, three waves of ten, five seconds each. No errors, because no handler waits for the pool any more; it waits for the semaphore, without a timeout. That unbounded wait has its own risk: it can outlast a broker's message lock or visibility timeout and cause redeliveries. It is the right fix when a handler genuinely needs the connection the whole time and nothing else in the process shares the pool, and in message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.
+With the original handler, but only ten running at once: **30 of 30 succeeded, all done after 15.0 seconds**, three waves of ten, five seconds each. No handler waits for the pool any more; it waits for the semaphore, without a timeout. That wait has its own risk: it can outlast a broker's message lock or visibility timeout and cause redeliveries.
 
-Raising `Max Pool Size` is the other obvious fix. It works until the sum over all instances, plus migrations, admin tools and other clients, reaches PostgreSQL's `max_connections` (100 by default, a few reserved for superusers; managed services set their own). And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.
+This is the right fix when a handler genuinely needs one connection (never two) the whole time and nothing else in the process shares the pool. In message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.
 
-## A side finding: Timeout also covers opening connections
+## Raising `Max Pool Size` works until PostgreSQL is full
 
-The first version of these tests did not warm the pool, and even handlers that held nothing failed. In a debug run, ten connections opened at once from cold all failed after about 3.3 seconds with *"The operation has timed out"*; with thirty, after a warmer start, the first opens took 1.3 seconds. That is this Docker-on-Windows environment, not a typical connection setup time. Npgsql's `Timeout` is the time to wait while trying to establish a connection, and it applies whether the wait is for a free pooled connection or for opening a new one. The lesson that carries over: if opening connections is slow where you run, for example over TLS to a remote database, a short `Timeout` can fail requests at a cold start (a deploy, a scale-out) that the pool could serve once warm. Measure your own connection setup time before choosing a short timeout. Counted with Toxiproxy: [a new Npgsql connection is 4 round trips, and 5 for the first one of a pool](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html).
+The limit is the sum over all instances, plus migrations, admin tools and other clients. When it reaches PostgreSQL's `max_connections` (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.
+
+## `Timeout` also covers opening connections
+
+The first version of these tests did not warm the pool, and even handlers that held nothing failed. In a debug run, ten connections opened at once from cold all failed after about 3.3 seconds with *"The operation has timed out"*; with thirty, after a warmer start, the first opens took 1.3 seconds. That is this Docker-on-Windows environment, not a typical connection setup time.
+
+Npgsql's `Timeout` applies whether the wait is for a free pooled connection or for opening a new one. So if opening connections is slow where you run, for example over TLS to a remote database, a short `Timeout` can fail requests at a cold start (a deploy, a scale-out) that the pool could serve once warm. Measure your own connection setup time before choosing a short timeout. Counted with Toxiproxy: [a new Npgsql connection is 4 round trips, and 5 for the first one of a pool](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html).
 
 ## Checklist
 

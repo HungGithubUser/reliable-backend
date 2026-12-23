@@ -4,13 +4,20 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html
 - Summary: Tested on PostgreSQL 17 with Npgsql 10: deadlocks, serialization failures and killed connections are transient, a server statement_timeout is not, and a retried statement inside an aborted transaction fails with 25P02. Plus the commit that may have succeeded, and how to make retries safe.
 
 Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs)
 
-Every .NET service on PostgreSQL ends up with a retry somewhere, usually a Polly policy or EF Core's `EnableRetryOnFailure`, and both decide what to retry with one property: `NpgsqlException.IsTransient`. I tested what it says for the failures a service actually meets, on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). Two of the results are easy to miss, and two traps sit right next to the retry.
+A .NET service on PostgreSQL usually has a retry somewhere: a Polly policy, or EF Core's `EnableRetryOnFailure`. EF Core decides what to retry mainly with one property, `NpgsqlException.IsTransient`, and your own policy should too. What does it say for the failures a service actually meets, and is a retry then safe?
+
+- **Transient:** deadlocks, serialization failures, killed connections and Npgsql's own command timeout.
+- **Not transient:** PostgreSQL's `statement_timeout`, a unique violation, and [any statement you retry inside a failed transaction](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#transaction). Retry the whole transaction instead.
+- **Transient does not mean "nothing was saved".** [A failed commit may have committed](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit), so a write needs a key or a check before you repeat it.
+
+I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). The unknown commit is simulated there, by running the same insert twice.
 
 ## What IsTransient says, tested
 
@@ -24,32 +31,47 @@ Every .NET service on PostgreSQL ends up with a retry somewhere, usually a Polly
 | Unique violation | `PostgresException` 23505 | false |
 | Any statement after an error in the same transaction | `PostgresException` 25P02 in_failed_sql_transaction | **false** |
 
-The rules are short enough to read in the source. A `PostgresException` is transient for a [fixed list of SQLSTATE codes](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238): deadlocks, serialization failures, lock timeouts, resource limits, shutdowns and connection errors. Any other `NpgsqlException` is transient when it [wraps an `IOException`, `SocketException` or `TimeoutException`](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46). EF Core's Npgsql provider retries on exactly that, [plus a bare `TimeoutException`](https://github.com/npgsql/efcore.pg/blob/v11.0.0/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs).
+The rules are short enough to read in the source:
 
-**The two timeouts disagree.** The same slow query is retried when the client gives up (`CommandTimeout`) and not retried when the server gives up (`statement_timeout`, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. But if you set `statement_timeout` to protect the database, know that it also switches retries off for those queries.
+- A `PostgresException` is transient for a [fixed list of SQLSTATE codes](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238): mainly deadlocks, serialization failures, lock timeouts, resource limits, shutdowns and connection errors.
+- Any other `NpgsqlException` is transient when it [wraps an `IOException`, `SocketException` or `TimeoutException`](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46).
+- EF Core's Npgsql provider retries on exactly that, [plus a bare `TimeoutException`](https://github.com/npgsql/efcore.pg/blob/v11.0.0/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs).
+
+### The two timeouts disagree
+
+The same slow query is retried when the client gives up (`CommandTimeout`) and not retried when the server gives up (`statement_timeout`, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. But if you set `statement_timeout` to protect the database, know that it also switches retries off for those queries.
 
 ## Trap 1: retry the transaction, not the statement
 
-The deadlock test aborts one of two transactions with 40P01, transient. The obvious fix, a retry around the command that failed, then runs the same `UPDATE` again on the same connection, and gets 25P02: *current transaction is aborted, commands ignored until end of transaction block*. Not transient, so the retry policy gives up, and the log shows the 25P02, not the deadlock that caused it.
+The deadlock test aborts one of two transactions with 40P01, transient. The obvious fix is a retry around the command that failed. It runs an `UPDATE` again on the same connection, and gets 25P02: *current transaction is aborted, commands ignored until end of transaction block*. That is not transient, so the retry policy gives up, and the log shows the 25P02, not the deadlock that caused it.
 
-In PostgreSQL an error ends the transaction. Everything it did is gone, so the only thing that can be retried is the whole unit of work: open a transaction, redo every step, commit. With EF Core that means putting the transaction inside the execution strategy, as the [EF Core docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency) describe; the strategy then invokes the whole delegate again:
+In PostgreSQL an error aborts the whole transaction, unless a savepoint was set before it (EF Core's `SaveChanges` sets one inside your transaction). So retry the whole unit of work: open a transaction, redo every step, commit. With EF Core that means putting the transaction inside the execution strategy, as the [EF Core docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency) describe; the strategy then invokes the whole delegate again:
 
 ```csharp
-var strategy = db.Database.CreateExecutionStrategy();
+await using var outer = await factory.CreateDbContextAsync(ct);
+var strategy = outer.Database.CreateExecutionStrategy();
 await strategy.ExecuteAsync(async () =>
 {
-    await using var tx = await db.Database.BeginTransactionAsync();
+    await using var db = await factory.CreateDbContextAsync(ct);   // a new, empty change tracker on every attempt
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    if (await db.Orders.AnyAsync(o => o.Id == message.OrderId, ct))
+        return;                                                    // an earlier attempt or delivery already committed
     // load, decide, change: everything, because a retry starts again from here
-    await db.SaveChangesAsync();
-    await tx.CommitAsync();
+    db.Orders.Add(new Order { Id = message.OrderId, Customer = message.Customer });
+    await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
 });
 ```
 
-With plain Npgsql and Polly the shape is the same: the policy wraps a method that opens the connection, begins the transaction and commits, never a single command inside it. The killed-connection test shows why that is safe: after a 57P01 nothing from the transaction is in the table.
+The new `DbContext` per attempt matters: [with a reused one, the retry saved a leftover outbox message](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html). This sample compiles, but was not run.
+
+With plain Npgsql and Polly the shape is the same: the policy wraps a method that opens the connection, begins the transaction and commits, never a single command inside it. In the killed-connection test the connection died before the commit, and nothing from the transaction was in the table. So that retry is safe. The next case is different.
 
 ## Trap 2: a failed commit may have committed
 
-There is one moment where "the transaction was rolled back" is not guaranteed: the connection breaks after the server committed but before the client got the answer. The client sees a transient error and cannot know the outcome. The [EF Core docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency) say it directly: by default the execution strategy retries as if the transaction was rolled back, which can insert a second row or apply a second payment.
+If the connection breaks after the server committed but before the client got the answer, the client sees a transient error and cannot know the outcome. By default EF Core's execution strategy [retries as if the transaction was rolled back](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), which can insert a second row or apply a second payment.
+
+A single write without a transaction has the same problem, because it commits by itself: [a retried one-row `SaveChanges` inserted two rows](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html).
 
 The fix is to make the transaction safe to run twice. Give the row a key the caller chooses (an order id, a message id, an idempotency key from the request) instead of one the database generates, and let the second attempt find it:
 
@@ -58,7 +80,39 @@ insert into orders (id, customer_id, total) values (@id, @customer, @total)
 on conflict (id) do nothing;
 ```
 
-The last test runs the same keyed transaction twice, as a retry after an unknown commit would, and ends with exactly one row. The same idea protects message handlers, where a redelivered message is the same problem: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
+**Then look at the number of rows inserted.** If it is 0, an earlier attempt already committed, so stop there: `do nothing` protects this one row, and an outbox message or a stock update later in the same transaction would be written a second time.
+
+The whole unit with plain Npgsql and Polly 8 (compiled, not run):
+
+```csharp
+var retry = new ResiliencePipelineBuilder()
+    .AddRetry(new RetryStrategyOptions
+    {
+        ShouldHandle = new PredicateBuilder().Handle<NpgsqlException>(e => e.IsTransient),
+        MaxRetryAttempts = 5,                // about 6 s in total: longer if you must outlast a failover
+        Delay = TimeSpan.FromMilliseconds(200),
+        BackoffType = DelayBackoffType.Exponential,
+        UseJitter = true,
+    })
+    .Build();
+
+await retry.ExecuteAsync(async token =>
+{
+    await using var conn = await db.OpenConnectionAsync(token);   // db is the NpgsqlDataSource
+    await using var tx = await conn.BeginTransactionAsync(token);
+    await using var insert = new NpgsqlCommand(
+        "insert into orders (id, customer_id, total) values (@id, @customer, @total) on conflict (id) do nothing", conn, tx);
+    insert.Parameters.AddWithValue("id", order.Id);
+    insert.Parameters.AddWithValue("customer", order.Customer);
+    insert.Parameters.AddWithValue("total", order.Total);
+    if (await insert.ExecuteNonQueryAsync(token) == 0)
+        return;                          // an earlier attempt or delivery already committed
+    // the other writes of this unit, such as the outbox message
+    await tx.CommitAsync(token);
+}, ct);
+```
+
+The last test runs the same keyed insert twice, as a retry after an unknown commit would, and ends with exactly one row. The same idea protects message handlers, where a redelivered message is the same problem: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 
 ## Checklist
 
