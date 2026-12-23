@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-fir
 
 [← Free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free)
 
-This is the kind of reply a free first look gets. I wrote it for one consumer in my own sample service: [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders, as it was before the fixes described in the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). It is not a client reply; I have no client replies to show yet.
+This is the kind of reply a free first look gets. I wrote it for one consumer in my own sample service: [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders, as it was before the fixes described in the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). It is not a client reply; I have no client replies to show yet.
 
 A real reply is about this long, comes by e-mail within 3 working days, and covers only the code you sent.
 
@@ -20,13 +20,13 @@ Thanks for sending OrderEventsConsumer.cs. It reads order events from Kafka and 
 **Already right**
 
 - Offsets are committed after the read model is updated, so a crash replays a message instead of losing it. ([Why that matters, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
-- The handler records processed message ids in the same transaction, so a replay does not apply an event twice. ([Idempotent consumers, tested](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
+- The projector reports duplicates and your comments call it idempotent, so a replay should not apply an event twice. That holds if it saves the message id in the same transaction as its update; that code is not in this file, so please check it. ([Idempotent consumers, tested](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
 
 **What I would look at first**
 
 1. **A short database outage stops the service.** Every exception gets the same four quick retries and then a dead letter, and writing the dead letter needs the database too. A routine failover is treated like a bad message. In the full review I reproduced this with a 15-second outage. ([Which Npgsql errors are transient, tested](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html); [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).)
-2. **Dead letters cannot be replayed.** They are stored, but nothing puts them back, so every one is a manual fix in production.
-3. **The processed-message table grows forever.** Nothing deletes old ids. That is fine for months, then it is not. ([Retention, in the idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
+2. **Dead letters cannot be replayed.** They are stored without their key, topic, partition or offset, and nothing in this file puts them back. Without a replay path elsewhere, every one is a manual fix in production. ([Dead letters and replay](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters).)
+3. **The processed-message table may grow forever.** Nothing in this file deletes old ids, so check that something does. Without a cleanup it is fine for months, then it is not. ([Retention, in the idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
 4. **One synchronous commit per message caps throughput.** Committing every offset synchronously is safe but slow; storing offsets and committing on an interval keeps the safety. ([Measured in the offsets post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
 
 If you want to go further, the [consumer check](https://hunggithubuser.github.io/reliable-backend/review.html#pricing) turns the first point into a failing test and a fix. If not, I hope the list is useful on its own.

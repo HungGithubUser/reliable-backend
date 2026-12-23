@@ -13,11 +13,11 @@ Orders processed twice, messages that disappear, errors nobody can reproduce. I'
 
 I reply to every email within one working day. A one-week review is €450 fixed: no useful findings, no fee. One bug fixed costs from $60 (on Upwork).
 
-Not ready to talk? [Send me one piece of message-handling code (one consumer) for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
+Not ready to talk? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
 
 ## What I can do for you
 
-**Message-processing reliability review**Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how your .NET services publish and consume them, and you get a written report with the fixes in order of priority.
+**Message-processing reliability review**Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how one .NET service publishes and consumes them, and you get a written report with the fixes in order of priority.
 
 €450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 

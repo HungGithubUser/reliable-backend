@@ -68,7 +68,9 @@ In this test one consumer had two partitions. A consumer with twenty would hold 
 
 ```
 var result = consumer.Consume(TimeSpan.FromMilliseconds(50));
-if (result is not null && !TryHandle(result))
+if (result is not null && TryHandle(result))
+    consumer.StoreOffset(result);
+else if (result is not null)
 {
     consumer.Pause([result.TopicPartition]);
     held[result.TopicPartition] = (result, dueAt: now + retryDelay);
@@ -162,7 +164,7 @@ None of these says what to do with a message that never succeeds. That needs an 
 
 - One broker on the same machine, two consumers, three partitions, a handler that does nothing but record the call. Six runs. Confluent.Kafka 2.16.0, cp-kafka 7.7.1, .NET 10.
 - One failing message with a fixed two-second delay. No backoff, no several retry topics with growing delays, no dead-letter topic, and no second key failing at the same time.
-- A rebalance or a restart during the retries, except in the `max.poll.interval.ms` test. That includes a partition that is revoked while paused and a parked key whose owner changes.
+- A rebalance or a restart during the retries, except in the `max.poll.interval.ms` test. A separate test in the project covers a partition that is revoked while paused (`A_partition_that_is_revoked_while_paused_delivers_again_when_it_comes_back`). A parked key whose owner changes is not covered.
 - A crash between publishing to the retry topic and storing the offset. The message would then be in the retry topic and be delivered again from the main topic, so the handler would see it twice. Not measured.
 - Throughput. The stream is one message every 10 ms; the cost of waiting for the broker on every publish to the retry topic does not show at that rate.
 - `group.protocol=consumer` (KIP-848) and the cooperative assignor.

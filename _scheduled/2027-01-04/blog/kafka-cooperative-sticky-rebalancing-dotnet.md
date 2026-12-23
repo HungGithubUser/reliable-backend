@@ -76,7 +76,7 @@ If the rebalances you want to avoid come from restarts, there is a separate sett
 
 librdkafka also supports the new consumer group protocol from KIP-848 (`group.protocol=consumer`), where the broker computes assignments and rebalances are incremental by design. With it, `partition.assignment.strategy` is not used and `group.remote.assignor` replaces it. librdkafka's docs ask for [a broker of version 4.0 or later](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#next-generation-consumer-group-protocol-kip-848).
 
-If you have such a broker, look at this before you plan a stop for CooperativeSticky: the Kafka docs say a group can move to the new protocol [with a rolling deploy, without downtime](https://kafka.apache.org/41/operations/consumer-rebalance-protocol/). Remove `session.timeout.ms`, `heartbeat.interval.ms` and `partition.assignment.strategy` first: the new protocol does not accept them. I have not tested it here.
+If you have such a broker, look at this before you plan a stop for CooperativeSticky: the Kafka docs say a group can move to the new protocol [with a rolling deploy, without downtime](https://kafka.apache.org/41/operations/consumer-rebalance-protocol/), but only if its current assignor does not embed custom metadata. Remove `session.timeout.ms`, `heartbeat.interval.ms` and `partition.assignment.strategy` first: the new protocol does not accept them. I have not tested it here.
 
 The [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) says the default is still `classic` but will change in later releases, so the incremental handler model above is worth getting right now either way.
 

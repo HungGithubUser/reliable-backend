@@ -51,7 +51,7 @@ Case RetryInterval3x1s (queue mpm-RetryInterval3x1s, prefetch mpm-RetryInterval3
 
 ## 1. Defaults: one call, then the error queue, with the exception in the headers
 
-With nothing configured, the handler ran once. The message was in `mpm-Defaults_error` 0.1 seconds after the publish. MassTransit created that queue and an exchange of the same name the first time it needed them. The docs say the same: ["The message is moved to the _error queue (prefixed by the queue name)."](https://masstransit.massient.com/documentation/concepts/exceptions) In the code, that is the [`ErrorTransportFilter`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs#L24).
+With nothing configured, the handler ran once. The message was in `mpm-Defaults_error` 0.1 seconds after the publish. MassTransit created that queue and an exchange of the same name the first time it needed them. The docs say the same: ["The message is moved to the _error queue (prefixed by the queue name)."](https://masstransit.massient.com/concepts/exceptions) In the code, that is the [`ErrorTransportFilter`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs#L24).
 
 The transient message T also went to the error queue after one call.
 
@@ -73,7 +73,7 @@ While that happened, nothing else ran. T started at 3.0 seconds, right after P g
 
 ### Why the others wait
 
-The docs say it plainly: ["MassTransit retry filters execute in memory and maintain a lock on the message."](https://masstransit.massient.com/documentation/configuration/middleware/retry) On RabbitMQ the lock is the unacked delivery. The retry delay is a wait inside the consumer, and the slot is taken for the whole of it.
+The docs say it plainly: ["MassTransit retry filters execute in memory and maintain a lock on the message."](https://masstransit.massient.com/configuration/middleware/retry) On RabbitMQ the lock is the unacked delivery. The retry delay is a wait inside the consumer, and the slot is taken for the whole of it.
 
 During P's retries the queue had 0 ready and 3 unacked. All three messages had been delivered to the consumer, because the prefetch was 32. They sat unacked in the client, waiting for the one concurrency slot that P was holding. MassTransit's default prefetch is the larger of 16 and twice the processor count ([source](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Configuration/Configuration/TransportConfiguration.cs#L63)); the test machine has 16 logical processors, hence 32. Setting `ConcurrentMessageLimit` did not lower it.
 
@@ -91,7 +91,7 @@ With `r.Ignore<ArgumentException>()`, P threw `ArgumentException`, was called on
 
 The other direction is easy to get wrong. With `r.Handle<TimeoutException>()`, only `TimeoutException` is retried. P and T both threw `InvalidOperationException`. Both were called once and both went to the error queue at 0.1 seconds, the same as with no retry at all. A Handle list that misses the exception your transient failure actually throws turns the retry policy off for it.
 
-The docs warn against mixing the two in one policy: ["combining them has unpredictable effects"](https://masstransit.massient.com/documentation/configuration/middleware/retry). I did not test a mix.
+The docs warn against mixing the two in one policy: ["combining them has unpredictable effects"](https://masstransit.massient.com/configuration/middleware/retry). I did not test a mix.
 
 ## 4. Redelivery: the calls multiply, but the slot is free
 
@@ -101,7 +101,7 @@ Nothing waited behind P. O was handled at 0.0 seconds. T failed twice at 0.0, wa
 
 ### Count the calls before you ship the policy
 
-Each redelivery runs the whole retry policy again. The redelivery docs' own example, `Immediate(5)` inside three redeliveries, is described as ["a total of 15 retry attempts (on top of the initial four attempts prior to the retry/redelivery filters taking control)"](https://masstransit.massient.com/documentation/configuration/middleware/redelivery). By the count measured here, it is (1 + 5) times (1 + 3) = 24 handler calls for one poison message. (The docs quotes in this post are from the current v9 docs at masstransit.massient.com; the v8 docs say the same.)
+Each redelivery runs the whole retry policy again. The redelivery docs' own example, `Immediate(5)` inside three redeliveries, is described as ["a total of 15 retry attempts (on top of the initial four attempts prior to the retry/redelivery filters taking control)"](https://masstransit.massient.com/configuration/middleware/redelivery). By the count measured here, it is (1 + 5) times (1 + 3) = 24 handler calls for one poison message. (The docs quotes in this post are from the current v9 docs at masstransit.massient.com; the v8 docs say the same.)
 
 ### How it works on RabbitMQ
 
@@ -119,11 +119,11 @@ The message in the error queue had 20 headers: the 17 above, plus `MT-Redelivery
 
 One difference. With delayed redelivery, all 6 calls for P saw the same `MessageId`. With scheduled redelivery, every redelivery had a new one: 3 different MessageIds for one message. The error queue copy also had `MT-Scheduling-TokenId` and `MT-OriginalMessageId` (22 headers). If you deduplicate, log or trace by `MessageId`, scheduled redelivery makes one message look like three.
 
-The docs prefer the delayed kind: ["In most cases, however, using UseDelayedRedelivery (as configured above) is preferred to avoid overloading the scheduler with delayed redeliveries that typically have short redelivery times"](https://masstransit.massient.com/documentation/configuration/middleware/redelivery).
+The docs prefer the delayed kind: ["In most cases, however, using UseDelayedRedelivery (as configured above) is preferred to avoid overloading the scheduler with delayed redeliveries that typically have short redelivery times"](https://masstransit.massient.com/configuration/middleware/redelivery).
 
 ## 6. Without the plugin, delayed redelivery stops the endpoint
 
-The docs say: ["When using UseDelayedRedelivery on RabbitMQ, the delayed-exchange plug-in is required."](https://masstransit.massient.com/documentation/configuration/middleware/redelivery) Here is what happens if it is missing. The configuration is accepted and the bus starts normally.
+The docs say: ["When using UseDelayedRedelivery on RabbitMQ, the delayed-exchange plug-in is required."](https://masstransit.massient.com/configuration/middleware/redelivery) Here is what happens if it is missing. The configuration is accepted and the bus starts normally.
 
 - P was called twice at 0.0 seconds (the call and the immediate retry).
 - MassTransit then tried to declare the `x-delayed-message` exchange. RabbitMQ refused with 406 `PRECONDITION_FAILED - unknown exchange type`. MassTransit logged it as an error (`S-FAULT`, `OperationInterruptedException`).

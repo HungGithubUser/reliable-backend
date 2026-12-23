@@ -160,7 +160,7 @@ Between the claim and the `MULTI`/`EXEC`, another consumer could claim the messa
 
 ### Why the code checks `int.MinValue`
 
-`XNACK ... FATAL` sets the delivery count to the highest possible value, but `StreamPendingMessageInfo.DeliveryCount` is an `int`. In StackExchange.Redis 3.5.15, `ParseStreamDeliveryCount` in [ResultProcessor.cs](https://github.com/StackExchange/StackExchange.Redis/blob/3.5.15/src/StackExchange.Redis/ResultProcessor.cs) turns a delivery count of `long.MaxValue` into `int.MinValue` ("If the server reports max (i.e. FATAL), use int.MinValue as a similarly obviously bad value"). So a plain `deliveries > maxDeliveries` check would never fire for a message that a consumer marked as FATAL. The test does not use `XNACK`; a small check outside it returned `int.MinValue`.
+`XNACK ... FATAL` sets the delivery count to the highest possible value, but `StreamPendingMessageInfo.DeliveryCount` is an `int`. In StackExchange.Redis 3.5.15, `ParseStreamDeliveryCount` in [ResultProcessor.cs](https://github.com/seredis/StackExchange.Redis/blob/3.5.15/src/StackExchange.Redis/ResultProcessor.cs) turns a delivery count of `long.MaxValue` into `int.MinValue` ("If the server reports max (i.e. FATAL), use int.MinValue as a similarly obviously bad value"). So a plain `deliveries > maxDeliveries` check would never fire for a message that a consumer marked as FATAL. The test does not use `XNACK`; a small check outside it returned `int.MinValue`.
 
 ### Where to read the delivery count
 

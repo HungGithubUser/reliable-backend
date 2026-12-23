@@ -29,7 +29,7 @@ Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 15 phút
 ## Kinh nghiệm tiêu biểu
 
 - **Phát hiện gian lận hoàn tiền** (Thoughtworks, công ty điện lực tại Úc): dẫn dắt team backend 5 người, microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
-- **Đặt và huỷ xe, thanh toán** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ, giảm tỷ lệ lỗi thanh toán vé máy bay.
+- **Đặt và huỷ xe, thanh toán** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
 - **Monolith sang microservices** (Ansarada, SaaS tại Úc): chuyển hệ thống .NET Framework sang kiến trúc microservice.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 
@@ -46,6 +46,6 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · SQL Server · Docker
 - [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) (tiếng Anh): vì sao relay đọc theo "id lớn hơn id cuối" bỏ sót message trong PostgreSQL, và ba cách sửa có test chứng minh.
 - [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) (tiếng Anh): xử lý song song theo key, nhanh hơn 25 lần trên một partition mà vẫn giữ thứ tự và không mất offset.
 - [Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html) (tiếng Anh): 4 lỗi mất hoặc trùng message trong ứng dụng mẫu eShop của Microsoft, mỗi lỗi có test chứng minh.
-- [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) (tiếng Anh): cách lưu dữ liệu và gửi message lên Kafka mà không mất, không trùng.
+- [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) (tiếng Anh): cách lưu dữ liệu và gửi message lên Kafka mà không mất message; message có thể đến hai lần, nên consumer phải xử lý được message trùng.
 - [PDF miễn phí: checklist độ tin cậy cho hệ thống xử lý message .NET](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 mục, tiếng Anh)
 - [Tất cả bài viết](https://hunggithubuser.github.io/reliable-backend/blog/)

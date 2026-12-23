@@ -91,7 +91,7 @@ Scenarios 5 and 6 are the careful versions: `Commit(result)` after handling, or 
 
 Nothing is lost here, which is better than scenario 4. But the partition does not move until someone changes the code or moves the offset by hand, and a restart loop does not fix it.
 
-To move it by hand, save the bad message first, stop every consumer in the group, and run `kafka-consumer-groups.sh --reset-offsets` with `--topic name:partition`, `--to-offset` set to the bad offset + 1, and `--execute`. Without the partition number the same offset is applied to every partition of the topic, and without `--execute` it is only a dry run ([Kafka documentation](https://kafka.apache.org/37/operations/basic-kafka-operations/); not tested here).
+To move it by hand, save the bad message first, stop every consumer in the group, and run `kafka-consumer-groups.sh --reset-offsets` with `--topic name:partition`, `--to-offset` set to the bad offset + 1, and `--execute`. Without the partition number the same offset is applied to every partition of the topic, and without `--execute` it is only a dry run ([Kafka documentation](https://kafka.apache.org/37/operations/basic-kafka-operations/), and [KIP-122](https://cwiki.apache.org/confluence/display/KAFKA/KIP-122%3A+Add+Reset+Consumer+Group+Offsets+tooling) for the partition form; not tested here).
 
 ## The fix: dead-letter the raw bytes, then commit
 

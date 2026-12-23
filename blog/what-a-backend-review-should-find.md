@@ -57,7 +57,7 @@ Mine covers how a service handles its messages, the notes that parts of a system
 
 ## Before you share your code
 
-- **Give access to read, not to change**, and end it when the review is done. A [personal GitHub account](https://docs.github.com/en/account-and-profile/reference/permission-levels-for-a-personal-account-repository) can't do that for private code: send a copy without its history instead.
+- **Give access to read, not to change**, and end it when the review is done. A [personal GitHub account](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository) can't do that for private code: send a copy without its history instead.
 - **Share no passwords and no customer data.** A code review doesn't need them.
 - **Was a password ever saved in the code? Have your developer change it first, in the app too.** Deleting it is not enough, because the code's history can still show it. [GitHub gives the same advice](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
 

@@ -24,7 +24,7 @@ EshopModularMonoliths is the companion repository of a popular course on modular
 
 Its Basket module has a hand-written transactional outbox. The checkout handler writes a `BasketCheckoutIntegrationEvent` to an outbox table in the same transaction that deletes the basket. A background service publishes it to RabbitMQ through MassTransit. That is the right shape.
 
-I reviewed commit [a6994d9](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b). The [tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs) run the processing pass of the repository's [`OutboxProcessor`](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs), copied verbatim under its MIT license, with only these changes:
+I reviewed commit [a6994d9](https://github.com/mehmetozkaya/EshopModularMonoliths/tree/a6994d96cb2e06aaef600184a93a0faaad88b29b). The [tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs) run the processing pass of the repository's [`OutboxProcessor`](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs), copied verbatim under its MIT license, with only these changes:
 
 - The 10-second loop is replaced by a method that runs one pass at a time.
 - The `DbContext` is passed in instead of resolved from a DI scope.

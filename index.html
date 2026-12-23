@@ -56,7 +56,7 @@
   <h2>Kinh nghiệm tiêu biểu</h2>
   <ul>
     <li><b>Phát hiện gian lận hoàn tiền</b> (Thoughtworks, công ty điện lực tại Úc): dẫn dắt team backend 5 người, microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.</li>
-    <li><b>Đặt và huỷ xe, thanh toán</b> (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ, giảm tỷ lệ lỗi thanh toán vé máy bay.</li>
+    <li><b>Đặt và huỷ xe, thanh toán</b> (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.</li>
     <li><b>Monolith sang microservices</b> (Ansarada, SaaS tại Úc): chuyển hệ thống .NET Framework sang kiến trúc microservice.</li>
     <li><b>Mã nguồn mở:</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.</li>
   </ul>
@@ -74,7 +74,7 @@
     <li><a href="blog/outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a> (tiếng Anh): vì sao relay đọc theo "id lớn hơn id cuối" bỏ sót message trong PostgreSQL, và ba cách sửa có test chứng minh.</li>
     <li><a href="blog/kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET</a> (tiếng Anh): xử lý song song theo key, nhanh hơn 25 lần trên một partition mà vẫn giữ thứ tự và không mất offset.</li>
     <li><a href="blog/eshop-messaging-reliability-review.html">Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</a> (tiếng Anh): 4 lỗi mất hoặc trùng message trong ứng dụng mẫu eShop của Microsoft, mỗi lỗi có test chứng minh.</li>
-    <li><a href="blog/outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a> (tiếng Anh): cách lưu dữ liệu và gửi message lên Kafka mà không mất, không trùng.</li>
+    <li><a href="blog/outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a> (tiếng Anh): cách lưu dữ liệu và gửi message lên Kafka mà không mất message; message có thể đến hai lần, nên consumer phải xử lý được message trùng.</li>
     <li><a href="checklist.html">PDF miễn phí: checklist độ tin cậy cho hệ thống xử lý message .NET</a> (40 mục, tiếng Anh)</li>
     <li><a href="blog/">Tất cả bài viết</a></li>
   </ul>

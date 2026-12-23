@@ -40,7 +40,7 @@ await publishEndpoint.Publish(PassExpiredEvent.Create(pass.Id, pass.CustomerId, 
 await persistence.SaveChangesAsync(cancellationToken);
 ```
 
-Search your own code for this order: with the bus outbox on, every `Publish` or `Send` outside a consumer has to come before the save. Use the `IPublishEndpoint` or `ISendEndpointProvider` [from the same scope](https://masstransit.massient.com/documentation/configuration/middleware/outbox) as the DbContext. A publish on the singleton `IBus` does not go through this outbox at all.
+Search your own code for this order: with the bus outbox on, every `Publish` or `Send` outside a consumer has to come before the save. Use the `IPublishEndpoint` or `ISendEndpointProvider` [from the same scope](https://masstransit.massient.com/configuration/middleware/outbox) as the DbContext. A publish on the singleton `IBus` does not go through this outbox at all.
 
 ### The test
 
