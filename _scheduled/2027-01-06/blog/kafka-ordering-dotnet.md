@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html
 - Summary: Kafka keeps order only inside one partition. Use the same key and partitioner, publish and handle one at a time, and check a version in the consumer.
 
@@ -183,9 +183,10 @@ The hard part is offsets. Workers finish out of order across keys, so you can on
 - **Killed, with a handler of 100 ms:** three kills lost 373 to 811 of 6,000 messages per run.
 - **Killed, with a handler of 0 to 10 ms:** it depends on the moment. A random kill lost nothing in 8 of 9 cases. A kill right after a commit lost 92 to 230 messages in 8 of 9.
 - **A normal stop** that calls `Close()` without waiting for the workers lost messages in all 18 stops.
+- **A stop that waits for the workers** before `Close()` still lost one message in 17 of 18 stops: the token cancels `WriteAsync(result, ct)` while that message waits for a place in the channel. Without the token there, 18 stops lost nothing. But then a handler that throws is a trap: its worker ends, its channel fills up, and `WriteAsync` waits for ever. In 3 of 3 runs the program did not stop within 60 seconds, and 102 messages were lost. Full channels also take time: with a handler of 200 ms the program was not done after 10 seconds, when `docker stop` kills it, and 53 to 200 messages were lost per stop.
 - **The simple loop above** lost nothing in 9 kills.
 
-In a test the sketch kept all 100 keys in order. But when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. Java teams have Confluent's Parallel Consumer library for this bookkeeping, while .NET does not have an equivalent with the same maturity.
+In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. And when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. Java teams have Confluent's Parallel Consumer library for this bookkeeping, while .NET does not have an equivalent with the same maturity.
 
 First check whether more partitions and more consumer instances would give you the same throughput with the simple loop. Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests that bookkeeping.
 
@@ -238,7 +239,9 @@ This is an upsert, not a plain `update`, and the opening story shows why. `Order
 
 **If the table is already in use**, add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right.
 
-**If you already added a nullable column**, stop the consumers, run `update order_summaries set version = 0 where version is null`, and then make it `not null`. New events then work again, but the events that were ignored before the repair stay lost: all 200 orders kept the old status until their next event.
+That step does not need a stop. Add the column first, then replace the consumers one by one: with live events, nothing was lost in 3 of 3 runs. In the other order the new write fails with 42703 until the column is there, and a consumer that skips failed events loses them. Set a short `lock_timeout`, such as 1 second, and try again if it runs out. The `alter table` waits for every open transaction that has used the table, and the consumers wait behind it: 8 seconds in my test, until that transaction ended.
+
+**If you already added a nullable column**, give it `default 0`, run `update order_summaries set version = 0 where version is null`, and then make it `not null`. The consumers can keep running: stopping them first gave the same result. My table had only 200 rows. On a large table, do the `update` in batches, and plan the last step for a quiet moment: PostgreSQL then reads the whole table, and nobody else can use it meanwhile (from its documentation, not measured). Use a `lock_timeout` here too. Without the default, the last step failed while an old consumer still added new orders. New events then work again, but the events that were ignored before the repair stay lost: all 200 orders kept the old status until their next event.
 
 To get them back, read the topic again from the beginning, if it still holds all events. With a new consumer group that repaired all 200 orders. On the way every order first went back to an older status, so let nothing act on the table until the consumer has caught up. A consumer that skips messages it has already handled will skip these too.
 
@@ -251,7 +254,7 @@ So fill in the real versions if you can, in this order:
 3. Add the column as above, and set each row to the newest version of its order in the event store.
 4. Start the consumer with the new write, then the other services.
 
-The version must be the one that the row has applied. When I filled in the newest one while the consumer was two events behind, both events were ignored for all 200 orders. If you cannot stop the writers, leave the old rows at 0.
+With events before and after the stop, these steps lost nothing in 3 of 3 runs. The version must be the one that the row has applied, so do not skip a stop. When I filled the column while the writers or the consumers were running, 6 to 78 of 200 orders ended with an old status. And when the old write, without a version, ran on after the fill, an old event that came again put all 200 orders back. If you cannot stop the writers, leave the old rows at 0.
 
 ### The limit: a version check does not handle a gap
 

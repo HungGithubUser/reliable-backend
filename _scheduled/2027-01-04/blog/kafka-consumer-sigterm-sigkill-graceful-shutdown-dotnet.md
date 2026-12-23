@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html
 - Summary: Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.
@@ -17,6 +17,8 @@ Kubernetes stops a pod in two steps: first SIGTERM, then SIGKILL after the grace
 
 - **No `Close()`, only `using`:** a clean exit still left the partition unread for [44 to 47 seconds](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#close). With `StoreOffset`, the last message was also delivered again.
 - **SIGKILL while the handler runs:** with the default offset settings [the message was lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#sigkill). With the offset stored or committed after the handler, it ran again.
+
+One case is different: if a new instance joins while the last handler is running, as in a rolling deploy, `Close()` alone is not enough and [the last message runs again](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do).
 
 So close the consumer in a `finally`, store the offset only after the handler succeeded, and keep the handler [shorter than both shutdown limits](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do): the host's `ShutdownTimeout` and the pod's grace period, each 30 seconds by default.
 
@@ -143,6 +145,8 @@ So `StoreOffset` after the handler depends on `Close` on the way out. Without it
 ## What to do
 
 - **Call `consumer.Close()` in a `finally`**, not just `using var consumer`. `Dispose` neither commits nor leaves the group.
+- **If you use `StoreOffset`, call `Commit()` just before `Close()`.** It matters in a rolling deploy. When a new instance joined while the last handler was still running, `Close()` alone did not save the last stored offset, and the message ran again in 6 of 6 stops. With `Commit()` first it did in 0 of 6. Give it its own `try`/`catch` for `KafkaException`: it throws when there is nothing to commit, and without the `catch` your code never reaches `Close()`. **Do this only with `EnableAutoOffsetStore = false`.** With the default, `Commit()` also commits a message whose handler has just failed, even if `EnableAutoCommit` is false (from the librdkafka source, not tested). If you call `Commit(result)` after each message, you do not need it.
+- **Test your stop if you use `SetPartitionsRevokedHandler`.** In the same situation, `Close()` often did not return within 50 seconds, although the handler only wrote a log line. Calling `Commit()` or `Unsubscribe()` first did not prevent it. Without such a handler it never happened, so remove it if you do not need it. I did not look for the cause.
 - **Set `EnableAutoOffsetStore = false` and store after the handler.** With the default, a SIGKILL mid-message lost the message.
 - **Make the handler finish inside both clocks.** The host waits `ShutdownTimeout` (30 s by default since .NET 7). Kubernetes waits `terminationGracePeriodSeconds` (30 s by default, per the [pod lifecycle docs](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/); a preStop hook uses part of it) before SIGKILL. The shorter one wins. Either raise the grace period above `ShutdownTimeout` plus your preStop time, or give the handler a budget, as described in the [BackgroundService post](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html).
 - **Keep `ShutdownTimeout` longer than the slowest handler plus `Close`.** If it is hit, `finally` does not run in time: the host stops waiting, `Main` returns and the process exits with the handler still on its thread. I tested that in a container with a 5-second `ShutdownTimeout`, 3 runs per offset mode: with the default settings the message was lost, with `StoreOffset` after the handler it ran again, and the next consumer waited about 44 seconds. **The exit code was 0**, so the exit code does not show that a handler was cut off.

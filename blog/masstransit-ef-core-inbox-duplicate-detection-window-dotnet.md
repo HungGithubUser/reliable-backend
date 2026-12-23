@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-19
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html
 - Summary: The EF Core inbox drops copies with the same MessageId for 30 minutes by default. After that, or with a new MessageId, the consumer runs again.
@@ -75,7 +75,7 @@ Then the same `MessageId` was published again, and the consumer ran a second tim
 Two ways. I tested both with a 3-second window, and in 3 of 3 runs each the consumer ran a second time. With the default window, and so with the row still there, it ran once:
 
 - **A replay from `_error`.** A message that faulted was never consumed, so replaying it is meant to run it. But one endpoint can have several consumers, each with its own inbox row. If consumer A succeeds and consumer B faults, the message goes to `_error`. Replay it the next day, after A's row is gone, and A runs again. The same goes for an operator who replays a copy that was in fact processed.
-- **A late redelivery.** An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, nothing deletes the row in the meantime. A new process, started 12 seconds later with the 3-second window, still dropped the copy (3 of 3 runs). Do not rely on it: with a long queue, the new process can delete the row before it reaches the copy (from the source, not tested).
+- **A late redelivery.** An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, nothing deletes the row in the meantime. A new process, started 12 seconds later with the 3-second window, still dropped the copy (3 of 3 runs). Do not rely on it: with 11 slow messages in front of the copy, the new process deleted the row before it reached the copy, and the consumer ran a second time (3 of 3 runs).
 
 ## 3. A new MessageId is a new message
 
@@ -89,7 +89,7 @@ For those you need a business key: a unique constraint on the order id in the `S
 
 - **Use the inbox for what it catches.** A broker redelivery, or the same message sent twice with the same `MessageId`, called the consumer once in this test. Writes through the same `DbContext` and messages published through the outbox happened once.
 - **Set `DuplicateDetectionWindow` to the longest time a copy can still arrive.** Thirty minutes is short next to an `_error` queue that someone replays tomorrow, or an outage that holds messages for hours. The rule from the [idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): keep processed ids at least as long as a duplicate can still arrive. A longer window means a bigger `InboxState` table. Keep the cleanup service running, or nothing is ever deleted.
-- **Keep a business key for the rest.** Put a unique constraint on the thing that must happen once, such as the shipment for an order, and insert with `ON CONFLICT DO NOTHING`. Do not catch the violation of a normal `Add`: the failed row stays in the `DbContext`, and the inbox tries to save it again (from the source, not tested).
+- **Keep a business key for the rest.** Put a unique constraint on the thing that must happen once, such as the shipment for an order, and insert with `ON CONFLICT DO NOTHING`. Do not just catch the violation of a normal `Add`: the failed row stays in the `DbContext`, and the inbox tries to save it again. In my test the message then went to `_error` and the event from the consumer was not sent, in 3 of 3 runs. `ON CONFLICT DO NOTHING` worked. If you do catch it, detach the failed row before the consumer returns: `db.Entry(row).State = EntityState.Detached`. That worked too, with one row; if you saved more rows in that call, handle each of them.
 - **Configure a message retry before the inbox.** Without one, a copy that arrives while the first is still running [fails and goes to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html).
 - **Do not call `context.Redeliver()` in a consumer behind this inbox on 8.5.13: the message is lost.** The first attempt counts as consumed, so the inbox drops the later copy. I saw this in a small check outside the test (in-memory transport, PostgreSQL 17); the [release notes](https://masstransit.massient.com/reference/change-log) list the fix in 9.3.1.
 - **Send a stable id to external systems.** The email went once only because the consumer was not called. If the consumer is called twice, for any of the reasons above, the email goes twice. Pass the order id or the message id as the idempotency key, if the API takes one.

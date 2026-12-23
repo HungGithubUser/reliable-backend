@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html
 - Summary: By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.
@@ -84,7 +84,7 @@ With a real handler doing a database transaction, the commit is a smaller share 
 
 ## The fix: store the offset after processing, commit in the background
 
-Keep `EnableAutoCommit = true`, set `EnableAutoOffsetStore = false`, and call `StoreOffset(result)` when the message is done. `StoreOffset` is a local operation with no network call. The client commits the stored offsets in three situations: every 5 seconds by default, when partitions are revoked in a rebalance (the group moving partitions between consumers), and on `Close()`.
+Keep `EnableAutoCommit = true`, set `EnableAutoOffsetStore = false`, and call `StoreOffset(result)` when the message is done. `StoreOffset` is a local operation with no network call. The client commits the stored offsets in three situations: every 5 seconds by default, when partitions are revoked in a rebalance (the group moving partitions between consumers), and on `Close()`. There is one exception: when a new instance joined while the last handler was running, as in a rolling deploy, `Close()` did not commit the last offset. [Call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do).
 
 The second test runs the same scenario as the first: offsets 0 to 4 handled and stored, offset 5 consumed and unfinished. This time the committed offset stays at **5**, and a restart reads offset 5 again.
 

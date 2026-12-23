@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html
 - Summary: Without a cancellation token Publish never threw: still pending after 150 s with a frozen broker. A cancelled publish may still be delivered.
@@ -54,13 +54,14 @@ catch (OperationCanceledException)
 }
 ```
 
-This block compiles; I did not run it as a relay.
+I ran this block as a relay, with `Send` to a fixed exchange instead of `Publish`. The broker was frozen for 40 seconds and later stopped for 10, while 450 rows were written. In 6 of 6 runs every message arrived, and the one or two that arrived twice had the same `MessageId` both times. Without the `MessageId` line, the two copies had different ids.
 
 - **Always pass a token with a deadline** to `Publish`, for example a `CancellationTokenSource` with a 10-second timeout linked to the host's stopping token. A cancellation at shutdown is just as "unknown" as one from the timeout.
 - **Set the `MessageId` yourself, on the first attempt too**: `Publish(message, ctx => ctx.MessageId = id, token)`. Store the id with the outbox row. A plain second `Publish` gets a new id, and so does each retry inside MassTransit.
 - **Treat cancellation and timeouts as "maybe delivered".** Retry the same message with the same `MessageId`, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). The test produced duplicates without any retry of mine.
-- **Do not count these as message failures.** They are usually broker-level failures. In a retry-then-park relay, counting them parks healthy messages, as [that post measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html). But a timeout can also hide a rejection by the broker, because MassTransit 8.5.13 retries a nack like a lost connection (from the source, not run): alert on a row that keeps timing out.
-- **Keep database transactions short.** If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease, longer than the publish deadline, avoids that. If one lease covers a batch, it has to cover the deadlines of the whole batch.
+- **Do not count these as message failures.** They are usually broker-level failures. In a retry-then-park relay, counting them parks healthy messages, as [that post measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html). But a timeout can also hide a rejection by the broker, because MassTransit 8.5.13 retries a nack instead of throwing. I tested it with a full queue that rejects new messages (`reject-publish`). RabbitMQ.Client threw a `PublishException` at once. MassTransit gave only the timeout, with no reason. If the exchange also feeds a healthy queue, every retry puts one more copy there: 2 copies in 10 seconds, and 4 or 5 after a minute without a deadline. So alert on a row that keeps timing out.
+- **Let a row wait after a timeout.** My test relay read the oldest 20 rows at a time. With 20 rows for a full queue at the front, none of the 48 good rows behind them was sent in 4 minutes. With a wait of 5 minutes before a row was tried again, all 48 were sent within those 4 minutes. The wait has to be longer than one pass over the bad rows (20 rows × 10 seconds here). After a real outage, the good rows that timed out wait that long too. Rows then overtake each other, so do not do this where order matters.
+- **Keep database transactions short.** If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease, longer than the publish deadline, avoids that. Leave a wide margin: with a 10-second heartbeat, one publish in every freeze was cancelled only after 20 seconds, although its deadline was 10. If one lease covers a batch, it has to cover the deadlines of the whole batch.
 - **Alert on the age of the oldest unpublished row.** A hung publish produces no error to alert on.
 
 MassTransit's own EF Core bus outbox already does the first two: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 5 seconds (`MessageDeliveryTimeout`).

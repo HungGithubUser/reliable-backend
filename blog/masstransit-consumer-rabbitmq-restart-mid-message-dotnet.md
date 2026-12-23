@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html
 - Summary: If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.
@@ -19,7 +19,7 @@ A consumer is halfway through a message. It has charged a card, sent an email or
 - **[A 20-second freeze with the default heartbeat](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html#freeze):** no duplicates in this test. The connection survived.
 - **A side effect keyed by `MessageId`:** recorded once per message in every scenario.
 
-No retry was configured, so this is not a retry you can switch off, and with two instances the two runs can overlap (by reasoning; I tested one instance). [Make the side effect idempotent, and pass the cancellation token into your work](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html#todo).
+No retry was configured, so this is not a retry you can switch off, and with two instances the two runs can overlap. When the other instance was idle at the restart, or when only one instance lost its connection, the second run started while the first was still working, in 3 of 3 runs each. [Make the side effect idempotent, and pass the cancellation token into your work](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html#todo).
 
 I tested MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. No redelivery policy and no outbox are configured either. The [previous test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html) looked at the publishing side of the same outages.
 
@@ -44,8 +44,8 @@ Each scenario ran three times, and every run of a scenario gave the same counts.
 
 - **Make the side effect idempotent.** In the test, the set keyed by `MessageId` recorded 2 side effects in every scenario, while the plain list recorded 4 after the restart and after the heartbeat close. In a real system that means a unique constraint on a processed-message key, written in the same transaction as the side effect. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 - **MassTransit's EF Core inbox handles this case for some side effects.** Its `InboxState` records the message id and the consumer, and its duplicate detection window defaults to 30 minutes. But it only protects writes in that `DbContext` and the messages the consumer sends. A card charge or an email still runs twice. For those, send the message id as the downstream idempotency key, if the API supports one. Measured: [with the MassTransit EF Core inbox, a redelivery did not run the consumer again, until the duplicate detection window ran out](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html).
-- **Pass `context.CancellationToken` into your work.** In both duplicate cases it had been cancelled before the work finished. A handler that honours it stops early, instead of finishing work whose ack will fail. That is not a guarantee: if it stops after the side effect, the message still runs again. A handler that stops on the token sends no nack; the broker redelivers anyway.
-- **Do not treat `Redelivered` as "skip this".** It does not say whether the side effect happened. Claim it in your own record first, atomically (a unique key): with two instances, the second run can start while the first is still working.
+- **Pass `context.CancellationToken` into your work.** In both duplicate cases it had been cancelled before the work finished. A handler that honours it stops early, instead of finishing work whose ack will fail. That is not a guarantee: if it stops after the side effect, the message still runs again. A handler that stops on the token sends no nack; the broker redelivers anyway. With two instances, passing the token also removed the overlap, apart from a moment of less than 0.1 seconds in 1 of 6 runs, and each message had one side effect. The work in that test stops at once when the token is cancelled; work that ignores the token still overlaps.
+- **Do not treat `Redelivered` as "skip this".** It does not say whether the side effect happened. Claim it in your own record first, atomically (a unique key): with two instances, the second run can start while the first is still working (measured, with a 30-second handler).
 - **Watch the signs.** In this test, these were the signs that work would be repeated: an error-level "Consumer Channel Shutdown" (logged at ack time, after the side effect); a "Connection Failed" warning (restart); and a receive fault in an `IReceiveObserver`. None of them can undo the side effect. They tell you a duplicate is coming.
 
 ### What `MessageId` covers
@@ -136,13 +136,13 @@ So in this test, a frozen broker gave duplicates when the client gave up on the 
 
 ## What this test does not cover
 
-- One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, one consumer instance, two messages.
+- One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, two messages. The results table is for one consumer instance; two instances ran in a separate test with a restart and with one closed connection.
 - MassTransit v9. Its [release notes](https://masstransit.massient.com/reference/change-log) list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 [has 31 December 2026 as its end date](https://massient.com/), and v9 needs a license.
 - A freeze long enough for the default 60-second heartbeat to expire. Going by the 5-second case, I would expect the same duplicates once the handler outlives the close, but I did not measure it.
 - A network partition that drops packets. `docker pause` keeps the TCP connection accepting bytes.
 - Retry, redelivery, the transactional outbox or the inbox. A failed ack is not a consumer exception, so I would not expect `UseMessageRetry` to change these numbers. I did not test it.
 - RabbitMQ's [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) (default 30 minutes). On RabbitMQ 4.1, as tested here, a delivery not acked in time makes the broker close the channel with PRECONDITION_FAILED, and every unacked delivery on that channel goes back to the queue, not only the late one. From 4.3 the timeout applies only to quorum queues and cancels the consumer instead. Where the timeout applies, a handler that runs that long gets the same second run.
-- Quorum queues. Since RabbitMQ 4.0 they have a default delivery limit of 20. A message redelivered more often than that is dropped, or dead-lettered if a dead-letter exchange is set. Connection loss counts towards it, so a message cut off again and again can reach it; I measured that in [the quorum delivery-limit test](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html) (21 deliveries, then dropped). Whether a broker restart counts, I did not measure.
+- Quorum queues. Since RabbitMQ 4.0 they have a default delivery limit of 20. A message redelivered more often than that is dropped, or dead-lettered if a dead-letter exchange is set. Connection loss counts towards it, so a message cut off again and again can reach it; I measured that in [the quorum delivery-limit test](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html) (21 deliveries, then dropped). A broker restart counts as well.
 
 More: [the RabbitMQ .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 

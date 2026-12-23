@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html
 - Summary: Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.
@@ -135,10 +135,11 @@ It has limits, also tested:
 - **The lock covers the whole table**, so give each leader election its own fence table. With one shared table, a hanging writer of the other election blocked the takeover.
 - **The new leader waits for writes that are already running.** When one of them hung, the `lock table` failed after 30 seconds, Npgsql's default command timeout, and nobody could write meanwhile. Set `transaction_timeout` for the writers (PostgreSQL 17 and later): with 3 seconds the takeover went through. Make it longer than your longest healthy write, because it closes the connection of any transaction that takes longer.
 - **PostgreSQL 16 does not have that setting.** Set two others for the writers: `statement_timeout` against a hung statement, and `idle_in_transaction_session_timeout` against a client that freezes between two statements. You need both. With 2 seconds each, the takeover went through in both cases. Make them longer than your longest healthy statement and pause. They do not limit the whole transaction: a writer that kept sending short statements still blocked the takeover.
-- **Set these limits only on the writers' connections.** The new leader's `lock table` is a statement that waits, so a limit for the whole database can end it too (not tested).
+- **Set these limits on the writers' connections, not for the whole role or database.** A limit on the role or the database also applies to the lock connection. The takeover itself usually still worked, because the hung writer reaches its limit first. But when the new leader ran one statement of 5 seconds with a `transaction_timeout` of 3 seconds, the server closed its session, and it lost the lock. If the limits must be on the role, set them to 0 on the lock connection, in its connection string: `Options=-c transaction_timeout=0` on PostgreSQL 17, and `Options=-c statement_timeout=0 -c idle_in_transaction_session_timeout=0` on PostgreSQL 16 (both tested).
+- **A setting on the role reaches only new connections.** The old leader's open connections stayed without a limit, and the takeover failed. So restart the instances after you set it.
 - **None of these timeouts helps in one case:** a client that freezes while the server is sending it a large result. The takeover then failed on PostgreSQL 16 and 17.
 
-If raising the term fails, do not write. Roll back first: without that, the next try on the same connection fails with 25P02. Then try again, or close the lock connection so that another instance can lead. While a writer still hangs, the next try has to wait for it too. End that writer's session with `pg_terminate_backend`: in the test the next try then worked at once. Closing helps only if that connection has `Pooling=false`: another instance then got the lock at once. With a pooled connection it did not get it in the 20 seconds that I waited (3 runs each).
+If raising the term fails, do not write. If the server closed the session (25P04 or 25P03), the advisory lock is gone too: open a new connection and take the lock again before anything else. Otherwise roll back first: without that, the next try on the same connection fails with 25P02. Then try again, or close the lock connection so that another instance can lead. While a writer still hangs, the next try has to wait for it too. End that writer's session with `pg_terminate_backend`: in the test the next try then worked at once. Closing helps only if that connection has `Pooling=false`: another instance then got the lock at once. With a pooled connection it did not get it in the 20 seconds that I waited (3 runs each).
 
 Two more failures this test does not cover:
 

@@ -58,7 +58,7 @@ When I published a message, fetched it and rejected it this way, it showed up in
 
 ### When dead-lettering itself can lose the message
 
-The broker [drops the message silently](https://www.rabbitmq.com/docs/dlx) if the dead-letter exchange does not exist, and by default it can also lose it when the DLQ is unavailable. Quorum queues offer [at-least-once dead-lettering](https://www.rabbitmq.com/docs/quorum-queues#dead-lettering) instead (`x-dead-letter-strategy: at-least-once` with `x-overflow: reject-publish`).
+The broker [drops the message silently](https://www.rabbitmq.com/docs/dlx) if the dead-letter exchange does not exist, and by default it can also lose it when the DLQ is unavailable. Quorum queues offer [at-least-once dead-lettering](https://www.rabbitmq.com/docs/quorum-queues#dead-lettering) instead (`x-dead-letter-strategy: at-least-once` with `x-overflow: reject-publish`). I measured one such loss: when a broker restart pushed a message in a quorum queue over its delivery limit, a classic DLQ never got it. A quorum queue as the DLQ did ([the test](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html)).
 
 ## Trap 1: you can't add dead-lettering to an existing queue
 
@@ -151,7 +151,7 @@ Three refinements:
 
 ### On RabbitMQ 4.3 and later, quorum queues can do this themselves
 
-For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` set to `failed` or `all`, together with `x-delayed-retry-min` in milliseconds). Use `BasicRejectAsync` with `requeue: true` there: in the same tests on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.
+For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` set to `failed` or `all`, together with `x-delayed-retry-min` in milliseconds). Use `BasicRejectAsync` with `requeue: true` there: in the same tests on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched. That is with type `all`. With type `failed`, a nacked message is not delayed at all: it came back 60 times in under a second (4.3.9 and 4.4.2).
 
 ## Test it like any other behaviour
 
