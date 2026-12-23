@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Azure Service Bus peek-lock in .NET: with lock renewal off, a slow handler ran 10 times and was dead-lettered","description":"With lock renewal off, an 8-second handler on a 5-second Service Bus lock ran 10 times (two at once with MaxConcurrentCalls 4) and could never complete; the message was dead-lettered as MaxDeliveryCountExceeded. With the default 5-minute renewal it ran once. Measured with Azure.Messaging.ServiceBus 7.21 and the emulator.","url":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Azure Service Bus peek-lock in .NET: with lock renewal off, a slow handler ran 10 times and was dead-lettered","description":"With lock renewal off, an 8-second handler on a 5-second Service Bus lock ran 10 times (two at once with MaxConcurrentCalls 4) and could never complete; the message was dead-lettered as MaxDeliveryCountExceeded. With the default 5-minute renewal it ran once. Measured with Azure.Messaging.ServiceBus 7.21 and the emulator.","url":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -64,50 +64,25 @@
   <article>
   <h1>Azure Service Bus peek-lock in .NET: with lock renewal off, a slow handler ran 10 times and was dead-lettered</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusPeekLockSlowHandlerTests.cs">an Azure Service Bus emulator Testcontainers test</a></p>
-<p>Azure Service Bus hands a message to your handler under a lock. In peek-lock mode, nobody else can see the message while the lock holds. When your handler finishes, it completes the message and Service Bus deletes it.</p>
-<p>But the lock has a duration. What if the handler is slower than that? Does the message go to a second handler while the first is still working? What does <code>CompleteMessageAsync</code> do at the end? And how does the SDK's automatic lock renewal change the picture?</p>
-<p>I measured it with <code>ServiceBusProcessor</code> from Azure.Messaging.ServiceBus 7.21.0, against the Service Bus emulator 2.0.1 in Testcontainers. All three queues had a lock duration of 5 seconds and a max delivery count of 10.</p>
-
-<h2>What the docs and the source say</h2>
+<p>Your Azure Service Bus handler is slower than the message lock. Does the message go to a second handler while the first is still working?</p>
 <ul>
-<li>The lock: in peek-lock "the service holds an exclusive lock so that other competing receivers can't see it". When "the lock expires, the message goes back to the front of the retrieval order for redelivery." The default lock duration is 1 minute and the maximum is 5 minutes. (<a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-transfers-locks-settlement">Message transfers, locks, and settlement</a>)</li>
-<li>The count: "Whenever a message is delivered under a peek-lock, but is either explicitly abandoned or the lock has expired, the delivery count on the message is incremented." The default max delivery count is 10. Past it, the message moves to the dead-letter queue with reason <code>MaxDeliveryCountExceeded</code>. (<a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues">Service Bus dead-letter queues</a>)</li>
-<li>Renewal: <code>ServiceBusProcessorOptions.MaxAutoLockRenewalDuration</code> defaults to <code>TimeSpan.FromMinutes(5)</code>. Renewal is on only when the value is above zero or infinite, so <code>TimeSpan.Zero</code> turns it off. (<a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ServiceBusProcessorOptions.cs"><code>ServiceBusProcessorOptions.cs</code></a>, <a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ReceiverManager.cs"><code>ReceiverManager.cs</code></a>)</li>
-<li>When the handler throws, the processor abandons the message, unless the error was a lost lock. (<code>ProcessOneMessage</code> in <code>ReceiverManager.cs</code>)</li>
-<li><code>MaxConcurrentCalls</code> defaults to 1. (<code>ServiceBusProcessorOptions.cs</code>)</li>
+<li><strong>With the SDK's default lock renewal: not in this test.</strong> A 12-second handler on a 5-second lock ran once and completed. The default renews for up to 5 minutes.</li>
+<li><strong>With renewal off: yes.</strong> An 8-second handler ran 10 times. Every <code>CompleteMessageAsync</code> threw <code>MessageLockLost</code>, and the message ended in the dead-letter queue.</li>
 </ul>
-
-<h2>The setup</h2>
-<p>The emulator ran in Testcontainers with a config file that declared three queues, each with <code>LockDuration</code> <code>PT5S</code> and <code>MaxDeliveryCount</code> 10. One message per queue, one <code>ServiceBusProcessor</code> per scenario:</p>
-<ol>
-<li><strong>Renewal off.</strong> <code>MaxAutoLockRenewalDuration = TimeSpan.Zero</code>, <code>MaxConcurrentCalls = 4</code>, <code>AutoCompleteMessages = false</code>. The handler works for 8 seconds, counts a side effect ("card charged"), then calls <code>CompleteMessageAsync</code> itself and records what it throws.</li>
-<li><strong>Default renewal.</strong> The same, but <code>MaxAutoLockRenewalDuration</code> left at its default, and a handler that works for 12 seconds, more than two lock durations. While it works, it records every new value of <code>Message.LockedUntil</code>.</li>
-<li><strong>A handler that always throws.</strong> All processor options at their defaults.</li>
-</ol>
-<p>Every handler start records the message's <code>DeliveryCount</code>. Every handler also subscribes to <code>args.MessageLockLostAsync</code>. The test polls the dead-letter queue and records the dead-letter reason and description.</p>
-<pre><code>await using var processor = client.CreateProcessor(queue, new ServiceBusProcessorOptions
-{
-    MaxAutoLockRenewalDuration = TimeSpan.Zero,  // renewal off
-    MaxConcurrentCalls = 4,
-    AutoCompleteMessages = false,
-});
-processor.ProcessMessageAsync += async args =>
-{
-    await Task.Delay(TimeSpan.FromSeconds(8));  // slower than the 5 s lock
-    sideEffects++;
-    await args.CompleteMessageAsync(args.Message);  // what does this throw?
-};</code></pre>
-<p>The final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusPeekLockSlowHandlerTests.cs">the test</a> passed twice in a row. The counts were the same in both runs. The times below are from both runs.</p>
+<p>So keep renewal on, <strong>set <code>MaxAutoLockRenewalDuration</code> above your slowest handler</strong>, and make the side effect idempotent, because a lock can still be lost. <a href="#do">The full list is below</a>.</p>
+<p>I measured this with <code>ServiceBusProcessor</code> from Azure.Messaging.ServiceBus 7.21.0, against the Service Bus emulator 2.0.1 in Testcontainers, not against Azure itself. The queues had a lock duration of 5 seconds and a max delivery count of 10. The emulator shows how the SDK and the lock rules behave. It does not prove the timing on Azure.</p>
+<p><strong>Do you use sessions on 7.21.0?</strong> That version has <a href="https://github.com/Azure/azure-sdk-for-net/issues/63538">a bug that can stop a <code>ServiceBusSessionProcessor</code></a> after it loses its session link. The report and <a href="https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md">the changelog</a> name only the session processor. The plain <code>ServiceBusProcessor</code> on this page kept receiving after every expired lock.</p>
 
 <h2>The results</h2>
-<table>
+<p>All three queues had a 5 s lock.</p>
+<div style="overflow-x:auto"><table>
 <thead><tr><th>Scenario</th><th>Handler starts</th><th>Side effects</th><th>Most running at once</th><th><code>DeliveryCount</code> values</th><th><code>CompleteMessageAsync</code></th><th>Where the message ended</th></tr></thead>
 <tbody>
 <tr><td>8 s handler, renewal off</td><td><strong>10</strong>, one every 5 s</td><td><strong>10</strong></td><td>2</td><td>1 to 10</td><td><code>MessageLockLost</code>, all 10 times</td><td>Dead-letter queue, <code>MaxDeliveryCountExceeded</code>, seen at 50.8 s</td></tr>
 <tr><td>12 s handler, default renewal (5 min)</td><td>1</td><td>1</td><td>1</td><td>1</td><td>OK at 12.2 to 12.3 s</td><td>Completed. Queue and dead-letter queue empty</td></tr>
 <tr><td>Handler always throws</td><td>10, all within 0.2 s</td><td>0</td><td>1</td><td>1 to 10</td><td>Not called (the processor abandons; inferred: 10 deliveries in 0.2 s, faster than any lock expiry)</td><td>Dead-letter queue, <code>MaxDeliveryCountExceeded</code>, seen at 0.5 to 0.6 s</td></tr>
 </tbody>
-</table>
+</table></div>
 <p>Scenario 1, as the test prints it (run 2, shortened):</p>
 <pre><code>Renewal off, lock 5 s, handler works 8 s, MaxConcurrentCalls 4
   handler starts: 10, max running at once: 2, side effects: 10, in 50.8 s
@@ -127,10 +102,34 @@ processor.ProcessMessageAsync += async args =>
     DeadLetterReason=MaxDeliveryCountExceeded
     DeadLetterErrorDescription=Message could not be consumed after 10 delivery attempts.</code></pre>
 
+<h2>The setup: a 5 s lock, three handlers</h2>
+<p>The emulator ran in Testcontainers with a config file that declared three queues, each with <code>LockDuration</code> <code>PT5S</code> and <code>MaxDeliveryCount</code> 10. One message per queue, one <code>ServiceBusProcessor</code> per scenario:</p>
+<ol>
+<li><strong>Renewal off.</strong> <code>MaxAutoLockRenewalDuration = TimeSpan.Zero</code>, <code>MaxConcurrentCalls = 4</code>, <code>AutoCompleteMessages = false</code>. The handler works for 8 seconds, counts a side effect ("card charged"), then calls <code>CompleteMessageAsync</code> itself and records what it throws.</li>
+<li><strong>Default renewal.</strong> The same, but <code>MaxAutoLockRenewalDuration</code> left at its default, and a handler that works for 12 seconds, more than two lock durations. While it works, it records every new value of <code>Message.LockedUntil</code>.</li>
+<li><strong>A handler that always throws.</strong> All processor options at their defaults.</li>
+</ol>
+<p>Every handler start records the message's <code>DeliveryCount</code>. Every handler also subscribes to <code>args.MessageLockLostAsync</code>. The test polls the dead-letter queue and records the dead-letter reason and description.</p>
+<pre><code>await using var processor = client.CreateProcessor(queue, new ServiceBusProcessorOptions
+{
+    MaxAutoLockRenewalDuration = TimeSpan.Zero,  // renewal off
+    MaxConcurrentCalls = 4,
+    AutoCompleteMessages = false,
+});
+processor.ProcessMessageAsync += async args =>
+{
+    await Task.Delay(TimeSpan.FromSeconds(8));  // slower than the 5 s lock
+    Interlocked.Increment(ref sideEffects);
+    await args.CompleteMessageAsync(args.Message);  // what does this throw?
+};</code></pre>
+<p>The final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusPeekLockSlowHandlerTests.cs">the test</a> passed twice in a row. The counts were the same in both runs. The times below are from both runs.</p>
+
 <h2>1. Without renewal, the message went to a second handler while the first was still working</h2>
 <p>Handler 1 started at 0.4 s. Its lock ran out at 5.4 s, and in the same tenth of a second handler 2 started with the same message and <code>DeliveryCount</code> 2. Handler 1 was still in the middle of its 8 seconds. For about 3 seconds, two handlers worked on the same message at once.</p>
 <p>That went on. A new handler started every 5 seconds, each with the next <code>DeliveryCount</code>: 1, 2, 3 and up to 10. Never more than two ran at once, because each one finished 8 seconds after it started.</p>
-<p>The processor had <code>MaxConcurrentCalls = 4</code>. With the default of 1, the runs would not overlap in one processor. Handler 1 would return at 8 s, and only then would the processor receive the message again, with DeliveryCount 2. Reading <code>ServiceBusProcessor.cs</code>, the same 10 runs and the dead-letter queue would follow, one after another. I did not test that. A second instance of your service, or any other receiver on the queue, would get the message while handler 1 is still working. Service Bus does not know or care who is still working. I did not test a second instance.</p>
+<h3>What about one call at a time, or two instances?</h3>
+<p>I tested neither. The processor had <code>MaxConcurrentCalls = 4</code>. With the default of 1, the runs would not overlap in one processor. Handler 1 would return at 8 s, and only then would the processor receive the message again, with DeliveryCount 2. Reading <code>ServiceBusProcessor.cs</code>, the same 10 runs and the dead-letter queue would follow, one after another.</p>
+<p>A second instance of your service, or any other receiver on the queue, would get the message while handler 1 is still working. Service Bus does not know who is still working.</p>
 
 <h2>2. Every <code>CompleteMessageAsync</code> threw <code>MessageLockLost</code>, and the message was never completed</h2>
 <p>Handler 1 finished at 8.7 s and called <code>CompleteMessageAsync</code>. It threw a <code>ServiceBusException</code> with <code>Reason = MessageLockLost</code>. Its lock had expired at 5.4 s, and the message now belonged to handler 2.</p>
@@ -141,11 +140,11 @@ processor.ProcessMessageAsync += async args =>
 <li><code>DeliveryCount</code>: 10</li>
 </ul>
 <p>So one message caused 10 handler runs and 10 side effects, and still ended in the dead-letter queue as if it had failed. No exception escaped the handlers. <code>ProcessErrorAsync</code> was called 0 times, because the handler caught the exception from <code>CompleteMessageAsync</code>. With <code>AutoCompleteMessages = true</code> the processor would complete the message itself and, reading <code>ReceiverManager.cs</code>, pass the lock-lost exception to <code>ProcessErrorAsync</code> with error source <code>Complete</code>. I did not test that.</p>
-<p>One more detail. Handler 10 did its side effect and tried to complete at 53.8 s. By then the message had been in the dead-letter queue for at least 3 seconds. A slow handler can do its work after the message is already "failed".</p>
+<p>Handler 10 did its side effect and tried to complete at 53.8 s. By then the message had been in the dead-letter queue for at least 3 seconds. A slow handler can do its work after the message is already "failed".</p>
 
-<h2>3. The SDK's timer flagged the expired lock</h2>
+<h2>3. The SDK raised <code>MessageLockLostAsync</code> within 0.1 s of each expired lock</h2>
 <p>Every handler got a <code>MessageLockLostAsync</code> event within 0.1 s of its lock running out: handler 1 at 5.4 s, handler 2 at 10.4 s, and so on, 10 events in all. That was with renewal off. <code>ProcessMessageEventArgs</code> starts a timer on <code>Message.LockedUntil</code> for every message it hands out (<a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ProcessMessageEventArgs.cs"><code>ProcessMessageEventArgs.cs</code></a>). Its doc comment says it is raised when the lock "has expired based on the <code>LockedUntil</code> property", or when renewing it fails with a non-transient error.</p>
-<p>My handlers ignored the event and kept working. A real handler could use it to stop before doing the side effect. <code>args.CancellationToken</code> is not that signal: it is the processor's own token, for stopping the processor.</p>
+<p>My handlers ignored the event and kept working. A real handler could use it to stop before doing the side effect: cancel your own <code>CancellationTokenSource</code> in the event, and pass its token to the work. <code>args.CancellationToken</code> is not that signal: it is the processor's own token, for stopping the processor.</p>
 
 <h2>4. With default renewal, one 12-second run, one completion</h2>
 <p>With <code>MaxAutoLockRenewalDuration</code> at its default of 5 minutes, the 12-second handler ran once, with <code>DeliveryCount</code> 1. <code>CompleteMessageAsync</code> succeeded at 12.2 s (run 1) and 12.3 s (run 2). No second delivery came in the 10 seconds the test waited afterwards. No lock-lost event, no <code>ProcessErrorAsync</code> call. The queue and its dead-letter queue were empty at the end.</p>
@@ -157,21 +156,31 @@ processor.ProcessMessageAsync += async args =>
 <p>The 2.4-second steps match the SDK's renewal timing. <code>CalculateRenewDelay</code> in <code>ReceiverManager.cs</code> renews when the remaining lock time minus a buffer has passed. The buffer is half the remaining time, capped at 10 seconds (<code>MaximumRenewBufferDuration</code> in <a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Constants.cs"><code>Constants.cs</code></a>), and there is up to 200 ms of jitter. With a 5-second lock that is a renewal at about 2.5 seconds. With the 1-minute default lock it would be about every 50 seconds.</p>
 <p>The default renewal covers 5 minutes: <code>RenewMessageLockAsync</code> in <code>ReceiverManager.cs</code> stops renewing when <code>MaxAutoLockRenewalDuration</code> has passed. Reading that, a handler that runs longer than 5 minutes plus about one lock duration would be back in scenario 1. I did not wait that long. Setting it to <code>Timeout.InfiniteTimeSpan</code> renews without a limit, according to the property's doc comment.</p>
 
-<h2>5. A handler that throws burns through 10 deliveries at once</h2>
+<h2>5. A handler that always throws used its 10 deliveries in 0.2 s</h2>
 <p>When the handler threw, the processor abandoned the message and Service Bus delivered it again right away. Ten handler calls, with <code>DeliveryCount</code> 1 to 10, all within 0.2 seconds. <code>ProcessErrorAsync</code> was called 10 times, each with error source <code>ProcessMessageCallback</code> and the <code>InvalidOperationException</code>.</p>
 <p>Then the message was in the dead-letter queue with the same reason and description as in scenario 1: <code>MaxDeliveryCountExceeded</code>, "Message could not be consumed after 10 delivery attempts." The test saw it there at 0.5 to 0.6 seconds (it polls every 500 ms).</p>
 <p>From the dead-letter queue, the two failures look the same. A handler that threw 10 times and a handler that was 10 times too slow both end with <code>MaxDeliveryCountExceeded</code>. Only your logs can tell them apart. As with <a href="retries-dead-letters-dotnet.html">retries and dead letters</a> in general, there is no backoff: an abandon makes the message available again at once.</p>
 
-<h2>What to do</h2>
+<h2>What the docs and the source say about locks</h2>
+<ul>
+<li>The lock: in peek-lock "the service holds an exclusive lock so that other competing receivers can't see it". When "the lock expires, the message goes back to the front of the retrieval order for redelivery." The default lock duration is 1 minute and the maximum is 5 minutes. (<a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-transfers-locks-settlement">Message transfers, locks, and settlement</a>)</li>
+<li>The count: "Whenever a message is delivered under a peek-lock, but is either explicitly abandoned or the lock has expired, the delivery count on the message is incremented." The default max delivery count is 10. Past it, the message moves to the dead-letter queue with reason <code>MaxDeliveryCountExceeded</code>. (<a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues">Service Bus dead-letter queues</a>)</li>
+<li>Renewal: <code>ServiceBusProcessorOptions.MaxAutoLockRenewalDuration</code> defaults to <code>TimeSpan.FromMinutes(5)</code>. Renewal is on only when the value is above zero or infinite, so <code>TimeSpan.Zero</code> turns it off. (<a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ServiceBusProcessorOptions.cs"><code>ServiceBusProcessorOptions.cs</code></a>, <a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ReceiverManager.cs"><code>ReceiverManager.cs</code></a>)</li>
+<li>When the handler throws, the processor abandons the message, unless the error was a lost lock. (<code>ProcessOneMessage</code> in <code>ReceiverManager.cs</code>)</li>
+<li><code>MaxConcurrentCalls</code> defaults to 1. (<code>ServiceBusProcessorOptions.cs</code>)</li>
+</ul>
+
+<h2 id="do">What to do</h2>
 <ul>
 <li><strong>Leave auto lock renewal on.</strong> With the default 5 minutes, the 12-second handler on a 5-second lock ran once and completed. Turning it off with <code>TimeSpan.Zero</code> is what gave 10 runs and no completion.</li>
 <li><strong>Set <code>MaxAutoLockRenewalDuration</code> above your slowest handler.</strong> The default is 5 minutes. If a handler can run longer, raise it, or use <code>Timeout.InfiniteTimeSpan</code> and put your own timeout in the handler.</li>
-<li><strong>Set the lock duration above your normal processing time anyway.</strong> The docs recommend it, so renewal is a safety net, not the plan. The lock can still be lost for other reasons: the docs list service updates, entity changes and a lost connection.</li>
+<li><strong>Be careful with <code>PrefetchCount</code></strong> (default 0, not tested here). The lock <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-prefetch">starts when a message enters the prefetch buffer</a>, but in the source the processor renews only messages it has handed to a handler. So a message can lose its lock while it waits.</li>
+<li><strong>Set the lock duration above your normal processing time anyway.</strong> The docs recommend this (the maximum is 5 minutes), so renewal is a safety net, not the plan. The lock can still be lost for other reasons: the docs list service updates, entity changes and a lost connection.</li>
 <li><strong>Subscribe to <code>args.MessageLockLostAsync</code></strong> and stop the work when it fires, before the side effect if you can. In this test it fired within 0.1 s of the next handler starting. It is a client-side timer, so the SDK notes it can be subject to clock drift.</li>
 <li><strong>Treat <code>MessageLockLost</code> from <code>CompleteMessageAsync</code> as "someone else has this message now".</strong> Do not retry the complete. The <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues">dead-letter docs</a> say: "receive the message again and process it, rather than retrying the settlement on the original message." (The locks page says the client retries after a lock lost in a service update or a dropped connection; that is a different case from an expired lock.) Log it as a warning: it means your work may have run twice.</li>
-<li><strong>Make the side effect idempotent.</strong> Use the <code>MessageId</code> as the key. In this test one message ran its side effect 10 times. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
+<li><strong>Make the side effect idempotent.</strong> Set the <code>MessageId</code> when you send, and use it as the key. In this test one message ran its side effect 10 times. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
 <li><strong>Look at the logs before you replay the dead-letter queue.</strong> <code>MaxDeliveryCountExceeded</code> came from both a throwing handler and a slow one. Replaying a "failed" message whose side effect already ran 10 times makes it 11.</li>
-<li><strong>Do not throw for transient errors without a delay.</strong> 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.</li>
+<li><strong>Wait a moment before you rethrow a transient error.</strong> 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.</li>
 </ul>
 <p>RabbitMQ has a similar problem with a different shape: there, a slow consumer runs into the <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a>, which closes the channel.</p>
 
@@ -186,7 +195,6 @@ processor.ProcessMessageAsync += async args =>
 <li>Sessions and <code>ServiceBusSessionProcessor</code>, which lock the session instead of the message. Topics and subscriptions.</li>
 <li>Manual renewal with <code>RenewMessageLockAsync</code>, and <code>ServiceBusReceiver</code> without the processor.</li>
 </ul>
-<p>More: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>, <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a> and <a href="rabbitmq-consumer-timeout-dotnet.html">the RabbitMQ consumer timeout</a>.</p>
 <p>The same slow-handler problem on Redis Streams: <a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">XAUTOCLAIM took a message from a consumer that was still working</a>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/azure-service-bus-peek-lock-slow-handler-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-azure-service-bus-peek-lock-#free" data-goatcounter-click="free/freelook-azure-service-bus-peek-lock-">How it works</a></aside>
