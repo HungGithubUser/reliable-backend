@@ -64,6 +64,20 @@
       <description>A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.</description>
     </item>
     <item>
+      <title>Customers are charged or emailed twice: how to find out why</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html</guid>
+      <pubDate>Wed, 23 Dec 2026 04:45:00 GMT</pubDate>
+      <description>A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.</description>
+    </item>
+    <item>
+      <title>It works in testing and breaks when everyone joins at once</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html</guid>
+      <pubDate>Wed, 23 Dec 2026 04:40:00 GMT</pubDate>
+      <description>Your app works when you try it and fails for a few minutes when many people use it at once. What to write down, the likely causes, and a message to send your developer.</description>
+    </item>
+    <item>
       <title>Is the bug really fixed? Ask for the test that failed before</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html</guid>
