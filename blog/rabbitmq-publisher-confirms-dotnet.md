@@ -4,13 +4,21 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html
 - Summary: Tested on a real broker with RabbitMQ.Client 7: without confirms, 20 publishes to a full queue all succeed and 10 messages vanish; confirms don't catch unroutable messages; awaiting each confirm caps at about 2,500 msg/s, batches of 100 bring it back to 55,000+.
 
 Duong Quang Hung · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs)
 
-In RabbitMQ.Client 7, `await channel.BasicPublishAsync(...)` reads like "the message is published". Without publisher confirms it means much less: the frame was written to the connection. Whether the broker stored the message, dropped it or rejected it, the call cannot tell you. I tested what that means on a real broker, and what confirms cost, with [four tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs) against RabbitMQ 4.1 in Testcontainers.
+In RabbitMQ.Client 7, does `await channel.BasicPublishAsync(...)` mean that the broker has your message? **Not by default.** Without publisher confirms, the client has only queued the message for sending. The broker can still drop or reject it, and the call cannot tell you.
+
+What I measured with [four tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs) on a real RabbitMQ 4.1:
+
+- **Without confirms**, 20 publishes to a full queue all succeeded, and 10 messages were gone.
+- **With confirms**, exactly the 10 rejected publishes threw.
+- **Confirms do not catch an unroutable message.** You also need `mandatory: true`.
+- **The cost** of 5,000 confirmed messages: about 2 s when awaiting each publish, under 0.1 s in batches of 100.
 
 ## A full queue: 20 publishes succeed, 10 messages are gone
 
@@ -22,9 +30,9 @@ for (var i = 0; i < 20; i++)
     await channel.BasicPublishAsync("", queue, mandatory: false, persistent, body);
 ```
 
-All 20 calls complete without an exception. The queue holds 10 messages. The other 10 were rejected by the broker, and nothing in the application knows. The same goes for any other case where the broker refuses a message it has received.
+All 20 calls complete without an exception. The queue holds 10 messages. The broker rejected the other 10, and nothing in the application knows. The same goes for any other case where the broker refuses a message it has received.
 
-Now the same loop on a channel with confirms and tracking on:
+## With confirms and tracking on, the 10 rejected publishes throw
 
 ```csharp
 var options = new CreateChannelOptions(
@@ -42,7 +50,11 @@ catch (PublishException e) when (!e.IsReturn)
 }
 ```
 
-With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131). In the test, exactly the 10 rejected publishes throw. For a persistent message on a durable queue, the broker [confirms after writing it to disk](https://www.rabbitmq.com/docs/confirms), so a confirm is the point where it is safe to mark an outbox row as sent or ack the message you are handling.
+With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131).
+
+For a persistent message on a durable queue, the broker [confirms after writing it to disk](https://www.rabbitmq.com/docs/confirms). So the confirm is the point where it is safe to mark an outbox row as sent, or to ack the message you are handling.
+
+The client sets no time limit on that wait. Pass a `CancellationToken` with a timeout, and treat a timeout as "maybe stored".
 
 ## Confirms do not catch an unroutable message
 
@@ -50,33 +62,45 @@ The third test publishes to an exchange with no queue bound. The broker drops th
 
 The fix is `mandatory: true`. The broker then returns the message, and with tracking on the awaited publish throws a `PublishReturnException` with reply code 312 (NO_ROUTE). Use both: confirms for "the broker has it", `mandatory` for "some queue has it".
 
-## What confirms cost, measured
+## What confirms cost: almost nothing in batches
 
-The usual objection is speed. The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs), run with `ORDERS_BENCH=1`) publishes 5,000 persistent messages to a durable queue on a broker on the same machine, and stops the clock when the queue holds all of them, so the no-confirms case is not credited for messages still in flight. Two runs each:
+The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs), run with `ORDERS_BENCH=1`) publishes 5,000 persistent messages to a durable queue on a broker on the same machine. It stops the clock when the queue holds all of them, so the no-confirms case is not credited for messages still in flight. Two runs each:
 
 | 5,000 persistent messages | Time | Throughput |
 |---|---|---|
-| No confirms | 0.03–0.04 s | but failures are invisible |
+| No confirms | 0.03–0.04 s | not comparable: failures are invisible |
 | Confirms, await each publish | 1.98–2.06 s | about 2,400–2,500 msg/s |
 | Confirms, batches of 100 | 0.07–0.09 s | about 55,000–70,000 msg/s |
 
-Awaiting each publish costs about 0.4 ms per message here, a full round trip plus the broker's disk write, and on a real network the round trip alone is often a few milliseconds. Confirms are not what is slow: RabbitMQ [writes messages to disk in batches](https://www.rabbitmq.com/docs/confirms) to save fsync calls, so when several publishes are outstanding they share the wait. In batches of 100 the cost almost disappears, and every message is still confirmed.
+Awaiting each publish costs about 0.4 ms per message here: a full round trip plus the broker's disk write. On a real network the round trip alone is often a few milliseconds.
+
+Confirms are not what is slow. RabbitMQ [writes messages to disk in batches](https://www.rabbitmq.com/docs/confirms) to save fsync calls, so when several publishes are outstanding they share the wait. In batches of 100 the cost almost disappears, and every message is still confirmed.
+
+## Publish in batches, and check every publish
 
 ```csharp
+// ct: cancelled after your publish timeout, because the client sets none
 var pending = new List<(OutboxRow Row, Task Publish)>();
 foreach (var row in batch)
-    pending.Add((row, channel.BasicPublishAsync(exchange, row.RoutingKey, mandatory: true, persistent, row.Body).AsTask()));
+    pending.Add((row, channel.BasicPublishAsync(exchange, row.RoutingKey, mandatory: true, persistent, row.Body, ct).AsTask()));
 
 foreach (var (row, publish) in pending)
 {
-    try { await publish; await MarkSentAsync(row); }
-    catch (PublishException) { await RecordFailureAsync(row); } // retried on the next pass
+    try { await publish; }
+    catch (Exception e)             // nack or return (PublishException), or the connection was lost
+    {
+        await RecordFailureAsync(row, e);   // retried on the next pass; count only a PublishException as an attempt
+        continue;
+    }
+    await MarkSentAsync(row);       // outside the try: a database error is not a failed publish
 }
 ```
 
-Check each task, not `Task.WhenAll`, which only gives you the first exception; you need to know which rows failed. Two things to decide on purpose. Retrying a failed message after later ones succeeded changes the order, so if consumers rely on per-key order, stop the batch for that key at the first failure. And if a confirm never arrives because the connection drops, the message may or may not be stored, so a retry can create a duplicate. That is normal at-least-once delivery, and why consumers [must be idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) anyway.
+Check each task, not `Task.WhenAll`, which only gives you the first exception; you need to know which rows failed. Then decide on purpose about:
 
-To cap how many confirms are outstanding across channels, `CreateChannelOptions` takes a `RateLimiter`. Options you build yourself [have none unless you pass one](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/CreateChannelOptions.cs), so a loop that does not await can have any number in flight.
+- **A lost connection.** If the connection drops before a confirm arrives, the message may or may not be stored, so a retry can create a duplicate. That is normal at-least-once delivery, and why consumers [must be idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) anyway. In RabbitMQ.Client 7.3.1 the publish then throws an `AlreadyClosedException`, which is not a `PublishException`: catch it too, and do not count it as an attempt against the message.
+- **Order.** Retrying a failed message after later ones succeeded changes the order. In a batch like this, the later ones are already sent when you see the failure. If consumers rely on per-key order, send at most one message per key in a batch, and hold back the rest of that key until it is confirmed.
+- **How many confirms are outstanding.** A loop that does not await can have any number in flight, so the batch size is your limit. The `RateLimiter` in `CreateChannelOptions` does not do this: it [limits publishes being sent, not unconfirmed messages](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/CreateChannelOptions.cs).
 
 ## Checklist
 
