@@ -20,7 +20,7 @@ An order is placed and then cancelled a few seconds later. Downstream, the read 
 
 This applies to any .NET service that publishes events about one entity to Kafka with `Confluent.Kafka`. Order can quietly break in five places between your database and your consumer. The sections below take them in the order a message meets them.
 
-**Tested and not tested.** This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. Not tested: the version check, the split of the relay by hash, and the worker sketch in section 5. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.
+**Tested and not tested.** This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. The split of the relay by hash has its own test, described below. Not tested: the version check, and the worker sketch in section 5. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.
 
 ## Kafka promises order within one partition, and nothing more
 
@@ -68,7 +68,9 @@ Two properties protect order here:
 
 You get two relays without scaling out on purpose. A relay that is a hosted service runs in every replica, and in old and new pods side by side during a rolling deploy. So let one relay publish at a time, with the others as standby. reliable-orders takes a PostgreSQL advisory lock in each batch transaction, and a test with two relays checks the order: [one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html).
 
-If you need more than one, partition the work by key, for example with `where (hashtext(stream_id::text) & 1) = 0` on one instance and `= 1` on the other. I did not test that split. Do not use `% 2`: `hashtext` can be negative, and in PostgreSQL `-7 % 2` is `-1`, so about a quarter of the rows (the odd negative hashes) would match neither relay.
+If you need more than one, partition the work by key, for example with `where (hashtext(stream_id::text) & 1) = 0` on one instance and `= 1` on the other. In a test with 200 orders of 8 events, two relays without a split broke the order of 194 to 198 orders; with this split, none, and no row was left behind (3 runs each). Each half still needs one relay at a time, so give each half its own advisory lock: with two relays per half, 180 to 186 orders were out of order. Stop all relays before you change the number of parts, because old and new relays would overlap.
+
+Do not use `% 2`: `hashtext` can be negative, and in PostgreSQL `-7 % 2` is `-1`. In the test, 288 to 408 of 1,600 rows matched neither relay and were never published.
 
 ## 3. The producer: a retry can land after a later message
 
@@ -191,10 +193,10 @@ I measured that trade in [a test of retry in place, pausing the partition and a 
 
 When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next `Consume`, after the message it is handling, and until then the whole group waits. In my test, with a 60-second handler, a new instance waited until that handler was done in 3 of 3 runs, and a third consumer with another partition stood still too.
 
-Two instances can still handle the same message, and the same key, at the same time in three cases (I measured the first and the last; the second is from the source code):
+Two instances can still handle the same message, and the same key, at the same time in three cases. I measured all three:
 
 - the handler runs longer than `max.poll.interval.ms` ([5 minutes by default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html));
-- A loses contact with the broker for longer than the session timeout;
+- A loses contact with the broker for longer than the session timeout, 45 seconds by default, counted from its last heartbeat. In 3 of 3 runs B started the message about 43 seconds after the cut, while A's handler was still running;
 - your handlers run in the background while the loop keeps calling `Consume`.
 
 Then instance B starts from the last committed offset while A is still finishing.

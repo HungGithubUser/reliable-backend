@@ -72,10 +72,10 @@ Then the same `MessageId` was published again, and the consumer ran a second tim
 
 ### How a copy can come back after 30 minutes
 
-Two ways, both inferred from the source and not tested:
+Two ways. I tested both with a 3-second window, and in 3 of 3 runs each the consumer ran a second time. With the default window, and so with the row still there, it ran once:
 
 - **A replay from `_error`.** A message that faulted was never consumed, so replaying it is meant to run it. But one endpoint can have several consumers, each with its own inbox row. If consumer A succeeds and consumer B faults, the message goes to `_error`. Replay it the next day, after A's row is gone, and A runs again. The same goes for an operator who replays a copy that was in fact processed.
-- **A late redelivery.** An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, the row is still there when the message comes back.
+- **A late redelivery.** An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, nothing deletes the row in the meantime. A new process, started 12 seconds later with the 3-second window, still dropped the copy (3 of 3 runs). Do not rely on it: with a long queue, the new process can delete the row before it reaches the copy (from the source, not tested).
 
 ## 3. A new MessageId is a new message
 
@@ -161,7 +161,7 @@ From the source: the factory runs its loop several times for one message, each t
 - A consumer that fails after its email but before the commit. Then the transaction rolls back, the message is retried, and the email runs again. The inbox cannot help with that, but I did not measure it here.
 - A duplicate that arrives after the window but before the cleanup sweep. From the source, it would still be dropped, because only the cleanup looks at the window. I did not test that timing.
 - Rows that never get a `Delivered` time because an outbox delivery keeps failing. From the source, the cleanup never deletes those either.
-- The bus outbox (`UseBusOutbox`), sagas, SQL Server, multiple consumers on one message, an `_error` replay, retry or redelivery settings, and the 30-minute default itself.
+- The bus outbox (`UseBusOutbox`), sagas, SQL Server, retry or redelivery settings, and waiting out the real 30 minutes. Two consumers on one endpoint and a replay from `_error` ran only in the separate test in [section 2](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html#after).
 
 More: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [the outbox pattern without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [a MassTransit consumer when RabbitMQ restarts mid-message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html) and [MassTransit Publish during a broker outage](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html).
 

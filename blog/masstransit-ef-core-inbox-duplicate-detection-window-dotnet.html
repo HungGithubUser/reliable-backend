@@ -140,10 +140,10 @@
 <p>With a 3-second window and a 1-second <code>QueryDelay</code>, the cleanup service deleted the row 3.7 and 3.6 seconds after its <code>Delivered</code> time, in the two runs. That fits the source: the row becomes old enough after 3 seconds, and the next sweep comes within a second. The test polled every 100 ms.</p>
 <p>Then the same <code>MessageId</code> was published again, and the consumer ran a second time. Two <code>Shipment</code> rows with the same <code>MessageId</code>, two <code>OrderShipped</code> events, two emails. The inbox had one fresh row, with <code>ReceiveCount</code> 4, as if it had never seen the message. The <a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture review</a> said this from reading the code; now it is measured.</p>
 <h3>How a copy can come back after 30 minutes</h3>
-<p>Two ways, both inferred from the source and not tested:</p>
+<p>Two ways. I tested both with a 3-second window, and in 3 of 3 runs each the consumer ran a second time. With the default window, and so with the row still there, it ran once:</p>
 <ul>
 <li><strong>A replay from <code>_error</code>.</strong> A message that faulted was never consumed, so replaying it is meant to run it. But one endpoint can have several consumers, each with its own inbox row. If consumer A succeeds and consumer B faults, the message goes to <code>_error</code>. Replay it the next day, after A's row is gone, and A runs again. The same goes for an operator who replays a copy that was in fact processed.</li>
-<li><strong>A late redelivery.</strong> An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, the row is still there when the message comes back.</li>
+<li><strong>A late redelivery.</strong> An ack is lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, nothing deletes the row in the meantime. A new process, started 12 seconds later with the 3-second window, still dropped the copy (3 of 3 runs). Do not rely on it: with a long queue, the new process can delete the row before it reaches the copy (from the source, not tested).</li>
 </ul>
 
 <h2 id="newid">3. A new MessageId is a new message</h2>
@@ -217,7 +217,7 @@ cfg.ReceiveEndpoint("ship-order", e =&gt;
 <li>A consumer that fails after its email but before the commit. Then the transaction rolls back, the message is retried, and the email runs again. The inbox cannot help with that, but I did not measure it here.</li>
 <li>A duplicate that arrives after the window but before the cleanup sweep. From the source, it would still be dropped, because only the cleanup looks at the window. I did not test that timing.</li>
 <li>Rows that never get a <code>Delivered</code> time because an outbox delivery keeps failing. From the source, the cleanup never deletes those either.</li>
-<li>The bus outbox (<code>UseBusOutbox</code>), sagas, SQL Server, multiple consumers on one message, an <code>_error</code> replay, retry or redelivery settings, and the 30-minute default itself.</li>
+<li>The bus outbox (<code>UseBusOutbox</code>), sagas, SQL Server, retry or redelivery settings, and waiting out the real 30 minutes. Two consumers on one endpoint and a replay from <code>_error</code> ran only in the separate test in <a href="#after">section 2</a>.</li>
 </ul>
 <p>More: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>, <a href="outbox-pattern-dotnet.html">the outbox pattern without a framework</a>, <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">a MassTransit consumer when RabbitMQ restarts mid-message</a> and <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish during a broker outage</a>.</p>
   </article>

@@ -43,7 +43,7 @@ An unacked message counts against the consumer's prefetch limit (one consumer pe
 
 With prefetch 1, there was no further delivery for the 5 seconds I watched, nothing was logged, and the process looks healthy. Only closing the channel freed it.
 
-With a larger prefetch the queue keeps moving, which hides the problem. Each further poison message takes one more slot, so a consumer with prefetch 3 would be fully stalled after three of them. I did not test more than one poison message: that last step follows from the slot behaviour and is not a measurement.
+With a larger prefetch the queue keeps moving, which hides the problem. Each further poison message takes one more slot. I tested that separately, with prefetch 3. Two poison messages left one slot, and all 5 good messages behind them were handled. With three, the consumer was fully stalled: none of the 5 was delivered in the 30 seconds I watched, and the channel stayed open (3 of 3 runs on 4.1.8 and on 4.4.2).
 
 ## What to do
 
@@ -92,7 +92,7 @@ consumer.ReceivedAsync += async (_, ea) =>
 
 RabbitMQ has a delivery acknowledgement timeout, `consumer_timeout`, 30 minutes by default. When it fires, the broker puts the message back in the queue, but it also cancels your consumer (quorum queues, 4.3 and later) or closes the channel (older versions). The client's automatic recovery resubscribes in neither case, so a lone consumer stops.
 
-From RabbitMQ 4.3, [the docs](https://www.rabbitmq.com/docs/consumers#acknowledgement-timeout) say the timeout is supported only on quorum queues. On a classic queue there, the message stays stuck until the channel closes.
+From RabbitMQ 4.3, [the docs](https://www.rabbitmq.com/docs/consumers#acknowledgement-timeout) say the timeout is supported only on quorum queues, and [my test](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) on 4.3.7 and 4.4.2 agrees. On a classic queue there, the message stays stuck until the channel closes.
 
 My tests here watched 5 seconds on a classic queue and cannot see the timeout. I measured it separately, on a quorum queue with a 5-second `x-consumer-timeout` and a slow handler: RabbitMQ 4.4 cancelled the consumer and requeued the message, and 4.1 closed the whole channel with `PRECONDITION_FAILED` after up to a minute. Both are in [the consumer timeout post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). Either way, the timeout should not be the thing that finds the bug.
 

@@ -101,7 +101,7 @@ BrokerFrozenFor40sWith5sHeartbeat (work 30 s):
 4. **The messages come back.** MassTransit declares durable queues (`list_queues` showed `durable = true`) and publishes persistent messages by default. The queue and its two unacked messages came back with `start_app` (done by 13.3 to 14.1 s). MassTransit reconnected on a new connection and received both messages again at 15.6 to 17.1 seconds, with the redelivered flag set.
 5. **The handler runs a second time from the start.** The work itself was done in 8 seconds. It was done again, and the last copy finished 23.6 to 25.1 seconds after the publish. Afterwards, the queue was empty: 0 ready, 0 unacked.
 
-With a non-durable queue or transient messages, a broker restart would most likely lose these messages rather than redeliver them. I did not test that.
+With a non-durable queue, or with transient messages in a durable classic queue, the restart loses the messages. I tested this separately with five messages, one at a time. The handler that was running finished; the other four messages were never handled, in 3 of 3 runs for both. A quorum queue kept the transient messages, and all five were handled. RabbitMQ 4.4.2 also lost the transient messages in the classic queue and kept them in the quorum queue. It refused to declare the non-durable queue at all, so the endpoint did not start.
 
 ### The token is cancelled when the channel closes
 
@@ -140,7 +140,6 @@ So in this test, a frozen broker gave duplicates when the client gave up on the 
 - MassTransit v9. Its [release notes](https://masstransit.massient.com/reference/change-log) list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 [has 31 December 2026 as its end date](https://massient.com/), and v9 needs a license.
 - A freeze long enough for the default 60-second heartbeat to expire. Going by the 5-second case, I would expect the same duplicates once the handler outlives the close, but I did not measure it.
 - A network partition that drops packets. `docker pause` keeps the TCP connection accepting bytes.
-- Non-durable queues or transient messages across a restart.
 - Retry, redelivery, the transactional outbox or the inbox. A failed ack is not a consumer exception, so I would not expect `UseMessageRetry` to change these numbers. I did not test it.
 - RabbitMQ's [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) (default 30 minutes). On RabbitMQ 4.1, as tested here, a delivery not acked in time makes the broker close the channel with PRECONDITION_FAILED, and every unacked delivery on that channel goes back to the queue, not only the late one. From 4.3 the timeout applies only to quorum queues and cancels the consumer instead. Where the timeout applies, a handler that runs that long gets the same second run.
 - Quorum queues. Since RabbitMQ 4.0 they have a default delivery limit of 20. A message redelivered more often than that is dropped, or dead-lettered if a dead-letter exchange is set. Connection loss counts towards it, so a message cut off again and again can reach it; I measured that in [the quorum delivery-limit test](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html) (21 deliveries, then dropped). Whether a broker restart counts, I did not measure.

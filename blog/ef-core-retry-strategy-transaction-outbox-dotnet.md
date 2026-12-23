@@ -37,7 +37,7 @@ retriable unit.
 
 A retrying strategy can retry a `SaveChanges` that runs on its own, but it cannot replay the statements that ran earlier in your transaction, so it refuses to run inside one. The fix, from the message and from Microsoft's [connection resiliency docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), is to hand the whole transaction to the strategy as a delegate. On a transient failure, the strategy runs the delegate again from the top.
 
-If one `SaveChanges` can write both rows, you need no explicit transaction: it is [atomic by default](https://learn.microsoft.com/en-us/ef/core/saving/transactions), and the strategy retries it as a unit (from the docs, not tested here).
+If one `SaveChanges` can write both rows, you need no explicit transaction: it is [atomic by default](https://learn.microsoft.com/en-us/ef/core/saving/transactions), and the strategy retries it as a unit. In a separate test I killed the connection before the inserts, between them and before the `COMMIT`: 1 order and 1 message each time, 3 of 3 runs. A `COMMIT` that succeeded without an answer is [a different problem](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html).
 
 ## The quiet one: the retried block reuses the change tracker
 

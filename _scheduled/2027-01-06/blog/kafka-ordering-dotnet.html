@@ -95,7 +95,7 @@
 <li>let the consumer <a href="#version">check a version</a>, so that an event arriving late cannot undo a newer one. Written as an upsert, that check keeps the order Cancelled.</li>
 </ul>
 <p>This applies to any .NET service that publishes events about one entity to Kafka with <code>Confluent.Kafka</code>. Order can quietly break in five places between your database and your consumer. The sections below take them in the order a message meets them.</p>
-<p><strong>Tested and not tested.</strong> This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. Not tested: the version check, the split of the relay by hash, and the worker sketch in section 5. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.</p>
+<p><strong>Tested and not tested.</strong> This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. The split of the relay by hash has its own test, described below. Not tested: the version check, and the worker sketch in section 5. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#kafka-promises-order-within-one-partition">Kafka promises order within one partition, and nothing more</a></li>
@@ -140,7 +140,8 @@ for update skip locked
 <h3>Two relays at once break order, and every replica runs one</h3>
 <p><code>SKIP LOCKED</code> lets two relay instances pick different rows. That is bad for order: instance A takes <code>OrderPlaced</code> for order 42, instance B takes <code>OrderCancelled</code> for order 42, and B is faster.</p>
 <p>You get two relays without scaling out on purpose. A relay that is a hosted service runs in every replica, and in old and new pods side by side during a rolling deploy. So let one relay publish at a time, with the others as standby. reliable-orders takes a PostgreSQL advisory lock in each batch transaction, and a test with two relays checks the order: <a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay with an advisory lock</a>.</p>
-<p>If you need more than one, partition the work by key, for example with <code>where (hashtext(stream_id::text) &amp; 1) = 0</code> on one instance and <code>= 1</code> on the other. I did not test that split. Do not use <code>% 2</code>: <code>hashtext</code> can be negative, and in PostgreSQL <code>-7 % 2</code> is <code>-1</code>, so about a quarter of the rows (the odd negative hashes) would match neither relay.</p>
+<p>If you need more than one, partition the work by key, for example with <code>where (hashtext(stream_id::text) &amp; 1) = 0</code> on one instance and <code>= 1</code> on the other. In a test with 200 orders of 8 events, two relays without a split broke the order of 194 to 198 orders; with this split, none, and no row was left behind (3 runs each). Each half still needs one relay at a time, so give each half its own advisory lock: with two relays per half, 180 to 186 orders were out of order. Stop all relays before you change the number of parts, because old and new relays would overlap.</p>
+<p>Do not use <code>% 2</code>: <code>hashtext</code> can be negative, and in PostgreSQL <code>-7 % 2</code> is <code>-1</code>. In the test, 288 to 408 of 1,600 rows matched neither relay and were never published.</p>
 
 <h2 id="the-producer-a-retry-can-land-after-a-later">3. The producer: a retry can land after a later message</h2>
 <p>A Kafka producer may have several requests in flight to the same partition at once. If request 1 fails with a transient error and request 2 succeeds, a naive retry of request 1 appends it <em>after</em> request 2. Your messages are now reordered inside a single partition, the one place you thought order was guaranteed.</p>
@@ -221,10 +222,10 @@ await worker.Writer.WriteAsync(result, ct);
 <p>I measured that trade in <a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">a test of retry in place, pausing the partition and a retry topic</a>: with the retry topic, 25 or 26 newer events for the same key were handled before the one that failed.</p>
 <h3>Rebalances</h3>
 <p>When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next <code>Consume</code>, after the message it is handling, and until then the whole group waits. In my test, with a 60-second handler, a new instance waited until that handler was done in 3 of 3 runs, and a third consumer with another partition stood still too.</p>
-<p>Two instances can still handle the same message, and the same key, at the same time in three cases (I measured the first and the last; the second is from the source code):</p>
+<p>Two instances can still handle the same message, and the same key, at the same time in three cases. I measured all three:</p>
 <ul>
 <li>the handler runs longer than <code>max.poll.interval.ms</code> (<a href="kafka-max-poll-interval-slow-handler-dotnet.html">5 minutes by default</a>);</li>
-<li>A loses contact with the broker for longer than the session timeout;</li>
+<li>A loses contact with the broker for longer than the session timeout, 45 seconds by default, counted from its last heartbeat. In 3 of 3 runs B started the message about 43 seconds after the cut, while A's handler was still running;</li>
 <li>your handlers run in the background while the loop keeps calling <code>Consume</code>.</li>
 </ul>
 <p>Then instance B starts from the last committed offset while A is still finishing.</p>

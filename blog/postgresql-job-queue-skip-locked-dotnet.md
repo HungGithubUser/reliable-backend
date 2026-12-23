@@ -141,7 +141,9 @@ Two common versions of this query go wrong:
 - Without `for update skip locked` in the subquery, two workers can pick the same id and both claim it.
 - Repeating the condition in the outer `where` instead leaves the second worker with zero rows. A loop like the one above would read that as "queue empty" and stop.
 
-**Make the lease longer than your longest job, or renew it while working.** A slow worker whose lease runs out sees its job taken over and run twice, and if every run outlasts the lease, the job can repeat forever. Finish in the same transaction as the job's own changes, require that `locked_until` is still the value you set, and roll back on zero rows: another worker has taken the job. I did not test this variant in the measured test.
+**Make the lease longer than your longest job, or renew it while working.** A slow worker whose lease runs out sees its job taken over and run twice, and if every run outlasts the lease, the job can repeat forever (with 1.5 seconds of work on a 1-second lease and two workers, it ran 12 times in 12 seconds).
+
+Finish in the same transaction as the job's own changes, require that `locked_until` is still the value you set, and roll back on zero rows: another worker has taken the job. I tested this with a job that a second worker had taken over. With this finish the job's changes were saved once, in 9 of 9 runs. With `where id = @id` alone, or with zero rows ignored, they were saved twice. If you renew, use the same condition and keep the new `locked_until` for the finish. Effects outside the database can still happen twice.
 
 ### Order is only roughly kept
 

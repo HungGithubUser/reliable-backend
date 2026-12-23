@@ -30,7 +30,7 @@ You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. Wha
 | Npgsql default reset on close | One instance's reset wiped another instance's setting and released its advisory lock | Silent |
 | Explicit `Prepare()`, `max_prepared_statements=0` | 42P05 "already exists"; with a pool of 2, an instance got another instance's query result | Loud, and silent |
 | Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05 (plus one more error in one run); in one run a 4th returned another instance's result for all its 150 commands | Both |
-| Prepared statements, `max_prepared_statements=200` | All correct; after a migration, `select *` [can fail until `RECONNECT`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do) | Works |
+| Prepared statements, `max_prepared_statements=200` | All correct; after a migration, some [can fail until `RECONNECT`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do) | Works |
 | `LISTEN` | The notification never arrived | Silent |
 | `pg_advisory_xact_lock` | Worked: the second instance waited, then got it | Works |
 | `SET LOCAL` | Worked: gone after the transaction | Works |
@@ -177,9 +177,9 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
 - **Create no session state through transaction pooling.** No session advisory locks, no plain `SET`, no `LISTEN`. That is the only setup in this test where nothing leaked. For leader election and listeners, use a direct connection or a session-mode pool.
 
-- **Then set `No Reset On Close` to `true`, knowing the cost.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling; I did not test that.
+- **Then set `No Reset On Close` to `true`, knowing the cost.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling. In 3 of 3 runs it behaved like `No Reset On Close=true`: no reset hit another client, and session state still leaked. I did not measure what a new connection to PgBouncer per use costs.
 
-- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with. After a migration that adds a column, run `RECONNECT` on the PgBouncer admin console if you prepare `select *` queries. Without it, about half of those queries kept failing with `cached plan must not change result type` in my test, and restarting the app did not help. Queries that name their columns were not affected. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice for a changed column type, which I did not test.
+- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with. After a migration that adds a column, run `RECONNECT` on the PgBouncer admin console if you prepare `select *` queries. Without it, about half of those queries kept failing with `cached plan must not change result type` in my test, and restarting the app did not help. Queries that name their columns were not affected. After a changed column type, naming the columns does not help: after changing an `int` column to `bigint`, about half of the prepared queries that return that column failed in the same way until `RECONNECT`, in 3 of 3 runs. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice.
 
 - **Upgrade to PgBouncer 1.26.2 or later.** Its [changelog](https://www.pgbouncer.org/changelog.html) (released 15 December 2026) lists ten security fixes. Two matter most here:
 
@@ -188,19 +188,18 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
   The image I tested was 1.26.1, the newest edoburu tag available when I ran it.
 
-- **Use `SET LOCAL` inside a transaction**, never plain `SET`. Or put the setting on the role or database with `ALTER ROLE ... SET`, so new server connections get it (I did not test this).
+- **Use `SET LOCAL` inside a transaction**, never plain `SET`. Or put the setting on the role or database with `ALTER ROLE ... SET` or `ALTER DATABASE ... SET`. Only new server connections get it: in 6 of 6 runs a new client still saw the old value until I ran `RECONNECT` on the PgBouncer admin console.
 
 - **Use `pg_advisory_xact_lock`** for short mutual exclusion through PgBouncer.
 
-- **Run EF Core migrations over a direct connection**, not through the transaction-mode pool. I did not test migrations through PgBouncer.
+- **Prefer a direct connection for EF Core migrations.** Ordinary migrations worked through the transaction-mode pool in a separate test (EF Core 10, 3 of 3 runs), also with `create index concurrently`. Two things went wrong. A plain `SET statement_timeout` in a migration reached the clients that came after it, and `MigrateAsync` could not create a missing database: it failed with a timeout. After a migration that changes a column, the prepared statement advice above applies as well.
 
 EF Core goes through the same Npgsql connection, so the connection string settings above apply to it too. For the other side of pool sizing, see [the Npgsql pool exhaustion test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html), and for what Npgsql retries, [Npgsql transient errors and retries](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html).
 
 ## What this test does not cover
 
-- EF Core itself. The test uses Npgsql directly; I did not run EF Core migrations or `DbContext` queries through PgBouncer.
+- EF Core queries. The main test uses Npgsql directly; with EF Core I ran only migrations through PgBouncer.
 - Statement pooling and session pooling. PgBouncer's feature map marks these features as working in session pooling; I did not run it.
-- `Pooling=false` in Npgsql. Every instance here used Npgsql's pool.
 - SQL-level `PREPARE`/`EXECUTE`, `WITH HOLD` cursors, temp tables and `track_extra_parameters`.
 - Why the notification was lost. I saw that no client got it, not what PgBouncer did with it.
 - That Npgsql's reset was `DISCARD ALL` comes from its docs. I saw its effect, not the statement.

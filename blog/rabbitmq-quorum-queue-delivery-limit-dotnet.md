@@ -121,9 +121,11 @@ After 21 handler calls (the last with `x-delivery-count = 20`), the message was 
 
 MassTransit logged 21 identical "Consumer Channel Shutdown" errors. Nothing marked the 21st as the last one. (The test did not observe faults, so I cannot say whether a fault was published; nothing threw in the handler.)
 
-### Retry does not help; a dead-letter exchange on the receive queue would
+### Retry does not help; a dead-letter exchange on the receive queue does
 
-MassTransit's retry and redelivery react to exceptions in the consume pipe, and here the handler returned normally and the ack was lost. What would route the message is a dead-letter exchange on the receive queue, which MassTransit can declare with `e.BindDeadLetterQueue(...)` (it sets `x-dead-letter-exchange`). I did not test that. Reading the source, the `_error` queue copies the receive queue's arguments, so it would get the same dead-letter exchange and, as a quorum queue, the same limit of 20.
+MassTransit's retry and redelivery react to exceptions in the consume pipe, and here the handler returned normally and the ack was lost. What does route the message is a dead-letter exchange on the receive queue. For a new queue, MassTransit declares one with `e.BindDeadLetterQueue("my-queue-dlx", "my-queue-dlq")`. I tested it on 4.1.8 and 4.4.2 with a consumer process that was killed on every delivery. After 21 deliveries the message was in the dead-letter queue, with reason `delivery_limit`, in 6 of 6 runs. Without it, the message was gone in 6 of 6 runs. Exceptions still went to `_error`.
+
+**Do not add `BindDeadLetterQueue` to a queue that already exists.** The broker refused the changed argument with `PRECONDITION_FAILED`, and the endpoint did not start. Use a [policy](https://www.rabbitmq.com/docs/policies) there. The `_error` queue copies the receive queue's arguments, so it gets the same dead-letter exchange.
 
 ### Which real failures hit the limit, and which don't
 
@@ -133,7 +135,7 @@ MassTransit's retry and redelivery react to exceptions in the consume pipe, and 
 
 ## What to do
 
-- **Give every quorum queue a dead-letter exchange.** A [policy](https://www.rabbitmq.com/docs/policies) with `dead-letter-exchange` covers queues you or MassTransit already declared. Only one policy applies to a queue, so if it already has one, add the key to that policy. Changing `x-` arguments on an existing queue fails with `PRECONDITION_FAILED` (see the [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html)). Declare the exchange, its queue and the binding first: if the exchange is missing, dead-lettered messages are [silently dropped](https://www.rabbitmq.com/docs/dlx). I did not test the policy route here.
+- **Give every quorum queue a dead-letter exchange.** A [policy](https://www.rabbitmq.com/docs/policies) with `dead-letter-exchange` covers queues you or MassTransit already declared. Only one policy applies to a queue, so if it already has one, add the key to that policy. Changing `x-` arguments on an existing queue fails with `PRECONDITION_FAILED` (see the [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html)). Declare the exchange, its queue and the binding first: if the exchange is missing, dead-lettered messages are [silently dropped](https://www.rabbitmq.com/docs/dlx). I tested the policy on a queue MassTransit had already declared, on 4.1.8 and 4.4.2: the message arrived in the dead-letter queue in 6 of 6 runs, and was lost in 6 of 6 when the exchange did not exist.
 - **With MassTransit, do not count on `_error` catching everything.** A consumer that dies or loses its connection before the ack needs that dead-letter exchange on the receive queue.
 - **Do not use `BasicNack(requeue: true)` as a retry loop.** On 4.3 and later it is not counted, has no `x-delivery-count` header, and loops without end. Nack or reject with `requeue: false` to dead-letter, or reject with a delayed retry. From 4.3, quorum queues have [one built in](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry), off by default (not tested here). If you must requeue, `BasicReject(requeue: true)` was still counted on 4.4.2.
 - **Make side effects idempotent.** A message can run 21 times before the limit stops it. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
@@ -174,12 +176,12 @@ Each scenario ran twice with the final version of [the test](https://github.com/
 ## What this test does not cover
 
 - One message, one consumer, a single-node broker. RabbitMQ 4.1.8 and 4.4.2, RabbitMQ.Client 7.3, MassTransit 8.5.13. Two runs of the final test, plus two earlier runs with the same delivery counts. The times are from three more runs on 23 December 2026, on a laptop that was running other tests at the same time, with the same counts.
-- A real process crash or a network drop. The tests closed the channel, called `AbortAsync` on the connection, or had the broker close the connection. A killed process or a dropped TCP connection should look the same to the broker, but I did not test it.
+- A network drop. The tests closed the channel, called `AbortAsync` on the connection, or had the broker close the connection. A later test with MassTransit killed the consumer process: 21 deliveries in every run, on 4.1.8 and 4.4.2.
 - RabbitMQ 4.2 and 4.3.
 - Without a dead-letter exchange, only the channel close was tested on raw RabbitMQ.Client. The other failures were tested with one.
 - A failure of the dead-letter step itself, which is where `at-least-once` and `at-most-once` differ.
 - A custom `delivery-limit`, a limit of `-1` (the docs say it disables the limit), or a limit set by policy.
-- MassTransit with retry, redelivery, an outbox, `BindDeadLetterQueue` or a dead-letter exchange on the receive queue. MassTransit on 4.4 was not tested.
+- MassTransit with retry, redelivery or an outbox.
 - AMQP 1.0 clients and the `modified` outcome, which the docs describe separately.
 
 More: [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html), [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), [what a consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html), [the RabbitMQ .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

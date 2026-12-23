@@ -115,7 +115,20 @@ Working through the lock connection fences writes to *this database*, and only t
 
 The publish does not go through the database connection. A deposed leader in the middle of a batch can still publish after B has taken over, until its next database call fails. An advisory lock narrows that window but cannot close it. What makes the outbox safe in the end is [consumers that tolerate duplicates](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and also old messages that arrive late: a deposed leader can publish an older message after the new one has published newer ones.
 
-If database writes must use other connections, give them their own fence: a table row with a term number that each new leader raises. Every write reads that row `for share` in its own transaction, and stops if the term is no longer its own (not tested here).
+If database writes must use other connections, give them their own fence: a table row with a term number that each new leader raises. Every write reads that row `for share` in its own transaction, and stops if the term is no longer its own. In 30 takeovers in a separate test, no row by the old leader was committed after the new leader had raised the term. Without the fence there were 211 to 230 such rows per ten takeovers, and with a plain `select` of the term still 6 to 10.
+
+In that test the old leader wrote one row at a time. If your leader writes in parallel, raise the term with a table lock. Do it in one transaction, after you get the advisory lock and before your first write:
+
+```sql
+begin;
+lock table fence in exclusive mode;   -- waits for running writes, and makes new ones wait
+update fence set term = term + 1 where id = 1 returning term;
+commit;
+```
+
+With the `update` alone, the new leader can wait for ever while the old one writes in parallel, because each new `for share` gets in ahead of it. With eight overlapping writers it still had not succeeded after 20 seconds, in 3 of 3 runs. With the table lock it took 0.2 seconds.
+
+Two limits, not tested. The lock covers the whole table, so give each leader election its own fence table. And the new leader still waits for writes that are already running: one that hangs with its transaction open blocks it. Set `idle_in_transaction_session_timeout` for the writers to limit that.
 
 Two more failures this test does not cover:
 

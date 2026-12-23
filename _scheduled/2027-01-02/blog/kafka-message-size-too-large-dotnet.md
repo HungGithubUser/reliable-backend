@@ -197,7 +197,7 @@ A message that cannot be deserialized is the same problem on the consumer side: 
 - **Batches.** Scenario 6 depends on the oversized message not sharing a rejected batch with the small ones. A raised `batch.size` with many small messages was not tested. The Java client batches differently and was not tested.
 - **Other overheads.** The 999,957 and 1,048,509 figures are for a 7-byte key and no headers. Headers and longer keys lower them.
 - **Other codecs.** Only gzip. zstd, lz4 and snappy were not tested.
-- **Transactions.** A rejected message inside a transaction (`TransactionalId`) was not tested. Idempotence was tested in scenario 6 only.
+- **Transactions.** A rejected message inside a transaction (`TransactionalId`) is not part of this test. In [another test](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html#help) the whole transaction then had to be aborted. Idempotence was tested in scenario 6 only.
 - **Not sending the payload at all.** Keeping the large payload in blob storage or a database and sending a reference (the claim-check pattern) is the usual alternative to raising limits. I did not build or measure it here.
 - **Other versions.** These results are for Confluent.Kafka 2.16.0 and one Kafka 3.7 broker.
 

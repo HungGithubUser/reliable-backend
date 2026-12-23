@@ -62,7 +62,11 @@ kafka-consumer-groups --bootstrap-server $BROKER --group new-group \
   --reset-offsets --from-file offsets.csv --execute
 ```
 
-To read skipped messages again, rewind the group to a time, with its consumers stopped (from the Kafka 3.7 docs, not run here). The time is UTC unless you add an offset such as `+07:00` (from the source code). Everything after that time comes again:
+To read skipped messages again, rewind the group to a time, with its consumers stopped. The time is UTC, also when your machine is in another time zone, unless you add an offset such as `+07:00`. Everything after that time comes again (tested on Kafka 3.7).
+
+Run the command with `--dry-run` instead of `--execute` first, and check the new offsets. A time that is too late moves the group forward, and it skips messages: with a time after the last message, the group went to the end of the partition.
+
+The tool refuses while a consumer is running, or was killed less than its session timeout ago (45 seconds by default). It then prints an error and changes nothing, but still ends with exit code 0. So a script must read the output:
 
 ```bash
 kafka-consumer-groups --bootstrap-server $BROKER --group my-group --topic my-topic \

@@ -99,9 +99,9 @@ Under PostgreSQL's default [READ COMMITTED isolation](https://www.postgresql.org
 
 ### It can still run twice
 
-The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. So write the message id to a table with a unique key in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. (From the EF Core source, not tested here.)
+The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. So write the message id to a table with a unique key in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. I tested the timeout case by freezing PostgreSQL as the update was sent: one message took two units, without an error, in 3 of 3 runs, with the atomic update and with the token. With the message id in the same transaction it took one, also when the freeze hit the `COMMIT`.
 
-The atomic update and the message id in one transaction (compiled, not run). `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
+The atomic update and the message id in one transaction (these steps ran in that test). `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
 
 ```csharp
 await using var outer = await factory.CreateDbContextAsync(ct);
@@ -130,10 +130,10 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 
 An atomic update only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity, several rows or domain logic, the concurrency token with a retry is the right tool.
 
-Two other options, not tested here:
+Two other options also ended at the right stock of 80 in a separate test, 3 of 3 runs each:
 
-- **Lock the row** with `SELECT ... FOR UPDATE` (through `FromSql`, EF Core has no LINQ operator for it) inside a short transaction. The lock is held until commit, and several rows must always be locked in the same order to avoid deadlocks.
-- **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer.
+- **Lock the row** with `SELECT ... FOR UPDATE` (through `FromSql`, EF Core has no LINQ operator for it) inside a short transaction. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did.
+- **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka.
 
 ## Which one to use
 

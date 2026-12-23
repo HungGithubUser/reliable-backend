@@ -251,7 +251,7 @@ foreach (var row in await LoadPendingInOrderAsync(stoppingToken))
 <li><strong>Batches.</strong> Scenario 6 depends on the oversized message not sharing a rejected batch with the small ones. A raised <code>batch.size</code> with many small messages was not tested. The Java client batches differently and was not tested.</li>
 <li><strong>Other overheads.</strong> The 999,957 and 1,048,509 figures are for a 7-byte key and no headers. Headers and longer keys lower them.</li>
 <li><strong>Other codecs.</strong> Only gzip. zstd, lz4 and snappy were not tested.</li>
-<li><strong>Transactions.</strong> A rejected message inside a transaction (<code>TransactionalId</code>) was not tested. Idempotence was tested in scenario 6 only.</li>
+<li><strong>Transactions.</strong> A rejected message inside a transaction (<code>TransactionalId</code>) is not part of this test. In <a href="kafka-transactions-read-committed-dotnet.html#help">another test</a> the whole transaction then had to be aborted. Idempotence was tested in scenario 6 only.</li>
 <li><strong>Not sending the payload at all.</strong> Keeping the large payload in blob storage or a database and sending a reference (the claim-check pattern) is the usual alternative to raising limits. I did not build or measure it here.</li>
 <li><strong>Other versions.</strong> These results are for Confluent.Kafka 2.16.0 and one Kafka 3.7 broker.</li>
 </ul>
