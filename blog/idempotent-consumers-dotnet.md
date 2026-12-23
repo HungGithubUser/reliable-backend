@@ -328,12 +328,12 @@ The end-to-end test goes further, with Kafka in a container too: it sends the sa
 
 - [ ]  Every message has a stable, unique id, set by the producer, not the consumer.
 - [ ]  The consumer records the id **in the same transaction** as its side effect, keyed by consumer name.
-- [ ]  The "check" is an insert with a uniqueness constraint, not a select.
+- [ ]  The "check" is an insert with a unique constraint, not a select; on 0 rows the handler stops.
 - [ ]  Offsets are committed, or stored for auto-commit, after the transaction, never before; auto-commit with the automatic offset store is off.
-- [ ]  Calls to external systems pass an idempotency key derived from the message id.
+- [ ]  Calls to external systems pass an idempotency key derived from the message id, and the receiver checks it.
 - [ ]  Messages that fail by themselves retry with backoff, then go to a dead-letter store that someone is alerted about. During an outage the consumer waits and dead-letters nothing.
-- [ ]  Processed ids are kept at least as long as messages can be redelivered.
-- [ ]  A test delivers the same message twice and asserts it was applied once.
+- [ ]  Processed ids are kept longer than the topic keeps its messages (Kafka default: 7 days).
+- [ ]  A test delivers the same message twice, also at the same time, and asserts it was applied once.
 
 The full code, including the outbox that publishes these messages, is at **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 

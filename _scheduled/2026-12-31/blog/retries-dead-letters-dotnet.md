@@ -396,7 +396,7 @@ Running these against real PostgreSQL and Kafka in containers catches the bugs t
 
 ## Checklist
 
-- [ ]  Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent.
+- [ ]  Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent, and a shutdown is neither.
 - [ ]  Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.
 - [ ]  HTTP calls use `AddStandardResilienceHandler` or a Polly pipeline, not a hand-written loop, with retries disabled for unsafe methods unless an idempotency key is sent.
 - [ ]  Only one layer retries a given unit of work; inner layers fail fast.

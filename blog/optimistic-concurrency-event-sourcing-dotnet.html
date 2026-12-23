@@ -225,14 +225,14 @@ public void A_paid_order_cannot_be_cancelled()
 <h2>Checklist</h2>
 <ul>
 <li><input disabled="" type="checkbox"> Every write states the version it was decided on, and the store rejects stale versions.</li>
-<li><input disabled="" type="checkbox"> The check is enforced by the database (unique constraint, <code>xmin</code>, conditional update), not by a read-then-compare in code.</li>
+<li><input disabled="" type="checkbox"> The check is enforced by the database (unique constraint, <code>xmin</code>, conditional update), not by a read-then-compare in code; 0 rows updated counts as a conflict.</li>
 <li><input disabled="" type="checkbox"> State change and outbox message commit in one transaction, so a rejected decision publishes nothing.</li>
 <li><input disabled="" type="checkbox"> On conflict, the code reloads and <strong>re-runs the decision</strong>; it never re-sends the old events.</li>
 <li><input disabled="" type="checkbox"> Decision functions are pure; side effects happen downstream of committed events.</li>
 <li><input disabled="" type="checkbox"> Commands that are already satisfied return no events, so client and server retries are harmless.</li>
 <li><input disabled="" type="checkbox"> Server-side retries are bounded; frequent exhaustion triggers a look at stream boundaries.</li>
 <li><input disabled="" type="checkbox"> User-facing edits use <code>ETag</code> / <code>If-Match</code> and show conflicts instead of overwriting.</li>
-<li><input disabled="" type="checkbox"> A test proves two writers on the same version cannot both win.</li>
+<li><input disabled="" type="checkbox"> A test proves two concurrent writers on the same version cannot both win.</li>
 </ul>
 <p>The event store, the retry loop and the tests are in <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>

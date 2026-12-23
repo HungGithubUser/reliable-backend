@@ -224,14 +224,14 @@ When commands keep running out of attempts, the model is telling you something:
 ## Checklist
 
 - [ ]  Every write states the version it was decided on, and the store rejects stale versions.
-- [ ]  The check is enforced by the database (unique constraint, `xmin`, conditional update), not by a read-then-compare in code.
+- [ ]  The check is enforced by the database (unique constraint, `xmin`, conditional update), not by a read-then-compare in code; 0 rows updated counts as a conflict.
 - [ ]  State change and outbox message commit in one transaction, so a rejected decision publishes nothing.
 - [ ]  On conflict, the code reloads and **re-runs the decision**; it never re-sends the old events.
 - [ ]  Decision functions are pure; side effects happen downstream of committed events.
 - [ ]  Commands that are already satisfied return no events, so client and server retries are harmless.
 - [ ]  Server-side retries are bounded; frequent exhaustion triggers a look at stream boundaries.
 - [ ]  User-facing edits use `ETag` / `If-Match` and show conflicts instead of overwriting.
-- [ ]  A test proves two writers on the same version cannot both win.
+- [ ]  A test proves two concurrent writers on the same version cannot both win.
 
 The event store, the retry loop and the tests are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 

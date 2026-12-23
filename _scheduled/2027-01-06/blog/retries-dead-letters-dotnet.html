@@ -390,7 +390,7 @@ POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the
 <p>Running these against real PostgreSQL and Kafka in containers catches the bugs that matter here: transactions that do not roll back, offsets committed too early, a dead-letter insert that fails for the very reason the message failed. A later article in this series covers that test setup in detail.</p>
 <h2>Checklist</h2>
 <ul>
-<li><input disabled="" type="checkbox"> Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent.</li>
+<li><input disabled="" type="checkbox"> Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent, and a shutdown is neither.</li>
 <li><input disabled="" type="checkbox"> Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.</li>
 <li><input disabled="" type="checkbox"> HTTP calls use <code>AddStandardResilienceHandler</code> or a Polly pipeline, not a hand-written loop, with retries disabled for unsafe methods unless an idempotency key is sent.</li>
 <li><input disabled="" type="checkbox"> Only one layer retries a given unit of work; inner layers fail fast.</li>

@@ -343,12 +343,12 @@ public async Task Projector_applies_a_redelivered_message_only_once()
 <ul>
 <li><input disabled="" type="checkbox"> Every message has a stable, unique id, set by the producer, not the consumer.</li>
 <li><input disabled="" type="checkbox"> The consumer records the id <strong>in the same transaction</strong> as its side effect, keyed by consumer name.</li>
-<li><input disabled="" type="checkbox"> The &quot;check&quot; is an insert with a uniqueness constraint, not a select.</li>
+<li><input disabled="" type="checkbox"> The &quot;check&quot; is an insert with a unique constraint, not a select; on 0 rows the handler stops.</li>
 <li><input disabled="" type="checkbox"> Offsets are committed, or stored for auto-commit, after the transaction, never before; auto-commit with the automatic offset store is off.</li>
-<li><input disabled="" type="checkbox"> Calls to external systems pass an idempotency key derived from the message id.</li>
+<li><input disabled="" type="checkbox"> Calls to external systems pass an idempotency key derived from the message id, and the receiver checks it.</li>
 <li><input disabled="" type="checkbox"> Messages that fail by themselves retry with backoff, then go to a dead-letter store that someone is alerted about. During an outage the consumer waits and dead-letters nothing.</li>
-<li><input disabled="" type="checkbox"> Processed ids are kept at least as long as messages can be redelivered.</li>
-<li><input disabled="" type="checkbox"> A test delivers the same message twice and asserts it was applied once.</li>
+<li><input disabled="" type="checkbox"> Processed ids are kept longer than the topic keeps its messages (Kafka default: 7 days).</li>
+<li><input disabled="" type="checkbox"> A test delivers the same message twice, also at the same time, and asserts it was applied once.</li>
 </ul>
 <p>The full code, including the outbox that publishes these messages, is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
