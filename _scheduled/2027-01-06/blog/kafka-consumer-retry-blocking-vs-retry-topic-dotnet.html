@@ -64,25 +64,27 @@
   <article>
   <h1>A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured</h1>
   <p class="meta">Duong Quang Hung · 6 January 2027 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests">KafkaConsumerRetry.Tests</a></p>
-<p>A Kafka consumer gets a message its handler cannot process right now: the database is failing over, or a downstream API answers 503. The handler will probably succeed in a few seconds. What should the consumer do with the message until then? The usual answers are to retry in place, to pause the partition, or to move the message to a retry topic. I have described that trade-off in prose before, in <a href="retries-dead-letters-dotnet.html">the post on retries and dead letters</a> and in <a href="kafka-ordering-dotnet.html">the one on ordering</a>. This time I measured it: what each choice costs the messages behind the failing one, and whether each key still sees its events in order.</p>
-<p>The short version, for one message that fails four times with two seconds between attempts, in a stream of one message every 10 ms:</p>
+<p>A Kafka consumer gets a message its handler cannot process right now: the database is failing over, or a downstream API answers 503. The handler will probably succeed in a few seconds. What should the consumer do with the message until then?</p>
+<p><strong>If order matters, retry in place for a few seconds, or pause the partition when the consumer owns several partitions. If every message stands alone, use a retry topic.</strong></p>
+<p>I measured what each choice costs the messages behind the failing one, and whether each key still sees its events in order. One message fails four times with two seconds between attempts, in a stream of one message every 10 ms:</p>
 <ul>
-<li><strong>Retry in place (sleep in the poll loop):</strong> everything the consumer owns waited. Messages for other keys in the same partition were handled up to 8.0 s late, and so were the messages of the consumer's other partition. Order kept.</li>
-<li><strong>Pause the partition and keep polling:</strong> the failing partition waited the same 8 s. The consumer's other partition did not: its slowest message took 7 to 8 ms. Order kept.</li>
-<li><strong>Retry topic:</strong> nothing waited; the slowest message anywhere took 9 ms. The price is order: 25 or 26 newer events for the same key were handled before the one that failed.</li>
-<li><strong>Retry topic that parks the key:</strong> only the failing key waited, up to 7.7 s. Other keys in the same partition took at most 10 ms. Order kept, with limits that are listed below.</li>
-<li><strong>Retry in place for longer than <code>max.poll.interval.ms</code>:</strong> the partition moved to the other consumer and the message was handled twice.</li>
+<li><strong><a href="#in-place">Retry in place</a> (sleep in the poll loop):</strong> everything the consumer owns waited, up to 8.0 s. That includes other keys in the same partition and the consumer's other partition. Order kept.</li>
+<li><strong><a href="#pause">Pause the partition</a> and keep polling:</strong> the failing partition waited the same 8 s. The consumer's other partition did not: its slowest message took 7 to 8 ms. Order kept.</li>
+<li><strong><a href="#retry-topic">Retry topic</a>:</strong> nothing waited; the slowest message anywhere took 9 ms. The price is order: 25 or 26 newer events for the same key were handled before the one that failed.</li>
+<li><strong><a href="#park">Retry topic that parks the key</a>:</strong> only the failing key waited, up to 7.7 s. Other keys in the same partition took at most 10 ms. Order kept, but the test version is not safe across restarts.</li>
+<li><strong><a href="#max-poll">Retry in place for longer than <code>max.poll.interval.ms</code></a>:</strong> the partition moved to the other consumer and the message was handled twice.</li>
 </ul>
-<p>Confluent.Kafka 2.16.0, .NET 10, Kafka from <code>confluentinc/cp-kafka:7.7.1</code>, the default assignor and the classic group protocol. Six runs; ranges are over those runs. All numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests">KafkaConsumerRetry.Tests</a>.</p>
+<p>Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from <code>confluentinc/cp-kafka:7.7.1</code>, the default assignor and the classic group protocol. Six runs; ranges are over those runs. Unless a sentence says otherwise, the numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests">KafkaConsumerRetry.Tests</a>.</p>
 
-<h2>The test</h2>
+<h2>The test: one message that fails four times</h2>
 <p>Testcontainers starts a broker. A topic has three partitions. A producer writes 1500 events, one every 10 ms, for thirty keys in turn (<code>order-0</code> to <code>order-29</code>). A key always goes to the same partition, and each event carries the next version number for its key and the time it was sent. Two consumers share one group, so one of them owns two partitions and the other owns one.</p>
-<p>The handler rejects one message, <code>order-0</code> version 5, the first four times it sees it. Every strategy waits two seconds between attempts, so the fifth attempt succeeds about eight seconds after the message arrived (8.0 to 8.1 s in every run). The test records every call of the handler with its time and computes, for each message sent during those eight seconds, the delay between sending and handling. Before the failure that delay had a median of 6 to 8 ms and a maximum of 7 to 23 ms.</p>
+<p>The handler rejects one message, <code>order-0</code> version 5, the first four times it sees it. Every strategy waits two seconds between attempts, so the fifth attempt succeeds about eight seconds after the message was sent (8.0 to 8.1 s in every run).</p>
+<p>The test records every call of the handler with its time. For each message sent during those eight seconds, it computes the delay between sending and handling. Before the failure that delay had a median of 6 to 8 ms and a maximum of 7 to 23 ms.</p>
 <p>All consumers run with <code>EnableAutoOffsetStore = false</code> and call <code>StoreOffset</code> when they are done with a message, so the background commit never covers a message that is still being retried. The <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">librdkafka configuration reference</a> recommends exactly that for long-running processing.</p>
 
 <h2>The numbers</h2>
-<p>Messages sent while <code>order-0</code> version 5 was being retried, by where they were. Each cell is the longest delay between sending and handling; where messages waited, the count of those that were more than one second late follows.</p>
-<table>
+<p>The table covers messages sent while <code>order-0</code> version 5 was being retried, by where they were. Each cell gives the longest delay between sending and handling, and then, where messages waited, how many were more than one second late.</p>
+<div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Later events for the same key (26)</th><th>Other keys, same partition (234–239)</th><th>The same consumer's other partition (260–266)</th><th>The other consumer's partition (260–265)</th><th>Order per key</th></tr></thead>
 <tbody>
 <tr><td>Retry in place</td><td>7.7 s; 22–23 late</td><td><strong>8.0 s</strong>; 207 late</td><td><strong>8.0 s</strong>; 230–231 late</td><td>7–13 ms</td><td>kept</td></tr>
@@ -90,19 +92,20 @@
 <tr><td>Retry topic</td><td>6–7 ms</td><td>7–8 ms</td><td>7–8 ms</td><td>7–9 ms</td><td><strong>25 or 26 newer events handled first</strong></td></tr>
 <tr><td>Retry topic, key parked</td><td>7.7 s; 22–23 late</td><td>8–10 ms</td><td>9–11 ms</td><td>8–13 ms</td><td>kept</td></tr>
 </tbody>
-</table>
-<p>In every run of every strategy, no message was lost and none was handled twice.</p>
+</table></div>
+<p>In every run of these four strategies, no message was lost and none was handled twice.</p>
 <p>The snippets below are shortened. The code in the test differs slightly: it publishes to the same partition number of the retry topic, and every loop polls with <code>Consume</code> and a 50 ms timeout.</p>
 
-<h3>Retry in place</h3>
+<h3 id="in-place">Retry in place: every partition of the consumer waits</h3>
 <pre><code>var result = consumer.Consume(stoppingToken);
 while (!TryHandle(result))
     Thread.Sleep(retryDelay);
 consumer.StoreOffset(result);</code></pre>
-<p>This is the shortest code. The partition waits, which is what keeps the order. What is easy to miss is the third column: a consumer has one poll loop for all of its partitions, so the partition that had nothing to do with the failure waited just as long. 230 or 231 of its messages were more than a second late, and the slowest took 8.0 s. Only the partition owned by the other consumer was untouched.</p>
+<p>This is the shortest code. The partition waits, which is what keeps the order. In production, limit the number of attempts and stop on cancellation; this loop does neither.</p>
+<p>What is easy to miss is the third column of the table. A consumer has one poll loop for all of its partitions, so the partition that had nothing to do with the failure waited just as long: 230 or 231 of its messages were more than a second late, and the slowest took 8.0 s. Only the partition owned by the other consumer was untouched.</p>
 <p>In this test one consumer had two partitions. A consumer with twenty would hold up all twenty in the same way; I did not measure that.</p>
 
-<h3>Pause the partition and keep polling</h3>
+<h3 id="pause">Pause the partition and keep polling: only that partition waits</h3>
 <pre><code>var result = consumer.Consume(TimeSpan.FromMilliseconds(50));
 if (result is not null &amp;&amp; !TryHandle(result))
 {
@@ -112,19 +115,29 @@ if (result is not null &amp;&amp; !TryHandle(result))
 // at the top of every loop: for each held message that is due,
 // call the handler again; on success StoreOffset, remove it and Resume the partition</code></pre>
 <p>The loop keeps calling <code>Consume</code>, so the consumer's other partition kept moving: its slowest message took 7 to 8 ms. The paused partition waited as it did with a blocking retry, 8.0 to 8.1 s for the slowest message, and stayed in order.</p>
-<p>Two details of <code>Pause</code> matter here. The first is what happens to messages the client has already fetched for that partition. In librdkafka's source, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_partition.c#L2048-L2049">pausing a partition</a> saves the "offset of last consumed message+1 as the next message to fetch on resume", and the test fails if <code>Consume</code> ever returns a message from a paused partition. It never did. The second is that the held message's offset is not stored until the handler succeeds, so a crash during the wait delivers it again.</p>
+<p>Three details of <code>Pause</code> matter here:</p>
+<ul>
+<li><strong>Messages the client has already fetched for that partition.</strong> In librdkafka's source, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_partition.c#L2048-L2049">pausing a partition</a> saves the "offset of last consumed message+1 as the next message to fetch on resume", and the test fails if <code>Consume</code> ever returns a message from a paused partition. It never did.</li>
+<li><strong>A crash during the wait.</strong> The held message's offset is not stored until the handler succeeds, so a crash delivers it again.</li>
+<li><strong>A rebalance during the wait.</strong> In the partitions-revoked handler, drop the held message and call <code>Resume</code>: in a separate check on librdkafka's mock broker, a partition that was revoked while paused came back to the same consumer still paused, and delivered nothing until <code>Resume</code>.</li>
+</ul>
 <p>Because the loop keeps polling, the wait can also be longer than <code>max.poll.interval.ms</code> without the consumer being removed from the group. The test does not run that long; it follows from what the setting counts, which is time between calls to <code>Consume</code>.</p>
 
-<h3>Retry topic</h3>
+<h3 id="retry-topic">Retry topic: nothing waits, but the order is lost</h3>
 <pre><code>var result = consumer.Consume(stoppingToken);
 if (!TryHandle(result))
     await producer.ProduceAsync(retryTopic, WithFailedAttempts(result.Message, 1));
 consumer.StoreOffset(result);</code></pre>
-<p>A second consumer, in its own group, reads the retry topic. It waits until the message is two seconds old, calls the handler, and on failure publishes the message to the back of the retry topic again with the attempt count in a header. The main consumer waits for the broker's answer to the publish before it stores the offset.</p>
-<p>Nothing waited. The slowest of the roughly 780 to 800 messages sent during the retries took 9 ms. And the failed event was handled 8.0 s after it was sent, by which time versions 6 to 30 or 31 of <code>order-0</code> had already been handled. The handler saw version 5 after version 30 or 31.</p>
-<p>Whether that matters depends on the handler. If every message stands alone (send this email, call this webhook), it does not. If the handler applies state changes, it does: version 5 arriving after version 30 or 31 either overwrites newer state or has to be recognised and dropped, and dropping it is only correct when a later event replaces an earlier one completely.</p>
+<p>A second consumer, in its own group, reads the retry topic. It waits until the message is two seconds old and calls the handler. On failure it publishes the message to the back of the retry topic again, with the attempt count in a header.</p>
+<p>The main consumer waits for the broker's answer to the publish before it stores the offset. If the publish fails, try it again or stop the consumer: storing the offset of any later message in that partition skips the failed one.</p>
+<p>Nothing waited. The slowest of the roughly 780 to 800 messages sent during the retries took 9 ms. But the failed event was handled 8.0 s after it was sent, by which time versions 6 to 30 or 31 of <code>order-0</code> had already been handled.</p>
+<p>Whether that matters depends on the handler:</p>
+<ul>
+<li><strong>Every message stands alone</strong> (send this email, call this webhook): it does not matter.</li>
+<li><strong>The handler applies state changes:</strong> it does. Version 5 arriving after version 30 or 31 either overwrites newer state or has to be recognised and dropped. Dropping it is only correct when a later event replaces an earlier one completely.</li>
+</ul>
 
-<h3>Retry topic that parks the key</h3>
+<h3 id="park">Retry topic that parks the key: only that key waits</h3>
 <pre><code>var result = consumer.Consume(stoppingToken);
 if (parked.GetValueOrDefault(result.Message.Key) &gt; 0)
 {
@@ -139,31 +152,31 @@ else if (!TryHandle(result))
 consumer.StoreOffset(result);</code></pre>
 <p>While a key has a message in the retry topic, later messages for that key are sent after it without calling the handler. The retry consumer handles them in the order they arrived and takes one off the key's count each time. It retries a failing message in place, because publishing it to the back again would put it behind its own successors.</p>
 <p>The 26 later events for <code>order-0</code> waited, up to 7.7 s, and were handled in order after version 5. The other 236 or 237 messages in the same partition took at most 10 ms.</p>
-<p>It is also the variant with the most left out. In the test:</p>
+<p>The result shows that the idea works and what it buys. It does not show an implementation that is safe across restarts. In the test:</p>
 <ul>
 <li><strong>The parked keys are a dictionary in memory.</strong> After a restart it is empty while the retry topic still holds messages for that key. The main consumer would then handle the key's next event directly, ahead of the parked ones.</li>
 <li><strong>Everything runs in one process.</strong> The main consumers and the retry consumer share that dictionary. With several instances, the retry consumer for a key can be in a different process from the main consumer that parks it, and after a rebalance the partition's new owner knows nothing about parked keys. A real implementation needs the parked set in a store all instances read, and I have not built or measured that.</li>
 <li><strong>The retry consumer blocks on a failing message.</strong> A second key that fails in the same retry partition waits behind the first. Only one key fails in the test.</li>
 </ul>
-<p>So the row in the table shows that the idea works and what it buys. It does not show an implementation that is safe across restarts.</p>
 
-<h2>When the retries outlast max.poll.interval.ms</h2>
-<p>Retrying in place has a limit that the other strategies do not. According to the configuration reference, <code>max.poll.interval.ms</code> is the "maximum allowed time between calls to consume messages", 300000 by default, and when it is exceeded "the consumer is considered failed and the group will rebalance in order to reassign the partitions to another consumer group member".</p>
-<p>The last test makes that happen in seconds: <code>max.poll.interval.ms=10000</code>, a dependency that is down for 16 s, and a blocking retry every 2 s. (<code>session.timeout.ms</code> is set to 6000 as well, because librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4495">refuses a configuration</a> where it is larger than <code>max.poll.interval.ms</code>.) The same in all six runs:</p>
+<h2 id="max-poll">Retries longer than <code>max.poll.interval.ms</code>: the message is handled twice</h2>
+<p>A consumer that sleeps between attempts must not sleep for too long. According to the configuration reference, <code>max.poll.interval.ms</code> is the "maximum allowed time between calls to consume messages", 300000 by default. When it is exceeded, "the consumer is considered failed and the group will rebalance in order to reassign the partitions to another consumer group member".</p>
+<p>That limits retrying in place. It also limits both retry consumers in this test, because they sleep in their poll loop too. Pausing the partition avoids it.</p>
+<p>The last test makes it happen in seconds: <code>max.poll.interval.ms=10000</code>, a dependency that is down for 16 s, and a blocking retry every 2 s. (<code>session.timeout.ms</code> is set to 6000 as well, because librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4495">refuses a configuration</a> where it is larger than <code>max.poll.interval.ms</code>.) The same in all six runs:</p>
 <ul>
 <li>The first consumer called the handler 9 times and succeeded at 16.0 s.</li>
 <li>The second consumer was given the partition and first called the handler for the same message 12.7 to 12.8 s after the first consumer's first attempt. It failed twice and succeeded at 16.8 s.</li>
 <li>The message was handled twice. It was the only one of the 1500; none was lost.</li>
 <li>The first consumer learned that it had been removed when it next called <code>Consume</code>, which threw <code>Local_MaxPollExceeded</code>. By then it had already handled the message.</li>
 </ul>
-<p>So blocking retries need a total that stays well under <code>max.poll.interval.ms</code>, and the handler has to be <a href="idempotent-consumers-dotnet.html">idempotent</a> for the case where it does not. I measured the mechanism in more detail, with one slow handler instead of retries, in <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on max.poll.interval.ms</a>.</p>
+<p>So blocking retries need a total that stays well under <code>max.poll.interval.ms</code>, and the handler has to be <a href="idempotent-consumers-dotnet.html">idempotent</a> (running it twice has the same effect as once) for the case where it does not. I measured the mechanism in more detail, with one slow handler instead of retries, in <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on max.poll.interval.ms</a>.</p>
 
 <h2>Which one when</h2>
 <ul>
 <li><strong>Failures that clear in seconds, order matters:</strong> retry in place with a small, bounded number of attempts. It is the least code. Accept that every partition of that consumer waits, and keep the total far below <code>max.poll.interval.ms</code>.</li>
-<li><strong>Order matters and a consumer owns many partitions, or the wait can be long:</strong> pause the partition. It costs a dictionary of held messages and handling for a partition that is revoked while paused, and it stops one failing partition from holding up the others.</li>
+<li><strong>Order matters and a consumer owns many partitions, or the wait can be long:</strong> pause the partition. It stops one failing partition from holding up the others. It costs a dictionary of held messages and handling for a partition that is revoked while paused.</li>
 <li><strong>Messages that stand alone:</strong> a retry topic. Nothing waits, and the order it gives up was not needed.</li>
-<li><strong>Order matters per key and one key must not hold up the rest of its partition:</strong> parking the key, with the parked set stored where every instance and every restart can see it. That is a real piece of infrastructure to build and test. Before building it, check whether pausing the partition is good enough.</li>
+<li><strong>Order matters per key and one key must not hold up the rest of its partition:</strong> parking the key, with the parked set stored where every instance and every restart can see it. That is a real piece of infrastructure to build and test, so check first whether pausing the partition is good enough.</li>
 </ul>
 <p>None of these says what to do with a message that never succeeds. That needs an attempt limit and a dead-letter topic in every variant; see <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</p>
 
