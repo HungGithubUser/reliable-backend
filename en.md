@@ -29,7 +29,7 @@ from $60 fixed · [Order on Upwork](https://www.upwork.com/services/product/2135
 
 from $60 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
-**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
+**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring. I can start as soon as we agree. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
 
 €40/hour · monthly · [Ask if I am available](mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A)
 

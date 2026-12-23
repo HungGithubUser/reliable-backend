@@ -92,6 +92,10 @@ Security, load testing and infrastructure as code.
 
 .NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer.
 
+**Can I speak to a reference?**
+
+Not for a review yet: this is a new service and I have no review clients to name. What you can check today: the [eShop report and its tests](https://github.com/HungGithubUser/eshop-reliability-review), which you can run yourself, and the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). You are invoiced after delivery, and you do not pay if nothing in the report is worth acting on.
+
 **Is the sample report a real client?**
 
 No. It is a review of my own open-source service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), done exactly as I would for you, and the fixes for its top three findings are public too: [how they were fixed](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). A second sample reviews the messaging code of Microsoft's [eShop](https://github.com/HungGithubUser/eshop-reliability-review); its findings and tests were shared with the eShop team in [dotnet/eShop#1134](https://github.com/dotnet/eShop/issues/1134).
