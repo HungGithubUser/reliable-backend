@@ -4,22 +4,27 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html
 - Summary: A relay or projection that reads "id > last seen id" loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.
 
 Duong Quang Hung · 16 December 2026 · Tested on PostgreSQL 17 · Code: [CommitOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs)
 
-Here is an outbox relay that looks correct, passes every test you are likely to write for it, and loses messages in production:
+This outbox relay looks correct, passes every test you are likely to write for it, and loses messages in production:
 
 ```sql
 -- remember the highest id published so far, then ask for anything newer
 select id, type, payload from outbox where id > @lastPublishedId order by id limit 100;
 ```
 
-The same pattern shows up in projections that read an events table by its global position, in change feeds built on an `updated_at` or a `bigserial` column, and in sync jobs that keep a "last seen id". It never throws. The lost row is still in the table, and nothing points at it.
+**A row whose transaction commits late is skipped for good.** Its id is lower than the highest id already published, so the relay never asks for it. Nothing throws. The lost row is still in the table, and nothing points at it.
 
-## Why it loses rows
+The fix for most outboxes is to [ask for unpublished rows, not newer rows](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html#unpublished). If you need a position instead of a mark, use [a watermark on the transaction id](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html#watermark), or [read the write-ahead log](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html#wal).
+
+The same bug shows up in projections that read an events table by its global position, in change feeds built on an `updated_at` or a `bigserial` column, and in sync jobs that keep a "last seen id".
+
+## Why it loses rows: ids are handed out before the commit
 
 A sequence (`bigserial`, `identity`) hands out a number when the row is **inserted**. The row becomes visible to other sessions when its transaction **commits**. Those two orders are not the same:
 
@@ -28,7 +33,9 @@ A sequence (`bigserial`, `identity`) hands out a number when the row is **insert
 3. The relay asks for `id > 0`. It sees only id 2, publishes it, and remembers 2.
 4. A commits. Id 1 is now visible, but the relay only ever asks for `id > 2`.
 
-Id 1 is never published. The first test in [CommitOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs) does exactly this with two real connections to PostgreSQL 17, and the relay publishes `[2]`. In production the window is the time between a transaction's insert and its commit: usually milliseconds, longer under load, during a slow external call inside the transaction, or when a lock wait stalls the commit. Lower traffic makes it rarer, not impossible, which is why it so often turns up only after go-live.
+Id 1 is never published. The first test in [CommitOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs) does exactly this with two real connections to PostgreSQL 17, and the relay publishes `[2]`.
+
+In production the window is the time between a transaction's insert and its commit: usually milliseconds, longer under load, during a slow external call inside the transaction, or when a lock wait stalls the commit. Lower traffic makes it rarer, not impossible, which is why it so often turns up only after go-live.
 
 `created_at` does not help either. In PostgreSQL, `now()` is the start time of the transaction, so a long transaction writes an *older* timestamp than rows that committed before it.
 
@@ -44,16 +51,41 @@ limit 100
 for update skip locked;
 ```
 
+The order of the steps around it matters too:
+
+```sql
+-- one transaction per batch
+begin;
+select pg_try_advisory_xact_lock(42);   -- false: another relay is publishing, so roll back and stop here
+-- run the select above, publish in order, stop at the first failure,
+-- wait for the broker, and mark only the rows it confirmed
+update outbox set published_at = now() where id = any(@publishedIds);
+commit;                                 -- a crash before this publishes the batch again
+```
+
 A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox: you need a published marker for cleanup and monitoring anyway, and a partial index on unpublished rows keeps the query cheap however large the table grows.
 
-It does give up one thing: rows that commit late are published late, so the outbox is not read in strict `seq` order (`seq` is an identity column, handed out at insert). For messages about *different* orders that does not matter. For messages about the *same* order it would, so a test checks that it cannot happen: two transactions appending to the same order collide on the unique `(stream_id, version)` constraint, the second one waits until the first commits and then fails. Events of one order therefore always commit in sequence, and the outbox rows written in the same transactions do too: each transaction inserts its event first, so it takes its `seq` numbers only after it got past that constraint. Rows written in one transaction keep the order of their inserts. If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.
+Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)).
+
+### Rows that commit late are published late
+
+So the outbox is not read in strict `seq` order (`seq` is an identity column, handed out at insert). For messages about *different* orders that does not matter. For messages about the *same* order it would, and in reliable-orders it cannot happen:
+
+- **Between transactions:** two transactions appending to the same order collide on the unique `(stream_id, version)` constraint. A test checks that the second one waits until the first commits and then fails, so events of one order always commit in sequence. The outbox rows do too: each transaction inserts its event first, so it takes its `seq` numbers only after it got past that constraint.
+- **Within one transaction:** rows keep the order of their inserts.
+
+If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.
 
 ## Fix 2: a watermark that is safe
 
-Sometimes a watermark is what you want: a reader that cannot write to the table, a projection over an events table, many independent consumers each with their own position. Then the watermark must only pass rows that can no longer be joined by a late commit. PostgreSQL 13 and later expose what you need. Store the id of the inserting transaction on each row, and read only rows from transactions older than every transaction still running:
+Sometimes a watermark is what you want: a reader that cannot write to the table, a projection over an events table, many independent consumers each with their own position. Then the watermark may only pass a row when no earlier row can still appear.
+
+PostgreSQL 13 and later expose what you need. Store the id of the inserting transaction on each row, and read only rows from transactions older than every transaction still running:
 
 ```sql
+-- id is the sequence here (seq in the Fix 1 table)
 alter table outbox add column tx xid8 not null default pg_current_xact_id();
+create index on outbox (tx, id);   -- on a large live table: create index concurrently
 
 select tx, id, type, payload from outbox
 where (tx, id) > (@lastTx, @lastId)
@@ -62,21 +94,37 @@ order by tx, id
 limit 100;
 ```
 
-`pg_snapshot_xmin` is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair `(tx, id)` of the last row read.
+`pg_snapshot_xmin` is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair `(tx, id)` of the last row you published. Save it only after the broker confirmed that row.
 
-Both halves matter. Two tests use a nasty interleaving: an *older* transaction takes the *higher* id and commits while a younger one, holding the lower id, is still open. With the xmin filter but a watermark on the id alone, the reader publishes id 2, remembers 2, and loses id 1 again. Ordered and remembered by `(tx, id)`, it publishes both. (Comparing `xid8` to a parameter is awkward from .NET; the test casts it with `tx::text::numeric`.)
+Rows that were in the table before you added `tx` all get the id of the `alter table` transaction. A reader that starts at zero publishes them all again, so choose the first watermark on purpose.
 
-The price is latency: one long-running write transaction anywhere on the PostgreSQL server, in any of its databases, holds every reader back until it ends. Alert on transaction age (`pg_stat_activity.xact_start`) if you go this way; a forgotten open transaction in a psql session will stall your pipeline.
+### The filter alone still loses rows
+
+Both halves matter. Two tests use a nasty interleaving: an *older* transaction takes the *higher* id and commits while a younger one, holding the lower id, is still open. With the xmin filter but a watermark on the id alone, the reader publishes id 2, remembers 2, and loses id 1 again. Ordered and remembered by `(tx, id)`, it publishes both.
+
+(Comparing `xid8` to a parameter takes a typed one in .NET: `NpgsqlDbType.Xid8` with a `ulong`. The test casts with `tx::text::numeric` instead, which cannot use an index on `(tx, id)` to find the starting point.)
+
+### The order is by transaction id, not by commit
+
+A transaction gets its id at its first write. If it then waits for another writer of the same entity, its later change is published first. To keep one entity in order, lock its row with `select ... for update` before the transaction writes anything.
+
+### One long write transaction stalls every reader
+
+The price is latency: one long-running write transaction anywhere on the PostgreSQL server, in any of its databases, holds every reader back until it ends. Alert on transaction age (`pg_stat_activity.xact_start`) if you go this way; a transaction that wrote something and was forgotten in a psql session will stall your pipeline.
+
+Transaction ids also belong to one cluster. After a dump and restore, or a move to a new cluster, reset `tx` and the watermark: the new cluster counts from its own ids, and rows below an old watermark are skipped silently.
 
 ## Fix 3: read the write-ahead log
 
-Change data capture (Debezium, or PostgreSQL logical replication directly) reads changes from the write-ahead log in commit order, so it has no visibility gap at all. It also brings a connector to run, a replication slot that retains WAL while the connector is down, and more moving parts to monitor. It is worth it when you already run Kafka Connect or need very low latency; for most .NET services, polling with Fix 1 is enough (the full comparison: [polling vs Debezium](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html)).
+Change data capture (Debezium, or PostgreSQL logical replication directly) reads changes from the write-ahead log in commit order, so it has no visibility gap at all. It also brings a connector to run, a replication slot that retains WAL while the connector is down, and more moving parts to monitor.
+
+It is worth it when you already run Kafka Connect or need very low latency. For most .NET services, polling with Fix 1 is enough (the full comparison: [polling vs Debezium](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html)).
 
 ## Checklist
 
 - [ ]  No reader asks for "id > last seen" or "timestamp > last seen" on rows written by concurrent transactions.
 - [ ]  The outbox relay selects unpublished rows, or its watermark is `(xid8, id)` with a `pg_snapshot_xmin` filter.
-- [ ]  Writes to one entity are serialized (a unique version, or a row lock), so its messages commit in order.
+- [ ]  Writes to one entity are serialized: a unique version is enough for Fix 1; Fix 2 needs a row lock before any other write.
 - [ ]  There is an alert on long-running transactions, and on the oldest unpublished outbox row.
 - [ ]  There is a test with two open transactions that commit out of id order. Single-connection tests cannot find this bug.
 

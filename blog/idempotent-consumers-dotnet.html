@@ -296,6 +296,7 @@ static bool IsTransient(Exception ex) =&gt; ex switch
     _ =&gt; ex.InnerException is { } inner &amp;&amp; IsTransient(inner),
 };
 </code></pre>
+<p>I compiled this code and the commit loop above, and ran this retry block with fakes. I did not run either against a Kafka broker.</p>
 <p>This loop does not poll Kafka while it waits. An outage longer than <code>max.poll.interval.ms</code> (5 minutes by default) costs the consumer its partitions. The next commit then throws, which ends the consume loop above, so something has to start the consumer again. The message comes again, and the processed-messages table skips it if it was applied. See <a href="kafka-max-poll-interval-slow-handler-dotnet.html">what happens when a handler is too slow</a>.</p>
 <p><code>messageId</code> and <code>type</code> come from the Kafka headers. Dead-letter a message whose headers are missing or invalid: if reading them throws outside this loop, the consumer stops at that message after every restart.</p>
 <h3>Dead-lettering gives up order</h3>

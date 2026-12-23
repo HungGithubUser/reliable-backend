@@ -11,24 +11,30 @@ Duong Quang Hung · 23 December 2026
 
 A customer writes: "You charged me twice." Another got the same confirmation email two times. Your developer finds no errors in the log.
 
-It usually means part of your system did the same work twice, and nothing noticed. You can narrow it down before anyone reads code.
+**It usually means part of your system did the same work twice, and nothing noticed.** The likely causes are an automatic retry, a task that was delivered twice, or a double click. All three have the same cure: make the action safe to repeat.
+
+You can narrow it down before anyone reads code. Below: what to collect today, and a message you can send to your developer.
 
 ## What you can collect today
 
-For five to ten cases, write down:
+First check in your payment provider's dashboard that both payments went through. A bank app may also show a [reserved payment that later disappears](https://stripe.com/us/resources/more/authorization-holds-explained). If both went through, refund one now; the cause can wait.
+
+Then, for five to ten cases, write down:
 
 - **Both records.** The two order numbers, payment IDs or email times.
 - **The exact times**, to the second, with the time zone.
 - **What the customer saw.** An error? A page that kept loading? Did they click again?
 - **What else happened then.** A release, a restart, a slow period or an outage at a provider.
 
-Then look at the gap between the two. Each pattern is a hint, not a diagnosis.
+To work out what it costs you, count a month's duplicates and multiply by your own refund fee and support time per case.
+
+## What the time between the two tells you
+
+Each pattern is a hint, not a diagnosis.
 
 - **Seconds apart, after an error or a long wait.** The system may have tried again by itself, or the customer clicked twice.
 - **Right after a release or a restart.** Work that was interrupted may have been started again from the beginning.
 - **The customer saw "failed", but the charge exists.** "Failed" may only have meant "no answer in time".
-
-To work out what it costs you, count a month's duplicates and multiply by your own refund fee and support time per case.
 
 ## The likely causes
 
@@ -38,17 +44,21 @@ To work out what it costs you, count a month's duplicates and multiply by your o
 
 **3. A double click or a resubmitted form.**
 
-The cure is the same for all three: the action must be safe to repeat. Each order gets a unique key when the customer starts it. Every retry or second click carries the same key, and the system refuses to create a second record with it.
+## The cure: make the action safe to repeat
 
-## An example from my own tests
+Each order gets a unique key when the customer starts it. Every retry or second click carries the same key. Your system uses it to refuse a second order, and passes it on to the payment provider, so that the provider refuses a second charge ([Stripe, for example, supports this](https://docs.stripe.com/api/idempotent_requests)).
 
-This is a test service I built, not a client's system. It places orders. A charge or an email is doubled the same way. A client program places one order. The server saves the order and then answers "temporarily unavailable". The client uses Microsoft's standard retry settings for .NET, unchanged.
+## An example from my own tests: one call, four orders
 
-The result of one call: four orders. The client was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.
+This is a test service I built, not a client's system. It places orders. A charge or an email is doubled the same way.
 
-When the server gave that answer only once, there were two orders, and the client saw a normal success. Nothing in the reply said that another order existed.
+A client program places one order. The server saves the order and then answers "temporarily unavailable". The client uses Microsoft's standard retry settings for .NET, unchanged.
 
-When each request carried a unique key and the server refused a second order with the same key, the same test ended with one order. These last two runs used shorter waiting times to keep the test fast. The number of retries was the standard one.
+- **The server always gives that answer: four orders.** The client was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.
+- **The server gives that answer only once: two orders.** The client saw a normal success. Nothing in the reply said that another order existed.
+- **Each request carries a unique key, and the server refuses a second order with the same key: one order**, in the same test as the first.
+
+The last two used shorter waiting times to keep the test fast. The number of retries was the standard one.
 
 ![Diagram of a test on my own test service. Without a unique key, one call is tried four times; each time the server saves the order and then answers "temporarily unavailable", so four orders exist. With a unique key carried by every attempt, the server refuses a second order with the same key and one order exists.](https://hunggithubuser.github.io/reliable-backend/blog/img/one-call-four-orders.svg)
 
@@ -56,7 +66,7 @@ From my own test service, not a client's system.
 
 ## Copy this into your job post or message
 
-> Some customers are charged (or emailed) twice. Attached: [number] cases with record IDs and exact times. Please find the cause and show it with an automated test that creates the duplicate on the current code and passes after the fix. Tell me which duplicates the fix prevents and which it does not, and how to find the duplicates we already have.
+> Some customers are charged (or emailed) twice. I have [number] cases with record IDs and exact times, and will share them privately. Please find the cause and show it with an automated test that creates the duplicate on the current code and passes after the fix. Tell me which duplicates the fix prevents and which it does not, and how to find the duplicates we already have.
 
 * * *
 
