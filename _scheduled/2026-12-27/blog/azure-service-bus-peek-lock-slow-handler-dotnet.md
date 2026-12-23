@@ -132,7 +132,7 @@ When the handler threw, the processor abandoned the message and Service Bus deli
 
 Then the message was in the dead-letter queue with the same reason and description as in scenario 1: `MaxDeliveryCountExceeded`, "Message could not be consumed after 10 delivery attempts." The test saw it there at 0.5 to 0.6 seconds (it polls every 500 ms).
 
-From the dead-letter queue, the two failures look the same. A handler that threw 10 times and a handler that was 10 times too slow both end with `MaxDeliveryCountExceeded`. Only your logs can tell them apart. As with [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) in general, there is no backoff: an abandon makes the message available again at once.
+From the dead-letter queue, the two failures look the same. A handler that threw 10 times and a handler that was 10 times too slow both end with `MaxDeliveryCountExceeded`. Only your logs can tell them apart. Service Bus also does not wait between attempts: an abandon makes the message available again at once. If you want a delay, you have to add it yourself ([how to wait between retries](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)).
 
 ## What the docs and the source say about locks
 
@@ -154,7 +154,7 @@ From the dead-letter queue, the two failures look the same. A handler that threw
 - **Look at the logs before you replay the dead-letter queue.** `MaxDeliveryCountExceeded` came from both a throwing handler and a slow one. Replaying a "failed" message whose side effect already ran 10 times makes it 11.
 - **Wait a moment before you rethrow a transient error.** 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.
 
-RabbitMQ has a similar problem with a different shape: there, a slow consumer runs into the [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html), which closes the channel.
+RabbitMQ has a similar problem with a different shape. There, a slow consumer runs into the [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). In my tests with a quorum queue, RabbitMQ 4.1 then closed the channel. RabbitMQ 4.4 cancelled the consumer and left the channel open.
 
 ## What this test does not cover
 

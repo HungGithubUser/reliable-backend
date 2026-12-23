@@ -159,7 +159,7 @@ processor.ProcessMessageAsync += async args =>
 <h2>5. A handler that always throws used its 10 deliveries in 0.2 s</h2>
 <p>When the handler threw, the processor abandoned the message and Service Bus delivered it again right away. Ten handler calls, with <code>DeliveryCount</code> 1 to 10, all within 0.2 seconds. <code>ProcessErrorAsync</code> was called 10 times, each with error source <code>ProcessMessageCallback</code> and the <code>InvalidOperationException</code>.</p>
 <p>Then the message was in the dead-letter queue with the same reason and description as in scenario 1: <code>MaxDeliveryCountExceeded</code>, "Message could not be consumed after 10 delivery attempts." The test saw it there at 0.5 to 0.6 seconds (it polls every 500 ms).</p>
-<p>From the dead-letter queue, the two failures look the same. A handler that threw 10 times and a handler that was 10 times too slow both end with <code>MaxDeliveryCountExceeded</code>. Only your logs can tell them apart. As with <a href="retries-dead-letters-dotnet.html">retries and dead letters</a> in general, there is no backoff: an abandon makes the message available again at once.</p>
+<p>From the dead-letter queue, the two failures look the same. A handler that threw 10 times and a handler that was 10 times too slow both end with <code>MaxDeliveryCountExceeded</code>. Only your logs can tell them apart. Service Bus also does not wait between attempts: an abandon makes the message available again at once. If you want a delay, you have to add it yourself (<a href="retries-dead-letters-dotnet.html">how to wait between retries</a>).</p>
 
 <h2>What the docs and the source say about locks</h2>
 <ul>
@@ -182,7 +182,7 @@ processor.ProcessMessageAsync += async args =>
 <li><strong>Look at the logs before you replay the dead-letter queue.</strong> <code>MaxDeliveryCountExceeded</code> came from both a throwing handler and a slow one. Replaying a "failed" message whose side effect already ran 10 times makes it 11.</li>
 <li><strong>Wait a moment before you rethrow a transient error.</strong> 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.</li>
 </ul>
-<p>RabbitMQ has a similar problem with a different shape: there, a slow consumer runs into the <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a>, which closes the channel.</p>
+<p>RabbitMQ has a similar problem with a different shape. There, a slow consumer runs into the <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a>. In my tests with a quorum queue, RabbitMQ 4.1 then closed the channel. RabbitMQ 4.4 cancelled the consumer and left the channel open.</p>
 
 <h2>What this test does not cover</h2>
 <ul>

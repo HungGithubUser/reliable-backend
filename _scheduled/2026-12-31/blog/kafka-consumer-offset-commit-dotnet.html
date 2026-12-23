@@ -154,7 +154,7 @@ finally
 <li><input disabled="" type="checkbox"> A failed message is never followed by a stored offset past it: <code>Seek</code> back, retry, or dead-letter.</li>
 <li><input disabled="" type="checkbox"> The consumer calls <code>Close()</code> on shutdown, so stored offsets are committed and the group rebalances at once.</li>
 <li><input disabled="" type="checkbox"> Handlers are idempotent: a crash replays up to one commit interval.</li>
-<li><input disabled="" type="checkbox"> An exception from <code>Consume</code> or <code>Seek</code> does not end the loop or stop the host.</li>
+<li><input disabled="" type="checkbox"> A temporary exception from <code>Consume</code> or <code>Seek</code> does not end the loop or stop the host. A fatal client error does end the loop.</li>
 <li><input disabled="" type="checkbox"> With parallel processing, the committed offset is the lowest one still in flight.</li>
 </ul>
 

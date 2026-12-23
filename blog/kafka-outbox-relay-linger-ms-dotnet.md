@@ -45,7 +45,7 @@ PostgreSQL ran with `fsync` off in these runs, the default of Testcontainers for
 
 Kafka and PostgreSQL ran in local Docker containers on a 16-core Windows machine (WSL 2), so the network round trip was well under a millisecond. The ratios matter more than my absolute numbers, so run it on your own hardware.
 
-The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs), behind an environment variable because it takes two minutes: `ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark`.
+The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs), behind an environment variable because it takes two minutes: `ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark`. The repo now starts PostgreSQL with durable settings, so compare your result with the durable numbers above, not with the table.
 
 ## Why awaiting each message costs 5 ms
 

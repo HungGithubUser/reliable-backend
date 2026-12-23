@@ -140,7 +140,7 @@ public async Task Two_writers_on_the_same_version_cannot_both_win()
 </code></pre>
 <p>The third layer is the subject of this article. It is slower and needs more care. It is also the only layer that catches bugs like the one above, which lived in the wiring between components rather than in any single one.</p>
 <h2>The setup: real infrastructure, started by the test</h2>
-<p><a href="https://dotnet.testcontainers.org/">Testcontainers</a> starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables):</p>
+<p><a href="https://dotnet.testcontainers.org/">Testcontainers</a> starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables, and it turns on <a href="#durability">PostgreSQL's crash safety</a>):</p>
 <pre><code class="language-csharp">public sealed class Infrastructure : IAsyncLifetime
 {
     private PostgreSqlContainer? _postgres;

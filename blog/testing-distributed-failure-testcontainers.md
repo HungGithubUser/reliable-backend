@@ -80,7 +80,7 @@ The third layer is the subject of this article. It is slower and needs more care
 
 ## The setup: real infrastructure, started by the test
 
-[Testcontainers](https://dotnet.testcontainers.org/) starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables):
+[Testcontainers](https://dotnet.testcontainers.org/) starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables, and it turns on [PostgreSQL's crash safety](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html#durability)):
 
 ```csharp
 public sealed class Infrastructure : IAsyncLifetime

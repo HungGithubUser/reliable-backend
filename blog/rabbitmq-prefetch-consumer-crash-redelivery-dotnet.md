@@ -40,7 +40,7 @@ A second consumer then receives **8 messages: the 5 the first one was holding, p
 
 Some of those 5 may have been fully processed, with only the ack missing. `Redelivered` is a hint, not proof: the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and `Redelivered = true` is a good moment to log or check more carefully.
 
-### Quorum queues limit failed deliveries to 20
+### Quorum queues limit redeliveries to 20
 
 The tests use a classic queue. On a quorum queue, from RabbitMQ 4.0, a crash also counts towards [a delivery limit of 20](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). A message that keeps killing its consumer is then dropped, or dead-lettered if the queue has a dead-letter exchange.
 

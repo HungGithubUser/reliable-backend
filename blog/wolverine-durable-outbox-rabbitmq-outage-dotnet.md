@@ -37,7 +37,7 @@ One host, one message type, one RabbitMQ queue. Each "request" inserts one order
 
 ### With the outbox
 
-Both the order and the message go through `IDbContextOutbox<T>`, so they are in one transaction:
+Both the order and the message go through `IDbContextOutbox<T>`, so they are in one transaction. The test project also references the package `WolverineFx.RuntimeCompilation` and calls `opts.UseRuntimeCompilation()`. Wolverine 7 needs it to generate handler code at runtime, unless you generate that code in advance.
 
 ```
 builder.UseWolverine(opts =>

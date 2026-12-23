@@ -86,7 +86,7 @@
 <h2 id="setup">The test setup</h2>
 <p>One host, one message type, one RabbitMQ queue. Each "request" inserts one order row and publishes <code>OrderPlaced</code>.</p>
 <h3>With the outbox</h3>
-<p>Both the order and the message go through <code>IDbContextOutbox&lt;T&gt;</code>, so they are in one transaction:</p>
+<p>Both the order and the message go through <code>IDbContextOutbox&lt;T&gt;</code>, so they are in one transaction. The test project also references the package <code>WolverineFx.RuntimeCompilation</code> and calls <code>opts.UseRuntimeCompilation()</code>. Wolverine 7 needs it to generate handler code at runtime, unless you generate that code in advance.</p>
 <pre><code>builder.UseWolverine(opts =&gt;
 {
     opts.UseRabbitMq(new Uri(amqp)).AutoProvision();

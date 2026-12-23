@@ -123,7 +123,7 @@ If you process messages of one partition in parallel, offset 9 can finish before
 - [ ]  A failed message is never followed by a stored offset past it: `Seek` back, retry, or dead-letter.
 - [ ]  The consumer calls `Close()` on shutdown, so stored offsets are committed and the group rebalances at once.
 - [ ]  Handlers are idempotent: a crash replays up to one commit interval.
-- [ ]  An exception from `Consume` or `Seek` does not end the loop or stop the host.
+- [ ]  A temporary exception from `Consume` or `Seek` does not end the loop or stop the host. A fatal client error does end the loop.
 - [ ]  With parallel processing, the committed offset is the lowest one still in flight.
 
 ## Related cases, each tested
