@@ -1,4 +1,4 @@
-# Claude Code + Jira: from ticket to a green PR, with a human on every outward step
+# Claude Code + Jira: from ticket to pull request, with approval steps
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html (cite that URL).
 
@@ -156,7 +156,7 @@ When checks are green and every comment is addressed, step 10 summarises the cha
 ## Try it
 
 1. Copy `.claude/skills/ticket-to-pr/` and `scripts/jira-ticket.mjs` into your project; the script is required, because the skill calls it. Merge the `permissions` block from `.claude/settings.json` into your own settings; don't overwrite them.
-2. Set the three `JIRA_*` environment variables. Never put them in a file in the repo, and use a token for an account with read access only.
+2. Set the three `JIRA_*` environment variables. Never put them in a file in the repo, and use a token for an account with read access only. Create it without scopes: Atlassian serves tokens with scopes from a different URL (`api.atlassian.com`), which this setup does not handle. Tokens [expire after at most a year](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
 3. Check the script with a key from your own Jira, then run `/ticket-to-pr KEY`.
 
 If a team wants this set up for its own repo and CI, I offer paid help: [hunggithubuser.github.io/reliable-backend](https://hunggithubuser.github.io/reliable-backend/en.html).

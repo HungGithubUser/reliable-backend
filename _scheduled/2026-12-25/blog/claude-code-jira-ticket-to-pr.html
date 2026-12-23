@@ -74,13 +74,13 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to a green PR, with a human on every outward step","description":"A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to pull request, with approval steps","description":"A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Claude Code + Jira: from ticket to a green PR, with a human on every outward step</h1>
+  <h1>Claude Code + Jira: from ticket to pull request, with approval steps</h1>
   <p class="meta">Duong Quang Hung · 25 December 2026 · Example code: <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> (19 unit tests, Node 20+)</p>
 <p>AI coding agents are fast at the part you can check: writing code and running tests locally. The risky part is what happens outside your machine: pushing a branch, opening a pull request, commenting on it, merging it. Those steps are visible to other people and hard to take back.</p>
 <p><strong>In short:</strong> let the agent run the loop, make it ask before every push, pull request and comment, and keep the merge for yourself. The example repo <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> sets Claude Code up that way, in five files that matter: a skill, a settings file, a Jira script, its tests and a README. Those files guide the agent but cannot guarantee that it never merges. For that you need <a href="#merge">a rule in the repository itself</a>.</p>
@@ -198,7 +198,7 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
 <h2 id="try">Try it</h2>
 <ol>
 <li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them.</li>
-<li>Set the three <code>JIRA_*</code> environment variables. Never put them in a file in the repo, and use a token for an account with read access only.</li>
+<li>Set the three <code>JIRA_*</code> environment variables. Never put them in a file in the repo, and use a token for an account with read access only. Create it without scopes: Atlassian serves tokens with scopes from a different URL (<code>api.atlassian.com</code>), which this setup does not handle. Tokens <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/">expire after at most a year</a>.</li>
 <li>Check the script with a key from your own Jira, then run <code>/ticket-to-pr KEY</code>.</li>
 </ol>
 <p>If a team wants this set up for its own repo and CI, I offer paid help: <a href="https://hunggithubuser.github.io/reliable-backend/en.html">hunggithubuser.github.io/reliable-backend</a>.</p>

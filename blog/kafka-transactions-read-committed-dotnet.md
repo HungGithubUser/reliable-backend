@@ -68,7 +68,8 @@ So a test that checks "aborted messages are hidden" can pass because nothing was
 
 - **A stable `TransactionalId` per producer instance**, the same across restarts. librdkafka's reference says it lets a restarted producer make sure transactions from earlier instances have been finalized, and fences off zombie instances. So a producer that crashed or hung, and is restarted with the same id, clears its open transaction on `InitTransactions` instead of leaving it to the timeout (documented, not tested here). A random id per start, as in this test, does not. In autoscaled deployments a stable per-instance id needs something like StatefulSet ordinals.
 - **Keep transactions short**, and never wait on external calls inside one. It lowers the odds of a hang, but if nobody restarts a hung producer, only the timeout ends its transaction.
-- **Choose `transaction.timeout.ms` deliberately**: it is how long one stuck producer can stop every read_committed consumer of the partitions it wrote to.
+- **Choose `transaction.timeout.ms` deliberately**: it is normally how long one stuck producer can stop every read_committed consumer of the partitions it wrote to.
+- **If a partition stays blocked long after the timeout**, look for a hanging transaction, one the broker no longer times out. [KIP-890](https://cwiki.apache.org/confluence/display/KAFKA/KIP-890%3A+Transactions+Server-Side+Defense) describes how it happens; Kafka 3.6 added a check against it. `kafka-transactions.sh` has `find-hanging` (give it `--broker-id` or `--topic`) and `abort` for this (from the source code, not tested here).
 - **Handle the three kinds of errors.** On `KafkaRetriableException`, repeat the call. On `KafkaTxnRequiresAbortException`, call `AbortTransaction`, go back to the input from before the transaction, and start again. On any other error from the transaction methods, [dispose the producer](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-handling-1) and create a new one (from the docs, not tested here).
 - **Alert on committed offsets that stop moving**, or on a growing gap between a partition's high watermark and its last stable offset.
 
@@ -78,7 +79,7 @@ If your transactions also commit consumer offsets with `SendOffsetsToTransaction
 
 - [ ]  No consumer of a transactional topic uses `read_uncommitted`, including Java consumers and Connect sinks, where it is the default.
 - [ ]  Each transactional producer has a stable `TransactionalId`, unique per instance, reused across restarts.
-- [ ]  `transaction.timeout.ms` is set knowing that it, plus the broker's periodic check, bounds how long a stuck producer stalls read_committed consumers.
+- [ ]  `transaction.timeout.ms` is set knowing that it, plus the broker's periodic check, is how long a stuck producer normally stalls read_committed consumers.
 - [ ]  Transactions contain only Kafka work, no external calls.
 - [ ]  Tests of aborted messages include the control case (a read_uncommitted consumer sees them), so they cannot pass because nothing was written.
 

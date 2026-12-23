@@ -56,7 +56,7 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 | `Max Pool Size` (100) | Small enough that pool × instances, plus other clients, stays below `max_connections` (also 100) | PostgreSQL refuses new connections |
 | `Command Timeout` (30 s) and `Timeout` (15 s) | Choose them together: a frozen server costs the first plus twice the second | A request waits a full minute |
 | `No Reset On Close` (false) | `true` behind PgBouncer in transaction mode, with no plain SET, session lock or LISTEN | The reset hits other clients |
-| `idle_in_transaction_session_timeout` (off) | Longer than your longest job | Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours |
+| `idle_in_transaction_session_timeout` (off) | Longer than your longest job or outbox relay batch | Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours |
 
 ## What to check in your own code
 

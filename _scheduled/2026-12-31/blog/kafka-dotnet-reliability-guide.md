@@ -45,7 +45,7 @@ The posts use Confluent.Kafka. Every post that makes a measured claim links its 
 - [Some partitions stop, and the producers look healthy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html): one unfinished Kafka transaction holds back every later message on its partition for `read_committed` consumers, until the broker times it out. `read_uncommitted` consumers do not wait, but they also see aborted messages.
 - [The whole service stopped, with exit code 0](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html): one unhandled exception in a `BackgroundService` stops the host. Up to .NET 10 the exit code is still 0, so some supervisors do not restart it.
 - [Partitions wait after each deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html): `Dispose` does not leave the group. Without `Close()` the partition waited 44 to 47 seconds, with it 2 seconds.
-- [New pods get no partitions during a rolling deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html): you cannot switch a running group from the default to cooperative-sticky that way. Stop every old consumer, then start the new ones.
+- [New pods get no partitions during a rolling deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html): you cannot switch a running group from the default to cooperative-sticky that way. Stop every old consumer, wait until the group is empty, then start the new ones.
 
 ## Messages arrive out of order
 

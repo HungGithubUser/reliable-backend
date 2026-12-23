@@ -118,7 +118,7 @@ If a job takes minutes, the worker holds a connection and an open transaction fo
 Two settings on the server help:
 
 - **Keepalive:** set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count`. `tcp_user_timeout` alone is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.
-- **`idle_in_transaction_session_timeout`** ends sessions that sit idle inside an open transaction. Set it longer than your longest job. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.
+- **`idle_in_transaction_session_timeout`** ends sessions that sit idle inside an open transaction. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.
 
 ### For long jobs, claim with a lease and commit before doing the work
 
@@ -160,7 +160,7 @@ Every finished job, and with leases every claim too, updates a row and leaves a 
 - [ ]  Every query that claims work from a table uses `FOR UPDATE SKIP LOCKED`, either directly or inside a claiming update.
 - [ ]  A worker that claims nothing waits and asks again. It does not stop: the jobs left may be locked by workers that fail.
 - [ ]  Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.
-- [ ]  Dead connections and sessions left idle inside a transaction are detected (keepalive, `idle_in_transaction_session_timeout` longer than the longest job).
+- [ ]  Dead connections and sessions left idle inside a transaction are detected (keepalive, `idle_in_transaction_session_timeout` longer than the longest job or outbox relay batch).
 - [ ]  The claim query has a matching index, and finished jobs are cleaned up.
 
 All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

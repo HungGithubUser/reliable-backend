@@ -7,13 +7,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/en.html (c
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-Orders processed twice, messages that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I am available 15–20 hours a week, 12:00–17:00 CET.
+Customers charged twice, orders that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I am available 15–20 hours a week, 12:00–17:00 CET.
 
-[Describe your problem](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AOur%20stack%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
+[Describe your problem](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-I reply to every email within one working day. A one-week review is €450 fixed: no useful findings, no fee. One bug fixed costs from $60 (on Upwork).
+Or write to hungduong150698@gmail.com. I reply to every email within one working day. A one-week review is €450 fixed: no useful findings, no fee. One bug fixed costs from $60 (on Upwork).
 
-Not ready to talk? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
+You do not need to know the cause. I work on .NET (C#) apps; if you do not know what yours is built with, ask. Are you a developer? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): a short written reply within 3 working days, no call, up to 4 a month.
 
 ## What I can do for you
 
@@ -21,15 +21,15 @@ Not ready to talk? [Send me one consumer, handler or outbox relay for a free fir
 
 €450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 
-**One bug fixed**Send me the bug and how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce it, I tell you what I tried and you don't pay for a fix.
+**One bug fixed**Tell me what goes wrong and, if you know, how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing.
 
-from $60 fixed · [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (5 days) · $300 across two services (7 days) · [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
 
 **PostgreSQL help for .NET teams**Updates that vanish, rows written twice, connection pool errors: I find the cause in your code and SQL and give you the smallest fix.
 
-from $60 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
+one bug from $60, reviews €180 or €450 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
-**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring. I can start as soon as we agree. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
+**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring. Ask me for the first possible start date. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
 
 €40/hour · monthly · [Ask if I am available](mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A)
 

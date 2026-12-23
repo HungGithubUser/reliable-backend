@@ -9,7 +9,7 @@ A fixed-price review of one service that uses Kafka, RabbitMQ, Azure Service Bus
 
 [Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-I reply to every email within one working day.
+Or write to hungduong150698@gmail.com. I reply to every email within one working day.
 
 Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450. Not ready to buy? [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free) at one consumer or handler.
 
@@ -44,7 +44,9 @@ Two weeks. Every publisher, the outbox, the broker setup and every consumer on t
 
 Want the fixes done too? €40/hour, scoped from the report.
 
-Does someone else decide? Forward them the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html): section 1 is written for the person who decides what to fix, section 4 for the person who fixes it.
+Does someone else decide? Copy this:
+
+> I would like an outside check of how one of our services handles messages. It takes one week and costs €450, invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. The review needs read-only access to the code and configuration and no production data. The reviewer will sign an NDA. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
 
 [Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 

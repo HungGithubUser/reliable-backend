@@ -178,7 +178,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
 <li><strong>Use several wait queues</strong> (1 s, 10 s, 60 s) if you want backoff.</li>
 </ul>
 <h3>On RabbitMQ 4.3 and later, quorum queues can do this themselves</h3>
-<p>For this, the docs now recommend <a href="https://www.rabbitmq.com/docs/quorum-queues#delayed-retry">delayed retry on the quorum queue</a> (<code>x-delayed-retry-type</code> together with <code>x-delayed-retry-min</code>). Use <code>BasicRejectAsync</code> with <code>requeue: true</code> there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.</p>
+<p>For this, the docs now recommend <a href="https://www.rabbitmq.com/docs/quorum-queues#delayed-retry">delayed retry on the quorum queue</a> (<code>x-delayed-retry-type</code> set to <code>failed</code> or <code>all</code>, together with <code>x-delayed-retry-min</code> in milliseconds). Use <code>BasicRejectAsync</code> with <code>requeue: true</code> there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.</p>
 
 <h2 id="test-it-like-any-other-behaviour">Test it like any other behaviour</h2>
 <p>Dead-lettering is easy to break by accident, for example by acking in a <code>finally</code>, or after a <code>catch</code> that does not return. A unit test against a fake channel catches that. This is the shape of the test I wrote for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:</p>

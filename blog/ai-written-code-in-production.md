@@ -80,7 +80,7 @@ Ask for these six checks, also when a person wrote the code:
 
 So, is AI-written code ready for production? This small service was close. That says little about a large, older system. The checks above tell you whether yours is.
 
-If one of them fails and you want help, send me the problem. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
+If one of them fails and you want help, [email me the problem](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I work on .NET (C#) apps and reply within one working day. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
 
 ## Limits
 

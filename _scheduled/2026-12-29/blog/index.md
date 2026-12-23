@@ -13,7 +13,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 - EF Core[At 100 ms latency: `SaveChanges` of one row is 1 round trip, 4 inside your own transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html) 29 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
-- Claude Code[Claude Code + Jira: from ticket to a green PR, with a human on every outward step](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
+- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 - MassTransit[EF Core inbox: concurrent duplicates ran the consumer once, and each losing copy went to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html) 21 Dec 2026
 
@@ -130,7 +130,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 ## AI-written code and coding agents
 
 - Tested[30 AI-written versions of one booking and payment service, tested: 29 passed](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
-- Claude Code[Claude Code + Jira: from ticket to a green PR, with a human on every outward step](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
+- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 
 ## Not a developer? For founders and product owners
 

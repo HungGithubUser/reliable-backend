@@ -62,7 +62,7 @@ kafka-consumer-groups --bootstrap-server $BROKER --group new-group \
   --reset-offsets --from-file offsets.csv --execute
 ```
 
-To read skipped messages again, rewind the group to a time, with its consumers stopped (from the Kafka 3.7 docs, not run here). Everything after that time comes again:
+To read skipped messages again, rewind the group to a time, with its consumers stopped (from the Kafka 3.7 docs, not run here). The time is UTC unless you add an offset such as `+07:00` (from the source code). Everything after that time comes again:
 
 ```bash
 kafka-consumer-groups --bootstrap-server $BROKER --group my-group --topic my-topic \
@@ -79,7 +79,7 @@ After [adding partitions](https://hunggithubuser.github.io/reliable-backend/blog
 - [ ]  Consumers of business events use `Earliest`, with idempotent handlers.
 - [ ]  A group id change is treated as a migration: either commit the old group's offsets for the new group first, or accept reprocessing from the start.
 - [ ]  The broker's offset retention is longer than any consumer can be stopped, and consumer lag stays well within topic retention.
-- [ ]  No `Latest` consumer needs messages sent while it is stopped, before its first commit on that partition.
+- [ ]  Where you use `Latest`, it is fine to miss messages: a partition without a committed offset skips everything sent while the consumer is stopped.
 
 Related: [when a Kafka consumer commits offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) and [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 

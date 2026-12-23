@@ -150,7 +150,7 @@ Two refinements:
 
 ### On RabbitMQ 4.3 and later, quorum queues can do this themselves
 
-For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` together with `x-delayed-retry-min`). Use `BasicRejectAsync` with `requeue: true` there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.
+For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` set to `failed` or `all`, together with `x-delayed-retry-min` in milliseconds). Use `BasicRejectAsync` with `requeue: true` there: in a short check on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched.
 
 ## Test it like any other behaviour
 

@@ -112,7 +112,7 @@
 
 ## More articles
 
-- [Claude Code + Jira: from ticket to a green PR, with a human on every outward step](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md): A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Published 2026-12-25.
+- [Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md): A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Published 2026-12-25.
 
 ## The author and the paid services
 

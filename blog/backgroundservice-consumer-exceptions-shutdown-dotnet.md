@@ -15,7 +15,7 @@ Your message consumer is a `BackgroundService`: a loop in `ExecuteAsync` that re
 
 On .NET 10, with the default settings:
 
-- **The loop throws:** the whole host stops, healthy services included, and the process still exits with code 0. Set `Environment.ExitCode = 1` yourself.
+- **The loop throws:** the whole host stops, healthy services included, and the process still exits with code 0. Set `Environment.ExitCode = 1` yourself, and do not end `Program.cs` with `return 0;`.
 - **The loop blocks before its first `await`:** startup is no longer held up. On .NET 8 and 9 it is.
 - **The host stops while a message is being handled:** it waits up to `ShutdownTimeout`, 30 seconds by default. If the handler needs longer (tested with a 3-second timeout), the message is left uncommitted and the consumer is still in its group. Make the timeout longer than your slowest handler.
 
@@ -49,7 +49,9 @@ One consumer's bug stops the whole host. The healthy heartbeat stops too: not be
 - A Kubernetes Job, `restartPolicy: OnFailure`, or systemd's `Restart=on-failure` sees a clean exit and does not restart it.
 - A dashboard shows "Completed", not "Error".
 
-If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in `ExecuteAsync` (building the consumer and `Subscribe` can fail too), set `Environment.ExitCode = 1`, and rethrow. Skip this when `stoppingToken` is cancelled, or a normal stop looks like a failure.
+If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in `ExecuteAsync` (building the consumer and `Subscribe` can fail too), set `Environment.ExitCode = 1`, and rethrow. This only works if your `Program.cs` returns nothing. If it ends in `return 0;`, .NET [ignores `Environment.ExitCode`](https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode): write `return Environment.ExitCode;` there instead (from the docs, not tested here).
+
+Skip the `catch` when `stoppingToken` is cancelled, or a normal stop looks like a failure.
 
 ```csharp
 catch (Exception) when (!stoppingToken.IsCancellationRequested)

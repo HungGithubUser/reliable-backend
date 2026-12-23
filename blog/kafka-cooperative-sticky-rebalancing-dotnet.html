@@ -80,7 +80,7 @@
 <p>With Confluent.Kafka's default settings, each time a consumer joins or leaves, every consumer gives up all its partitions and the group hands them out again. That happens for each pod of a rolling deploy and on every scale-out. <code>PartitionAssignmentStrategy.CooperativeSticky</code> moves only the partitions that change owner. It is one line. What else changes?</p>
 <ul>
 <li><strong>Your rebalance handlers get changes, not the whole assignment.</strong> When a second consumer joined a group with four partitions, the default took all four from the first one. CooperativeSticky took only the two that moved. <a href="#handlers">Code that replaces its list of partitions breaks.</a></li>
-<li><strong>You cannot switch a running group with a rolling deploy.</strong> While one consumer with the old setting is left, new ones fail with <code>InconsistentGroupProtocol</code> and get no partitions. <a href="#switch">Stop all consumers, then start the new version.</a> The Java client does not have this trap.</li>
+<li><strong>You cannot switch a running group with a rolling deploy.</strong> While one consumer with the old setting is left, new ones fail with <code>InconsistentGroupProtocol</code> and get no partitions. <a href="#switch">Stop all consumers, wait until the group is empty, then start the new version.</a> The Java client does not have this trap.</li>
 <li><strong>It was not faster in this test</strong>, where the handlers had nothing to do.</li>
 </ul>
 <p>I tested this on a real broker with Confluent.Kafka 2.16, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">five tests</a>.</p>
@@ -117,7 +117,8 @@
 <p>The Java client avoids this with a two-step rollout: first deploy with both assignors listed, then remove the old one. librdkafka, the C library inside Confluent.Kafka, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_assignor.c#L654-L662">refuses a configuration that mixes them</a>: "online migration between assignors with different protocol types is not supported". Its <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> says cooperative and eager strategies must not be mixed.</p>
 <h3>What works: stop every old consumer, then start the new ones</h3>
 <p>In the fourth test, once every eager member has left the group, a CooperativeSticky consumer with the <strong>same group id</strong> joins cleanly and gets all partitions, with no errors. The group keeps its committed offsets.</p>
-<p>So scale the consumers to zero (or deploy with a recreate strategy), then start the new version. A rollback needs the same stop (the same rule the other way round, not tested). If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.</p>
+<p>So scale the consumers to zero (or deploy with a recreate strategy), wait until the group is empty (<code>kafka-consumer-groups --describe --group my-group --state</code> shows <code>Empty</code>), then start the new version. A consumer that was killed, or stopped without <code>Close()</code>, still counts as a member until its session times out, 45 seconds by default (from the source code, not tested here).</p>
+<p>A rollback needs the same stop (the same rule the other way round, not tested). If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.</p>
 
 <h2 id="is-it-faster-not-in-this-test">Is it faster? Not in this test</h2>
 <p>I measured the longest pause in A's consumption while B joined, with a producer sending a steady stream of messages (<code>ORDERS_BENCH=1</code>, two runs each). The longest gaps were 14–23 ms with eager and 14–104 ms with cooperative: no real difference, and noise from a local broker and a no-op handler.</p>
@@ -133,7 +134,7 @@
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> Rebalance handlers treat their lists as changes (add, remove), not as the full assignment, and accept an empty list.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The revoked handler finishes or abandons in-flight work and stores offsets for exactly the partitions it is given (not when they were lost).</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Switching assignor is planned as a stop-and-start, not a rolling deploy.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Switching assignor is planned as a stop-and-start, not a rolling deploy, and the new version starts only when the group is empty.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> <code>InconsistentGroupProtocol</code> and a consumer with no partitions for minutes raise an alert.</li>
 </ul>
 <p>The offsets your revoked handler stores are the subject of <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>, and keeping per-key order while processing in parallel is in <a href="kafka-parallel-consumer-dotnet.html">the parallel consumer post</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=coopsticky">the .NET message processing reliability checklist</a>.</p>

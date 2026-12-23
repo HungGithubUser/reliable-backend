@@ -21,7 +21,9 @@ Your outbox relay, or any code that produces to Kafka after a database commit, g
 | `ProduceException`, `Local_MsgTimedOut`, `NotPersisted` | Yes, once |
 | `TaskCanceledException` from the token | Yes, once |
 
-So treat every outcome other than success as *unknown*: keep the row unpublished, send it again with the same message id, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). And set `EnableIdempotence = true`: it is off by default, and in this test it was the difference between one copy and two after a long freeze. More under [what to do](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html#do).
+So treat a timeout, a cancel, or any error you do not know to be permanent as *unknown*: keep the row unpublished, send it again with the same message id, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). A permanent error, such as a message that is too large, is different: sending it again fails again, so [park it after a few tries](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html).
+
+Also set `EnableIdempotence = true`: it is off by default, and in this test it was the difference between one copy and two after a long freeze. More under [what to do](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html#do).
 
 The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on ([strategy 1](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html)), or that alerts someone to "resend it by hand". The strategies I tested earlier assumed that a message whose produce failed is not in the topic. With a broker that stops answering, that is false.
 
@@ -146,8 +148,8 @@ Nothing removes the message from librdkafka's queue. Cancelling stops your wait,
 
 - **Set `EnableIdempotence = true`.** It needs no code change, but it requires `acks=all` (already librdkafka's default), at most 5 requests in flight and retries enabled; conflicting settings fail at startup. It only deduplicates librdkafka's internal retries, not the ones your own code makes.
 - **Set `MessageTimeoutMs` to what your caller can wait.** The default is 5 minutes. A relay that holds a database transaction or a lease should fail sooner, for example in 10 to 30 seconds, and try again. Note the trade-off: a shorter timeout turns librdkafka's internal retries, which idempotence deduplicates, into retries by your code, which it cannot. Consumers must deduplicate either way. A transactional producer with `read_committed` consumers is the other way to handle the timeout; it is a bigger change, and a relay that crashes after the Kafka commit but before it marks the row still sends the message twice.
-- **Treat `Local_MsgTimedOut`, `NotPersisted` and cancellation as "maybe delivered".** Keep the row unpublished, retry with the same message id, and let consumers deduplicate.
-- **Do not count these as message failures.** They are broker-level failures. In a retry-then-park relay, counting them parks healthy messages.
+- **Treat `Local_MsgTimedOut` (even with status `NotPersisted`) and cancellation as "maybe delivered".** Decide on the error code, not on the status. Keep the row unpublished, retry with the same message id, and let consumers deduplicate.
+- **Do not count these as message failures.** They are broker-level failures. In a retry-then-park relay, counting them parks healthy messages. Do count permanent errors, or one message that is too large blocks the relay.
 - **Do not rely on the token to stop a send.** Use it only to stop waiting, and expect that the message may still arrive. On shutdown it may also be lost: [messages still in the producer are dropped](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#termination) when it is disposed without a successful `Flush`.
 - **Alert on the age of the oldest unpublished row.** During the freeze, the only signals were librdkafka log lines and an "all brokers down" error callback.
 

@@ -207,7 +207,7 @@ The open failed at 2,814 ms, not at 2.0 seconds, and about the same in all three
 ### Loading
 
 - **Look for `SaveChanges` and lazy or explicit loads inside loops.** Those are the 20 and the 11 in the table. At 100 ms that was 2 seconds and 1.1 seconds; the count is the same at any latency.
-- **Choose split queries knowing the cost.** They avoid the cartesian explosion, and they add a round trip per collection.
+- **Choose split queries knowing the cost.** They avoid the cartesian explosion, and they add a round trip per collection. The queries can also see different data if something is saved in between, unless you run them in a snapshot (in PostgreSQL, repeatable read) transaction.
 
 ### Connections
 

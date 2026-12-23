@@ -274,6 +274,8 @@ static bool IsTransient(Exception ex) => ex switch
 
 I compiled this code and the commit loop above, and ran this retry block with fakes. I did not run either against a Kafka broker.
 
+One message can also look like an outage: a query that is always too slow for it ends in a timeout, and this loop would repeat it forever. Before you wait without a limit, [check that the database is really down](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
+
 This loop does not poll Kafka while it waits. An outage longer than `max.poll.interval.ms` (5 minutes by default) costs the consumer its partitions. The next commit then throws, which ends the consume loop above, so something has to start the consumer again. The message comes again, and the processed-messages table skips it if it was applied. See [what happens when a handler is too slow](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
 `messageId` and `type` come from the Kafka headers. Dead-letter a message whose headers are missing or invalid: if reading them throws outside this loop, the consumer stops at that message after every restart.

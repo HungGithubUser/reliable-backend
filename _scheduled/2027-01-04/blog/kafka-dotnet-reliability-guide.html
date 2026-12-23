@@ -126,7 +126,7 @@
 <li><a href="kafka-transactions-read-committed-dotnet.html">Some partitions stop, and the producers look healthy</a>: one unfinished Kafka transaction holds back every later message on its partition for <code>read_committed</code> consumers, until the broker times it out. <code>read_uncommitted</code> consumers do not wait, but they also see aborted messages.</li>
 <li><a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">The whole service stopped, with exit code 0</a>: one unhandled exception in a <code>BackgroundService</code> stops the host. Up to .NET 10 the exit code is still 0, so some supervisors do not restart it.</li>
 <li><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">Partitions wait after each deploy</a>: <code>Dispose</code> does not leave the group. Without <code>Close()</code> the partition waited 44 to 47 seconds, with it 2 seconds.</li>
-<li><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">New pods get no partitions during a rolling deploy</a>: you cannot switch a running group from the default to cooperative-sticky that way. Stop every old consumer, then start the new ones.</li>
+<li><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">New pods get no partitions during a rolling deploy</a>: you cannot switch a running group from the default to cooperative-sticky that way. Stop every old consumer, wait until the group is empty, then start the new ones.</li>
 <li><a href="kafka-static-membership-group-instance-id-dotnet.html">Every restart rebalances the group</a>: with static membership (<code>group.instance.id</code>) a restarted consumer caused no rebalance. One that never came back held its partitions for 45 to 48 s at the default session timeout.</li>
 </ul>
 

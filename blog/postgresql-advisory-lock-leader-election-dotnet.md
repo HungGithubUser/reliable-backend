@@ -101,7 +101,7 @@ A killed session is the easy case, because PostgreSQL knows at once. If A's mach
 - **PostgreSQL keeps A's session and the lock until it notices.** With its `tcp_keepalives_*` settings left at 0 (use the operating system default), that takes about 2 hours 11 minutes on Linux: 7,200 seconds idle, then 9 probes 75 seconds apart. If A is gone, nothing is published meanwhile. To bound that, set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count` on the server. `tcp_user_timeout` alone does not help an idle connection.
 - **A, if it is still running, does not notice that its idle lock connection is dead.** Npgsql's `Keepalive` and `Tcp Keepalive` are both off by default.
 
-A must stop before the server gives the lock away, or there are two leaders. Npgsql's `Keepalive` gives up only after its own interval *plus* `Command Timeout`, 30 seconds by default. Keep that sum below the time the server needs: its idle time plus the number of probes times their interval. A failed keepalive only breaks the lock connection, so watch its `StateChange` event and stop publishing when it closes.
+A must stop before the server gives the lock away, or there are two leaders. Npgsql's `Keepalive` gives up only after its own interval *plus* `Command Timeout`, 30 seconds by default and never less than 3. Keep that sum below the time the server needs: its idle time plus the number of probes times their interval. A failed keepalive only breaks the lock connection, so watch its `StateChange` event and stop publishing when it closes.
 
 I checked this once on 23 December 2026, by cutting a client container off the network (PostgreSQL 17.12, Npgsql 10.0.2). The server probed after 5 seconds idle, then 3 times, 2 seconds apart:
 

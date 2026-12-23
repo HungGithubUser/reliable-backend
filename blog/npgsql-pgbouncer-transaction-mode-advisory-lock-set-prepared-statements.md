@@ -179,7 +179,7 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
 - **Then set `No Reset On Close` to `true`, knowing the cost.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling; I did not test that.
 
-- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with.
+- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with. After a migration that adds a column or changes a column type, run `RECONNECT` on the PgBouncer admin console. Otherwise prepared statements can fail with `cached plan must not change result type` ([PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements), not tested).
 
 - **Upgrade to PgBouncer 1.26.2 or later.** Its [changelog](https://www.pgbouncer.org/changelog.html) (released 15 December 2026) lists ten security fixes. Two matter most here:
 

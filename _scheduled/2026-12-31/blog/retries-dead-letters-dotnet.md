@@ -125,6 +125,8 @@ builder.Services.AddHttpClient<PaymentsClient>()
     .AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
 ```
 
+The option in this sample is marked experimental, so the build fails with `EXTEXP0001` until you add `<NoWarn>$(NoWarn);EXTEXP0001</NoWarn>` to the project file.
+
 Note the option. By default the standard handler also retries `POST`, `PUT` and `DELETE`, so a payment or refund whose response was lost can be executed twice. Either disable retries for unsafe methods, as above, or keep them and send an idempotency key the provider honours. And if the consumer around this call already retries the whole message, the HTTP client should not retry as well, or a refund can be attempted dozens of times. The defaults are in the [.NET HTTP resilience docs](https://learn.microsoft.com/dotnet/core/resilience/http-resilience).
 
 For anything else, Polly v8 expresses the same policy as a pipeline:
@@ -194,6 +196,8 @@ while (true)
 }
 ```
 
+**Be careful what you count as an outage here.** A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a `select 1`. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers `select 1`. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries.
+
 Afterwards the consumer commits the offset, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. (Which offset gets committed, and why a failure must be followed by a `Seek` rather than the next message: [Kafka consumer offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
 
 **Kafka sets a time limit of its own.** If one message keeps the loop away from `Consume` for longer than `max.poll.interval.ms`, 5 minutes by default, the group gives the partition to another instance, which starts the same message again, and this consumer's next commit or `Consume` throws: catch that, or the loop and the host stop. For longer waits, [pause the assignment and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
@@ -231,7 +235,7 @@ One rule the package enforces at startup: the circuit breaker's sampling duratio
 
 ### A retry budget caps the extra load
 
-Even one layer of retries multiplies load at the worst moment. With 3 retries, a dependency that is down receives four times its normal traffic from you, exactly while it is trying to recover. A retry budget limits retries to a fraction of recent requests: in normal times a few failures are retried as usual; during an outage the extra load stays near 10%, plus a small floor (10 retries a second by default in the code below). Polly has no built-in budget, but it fits in the `ShouldHandle` predicate:
+Even one layer of retries multiplies load at the worst moment. With 3 retries, a dependency that is down receives four times its normal traffic from you, exactly while it is trying to recover. A retry budget limits retries to a fraction of recent requests: in normal times a few failures are retried as usual; during an outage the extra load stays near 10%, plus a small floor (10 retries a second by default in the code below). Polly has no built-in budget. For `HttpClient`, `Microsoft.Extensions.Http.Resilience` 11 has one, `o.Retry.UseBudgetedRetries()` (experimental, not tested here). On 10.x, or for other calls, it fits in the `ShouldHandle` predicate:
 
 ```csharp
 /// Allows retries only while they stay under a fraction of recent requests (plus a small floor).
@@ -403,7 +407,7 @@ Running these against real PostgreSQL and Kafka in containers catches the bugs t
 - [ ]  Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.
 - [ ]  HTTP calls use `AddStandardResilienceHandler` or a Polly pipeline, not a hand-written loop, with retries disabled for unsafe methods unless an idempotency key is sent.
 - [ ]  Only one layer retries a given unit of work; inner layers fail fast.
-- [ ]  Every retry loop has a bound on attempts and on total time. The one exception is waiting for an outage to end, and that has an alert.
+- [ ]  Every retry loop has a bound on attempts and on total time. The one exception is waiting for an outage to end, and that has an alert and a check that the dependency is really down.
 - [ ]  Messages that exhaust their retries go to a dead-letter store with topic, partition, offset, key, headers and the full error.
 - [ ]  When per-entity ordering matters, later messages for a parked entity are parked behind it.
 - [ ]  Attempt and total timeouts come from measured latency and the caller's deadline, not the defaults.

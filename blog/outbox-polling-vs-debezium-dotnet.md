@@ -81,13 +81,16 @@ The WAL is then the only copy of the message. If you lose the slot before Debezi
 
 Both read the same outbox table. Debezium can take it over if the columns match what the Outbox Event Router expects (or you configure its field names), and if the topic, key, payload and `id` header match what your consumers read today.
 
-Create the publication first, then the replication slot. Stop the polling relay only after it has published every row older than the slot: with `no_data`, Debezium starts at the slot and never sees those rows. Expect duplicates while both run, and a router warning for each row the relay marks as published.
+Create the publication first, for the outbox table only (`create publication dbz_publication for table outbox`), then the replication slot. If you use a heartbeat table (`heartbeat.action.query`), [add that table to the publication too](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space). If you let Debezium create it, set `publication.autocreate.mode` to `filtered` and list the outbox table with its schema in `table.include.list` (`public.outbox`). The default, `all_tables`, publishes every table, and PostgreSQL then [refuses updates and deletes](https://www.postgresql.org/docs/17/logical-replication-publication.html) on any table without a primary key or another replica identity (from the docs, not tested).
+
+Stop the polling relay only after it has published every row older than the slot: with `no_data`, Debezium starts at the slot and never sees those rows. Expect duplicates while both run, and a router warning for each row the relay marks as published.
 
 ## Checklist
 
 - [ ]  Your relay reads unpublished rows or the WAL, never "id > last seen".
 - [ ]  With Debezium: an alert on replication slot lag, and a decision on `max_slot_wal_keep_size`.
 - [ ]  With Debezium: `snapshot.mode` chosen on purpose, and a plan for failover on your PostgreSQL version.
+- [ ]  With Debezium: the publication contains only the tables you capture, plus the heartbeat table if you use one.
 - [ ]  With polling: only one relay publishes at a time.
 - [ ]  With polling: you measured relay throughput and latency, and it drains your worst plausible backlog in minutes.
 - [ ]  Consumers deduplicate, on the outbox id or a per-aggregate version.

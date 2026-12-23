@@ -9,7 +9,7 @@ Updates that vanish, rows written twice, "the connection pool has been exhausted
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20and%20.NET&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AHow%20often%2C%20and%20when%20it%20started%3A%20%0AVersions%20%28.NET%2C%20Npgsql%20or%20EF%20Core%2C%20PostgreSQL%29%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-I reply to every email within one working day.
+Or write to hungduong150698@gmail.com. I reply to every email within one working day.
 
 ## What you see, and what I have measured
 
@@ -27,7 +27,7 @@ These are my own tests, not client results. More of them are in the [EF Core and
 
 ### One bug · from $60
 
-You know the bug and how to trigger it. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+You can describe what goes wrong. If you know how to trigger it, tell me. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
 
 ### One code path · €180
 
@@ -53,7 +53,7 @@ Read-only access to the code and the table definitions, with passwords and keys 
 
 **What if you cannot reproduce the problem?**
 
-Then I say so. The report keeps apart what a test proved and what I only suspect, and says what to log or measure to settle it. For the one-bug order: if I cannot reproduce it, I tell you what I tried and you do not pay for a fix.
+Then I say so. The report keeps apart what a test proved and what I only suspect, and says what to log or measure to settle it. For the one-bug order: if I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing.
 
 **Do you use AI tools?**
 

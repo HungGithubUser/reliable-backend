@@ -144,7 +144,7 @@ jobs per worker: 50 each</code></pre>
 <p>Two settings on the server help:</p>
 <ul>
 <li><strong>Keepalive:</strong> set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code>. <code>tcp_user_timeout</code> alone is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.</li>
-<li><strong><code>idle_in_transaction_session_timeout</code></strong> ends sessions that sit idle inside an open transaction. Set it longer than your longest job. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.</li>
+<li><strong><code>idle_in_transaction_session_timeout</code></strong> ends sessions that sit idle inside an open transaction. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.</li>
 </ul>
 <h3>For long jobs, claim with a lease and commit before doing the work</h3>
 <p>The claim itself must still use SKIP LOCKED:</p>
@@ -175,7 +175,7 @@ update jobs set done = true where id = @id and locked_until = @lockedUntil;</cod
 <li><input aria-hidden="true" disabled="" type="checkbox"> Every query that claims work from a table uses <code>FOR UPDATE SKIP LOCKED</code>, either directly or inside a claiming update.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> A worker that claims nothing waits and asks again. It does not stop: the jobs left may be locked by workers that fail.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code> longer than the longest job).</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code> longer than the longest job or outbox relay batch).</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgqueue">the .NET message processing reliability checklist</a>.</p>

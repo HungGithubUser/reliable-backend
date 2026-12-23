@@ -57,7 +57,9 @@ Sometimes a bug can't be reproduced. Then an honest answer is "I couldn't make i
 
 * * *
 
-My own [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) works this way: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. For the technical version of the example, read [Fixing reliability findings in a .NET Kafka service](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
+Do you have a bug that keeps coming back? [Email me what goes wrong](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I work on .NET (C#) apps and reply within one working day.
+
+My own [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork, a fixed price from $60, works this way: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. For the technical version of the example, read [Fixing reliability findings in a .NET Kafka service](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
 
 * * *
 

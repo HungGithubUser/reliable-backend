@@ -71,9 +71,11 @@ Nothing was lost: one commit, one unit off the stock. Isolation turned a silent 
 
 Every handler read before the first write, so everyone but the winner was working from an old snapshot. The 19 lost updates at read committed come from the same setup. In real traffic a handler fails when its transaction overlaps another writer on the same row. Two overlapping handlers are enough for one of them to fail.
 
-### `catch (DbUpdateException)` does not catch it
+### In provider 10, `catch (DbUpdateException)` does not catch it
 
-Without `EnableRetryOnFailure`, EF Core uses Npgsql's default `NpgsqlExecutionStrategy`. It wraps any transient error in an `InvalidOperationException` with the message above ([NpgsqlExecutionStrategy.cs, v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs)). To find the 40001, walk the inner exceptions down to the `PostgresException`.
+Without `EnableRetryOnFailure`, version 10 of the provider uses its default `NpgsqlExecutionStrategy`. It wraps any transient error in an `InvalidOperationException` with the message above ([NpgsqlExecutionStrategy.cs, v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs)). To find the 40001, walk the inner exceptions down to the `PostgresException`.
+
+Version 11 changed this ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html), not tested here): the wrapper is gone, and a 40001 or 40P01 during `SaveChanges` arrives as a `DbUpdateConcurrencyException` with the `PostgresException` inside. A 40001 from your own `CommitAsync` is not converted. Checking the SQLSTATE works in both versions.
 
 ### Serializable reported the same error here
 
@@ -209,7 +211,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 - **Expect the default delays.** 0, 1, 3, 7, 15, 30 seconds. Under contention, handlers wait seconds, not milliseconds. If that is too slow for a hot row, pass your own `maxRetryDelay`, or retry with your own loop and a shorter backoff. Neither was tested here.
 
-- **Without `EnableRetryOnFailure`, catch by SQLSTATE, not by type.** The 40001 arrived as `InvalidOperationException` → `DbUpdateException` → `PostgresException`. Walk the chain and check `SqlState` or `IsTransient`.
+- **Without `EnableRetryOnFailure`, catch by SQLSTATE, not by type.** In provider 10 the 40001 arrived as `InvalidOperationException` → `DbUpdateException` → `PostgresException`. Walk the chain and check `SqlState` or `IsTransient`.
 
 - **Keep side effects out of the retried block.** It ran up to 4 times per handler here. An HTTP call or a broker publish inside it runs that often too. Use an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
 

@@ -30,7 +30,7 @@ The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured clai
 ## Messages are processed twice
 
 - [RabbitMQ restarted while a handler was running](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html): the ack failed and the handler ran again. A 20-second freeze with the default heartbeat caused no duplicate. Measured with MassTransit.
-- [A handler ran longer than the consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) (30 minutes by default): the broker gives the message to another consumer. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error; 4.1 checked once a minute and closed the whole channel.
+- [A handler ran longer than the consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) (30 minutes by default): the broker gives the message to another consumer. The time a message waits in the prefetch counts too. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error; 4.1 checked once a minute and closed the whole channel.
 - [Whatever the cause](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): each of these ends in a duplicate unless the handler makes it harmless. Insert the message id in the same transaction as the change.
 
 ## The queue is stuck, slow, or one message loops
@@ -54,7 +54,7 @@ They do not replace an idempotent handler.
 | Prefetch (0, unlimited) | An explicit number. It is the most messages one consumer sends back in a crash. RabbitMQ's guidance is 100 to 300; 1 is the most careful | A slow consumer collects a large backlog in memory |
 | `requeue` on a nack | `false` | A message that always fails loops at full speed (a quorum queue on 4.0 to 4.2 drops it at the delivery limit) |
 | Dead-letter exchange (none) | One for every work queue; by policy if the queue exists | Rejected messages, and those over the delivery limit, are deleted |
-| Consumer timeout (30 minutes) | Well above your slowest handler, per queue. From RabbitMQ 4.3 only quorum queues have one | The message goes to another consumer while the first still works |
+| Consumer timeout (30 minutes) | Well above your slowest handler times the prefetch, per queue. From RabbitMQ 4.3 only quorum queues have one | The message goes to another consumer while the first still works |
 
 ## Reviews of real codebases
 

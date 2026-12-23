@@ -211,6 +211,7 @@ static TimeSpan Backoff(int attempt, TimeSpan baseDelay, TimeSpan cap)
 builder.Services.AddHttpClient&lt;PaymentsClient&gt;()
     .AddStandardResilienceHandler(o =&gt; o.Retry.DisableForUnsafeHttpMethods());
 </code></pre>
+<p>The option in this sample is marked experimental, so the build fails with <code>EXTEXP0001</code> until you add <code>&lt;NoWarn&gt;$(NoWarn);EXTEXP0001&lt;/NoWarn&gt;</code> to the project file.</p>
 <p>Note the option. By default the standard handler also retries <code>POST</code>, <code>PUT</code> and <code>DELETE</code>, so a payment or refund whose response was lost can be executed twice. Either disable retries for unsafe methods, as above, or keep them and send an idempotency key the provider honours. And if the consumer around this call already retries the whole message, the HTTP client should not retry as well, or a refund can be attempted dozens of times. The defaults are in the <a href="https://learn.microsoft.com/dotnet/core/resilience/http-resilience">.NET HTTP resilience docs</a>.</p>
 <p>For anything else, Polly v8 expresses the same policy as a pipeline:</p>
 <pre><code class="language-csharp">var pipeline = new ResiliencePipelineBuilder()
@@ -267,6 +268,7 @@ while (true)
     }
 }
 </code></pre>
+<p><strong>Be careful what you count as an outage here.</strong> A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a <code>select 1</code>. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers <code>select 1</code>. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries.</p>
 <p>Afterwards the consumer commits the offset, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. (Which offset gets committed, and why a failure must be followed by a <code>Seek</code> rather than the next message: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>.)</p>
 <p><strong>Kafka sets a time limit of its own.</strong> If one message keeps the loop away from <code>Consume</code> for longer than <code>max.poll.interval.ms</code>, 5 minutes by default, the group gives the partition to another instance, which starts the same message again, and this consumer's next commit or <code>Consume</code> throws: catch that, or the loop and the host stop. For longer waits, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">pause the assignment and keep polling</a>.</p>
 
@@ -296,7 +298,7 @@ while (true)
 </code></pre>
 <p>One rule the package enforces at startup: the circuit breaker's sampling duration (30 s by default) must be at least twice the attempt timeout. Shortening the attempt timeout is always fine; raise it above 15 s and the app throws an <code>OptionsValidationException</code> until you lengthen <code>CircuitBreaker.SamplingDuration</code> too.</p>
 <h3>A retry budget caps the extra load</h3>
-<p>Even one layer of retries multiplies load at the worst moment. With 3 retries, a dependency that is down receives four times its normal traffic from you, exactly while it is trying to recover. A retry budget limits retries to a fraction of recent requests: in normal times a few failures are retried as usual; during an outage the extra load stays near 10%, plus a small floor (10 retries a second by default in the code below). Polly has no built-in budget, but it fits in the <code>ShouldHandle</code> predicate:</p>
+<p>Even one layer of retries multiplies load at the worst moment. With 3 retries, a dependency that is down receives four times its normal traffic from you, exactly while it is trying to recover. A retry budget limits retries to a fraction of recent requests: in normal times a few failures are retried as usual; during an outage the extra load stays near 10%, plus a small floor (10 retries a second by default in the code below). Polly has no built-in budget. For <code>HttpClient</code>, <code>Microsoft.Extensions.Http.Resilience</code> 11 has one, <code>o.Retry.UseBudgetedRetries()</code> (experimental, not tested here). On 10.x, or for other calls, it fits in the <code>ShouldHandle</code> predicate:</p>
 <pre><code class="language-csharp">/// Allows retries only while they stay under a fraction of recent requests (plus a small floor).
 public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10, TimeSpan? window = null)
 {
@@ -430,7 +432,7 @@ POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the
 <li><input aria-hidden="true" disabled="" type="checkbox"> Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> HTTP calls use <code>AddStandardResilienceHandler</code> or a Polly pipeline, not a hand-written loop, with retries disabled for unsafe methods unless an idempotency key is sent.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Only one layer retries a given unit of work; inner layers fail fast.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Every retry loop has a bound on attempts and on total time. The one exception is waiting for an outage to end, and that has an alert.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every retry loop has a bound on attempts and on total time. The one exception is waiting for an outage to end, and that has an alert and a check that the dependency is really down.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Messages that exhaust their retries go to a dead-letter store with topic, partition, offset, key, headers and the full error.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> When per-entity ordering matters, later messages for a parked entity are parked behind it.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Attempt and total timeouts come from measured latency and the caller&#39;s deadline, not the defaults.</li>

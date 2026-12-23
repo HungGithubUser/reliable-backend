@@ -15,8 +15,8 @@ One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong 
 **It depends on the loop around `Consume`, and the usual loops either drop the message or get stuck on it.** With 100 messages and the bad one at offset 40:
 
 - **Catch and continue:** 99 handled, offset 100 committed. The message is gone and the lag is 0.
-- **Crash, with the default auto-commit:** also skipped. The crash committed offset 41 and the restart began at message 41.
-- **Crash, with commit after handling:** the partition is blocked. 5 starts, 5 crashes, lag 60.
+- **Crash, with the default auto-commit and a consumer that is closed on the way out:** also skipped. `Close()` committed offset 41 and the restart began at message 41.
+- **Crash, with auto-commit off and commit after handling:** the partition is blocked. 5 starts, 5 crashes, lag 60.
 - **[The fix](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html#fix), raw bytes to a dead-letter topic and then commit:** the rest was handled and the bad message was kept byte for byte.
 
 I ran these loops against a real broker: Confluent.Kafka 2.16.0, .NET 10, Kafka from `confluentinc/cp-kafka:7.7.1`.
@@ -33,7 +33,7 @@ I ran these loops against a real broker: Confluent.Kafka 2.16.0, .NET 10, Kafka 
 | 6 | no catch: crash | auto-commit, `EnableAutoOffsetStore = false`, `StoreOffset(result)` after handling | 40, then 0, 0, 0, 0 | 40 | **60** | the same as 5 |
 | 7 | catch, produce the raw record to `<topic>.dlt`, commit offset + 1; poison at 40 and 99 | `Commit` | 98 | 100 | **0** | both in the dead-letter topic, byte for byte |
 
-Lag is 100 minus the committed offset. A "start" builds the consumer, subscribes, loops until the end of the partition or until the exception escapes, and then calls `Close()`, the way a `finally` block or a graceful host shutdown would. A "restart" is another start with the same group.
+Lag is 100 minus the committed offset. The rows with `Commit` ran with `EnableAutoCommit = false`. A "start" builds the consumer, subscribes, loops until the end of the partition or until the exception escapes, and then calls `Close()`, the way a `finally` block or a graceful host shutdown would. A "restart" is another start with the same group.
 
 ## The setup
 
@@ -87,7 +87,7 @@ This is the same default that loses a message when a handler crashes, described 
 
 ## Let it crash, with commit after handling: the partition is blocked
 
-Scenarios 5 and 6 are the careful versions: `Commit(result)` after handling, or `EnableAutoOffsetStore = false` with `StoreOffset(result)` after handling. Now the offset only moves for messages that were handled, and message 40 never is. The first start handled 40 messages and crashed. The next 4 starts handled 0 messages and crashed on the same message. The committed offset stayed at 40 and the lag at 60: the bad message and the 59 behind it.
+Scenarios 5 and 6 are the careful versions: `EnableAutoCommit = false` with `Commit(result)` after handling, or `EnableAutoOffsetStore = false` with `StoreOffset(result)` after handling. Now the offset only moves for messages that were handled, and message 40 never is. The first start handled 40 messages and crashed. The next 4 starts handled 0 messages and crashed on the same message. The committed offset stayed at 40 and the lag at 60: the bad message and the 59 behind it.
 
 Nothing is lost here, which is better than scenario 4. But the partition does not move until someone changes the code or moves the offset by hand, and a restart loop does not fix it.
 
@@ -137,7 +137,9 @@ Four details matter:
 - **Turn auto-commit off.** The test ran this step with `EnableAutoCommit = false`. With the defaults, librdkafka has already stored the offset after the poison message (scenario 4), so the background commit or `Close()` can commit past it while the produce is still waiting or after it has failed.
 - **Produce first, commit second.** The other order can lose the message. If the produce fails, let the exception end the loop: the offset has not been committed, so I would expect the message to be read again on the next start. The test never made the produce fail, so that path is not measured.
 - **Commit the offset yourself.** There is no typed `ConsumeResult` to pass to `Commit(result)`, so commit `raw.Offset + 1`. That is the same offset `Commit(result)` would commit; its documentation says "this method commits an offset of result.Offset + 1". This also fixes scenario 3: the commit moved past the poison message at offset 99, and the lag ended at 0.
-- **Filter on the error code.** `Consume` throws `ConsumeException` for other errors as well. Only a deserialization failure should go to the dead-letter topic. The others leave this loop, and in a `BackgroundService` that stops the host: handle them, and close the consumer in a `finally`, as in [the offset post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).
+- **Filter on the error code.** `Consume` throws `ConsumeException` for other errors as well. Only a deserialization failure should go to the dead-letter topic. The other errors leave this loop, and in a `BackgroundService` that stops the host: handle them, and close the consumer in a `finally`, as in [the offset post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).
+
+**The error code does not say why it failed.** Any exception from the deserializer gets it, also when a schema registry is down or a release has the wrong model. Then this loop dead-letters good messages, so check `ex.InnerException` (here `JsonException`) and stop the consumer after several failures in a row (from the source code, not tested).
 
 If your topic has tombstones (null values that mean "deleted"), return null when `isNull` is true. The deserializer above would throw on them, and the loop would dead-letter every delete (from the source, not tested).
 
@@ -152,9 +154,9 @@ In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 9
 
 ## What this test does not cover
 
-- **A hard kill.** Scenario 4 depends on `Close()` running. If the process is killed (SIGKILL, out of memory) before the next automatic commit, which runs every 5 seconds by default (`auto.commit.interval.ms`), I would expect the poison message to be delivered again. Not tested. What a kill does under auto-commit with a healthy message is in [the shutdown post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
+- **A hard kill.** Scenario 4 depends on `Close()` running. `Dispose` alone, as with only `using var consumer`, does not commit. If the process is killed (SIGKILL, out of memory) or only disposes the consumer before the next automatic commit, which runs every 5 seconds by default (`auto.commit.interval.ms`), I would expect the poison message to be delivered again. Not tested. What a kill does under auto-commit with a healthy message is in [the shutdown post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
 - **Key deserialization.** A failing key deserializer throws `Local_KeyDeserialization` from the same place in `Consumer.cs`, and the sample above does not catch it. Not tested.
-- **Schema Registry.** The Avro, Protobuf and JSON Schema deserializers were not tested, and neither was a registry that cannot be reached, which is not a poison message and should not be dead-lettered.
+- **Schema Registry.** The Avro, Protobuf and JSON Schema deserializers were not tested, and neither was a registry that cannot be reached, which is not a poison message. The loop above would dead-letter it all the same.
 - **Rebalances and more partitions.** One partition, one consumer, no rebalance during a run.
 - **Duplicates on the dead-letter topic.** The step is produce-then-commit. A crash between the two would dead-letter the same record twice on the next start. That is at-least-once, and it was not tested.
 - **Handler failures.** A message that deserializes and then fails in business logic is a different case, where retrying can help. See [Retries, backoff and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).

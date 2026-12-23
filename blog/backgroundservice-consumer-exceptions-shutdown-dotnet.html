@@ -80,7 +80,7 @@
 <p>Your message consumer is a <code>BackgroundService</code>: a loop in <code>ExecuteAsync</code> that reads a message, handles it and commits it. What does the host do when the loop throws, when it blocks at startup, and when it is told to stop halfway through a message?</p>
 <p>On .NET 10, with the default settings:</p>
 <ul>
-<li><strong>The loop throws:</strong> the whole host stops, healthy services included, and the process still exits with code 0. Set <code>Environment.ExitCode = 1</code> yourself.</li>
+<li><strong>The loop throws:</strong> the whole host stops, healthy services included, and the process still exits with code 0. Set <code>Environment.ExitCode = 1</code> yourself, and do not end <code>Program.cs</code> with <code>return 0;</code>.</li>
 <li><strong>The loop blocks before its first <code>await</code>:</strong> startup is no longer held up. On .NET 8 and 9 it is.</li>
 <li><strong>The host stops while a message is being handled:</strong> it waits up to <code>ShutdownTimeout</code>, 30 seconds by default. If the handler needs longer (tested with a 3-second timeout), the message is left uncommitted and the consumer is still in its group. Make the timeout longer than your slowest handler.</li>
 </ul>
@@ -105,7 +105,8 @@ Ignore:             host kept running; the failed service's task is Faulted
 <li>A Kubernetes Job, <code>restartPolicy: OnFailure</code>, or systemd's <code>Restart=on-failure</code> sees a clean exit and does not restart it.</li>
 <li>A dashboard shows "Completed", not "Error".</li>
 </ul>
-<p>If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in <code>ExecuteAsync</code> (building the consumer and <code>Subscribe</code> can fail too), set <code>Environment.ExitCode = 1</code>, and rethrow. Skip this when <code>stoppingToken</code> is cancelled, or a normal stop looks like a failure.</p>
+<p>If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in <code>ExecuteAsync</code> (building the consumer and <code>Subscribe</code> can fail too), set <code>Environment.ExitCode = 1</code>, and rethrow. This only works if your <code>Program.cs</code> returns nothing. If it ends in <code>return 0;</code>, .NET <a href="https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode">ignores <code>Environment.ExitCode</code></a>: write <code>return Environment.ExitCode;</code> there instead (from the docs, not tested here).</p>
+<p>Skip the <code>catch</code> when <code>stoppingToken</code> is cancelled, or a normal stop looks like a failure.</p>
 <pre><code class="language-csharp">catch (Exception) when (!stoppingToken.IsCancellationRequested)
 {
     Environment.ExitCode = 1;   // .NET 10 and earlier: the host would exit with 0

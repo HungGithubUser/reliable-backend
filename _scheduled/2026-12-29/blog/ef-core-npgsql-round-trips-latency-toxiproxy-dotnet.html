@@ -255,7 +255,7 @@ statement: COMMIT</code></pre>
 <h3>Loading</h3>
 <ul>
 <li><strong>Look for <code>SaveChanges</code> and lazy or explicit loads inside loops.</strong> Those are the 20 and the 11 in the table. At 100 ms that was 2 seconds and 1.1 seconds; the count is the same at any latency.</li>
-<li><strong>Choose split queries knowing the cost.</strong> They avoid the cartesian explosion, and they add a round trip per collection.</li>
+<li><strong>Choose split queries knowing the cost.</strong> They avoid the cartesian explosion, and they add a round trip per collection. The queries can also see different data if something is saved in between, unless you run them in a snapshot (in PostgreSQL, repeatable read) transaction.</li>
 </ul>
 <h3>Connections</h3>
 <ul>

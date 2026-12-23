@@ -13,7 +13,7 @@ Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Conf
 
 **In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and two calls: set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the handler has finished, and `Seek` back when it fails. Four tests against a real broker and a benchmark show it, in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
 
-This applies to you if your consumer sets no offset options, or only `EnableAutoCommit = true`. If you already call `Commit(result)` after every message, you lose nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker.
+This applies to you if your consumer sets no offset options, or only `EnableAutoCommit = true`. If you set `EnableAutoCommit = false` and call `Commit(result)` after every message, a crash loses nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker. With `Commit(result)` alone you are still affected: auto-commit is on by default and keeps running next to it.
 
 An *offset* is the position of a message in a partition. To *commit* an offset is to tell the broker how far your consumer group has read, so the committed offset is the next message the group will get.
 
@@ -67,7 +67,7 @@ The first test consumes offsets 0 to 4. Then it consumes offset 5 and does not f
 
 If the process dies at that point, the next consumer starts at 6 and offset 5 is never processed.
 
-The window is small: one message per partition at the moment of the crash. But it is there on every deploy that kills a pod mid-message, and a test suite that does not look for it will not find it.
+The window is small: with a loop that handles one message at a time, it is one message per consumer at the moment of the crash. If your handlers run in the background, it is every message that has not finished. The window is there on every deploy that kills a pod mid-message, and a test suite that does not look for it will not find it.
 
 ## Commit after every message is correct, but slow
 
@@ -118,7 +118,7 @@ If you process messages of one partition in parallel, offset 9 can finish before
 
 ## Checklist
 
-- [ ]  `EnableAutoOffsetStore` is `false` in every consumer that does real work, or offsets are committed explicitly after processing.
+- [ ]  `EnableAutoOffsetStore` is `false` in every consumer that does real work, or `EnableAutoCommit` is `false` and offsets are committed explicitly after processing.
 - [ ]  No `Commit` per message on a hot path, unless you measured that you can afford it.
 - [ ]  A failed message is never followed by a stored offset past it: `Seek` back, retry, or dead-letter.
 - [ ]  The consumer calls `Close()` on shutdown, so stored offsets are committed and the group rebalances at once.
@@ -135,7 +135,7 @@ If you process messages of one partition in parallel, offset 9 can finish before
 - What happens to the in-flight offset when the pod is stopped: [SIGTERM, SIGKILL and Close(), measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
 - A new consumer group has no committed offset yet, and by default it starts at the end of the topic: [auto.offset.reset for a new group, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html). Set `AutoOffsetReset.Earliest` in the config above.
 
-Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The loop also had `Consume` outside the inner `try`, so an exception from `Consume` ended it. The code now matches the one in reliable-orders.
+Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The loop also had `Consume` outside the inner `try`, so an exception from `Consume` ended it. The code now matches the one in reliable-orders. The second paragraph said that `Commit(result)` after every message loses nothing; that is true only with `EnableAutoCommit = false`.
 
 * * *
 

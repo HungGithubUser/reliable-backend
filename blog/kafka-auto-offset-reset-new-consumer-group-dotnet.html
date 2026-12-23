@@ -114,7 +114,7 @@ kafka-consumer-groups --bootstrap-server $BROKER --group old-group \
 kafka-consumer-groups --bootstrap-server $BROKER --group new-group \
   --reset-offsets --from-file offsets.csv --execute
 </code></pre>
-<p>To read skipped messages again, rewind the group to a time, with its consumers stopped (from the Kafka 3.7 docs, not run here). Everything after that time comes again:</p>
+<p>To read skipped messages again, rewind the group to a time, with its consumers stopped (from the Kafka 3.7 docs, not run here). The time is UTC unless you add an offset such as <code>+07:00</code> (from the source code). Everything after that time comes again:</p>
 <pre><code class="language-bash">kafka-consumer-groups --bootstrap-server $BROKER --group my-group --topic my-topic \
   --reset-offsets --to-datetime 2026-12-23T08:00:00.000 --execute
 </code></pre>
@@ -127,7 +127,7 @@ kafka-consumer-groups --bootstrap-server $BROKER --group new-group \
 <li><input aria-hidden="true" disabled="" type="checkbox"> Consumers of business events use <code>Earliest</code>, with idempotent handlers.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> A group id change is treated as a migration: either commit the old group's offsets for the new group first, or accept reprocessing from the start.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The broker's offset retention is longer than any consumer can be stopped, and consumer lag stays well within topic retention.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> No <code>Latest</code> consumer needs messages sent while it is stopped, before its first commit on that partition.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Where you use <code>Latest</code>, it is fine to miss messages: a partition without a committed offset skips everything sent while the consumer is stopped.</li>
 </ul>
 <p>Related: <a href="kafka-consumer-offset-commit-dotnet.html">when a Kafka consumer commits offsets in .NET</a> and <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=offsetreset">the .NET message processing reliability checklist</a>.</p>
   </article>

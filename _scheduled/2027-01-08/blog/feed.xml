@@ -57,11 +57,11 @@
       <description>Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.</description>
     </item>
     <item>
-      <title>Claude Code + Jira: from ticket to a green PR, with a human on every outward step</title>
+      <title>Claude Code + Jira: from ticket to pull request, with approval steps</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html</guid>
       <pubDate>Fri, 25 Dec 2026 00:00:00 +0000</pubDate>
-      <description>A Claude Code skill that takes a Jira ticket to a green PR. The agent runs the loop; you approve every push, comment and merge. Example repo included.</description>
+      <description>A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Example repo included.</description>
     </item>
     <item>
       <title>Is AI-written code ready for production? 30 versions of one payment service, tested</title>

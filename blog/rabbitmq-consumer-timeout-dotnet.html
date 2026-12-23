@@ -83,14 +83,14 @@
 <li><strong>RabbitMQ 4.1: loud.</strong> The broker checks once a minute, then closes the whole channel with <code>406 PRECONDITION_FAILED</code>. The late ack throws <code>AlreadyClosedException</code>.</li>
 </ul>
 <p>The change came in RabbitMQ 4.3, according to its <a href="https://github.com/rabbitmq/rabbitmq-server/blob/main/release-notes/4.3.0.md">release notes</a>. From that version <strong>classic queues have no consumer timeout at all</strong>. I did not test classic queues, 4.2 or 4.3.</p>
-<p><strong>What to do:</strong> set the timeout well above your slowest handler, handle the consumer's cancellation, and <a href="#what-to-do">keep handlers idempotent</a>.</p>
+<p><strong>What to do:</strong> set the timeout well above your slowest handler times the prefetch, handle the consumer's cancellation, and <a href="#what-to-do">keep handlers idempotent</a>.</p>
 
 <h2 id="the-test-a-5-second-timeout-and-a-handler-that">The test: a 5-second timeout and a handler that holds one message</h2>
 <p>A quorum queue has three messages and two consumers on the same connection. The slow consumer (prefetch 1, manual acks) takes order-1 and holds it, like a handler that is still working. The other consumer acks everything immediately, and gets order-2 and order-3 straight away. When order-1 shows up at the other consumer, the slow consumer acks it late.</p>
 <pre><code class="language-csharp">await channel.QueueDeclareAsync(queue, durable: true, exclusive: false, autoDelete: false, new Dictionary&lt;string, object?&gt;
 {
     ["x-queue-type"] = "quorum",
-    ["x-consumer-timeout"] = 5000,   // milliseconds, per-queue since RabbitMQ 3.12; test value, use well above your slowest handler
+    ["x-consumer-timeout"] = 5000,   // milliseconds, per-queue since RabbitMQ 3.12; test value, use well above your slowest handler times the prefetch
 });</code></pre>
 <p><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs">The same test</a> ran three times on each version with the same timings.</p>
 
@@ -120,14 +120,15 @@
 <li><strong>Know which version and queue type you run.</strong> Up to 4.2: a closed channel and an exception on the late ack (measured on 4.1). From 4.3, quorum queues: a cancelled consumer and a late ack with no error (measured on 4.4). From 4.3, classic queues: no timeout at all (from the docs).</li>
 <li><strong>Handle consumer cancellation.</strong> In RabbitMQ.Client 7, subscribe to the consumer's <code>UnregisteredAsync</code> event and the channel's <code>ChannelShutdownAsync</code>. Log both. If the connection is still open, re-subscribe or let the instance restart; after a lost connection, recovery restores the consumer itself, and re-subscribing as well gives you two. After a consumer timeout, automatic recovery will not do it for you: it <a href="https://www.rabbitmq.com/client-libraries/dotnet-api-guide#automatic-recovery-limitations">restores lost connections</a>, not channels the broker closed or consumers it cancelled.</li>
 <li><strong>Or ask for the loud version.</strong> From 4.3.7 and in 4.4, <code>consumer_timeout_response = close_channel</code> in <code>rabbitmq.conf</code> <a href="https://github.com/rabbitmq/rabbitmq-server/blob/main/release-notes/4.3.7.md">closes the channel again</a>. I did not test this.</li>
-<li><strong>Set the timeout deliberately.</strong> Measure your slowest legitimate handler and set the timeout well above it for that queue, rather than raising the global default for everything. A <code>consumer-timeout</code> policy can be changed on existing queues; the <code>x-consumer-timeout</code> argument is fixed when the queue is declared. From 4.3, quorum queues also accept a <a href="https://www.rabbitmq.com/docs/quorum-queues#consumer-timeout">timeout per consumer</a>.</li>
+<li><strong>Set the timeout deliberately.</strong> Measure your slowest legitimate handler and multiply it by the prefetch (divide by the number of handlers that run at once). The clock starts when the broker sends the message, so it also runs while the message waits in your process (from the source code; the test here used prefetch 1). Set the timeout well above that for that queue, rather than raising the global default for everything. For slow handlers, a prefetch of 1 is simplest.</li>
+<li><strong>Prefer a <code>consumer-timeout</code> policy.</strong> You can change it on existing queues. The <code>x-consumer-timeout</code> argument is fixed when the queue is declared, and a policy cannot raise it afterwards: the smaller value wins. Only one policy applies to a queue, so add the key to the policy it already has. From 4.3, restart the consumers after a change: they read the timeout when they subscribe (from the source code, not tested here). From 4.3, quorum queues also accept a <a href="https://www.rabbitmq.com/docs/quorum-queues#consumer-timeout">timeout per consumer</a>, which overrides both, so it can raise a value that is fixed on the queue (also from the source code).</li>
 <li><strong>Do not count on the dead-letter queue.</strong> From 4.3 a consumer timeout <a href="https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling">does not count</a> towards the <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">quorum queue delivery limit</a>. By the docs, a message that is always too slow comes back without end.</li>
 <li><strong>Keep handlers idempotent.</strong> A timeout is one more way for a message to be processed twice.</li>
 </ul>
 
 <h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input aria-hidden="true" disabled="" type="checkbox"> The slowest handler per queue is known and well below that queue's consumer timeout.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The slowest handler per queue, times the prefetch, is known and well below that queue's consumer timeout.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Consumer cancellation and channel shutdown are logged and alerted on, and the consumer re-subscribes or the process restarts.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Handlers are idempotent.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Long-running work is not done while holding a delivery: if it takes minutes, accept the message, save the job durably, ack, and do the work outside the consumer.</li>

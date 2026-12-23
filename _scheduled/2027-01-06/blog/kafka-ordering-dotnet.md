@@ -132,6 +132,8 @@ new ProducerConfig
 }
 ```
 
+On a topic that is already in use, this moves most keys to another partition. Change it like a partition count: [stop the producers and drain first](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe).
+
 ### Adding partitions moves keys
 
 The partition for a key is a hash modulo the number of partitions. Add partitions, and many keys map somewhere new: about half when the count doubles, more otherwise. Order 42's next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3.
@@ -187,7 +189,15 @@ I measured that trade in [a test of retry in place, pausing the partition and a 
 
 ### Rebalances
 
-When a consumer instance joins or leaves the group, partitions move. If instance A is still handling a slow message from partition 3 when the partition is reassigned to instance B, B starts from the last committed offset and may process the same message, and the ones after it, while A is still finishing. For a short window, two consumers handle the same key concurrently. A handler that runs longer than `max.poll.interval.ms` (5 minutes by default) gets the same overlap [without any deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
+When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next `Consume`, after the message it is handling, and until then the whole group waits (from the source code, not tested here).
+
+Two instances can still handle the same message, and the same key, at the same time in three cases:
+
+- the handler runs longer than `max.poll.interval.ms` ([5 minutes by default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html));
+- A loses contact with the broker for longer than the session timeout;
+- your handlers run in the background while the loop keeps calling `Consume`.
+
+Then instance B starts from the last committed offset while A is still finishing.
 
 [Idempotency](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) makes the duplicate harmless; the version check below makes the overlap harmless. Cooperative rebalancing (`PartitionAssignmentStrategy = CooperativeSticky`) moves only the partitions that change owner, but a running group [cannot be switched to it with a rolling deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html).
 
@@ -242,7 +252,7 @@ Run these against a real broker in a container. In-memory fakes deliver everythi
 
 - [ ]  You can name the key whose events must stay in order, and every producer sets it.
 - [ ]  `EnableIdempotence = true` on every producer (.NET default: `false`).
-- [ ]  All producers to a topic use the same partitioner (set `Partitioner.Murmur2Random` in .NET if any Java client produces too).
+- [ ]  All producers to a topic use the same partitioner (set `Partitioner.Murmur2Random` in .NET if any Java client produces too). On a topic in use, that change is made only after stopping the producers and draining.
 - [ ]  The partition count has headroom; adding partitions is treated as an event that breaks per-key order.
 - [ ]  Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure; `SKIP LOCKED` alone does not keep order.
 - [ ]  Each key is processed in order; parallel consumers commit no further than the oldest unfinished message.
@@ -254,7 +264,7 @@ The producer, relay and consumer discussed here are in **[github.com/HungGithubU
 
 *I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
-Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction (rows of one transaction share `created_at`, and the id is random within a millisecond). It is now `order by seq`, an identity column. The consumer loop in section 5 showed a `Commit` per message; reliable-orders stores the offset and lets the client commit in the background. The note on `% 2` said half the rows would match neither relay; it is about a quarter.
+Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction (rows of one transaction share `created_at`, and the id is random within a millisecond). It is now `order by seq`, an identity column. The consumer loop in section 5 showed a `Commit` per message; reliable-orders stores the offset and lets the client commit in the background. The note on `% 2` said half the rows would match neither relay; it is about a quarter. The section on rebalances said that any rebalance can start a second copy of a message that is still being handled. With the loop shown here, a planned rebalance waits for the handler.
 
 * * *
 

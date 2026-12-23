@@ -137,7 +137,7 @@
 <tr><td><code>Max Pool Size</code> (100)</td><td>Small enough that pool × instances, plus other clients, stays below <code>max_connections</code> (also 100)</td><td>PostgreSQL refuses new connections</td></tr>
 <tr><td><code>Command Timeout</code> (30 s) and <code>Timeout</code> (15 s)</td><td>Choose them together: a frozen server costs the first plus twice the second</td><td>A request waits a full minute</td></tr>
 <tr><td><code>No Reset On Close</code> (false)</td><td><code>true</code> behind PgBouncer in transaction mode, with no plain SET, session lock or LISTEN</td><td>The reset hits other clients</td></tr>
-<tr><td><code>idle_in_transaction_session_timeout</code> (off)</td><td>Longer than your longest job</td><td>Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours</td></tr>
+<tr><td><code>idle_in_transaction_session_timeout</code> (off)</td><td>Longer than your longest job or outbox relay batch</td><td>Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours</td></tr>
 </table></div>
 
 <h2 id="what-to-check-in-your-own-code">What to check in your own code</h2>
