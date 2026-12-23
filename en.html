@@ -51,17 +51,24 @@
   <img src="hung.jpg" alt="Duong Quang Hung" width="96" height="96" style="border-radius:50%;float:right;margin:0 0 12px 18px"><h1>I find and fix backend bugs, and prove it with a test.</h1>
   <p class="lead">Orders processed twice, messages that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I work part-time, during your afternoons (12:00–17:00 CET).</p>
   <a class="cta" href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a>
-  <p style="margin-top:10px;color:#555;font-size:.95em">I reply to every email within one working day.</p>
-  <p style="margin-top:10px;color:#555;font-size:.95em">Not ready to talk? <a href="review.html?utm_source=home&utm_campaign=freelook-en#free" data-goatcounter-click="free/home-en">Send me one consumer for a free first look</a>: written findings in 3 working days, no call.</p>
+  <p style="margin-top:10px;color:#555;font-size:.95em">I reply to every email within one working day. One bug fixed costs from $60 (on Upwork); a one-week review is €450 fixed.</p>
+  <p style="margin-top:10px;color:#555;font-size:.95em">Not ready to talk? <a href="review.html?utm_source=home&utm_campaign=freelook-en#free" data-goatcounter-click="free/home-en">Send me one piece of message-handling code (one consumer) for a free first look</a>: written findings in 3 working days, no call.</p>
 
   <h2>What I can do for you</h2>
   <div class="offers">
     <div class="offer"><b>One bug fixed</b>Send me the bug and how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note on the cause. If I cannot reproduce it, I tell you what I tried and you don&#39;t pay for a fix.<div class="price">from $60 fixed · <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/home-en">Order on Upwork</a></div></div>
     <div class="offer"><b>PostgreSQL help for .NET teams</b>Updates that vanish, rows written twice, connection pool errors: I find the cause in your code and SQL and give you the smallest fix.<div class="price">from $60 · <a href="postgresql.html" data-goatcounter-click="postgresql/home-en">How it works</a></div></div>
-    <div class="offer"><b>Message-processing reliability review</b>One week: I trace how your .NET services publish and consume messages and deliver a written report with prioritised fixes. If it contains nothing worth acting on, you do not pay.<div class="price">€450 fixed · no useful findings, no fee · <a href="sample-review.html">See a sample report</a></div></div>
-    <div class="offer"><b>Fix sprint</b>I implement the fixes: outbox, idempotent consumers, retries and dead-letter handling, tests against real infrastructure.<div class="price">€40/hour</div></div>
+    <div class="offer"><b>Message-processing reliability review</b>Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how your .NET services publish and consume them, and you get a written report with the fixes in order of priority.<div class="price">€450 fixed · no useful findings, no fee · <a href="review.html">How it works</a> · <a href="sample-review.html">See a sample report</a></div></div>
+    <div class="offer"><b>Fix sprint</b>I implement the fixes from the report: outbox, idempotent consumers, retries and dead-letter handling, with tests against real infrastructure.<div class="price">€40/hour</div></div>
     <div class="offer"><b>Part-time backend capacity</b>An extra senior .NET developer for 15–20 hours a week, without hiring.<div class="price">€40/hour · monthly</div></div>
   </div>
+
+  <h2>What happens after you write</h2>
+  <ol>
+    <li><a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help">Email me</a> what goes wrong and what you expected instead. You do not need to know the cause or the technical words for it.</li>
+    <li>To look at your code I need read-only access, with passwords and keys removed. I never need production data or credentials, and I will sign an NDA.</li>
+    <li>You pay for a review after delivery: I invoice it once you have the report.</li>
+  </ol>
 
   <h2>Selected work</h2>
   <ul>
@@ -74,19 +81,23 @@
   <p class="stack">C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers</p>
 
   <h2>Writing</h2>
+  <p><b>If you hire developers</b></p>
   <ul>
-    <li><a href="blog/outbox-commit-order-postgresql.html">The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</a> (new)</li>
-    <li><a href="blog/kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets</a> (new)</li>
+    <li><a href="blog/charged-or-emailed-twice.html">Customers are charged or emailed twice: how to find out why</a></li>
+    <li><a href="blog/breaks-when-everyone-joins-at-once.html">It works in testing and breaks when everyone joins at once</a></li>
+    <li><a href="blog/is-the-bug-really-fixed.html">Is the bug really fixed? Ask for the test that failed before</a></li>
+    <li><a href="blog/what-a-backend-review-should-find.html">Paying for a backend review? Check these five things first</a></li>
+    <li><a href="blog/ai-written-code-in-production.html">Is AI-written code ready for production? 30 versions of one payment service, tested</a></li>
+  </ul>
+  <p><b>If you write the code</b></p>
+  <ul>
+    <li><a href="blog/outbox-commit-order-postgresql.html">The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</a></li>
+    <li><a href="blog/kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets</a></li>
     <li><a href="blog/eshop-messaging-reliability-review.html">Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</a></li>
     <li><a href="blog/outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</a></li>
-    <li><a href="blog/ai-written-code-in-production.html">Is AI-written code ready for production? 30 versions of one payment service, tested</a></li>
-    <li><a href="blog/what-a-backend-review-should-find.html">Paying for a backend review? Check these five things first</a> (for people who hire developers)</li>
-    <li><a href="blog/is-the-bug-really-fixed.html">Is the bug really fixed? Ask for the test that failed before</a> (for people who hire developers)</li>
-    <li><a href="blog/charged-or-emailed-twice.html">Customers are charged or emailed twice: how to find out why</a> (for people who hire developers)</li>
-    <li><a href="blog/breaks-when-everyone-joins-at-once.html">It works in testing and breaks when everyone joins at once</a> (for people who hire developers)</li>
     <li><a href="checklist.html">Free PDF: The .NET Message Processing Reliability Checklist</a> (40 checks)</li>
-    <li><a href="blog/">All articles</a></li>
   </ul>
+  <p><a href="blog/">All articles</a>, grouped by problem</p>
 
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · <a href="mailto:hungduong150698@gmail.com">hungduong150698@gmail.com</a></footer>
 </main>

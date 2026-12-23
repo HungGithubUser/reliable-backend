@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html
 - Summary: A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.
 
@@ -26,7 +27,7 @@ This page collects the articles on this site about RabbitMQ in .NET, with Rabbit
 
 ## Failures, retries and dead letters
 
-- [Dead-letter queues and delayed retries](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): PRECONDITION_FAILED on existing queues, and `requeue: true` looping past the delivery limit, confirmed on RabbitMQ 4.4.
+- [Dead-letter queues and delayed retries](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): PRECONDITION_FAILED on existing queues, and nack with `requeue: true` looping past the delivery limit on RabbitMQ 4.3 and later, confirmed on 4.4.
 - [Retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html): when to retry, how long to wait, and a dead-letter store someone can work with.
 - [Testing distributed failure with Testcontainers](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html): breaking the broker and the database on purpose in tests.
 

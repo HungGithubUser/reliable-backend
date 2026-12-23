@@ -40,14 +40,14 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html</guid>
       <pubDate>Tue, 29 Dec 2026 00:00:00 GMT</pubDate>
-      <description>Counted with Toxiproxy: an EF Core SaveChanges is 1 round trip, 4 inside your own transaction, 7 with two calls. A new Npgsql connection is 4 to 5.</description>
+      <description>Counted with Toxiproxy: an EF Core SaveChanges of one row is 1 round trip, 4 inside your own transaction, 7 with two calls. A new Npgsql connection is 4 to 5.</description>
     </item>
     <item>
       <title>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</guid>
       <pubDate>Sun, 27 Dec 2026 00:17:00 GMT</pubDate>
-      <description>Tested with Azure.Messaging.ServiceBus 7.21.0: a slow handler can stall a session, and with two processors m1 runs twice and out of order.</description>
+      <description>Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.</description>
     </item>
     <item>
       <title>Claude Code + Jira: from ticket to a green PR, with a human on every outward step</title>
@@ -169,7 +169,7 @@
       <description>Measured with MassTransit 8.5.13 on RabbitMQ 4.1: the defaults send a failing message to the _error queue after one call. At concurrency 1, Interval(3, 1 s) delayed every message behind it by at least 3 s. Delayed redelivery plus retry ran the handler 6 times but kept the queue moving. Without the plugin the endpoint stopped consuming.</description>
     </item>
     <item>
-      <title>RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without a fault or _error entry</title>
+      <title>RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html</guid>
       <pubDate>Thu, 17 Dec 2026 01:36:00 GMT</pubDate>
@@ -236,7 +236,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 23:33:00 GMT</pubDate>
-      <description>Tested with MassTransit 8.5 and RabbitMQ 4.1 across a restart and a frozen broker: Publish without a token never threw (pending 150+ s when frozen); a publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts; with a 10 s heartbeat one completed publish was delivered twice.</description>
+      <description>Tested with MassTransit 8.5 and RabbitMQ 4.1 across a restart and a frozen broker: Publish without a token never threw (pending 150+ s when frozen); a publish cancelled at 5 s was delivered in 4 of 4 freezes with the default heartbeat, 1 of 4 with a 10 s heartbeat and 0 of 4 restarts; with a 10 s heartbeat one completed publish was delivered twice.</description>
     </item>
     <item>
       <title>When an outbox publish fails: mark it done, stop, or retry and park (tested)</title>
@@ -404,7 +404,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 08:00:00 GMT</pubDate>
-      <description>A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.</description>
+      <description>A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 99–114 ms (median) for a 200 ms polling relay, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.</description>
     </item>
     <item>
       <title>The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</title>
@@ -428,7 +428,7 @@
       <description>An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.</description>
     </item>
     <item>
-      <title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever</title>
+      <title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 07:00:00 GMT</pubDate>

@@ -44,11 +44,13 @@ With the default, one consumer's bug stops the whole host. The healthy heartbeat
 
 That is usually what you want, with one catch the test shows: **the exit code is still 0**.
 
+That is .NET 10 and earlier. From .NET 11, `RunAsync` fails with the service's exception and the process typically exits non-zero ([.NET 11 breaking change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure)). I did not rerun the test on .NET 11.
+
 - A Kubernetes Deployment restarts the container anyway, because its restart policy is `Always`.
 - A Kubernetes Job, `restartPolicy: OnFailure`, or systemd's `Restart=on-failure` sees a clean exit and does not restart it.
 - A dashboard shows "Completed", not "Error".
 
-If anything depends on the exit code, set it yourself: catch the fatal exception in the loop, set `Environment.ExitCode = 1`, and rethrow.
+If anything depends on the exit code and you are on .NET 10 or earlier, set it yourself: catch the fatal exception in the loop, set `Environment.ExitCode = 1`, and rethrow.
 
 With `Ignore` the exception is logged once, and that is all. Nothing restarts the consumer, the process keeps running, and its health checks will presumably stay green unless one of them looks at the consumer. After the one log line, the only sign is a growing consumer lag. Before .NET 6 this was the default, and back then the exception was not even logged (see Microsoft's [.NET 6 breaking change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling)).
 

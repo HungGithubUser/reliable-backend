@@ -26,22 +26,32 @@ var config = new ConsumerConfig
     EnableAutoOffsetStore = false,  // ...but only offsets you stored yourself
 };
 
-while (!ct.IsCancellationRequested)
+try
 {
-    var result = consumer.Consume(ct);
-    try
+    while (!ct.IsCancellationRequested)
     {
-        await HandleAsync(result, ct);     // your processing, e.g. a database transaction
-        consumer.StoreOffset(result);      // done: will be committed with the next background commit
-    }
-    catch (Exception ex)
-    {
-        log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
-        consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
-        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        var result = consumer.Consume(ct);
+        try
+        {
+            await HandleAsync(result, ct);     // your processing, e.g. a database transaction
+            consumer.StoreOffset(result);      // done: will be committed with the next background commit
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
+            consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
+            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        }
     }
 }
-consumer.Close();                           // commits what was stored, then leaves the group
+catch (OperationCanceledException) when (ct.IsCancellationRequested)
+{
+    // shutdown: Consume(ct) throws when the token is cancelled
+}
+finally
+{
+    consumer.Close();                       // commits what was stored, then leaves the group
+}
 ```
 
 That is what [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders does. The rest of this article shows why each line is there.
@@ -112,6 +122,8 @@ If you process messages of one partition in parallel, offset 9 can finish before
 - Measured: [what Commit does when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html) (it blocked for the whole outage, and UnknownMemberId did not say whether the offset was saved).
 - What happens to the in-flight offset when the pod is stopped: [SIGTERM, SIGKILL and Close(), measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
 - A message that cannot be deserialized never reaches your handler: [a Kafka poison message in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) (dropped with lag 0, skipped by a crash, or 60 messages stuck behind it).
+
+Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The code now matches the one in reliable-orders.
 
 * * *
 

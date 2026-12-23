@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -83,7 +83,7 @@
 
 <h2>Failures, retries and dead letters</h2>
 <ul>
-<li><a href="rabbitmq-dead-letter-queue-dotnet.html">Dead-letter queues and delayed retries</a>: PRECONDITION_FAILED on existing queues, and <code>requeue: true</code> looping past the delivery limit, confirmed on RabbitMQ 4.4.</li>
+<li><a href="rabbitmq-dead-letter-queue-dotnet.html">Dead-letter queues and delayed retries</a>: PRECONDITION_FAILED on existing queues, and nack with <code>requeue: true</code> looping past the delivery limit on RabbitMQ 4.3 and later, confirmed on 4.4.</li>
 <li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>: when to retry, how long to wait, and a dead-letter store someone can work with.</li>
 <li><a href="testing-distributed-failure-testcontainers.html">Testing distributed failure with Testcontainers</a>: breaking the broker and the database on purpose in tests.</li>
 </ul>

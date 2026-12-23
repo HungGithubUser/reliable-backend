@@ -107,7 +107,7 @@ RetryThenPark, outage (6 passes):                  delivered 3,4,5,6; messages 1
 RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothing parked
 ```
 
-Each 3 failed passes parked one more message. With a 1-second poll, a 10-minute outage would park roughly 200 healthy messages, all of which then need a manual replay and arrive out of order.
+The first message was parked after 3 failed passes and each further one after 2 more, because the pass that parks a row also gives the next row its first failed attempt. With a 1-second poll, a 10-minute outage would park roughly 300 healthy messages, all of which then need a manual replay and arrive out of order.
 
 The second line is the fix: do not count broker-level failures as attempts. In the test, a `TimeoutException` means "wait and retry the same row", and only other exceptions count toward parking. The same variant still parked the poison message after 3 tries.
 
@@ -143,6 +143,8 @@ Follow-up, measured on a real broker: [MassTransit Publish when RabbitMQ goes aw
 How one library handles a publish failure, measured: [Wolverine durable outbox under a RabbitMQ outage and a crash](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html).
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
+
+Correction, 23 December 2026: the estimate for a 10-minute outage was "roughly 200" parked messages. By the tested code it is roughly 300: after the first, a message is parked every 2 failed passes, not every 3.
 
 * * *
 

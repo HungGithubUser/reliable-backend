@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html
 - Summary: How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and nack with requeue: true looping past the delivery limit on RabbitMQ 4.3+.
@@ -51,6 +52,8 @@ catch (Exception ex)
     await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
 }
 ```
+
+If the ack itself throws, this shape also sends a nack for the same delivery. The shape that avoids it, with the ack after the `try`, is in [what happens when an async handler throws](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html).
 
 When I published a message, fetched it and rejected it this way, it showed up in `orders.dlq` with an `x-death` header: `queue=orders reason=rejected count=1`. That header is your audit trail. It tells whoever looks at the DLQ which queue the message failed in and why.
 
@@ -130,7 +133,7 @@ Two refinements: classify errors first (a deserialization failure will never suc
 
 ## Test it like any other behaviour
 
-Dead-lettering is easy to break by accident, for example by moving the ack outside a `try`. A unit test against a fake channel catches that. This is the shape of the test I wrote for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:
+Dead-lettering is easy to break by accident, for example by acking in a `finally`, or after a `catch` that does not return. A unit test against a fake channel catches that. This is the shape of the test I wrote for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:
 
 ```
 await harness.DeliverAsync(nameof(OrderStatusChangedToPaidIntegrationEvent),
@@ -145,7 +148,7 @@ The full test, and a fake channel that records broker calls, are in [eshop-relia
 
 ## Checklist
 
-- Ack only after the handler succeeded; never ack in a `finally` or after a `catch`.
+- Ack only after the handler succeeded; never ack in a `finally`, or after a `catch` that does not return.
 - Every work queue has a dead-letter exchange, set by policy where the queue already exists.
 - No unconditional `requeue: true`. Retries go through a wait queue with a TTL.
 - Handlers read the `x-death` count and park a message after a fixed number of attempts.

@@ -121,7 +121,7 @@
 };
 </code></pre>
 <p>Npgsql marks deadlocks, serialization failures and connection drops with <code>IsTransient</code>, which saves you from maintaining a list of SQLSTATE codes. For Kafka, &quot;not fatal&quot; is not the same as &quot;transient&quot;: a message that is too large or a topic you are not authorized for will fail forever, so list the codes that really are temporary. A plain <code>500</code> is also excluded: it is as often a bug as a blip, so retry it only for services you know. The default branch is <code>false</code> on purpose: an exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.</p>
-<p>The consumer in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the example service behind this series, is simpler. It retries every exception a fixed number of times. That is a reasonable starting point for a small service, and a classification function like the one above is the first thing to add as it grows.</p>
+<p>The consumer in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the example service behind this series, uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception gets a fixed number of attempts.</p>
 <h2>Question 2: how long to wait</h2>
 <h3>Immediate retries are an attack on your own dependency</h3>
 <p>A retry without a delay is useful only for the narrowest failures, like a connection taken from a pool that the server already closed. For anything caused by load or an outage, an immediate retry arrives while the cause is still there, and adds to it.</p>
@@ -183,7 +183,7 @@ await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token),
 <p>Here is a trap that catches experienced teams. Service A calls B, which calls C. Each layer retries three times. When C goes down, a single user request becomes 4 × 4 × 4 = 64 calls to C. Add a load balancer that also retries, and the number grows again. Each layer&#39;s policy looks modest; together they are an amplifier aimed at the weakest component.</p>
 <p>The rule that prevents this: <strong>retry at one layer only</strong>, usually the one closest to the user or the one that owns the unit of work. Inner layers fail fast and report. In a message-driven system, that layer is typically the consumer: the handler does not retry its own database calls, the consumer retries the whole message.</p>
 <h3>Bound attempts, and bound time</h3>
-<p>Every retry loop needs a hard stop. For a message consumer, the stop is not just &quot;after N attempts&quot; but also &quot;before this blocks everything behind it&quot;. A Kafka partition is processed in order, so a consumer stuck retrying one message is a consumer not processing any of the thousands queued behind it. The reliable-orders consumer allows five attempts with exponential backoff, a little over three seconds in total, and then stops:</p>
+<p>Every retry loop needs a hard stop. For a message consumer, the stop is not just &quot;after N attempts&quot; but also &quot;before this blocks everything behind it&quot;. A Kafka partition is processed in order, so a consumer stuck retrying one message is a consumer not processing any of the thousands queued behind it. For a failure that is not an outage, the reliable-orders consumer allows five attempts with exponential backoff, a little over three seconds in total, and then stops (shortened here; a database or network outage is retried until it ends, with the wait capped at 30 s):</p>
 <pre><code class="language-csharp">for (var attempt = 1; ; attempt++)
 {
     try
@@ -308,7 +308,7 @@ create index dead_letters_open_by_key on dead_letters (entity_key, parked_seq) w
 if (message.Key is { } key &amp;&amp; await HasOpenDeadLettersAsync(key, ct))
 {
     await DeadLetterAsync(messageId, key, type, message.Value,
-        <p>When ordering per entity matters, park the entity, not just the message. Before handling a message, check whether its key already has a dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it.</p>quot;Parked behind an earlier dead-lettered message of {key}&quot;, ct);
+        $&quot;Parked behind an earlier dead-lettered message of {key}&quot;, ct);
     return; // the offset is committed: the partition moves on, this order waits
 }
 </code></pre>

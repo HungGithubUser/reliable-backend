@@ -78,7 +78,7 @@
 <tr><td><code>SET statement_timeout</code></td><td>Another instance inherited it; its 2-second query was cancelled after 1.2 s</td><td>Silent, then an error somewhere else</td></tr>
 <tr><td>Npgsql default reset on close</td><td>One instance's reset wiped another instance's setting and released its advisory lock</td><td>Silent</td></tr>
 <tr><td>Explicit <code>Prepare()</code>, <code>max_prepared_statements=0</code></td><td>42P05 "already exists"; with a pool of 2, an instance got another instance's query result</td><td>Loud, and silent</td></tr>
-<tr><td>Automatic preparation, <code>max_prepared_statements=0</code></td><td>3 of 8 connections failed every command with 42P05; in one run a 4th returned another instance's result for all its 150 commands</td><td>Both</td></tr>
+<tr><td>Automatic preparation, <code>max_prepared_statements=0</code></td><td>3 of 8 connections failed every command with 42P05 (plus one more error in one run); in one run a 4th returned another instance's result for all its 150 commands</td><td>Both</td></tr>
 <tr><td>Prepared statements, <code>max_prepared_statements=200</code></td><td>All correct</td><td>Works</td></tr>
 <tr><td><code>LISTEN</code></td><td>The notification never arrived</td><td>Silent</td></tr>
 <tr><td><code>pg_advisory_xact_lock</code></td><td>Worked: the second instance waited, then got it</td><td>Works</td></tr>
@@ -129,7 +129,7 @@ No Reset On Close=True:  Y set statement_timeout=4321ms and took lock=True on pi
 <tr><td>2</td><td>749 ok, 451 errors 42P05</td><td>1,200 ok</td></tr>
 <tr><td>3</td><td>750 ok, 450 errors 42P05</td><td>1,200 ok</td></tr>
 </table>
-<p>Each worker ran 150 commands, and the counts are whole workers: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance&#39;s result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.</p>
+<p>Each worker ran 150 commands, and the counts are whole workers, except one extra error in run 2: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance&#39;s result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.</p>
 <p>The wrong results appeared in one run of three. That is the problem with them: a test run can pass while production returns another tenant's row.</p>
 <p>With <code>max_prepared_statements=200</code>, every prepared case was correct, in both the steered test and under load. PgBouncer 1.21 added this "support for protocol-level named prepared statements". Its <a href="https://www.pgbouncer.org/config.html#max_prepared_statements">config docs</a> say that with a non-zero value, PgBouncer "tracks protocol-level named prepared statements", and that with 0, "prepared statement support for transaction and statement pooling is disabled". The default is 200 since PgBouncer 1.24.0; before that it was 0, and older images and configs may still run with 0. I set both values explicitly; check what your PgBouncer version and your config file actually use. SQL-level <code>PREPARE</code> and <code>EXECUTE</code> are not covered: the docs say they "are forwarded straight to Postgres".</p>
 

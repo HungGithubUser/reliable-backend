@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-19
+- Updated: 2026-12-23
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html
 - Summary: I tested MassTransit's EF Core inbox on RabbitMQ and PostgreSQL. A redelivery, or the same MessageId sent 3 times, called the consumer once. After the duplicate detection window (30 min by default, 3 s in the test), or with a new MessageId, it ran twice.
@@ -102,7 +103,7 @@ Then the same `MessageId` was published again, and the consumer ran a second tim
 With the default of 30 minutes this needs a duplicate that comes back 30 minutes after the first copy was finished. Two ways that can happen, both inferred from the source and not tested:
 
 - **A replay from `_error`.** A message that faulted was never consumed, so replaying it is meant to run it. But one endpoint can have several consumers. Each has its own inbox row. If consumer A succeeds and consumer B faults, the message goes to `_error`. Replay it the next day, after A's row is gone, and A runs again. The same goes for an operator who replays a copy that was in fact processed.
-- **A late redelivery.** An ack lost just before a long outage, redelivered when the consumer comes back more than 30 minutes later.
+- **A late redelivery.** An ack lost just before a broker outage of more than 30 minutes, while the service (or another instance of it) keeps running and its cleanup deletes the row. If the only consumer process was down as well, the row is still there when the message comes back.
 
 The [idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) has the rule for how long to keep processed ids: at least as long as a duplicate can still arrive.
 

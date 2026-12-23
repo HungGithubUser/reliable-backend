@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured · Reliable Backend</title>
-<meta name="description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
+<meta name="description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 99–114 ms (median) for a 200 ms polling relay, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured">
-<meta property="og:description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
+<meta property="og:description" content="A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 99–114 ms (median) for a 200 ms polling relay, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured","description":"A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured","description":"A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 99–114 ms (median) for a 200 ms polling relay, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -66,7 +66,7 @@
   <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayLatencyTests.cs">RelayLatencyTests.cs</a></p>
 <p>A polling outbox relay adds, on average, half its polling interval to every message: a row committed just after a poll waits for the next one. Poll faster and you query an empty table all day; poll slower and every event is late. PostgreSQL has a built-in way out, <code>LISTEN</code>/<code>NOTIFY</code>: the database tells the relay that something was committed. I added it to the reliable-orders relay and measured both sides of the trade: how much latency it removes, and what it costs the transactions that write to the outbox.</p>
 <h2>The result</h2>
-<p>Commit-to-publish latency, 50 rows per run committed at random moments, three runs each (PostgreSQL 17 in Docker on a 16-core Windows machine with WSL 2):</p>
+<p>Time from commit until the relay hands the row to the publisher, 50 rows per run committed at random moments, three runs each (PostgreSQL 17 in Docker on a 16-core Windows machine with WSL 2):</p>
 <table>
 <thead><tr><th>Relay waits by</th><th>Median</th><th>p95</th></tr></thead>
 <tbody>
@@ -74,6 +74,7 @@
 <tr><td>LISTEN/NOTIFY</td><td>0.6–0.7 ms</td><td>1.0–1.3 ms</td></tr>
 </tbody>
 </table>
+<p>The publisher in this test is an in-memory stub, so these figures are the wait before the relay picks a row up. The Kafka produce (<code>acks=all</code>) comes on top, the same in both modes.</p>
 <p>The polling numbers are what the arithmetic predicts: a median of about half the interval, a worst case of about the whole interval. With notifications, the relay starts its query within a millisecond of the commit. (In the first run, one row in each mode took 2.95 s, the same delay with and without notifications, so it was the machine and not the relay; the other two runs had no such outlier.)</p>
 <h2>The trigger</h2>
 <p>The notification comes from a statement-level trigger on the outbox table, so no application code has to remember to send it:</p>
@@ -133,6 +134,7 @@ while (!ct.IsCancellationRequested)
 </ul>
 <p>The full relay, with batching, ordering and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
 <p>Note: through PgBouncer in transaction mode, <a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">LISTEN heard nothing in my test</a>; connect listeners directly.</p>
+<p>Correction, 23 December 2026: the table was headed "commit-to-publish latency". The publisher in the test is an in-memory stub, so the figures are the wait until the relay picks a row up, without the Kafka produce. The description said "108 ms median"; the measured range is 99–114 ms.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-outbox-listen-notify-dotnet#free" data-goatcounter-click="free/freelook-outbox-listen-notify-dotnet">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

@@ -77,11 +77,13 @@ Two other options, not tested here: lock the row with `SELECT ... FOR UPDATE` (t
 
 The same handlers also have to cope with the same message arriving twice: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
-If you retry those conflicts with `EnableRetryOnFailure` and an explicit transaction, each attempt needs an empty change tracker: [the retry that writes an orphan outbox message](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
+`EnableRetryOnFailure` does not retry these conflicts: it retries transient database errors only, so the reload and retry is your own code. If you use it with an explicit transaction, each attempt needs an empty change tracker: [the retry that writes an orphan outbox message](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
 
 Measured with 20 concurrent handlers on one row: [REPEATABLE READ and SERIALIZABLE turn the lost update into a 40001 error, and a retry is correct only if it repeats the read](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html).
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+
+Correction, 23 December 2026: this article said "if you retry those conflicts with `EnableRetryOnFailure`". It never retries a `DbUpdateConcurrencyException`; the sentence now says so.
 
 * * *
 

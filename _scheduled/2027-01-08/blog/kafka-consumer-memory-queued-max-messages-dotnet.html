@@ -77,7 +77,7 @@
 <p>Confluent.Kafka 2.16.0 (librdkafka 2.16.0), .NET 10 in the Linux SDK container (x64, glibc), one broker from <code>confluentinc/cp-kafka:7.7.1</code>. Eight runs; ranges are over those runs, except for two control rows in the table on lowering the limit, which were added for the last three. MB means 1024 × 1024 bytes. All numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests">KafkaConsumerMemory.Tests</a>.</p>
 
 <h2>The test</h2>
-<p>Testcontainers starts a broker. A producer fills two topics with three partitions each before any consumer starts: one with 80,000 messages of 1,000 random bytes per partition (240 MB), one with 250,000 messages of 100 random bytes per partition (75 MB).</p>
+<p>Testcontainers starts a broker. A producer fills two topics with three partitions each before any consumer starts: one with 80,000 messages of 1,000 random bytes per partition (229 MB), one with 250,000 messages of 100 random bytes per partition (72 MB).</p>
 <p>Each measurement then starts a consumer in <strong>a process of its own</strong>, so that its memory is not mixed with the producer's or the broker's. That process assigns itself the partitions from the first offset, calls <code>Consume</code> in a loop, and sleeps 5 ms per message as its handler. Twice a second it records three things:</p>
 <ul>
 <li>the process's resident memory (<code>VmRSS</code> from <code>/proc/self/status</code>), which is close to what a container's memory limit is compared with (the cgroup also counts page cache and kernel memory);</li>
@@ -168,7 +168,7 @@
 <p>Two consequences. <code>Pause</code> is a way to give the memory back while a consumer waits for something, for example a dependency that is down. And it is not free to use per message: every pause throws away what was fetched for that partition and every resume starts with a new fetch. In <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on slow handlers and max.poll.interval.ms</a> a loop that paused and resumed around every message delivered each message about 0.5 s late. I had measured that delay there without its cause; a queue that is emptied on every pause fits it.</p>
 
 <h2>What to set</h2>
-<p>Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response, and at the default limits the process grew by roughly 500 bytes per queued message on top of the payload. At lowered limits a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, about 1,900 to 2,100 bytes per message, so take the growth for a lowered limit from the tables. With the defaults and messages of 1 KB or more, count on about 100 MB per consumer instance that is behind; more if the fetch sizes were raised.</p>
+<p>Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response, and at the default limits the process grew by roughly 500 bytes per queued message on top of the payload. At lowered limits a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, two to three times the queue itself, so take the growth for a lowered limit from the tables. With the defaults and messages of 1 KB or more, count on about 100 MB per consumer instance that is behind; more if the fetch sizes were raised.</p>
 <pre><code>var config = new ConsumerConfig
 {
     // ...

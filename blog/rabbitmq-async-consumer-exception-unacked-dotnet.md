@@ -31,26 +31,11 @@ The tests start a RabbitMQ container with Testcontainers, publish persistent mes
 ```
 consumer.ReceivedAsync += async (_, ea) =>
 {
-    try
-    {
-        await HandleAsync(ea, ea.CancellationToken);
-    }
-    catch (Exception ex)
-    {
-        logger.LogError(ex, "Handler failed for {MessageId}", ea.BasicProperties.MessageId);
-        try
-        {
-            // to the DLX if the queue has one; no token here, a cancelled one would skip the nack
-            await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
-        }
-        catch (Exception nackEx)
-        {
-            // channel already closed: the broker requeues the message anyway
-            logger.LogWarning(nackEx, "Nack failed for {MessageId}", ea.BasicProperties.MessageId);
-        }
-        return;
-    }
-    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the try: never nack after an ack
+    var id = ea.BasicProperties.MessageId!;
+    rig.Deliveries.Enqueue((id, ea.Redelivered));
+    if (id.StartsWith("poison")) throw new InvalidOperationException("handler boom " + id);
+    rig.Handled.Enqueue(id);
+    await rig.Channel.BasicAckAsync(ea.DeliveryTag, false);
 };
 ```
 
@@ -64,9 +49,9 @@ rig.Channel.CallbackExceptionAsync += (_, e) => { rig.CallbackEvents.Enqueue(e.E
 
 An unacked message counts against the consumer's prefetch limit (one consumer per channel here, `BasicQosAsync` with `global: false`), so the stuck message takes a slot until the channel closes. What that does depends on the prefetch value:
 
-| Prefetch | Queue | Result after 5 s |
+| Prefetch | Queue | Result |
 |---|---|---|
-| 1 | poison first, then 2 ok messages | Only the poison message was delivered. ready = 2, unacked = 1. The consumer is stalled. After closing the channel: ready = 3, unacked = 0. |
+| 1 | poison first, then 2 ok messages | After 5 s: only the poison message was delivered. ready = 2, unacked = 1. The consumer is stalled. After closing the channel: ready = 3, unacked = 0. |
 | 3 | poison, then 5 ok messages | All 5 ok messages were handled. The poison message holds one slot (unacked = 1). |
 | 10 | poison, then 2 ok messages | Both ok messages were delivered and handled. The poison message stays unacked. |
 
@@ -90,14 +75,24 @@ consumer.ReceivedAsync += async (_, ea) =>
 {
     try
     {
-        await HandleAsync(ea);
-        await channel.BasicAckAsync(ea.DeliveryTag, false);
+        await HandleAsync(ea, ea.CancellationToken);
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "Handler failed for {MessageId}", ea.BasicProperties.MessageId);
-        await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false);   // to the DLX if the queue has one
+        try
+        {
+            // to the DLX if the queue has one; no token here, a cancelled one would skip the nack
+            await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
+        }
+        catch (Exception nackEx)
+        {
+            // channel already closed: the broker requeues the message anyway
+            logger.LogWarning(nackEx, "Nack failed for {MessageId}", ea.BasicProperties.MessageId);
+        }
+        return;
     }
+    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the try: never nack after an ack
 };
 ```
 
@@ -129,6 +124,8 @@ The tests are in [`HandlerExceptionTests.cs`](https://github.com/HungGithubUser/
 I ran the final version of the suite three times and every run was green (12 of 12 each time). Each test prints its counts, so you can see the numbers above for yourself. Only RabbitMQ 4.1 and classic queues were tested.
 
 Related: [RabbitMQ consumer timeout in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html), [what a RabbitMQ consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html), [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html), and the [RabbitMQ .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
+
+Correction, 23 December 2026: the code under "The test" was the recommended handler, not the handler the test uses. The test's handler is shown there now, and the sketch under "What to do" is the recommended one: the ack after the `try`, and the nack in its own `try`.
 
 * * *
 

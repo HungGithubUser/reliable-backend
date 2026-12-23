@@ -16,7 +16,7 @@ Every outbox has the same second half: something must read the rows your transac
 |  | Polling relay in your service | Debezium (PostgreSQL connector + Outbox Event Router) |
 |---|---|---|
 | Runs where | Inside your .NET service, a `BackgroundService` | Kafka Connect cluster (or Debezium Server), Java |
-| Latency | Half the poll interval on average; under 1 ms with LISTEN/NOTIFY ([measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html)) | Low: changes are streamed from the WAL as they commit |
+| Latency | Until the relay picks a row up: half the poll interval on average; under 1 ms with LISTEN/NOTIFY ([measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html)) | Low: changes are streamed from the WAL as they commit |
 | Commit-order gap | Avoid it yourself: read *unpublished* rows, never "id > last seen" ([why](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html)) | None: the WAL is read in commit order |
 | Writes per event | Insert, mark published, delete later | Insert (and optionally delete) |
 | New failure mode | A slow relay builds a backlog in the table | A stopped connector makes the replication slot retain WAL until the disk fills |
@@ -26,7 +26,7 @@ If your team already runs Kafka Connect, Debezium is usually the better relay. I
 
 ## What Debezium actually does for an outbox
 
-The PostgreSQL connector uses logical decoding, normally with the `pgoutput` plugin that ships with PostgreSQL 10 and later. On managed PostgreSQL (RDS, Cloud SQL) the docs tell you to set `plugin.name` to `pgoutput` explicitly. The connector holds a **replication slot**: PostgreSQL keeps every WAL segment the slot has not confirmed yet.
+The PostgreSQL connector uses logical decoding, normally with the `pgoutput` plugin that ships with PostgreSQL 10 and later. The connector's default `plugin.name` is `decoderbufs`; on managed PostgreSQL the docs (for example for Amazon RDS) tell you to set it to `pgoutput` explicitly. The connector holds a **replication slot**: PostgreSQL keeps every WAL segment the slot has not confirmed yet.
 
 On top of the raw change stream sits the **Outbox Event Router**, a single message transform. By default it expects an outbox table with the columns `id`, `aggregatetype`, `aggregateid`, `type` and `payload`, and it:
 

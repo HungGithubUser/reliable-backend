@@ -83,7 +83,7 @@ All 7 cases passed twice in a row with the final version of [the test](https://g
 |---|---|---|---|---|
 | Worker killed mid-job | sliding off, timeout 10 s (default 30 min) | **2** | 8.8 s and 7.0 s after the kill (11.9 s and 10.1 s after the first run started) | Succeeded, by B |
 | Worker killed mid-job | sliding on, timeout 10 s (default 30 min) | **2** | 10.0 s after the kill, in both runs | Succeeded, by B |
-| 25 s job, ignores token | sliding off, timeout 10 s (default 30 min) | **2, overlapping** | 10.1 s after the first, while it was still running | Succeeded, while the second copy still ran for 12.9 s and 10.1 s more |
+| 25 s job, ignores token | sliding off, timeout 10 s (default 30 min) | **2, overlapping** | 12.9 s and 10.1 s after the first, while it was still running | Succeeded, while the second copy still ran for 12.9 s and 10.1 s more |
 | 25 s job, honours token | sliding off, timeout 10 s (default 30 min) | **8 in each run**, never finished | a new run every 10.1 to 11.9 s, each cancelling the one before | Processing, when the test stopped it |
 | 25 s job, ignores token | sliding on, timeout 10 s (default 30 min) | **1** | never | Succeeded |
 | Graceful `StopAsync`, then restart | 30-min timeout, sliding off (polling 1 s) | **2** | within 0.1 s of the restart, in both runs | Succeeded |
@@ -123,7 +123,7 @@ The setting that decides "how long" is `InvisibilityTimeout`. I measured with 10
 
 This is the one that surprised me. Nothing crashed. Two healthy servers, a 25-second job, a 10-second invisibility timeout, sliding off (the default).
 
-After 10.1 s, B fetched the job and started it, while A was still running it. Two copies of the job body ran at the same time. Then it got stranger:
+After 12.9 s and 10.1 s, B fetched the job and started it, while A was still running it. Two copies of the job body ran at the same time. Then it got stranger:
 
 - A's token was cancelled at 15.0 s, in both runs. Hangfire's cancellation watcher checks every 5 s (`CancellationCheckInterval`) whether the job's state still belongs to this server and worker ([`ServerJobCancellationToken.cs`](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/ServerJobCancellationToken.cs)). It now said `Processing(b)`, so A's run was aborted.
 - **A job that ignores its token** kept going. A finished at 25.0 s and 27.3 s, and Hangfire marked the job Succeeded. It could, because when a run ends, `Worker.cs` only expects the job to be in a state named Processing; it does not check which server that Processing belongs to (the check is by name in [`BackgroundJobStateChanger.cs`](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/States/BackgroundJobStateChanger.cs)). B's copy was still running and finished 12.9 s and 10.1 s later. So the dashboard showed Succeeded while a copy was still running. Two side effects.
@@ -175,6 +175,8 @@ The same applies to your own background workers: see [BackgroundService exceptio
 - Two runs of the final test. The timings vary from run to run; the counts did not.
 
 More: [a PostgreSQL job queue with SKIP LOCKED](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html), [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) and [BackgroundService exceptions and shutdown](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html).
+
+Correction, 23 December 2026: for the 25-second job, the table and section 2 gave one start time for the second copy, 10.1 s. Both copies hold for the same 25 s, so the start gaps equal the end gaps already reported: 12.9 s and 10.1 s.
 
 * * *
 

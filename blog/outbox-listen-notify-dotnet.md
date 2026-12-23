@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Published: 2026-12-16
 - Tested: Tested with Npgsql 10 on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html
-- Summary: A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.
+- Summary: A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 99–114 ms (median) for a 200 ms polling relay, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.
 
 Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 · Code: [OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs), [RelayLatencyTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayLatencyTests.cs)
 
@@ -14,12 +14,14 @@ A polling outbox relay adds, on average, half its polling interval to every mess
 
 ## The result
 
-Commit-to-publish latency, 50 rows per run committed at random moments, three runs each (PostgreSQL 17 in Docker on a 16-core Windows machine with WSL 2):
+Time from commit until the relay hands the row to the publisher, 50 rows per run committed at random moments, three runs each (PostgreSQL 17 in Docker on a 16-core Windows machine with WSL 2):
 
 | Relay waits by | Median | p95 |
 |---|---|---|
 | Polling every 200 ms | 99–114 ms | 192–201 ms |
 | LISTEN/NOTIFY | 0.6–0.7 ms | 1.0–1.3 ms |
+
+The publisher in this test is an in-memory stub, so these figures are the wait before the relay picks a row up. The Kafka produce (`acks=all`) comes on top, the same in both modes.
 
 The polling numbers are what the arithmetic predicts: a median of about half the interval, a worst case of about the whole interval. With notifications, the relay starts its query within a millisecond of the commit. (In the first run, one row in each mode took 2.95 s, the same delay with and without notifications, so it was the machine and not the relay; the other two runs had no such outlier.)
 
@@ -95,6 +97,8 @@ Whichever you choose, the relay must still ask for unpublished rows, not for row
 The full relay, with batching, ordering and the idempotent consumer, is in [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
 
 Note: through PgBouncer in transaction mode, [LISTEN heard nothing in my test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html); connect listeners directly.
+
+Correction, 23 December 2026: the table was headed "commit-to-publish latency". The publisher in the test is an in-memory stub, so the figures are the wait until the relay picks a row up, without the Kafka produce. The description said "108 ms median"; the measured range is 99–114 ms.
 
 * * *
 

@@ -72,7 +72,7 @@ Back to the two tabs. Both load the order at version 1 (one event: `OrderPlaced`
 
 [![Sequence diagram: two requests load order 42 at version 1; the payment appends version 2; the cancellation also tries version 2, is rejected by the unique constraint, reloads and returns 409](https://hunggithubuser.github.io/reliable-backend/blog/img/concurrency-conflict.svg)](https://hunggithubuser.github.io/reliable-backend/blog/img/concurrency-conflict.svg)
 
-The second writer is not blocked. It is refused, reloads, and decides again on the current state.
+The second writer holds no lock while it decides. Its insert is refused (after waiting for the first transaction to end, if that is still open); it then reloads and decides again on the current state.
 
 This is why a unique constraint is better than checking in code (`select max(version)` and compare). Two requests can both run the check, both see version 1, and both insert. The constraint is checked atomically by the database at insert time; the code check is a race.
 

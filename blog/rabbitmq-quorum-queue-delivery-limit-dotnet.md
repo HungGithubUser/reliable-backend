@@ -1,9 +1,10 @@
-# RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without a fault or _error entry
+# RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html (cite that URL).
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Tested: Measured with a RabbitMQ Testcontainers test; Measured on RabbitMQ 4.1.8 and 4.4.2
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html
 - Summary: Measured on RabbitMQ 4.1.8 and 4.4.2: a consumer that closes its channel, aborts its connection or rejects with requeue gets the message 21 times, then it is dropped, or dead-lettered with reason delivery_limit. Nack with requeue counted on 4.1 but looped forever on 4.4. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no _error entry.
@@ -48,15 +49,17 @@ Each scenario ran twice with the final version of [the test](https://github.com/
 
 | Consumer failure | RabbitMQ | Deliveries | Last `x-delivery-count` | Without a DLX | With a DLX |
 |---|---|---|---|---|---|
-| Closes the channel | 4.1.8, 4.4.2 | **21** in 2.1 s | 20 | Gone, queue empty | In the DLQ, reason `delivery_limit` |
-| Aborts the connection | 4.1.8, 4.4.2 | **21** in 2.1 to 2.2 s | 20 | Not tested | In the DLQ, reason `delivery_limit` |
-| `BasicReject`, requeue | 4.1.8, 4.4.2 | **21** in 2.5 to 2.6 s | 20 | Not tested | In the DLQ, reason `delivery_limit` |
-| `BasicNack`, requeue | 4.1.8 | **21** in 2.6 s | 20 | Not tested | In the DLQ, reason `delivery_limit` |
-| `BasicNack`, requeue | 4.4.2 | **60, no end** (stopped by the test after 0.6 s) | never set | Not tested | Still in the queue, DLQ empty |
+| Closes the channel | 4.1.8, 4.4.2 | **21** in 0.08 to 0.15 s | 20 | Gone, queue empty | In the DLQ, reason `delivery_limit` |
+| Aborts the connection | 4.1.8, 4.4.2 | **21** in 0.13 to 0.38 s | 20 | Not tested | In the DLQ, reason `delivery_limit` |
+| `BasicReject`, requeue | 4.1.8, 4.4.2 | **21** in 0.04 to 0.08 s | 20 | Not tested | In the DLQ, reason `delivery_limit` |
+| `BasicNack`, requeue | 4.1.8 | **21** in 0.04 to 0.06 s | 20 | Not tested | In the DLQ, reason `delivery_limit` |
+| `BasicNack`, requeue | 4.4.2 | **60, no end** (stopped by the test at 60, after 0.14 to 0.19 s) | never set | Not tested | Still in the queue, DLQ empty |
 | MassTransit consumer throws | 4.1.8 | 1 | never set | Moved by MassTransit to `mt-throws_error` (also a quorum queue) |  |
-| MassTransit consumer cut off mid-message | 4.1.8 | **21** in 46.7 to 47.6 s | 20 | Gone. No DLX, no `_error` queue, main queue empty |  |
+| MassTransit consumer cut off mid-message | 4.1.8 | **21** in 35 to 46 s | 20 | Gone. No DLX, no `_error` queue, main queue empty |  |
 
-The `at-most-once` and `at-least-once` dead-letter strategies gave the same result in every run: the message in the DLQ with the same headers. One run, as the test prints it (shortened):
+The times run from the start of the consumer (for MassTransit, from the publish) to the last delivery, in three runs that record the time of every delivery.
+
+The `at-most-once` and `at-least-once` dead-letter strategies gave the same result in every run: the message in the DLQ with the same headers. One run, as the test prints it (shortened; the time on the `deliveries` line includes the test's own wait at the end, 2 s for one more delivery or 0.5 s after the nack loop):
 
 ```
 RabbitMQ 4.4.2, ChannelClose, dead-letter AtMostOnce:
@@ -88,7 +91,7 @@ The first delivery had no `x-delivery-count` header. Each redelivery had one, co
 
 So "a delivery limit of 20" means 20 redeliveries after the first attempt. If your handler does a side effect before it fails, it can do it 21 times.
 
-It was fast. With a consumer that fails at once, all 21 deliveries took about 2 seconds. Nothing slows a poison message down; the limit is a count, not a time.
+It was fast. With a consumer that fails at once, all 21 deliveries took 0.04 to 0.38 seconds. Nothing slows a poison message down; the limit is a count, not a time.
 
 ## 2. Without a dead-letter exchange, the message is just gone
 
@@ -116,7 +119,7 @@ Closing the channel, aborting the connection and `BasicReject` with requeue all 
 
 On RabbitMQ 4.1.8, `BasicNack(requeue: true)` behaved like the others: 21 deliveries, then the DLQ.
 
-On 4.4.2, it did not count at all. The message was delivered 60 times in 0.6 seconds, until the test stopped. No redelivery had an `x-delivery-count` header. Nothing reached the DLQ, and the message was still in the queue at the end. This matches the docs: from 4.3, `basic.nack` no longer counts. The [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) saw the same hot loop on 4.4.2, at 993 deliveries in two seconds.
+On 4.4.2, it did not count at all. The message was delivered 60 times in 0.14 to 0.19 seconds, until the test stopped it at 60. No redelivery had an `x-delivery-count` header. Nothing reached the DLQ, and the message was still in the queue at the end. This matches the docs: from 4.3, `basic.nack` no longer counts. The [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) saw the same hot loop on 4.4.2, at 993 deliveries in two seconds.
 
 So the same consumer code ends in the DLQ on 4.1 and loops forever on 4.4. If your handler nacks with requeue and you rely on the delivery limit to stop it, upgrading to 4.3 or later (per the docs; I did not test 4.2 or 4.3) removes that safety net.
 
@@ -134,7 +137,7 @@ So for exceptions, the delivery limit does not matter in MassTransit. Its error 
 
 This is different. When the connection was closed while the handler was working, the handler returned, but the ack had nowhere to go. MassTransit logged "Consumer Channel Shutdown" at error level, reconnected, and the broker redelivered the message with the next `x-delivery-count`.
 
-After 21 handler calls (the last with `x-delivery-count = 20`), 46.7 to 47.6 seconds after the publish, the message was gone. The main queue was empty. There was no `mt-crash_error` queue: it was never created, because MassTransit never got to move anything there. The receive queue had no dead-letter exchange, so the broker dropped the message.
+After 21 handler calls (the last with `x-delivery-count = 20`), the message was gone. The 21st call came 35 to 46 seconds after the publish, and the last connection close a second or two later. The main queue was empty. There was no `mt-crash_error` queue: it was never created, because MassTransit never got to move anything there. The receive queue had no dead-letter exchange, so the broker dropped the message.
 
 MassTransit logged 21 identical "Consumer Channel Shutdown" errors. Nothing marked the 21st as the last one. There was no `_error` message and no log line saying a message was dropped. (The test did not observe faults, so I cannot say whether a fault was published; nothing threw in the handler.)
 
@@ -156,7 +159,7 @@ In real life this could be a message that crashes the process (out of memory, a 
 
 ## What this test does not cover
 
-- One message, one consumer, a single-node broker. RabbitMQ 4.1.8 and 4.4.2, RabbitMQ.Client 7.3, MassTransit 8.5.13. Two runs of the final test, plus two earlier runs with the same delivery counts.
+- One message, one consumer, a single-node broker. RabbitMQ 4.1.8 and 4.4.2, RabbitMQ.Client 7.3, MassTransit 8.5.13. Two runs of the final test, plus two earlier runs with the same delivery counts. The times are from three more runs on 23 December 2026, on a laptop that was running other tests at the same time, with the same counts.
 - A real process crash or a network drop. The tests closed the channel, called `AbortAsync` on the connection, or had the broker close the connection. A killed process or a dropped TCP connection should look the same to the broker, but I did not test it.
 - RabbitMQ 4.2 and 4.3. 4.3 is where the docs say the nack change came in.
 - Without a dead-letter exchange, only the channel close was tested on raw RabbitMQ.Client. The other failures were tested with one.
@@ -170,6 +173,8 @@ More: [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/rel
 For exceptions in the handler, see [MassTransit retry and redelivery with a poison message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html), measured.
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
+
+Correction, 23 December 2026: the times first published here included the test's own waits at the end of each case (2 s for one more delivery, 0.5 s after a nack or reject, 15 s in the MassTransit case). They were 2.1 to 2.6 s for 21 deliveries, 0.6 s for the 60 nack redeliveries and 46.7 to 47.6 s for MassTransit. Three new runs that record the time of every delivery gave the values now on the page. No delivery count changed. The title also said the MassTransit message is dropped "without a fault"; the test did not check for a published fault, so the title now says only what it saw: no `_error` entry.
 
 * * *
 

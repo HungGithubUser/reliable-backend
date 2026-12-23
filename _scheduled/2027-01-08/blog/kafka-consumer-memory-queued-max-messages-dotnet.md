@@ -25,7 +25,7 @@ Confluent.Kafka 2.16.0 (librdkafka 2.16.0), .NET 10 in the Linux SDK container (
 
 ## The test
 
-Testcontainers starts a broker. A producer fills two topics with three partitions each before any consumer starts: one with 80,000 messages of 1,000 random bytes per partition (240 MB), one with 250,000 messages of 100 random bytes per partition (75 MB).
+Testcontainers starts a broker. A producer fills two topics with three partitions each before any consumer starts: one with 80,000 messages of 1,000 random bytes per partition (229 MB), one with 250,000 messages of 100 random bytes per partition (72 MB).
 
 Each measurement then starts a consumer in **a process of its own**, so that its memory is not mixed with the producer's or the broker's. That process assigns itself the partitions from the first offset, calls `Consume` in a loop, and sleeps 5 ms per message as its handler. Twice a second it records three things:
 
@@ -126,7 +126,7 @@ Two consequences. `Pause` is a way to give the memory back while a consumer wait
 
 ## What to set
 
-Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response, and at the default limits the process grew by roughly 500 bytes per queued message on top of the payload. At lowered limits a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, about 1,900 to 2,100 bytes per message, so take the growth for a lowered limit from the tables. With the defaults and messages of 1 KB or more, count on about 100 MB per consumer instance that is behind; more if the fetch sizes were raised.
+Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response, and at the default limits the process grew by roughly 500 bytes per queued message on top of the payload. At lowered limits a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, two to three times the queue itself, so take the growth for a lowered limit from the tables. With the defaults and messages of 1 KB or more, count on about 100 MB per consumer instance that is behind; more if the fetch sizes were raised.
 
 ```
 var config = new ConsumerConfig

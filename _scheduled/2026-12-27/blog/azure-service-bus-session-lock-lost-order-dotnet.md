@@ -4,9 +4,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/azure
 
 - Author: Duong Quang Hung
 - Published: 2026-12-27
-- Tested: Measured with an Azure Service Bus emulator Testcontainers test; Tested with Azure.Messaging.ServiceBus 7.21.0
+- Tested: Measured with an Azure Service Bus emulator Testcontainers test; Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html
-- Summary: Tested with Azure.Messaging.ServiceBus 7.21.0: a slow handler can stall a session, and with two processors m1 runs twice and out of order.
+- Summary: Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.
 
 Duong Quang Hung · 27 December 2026 · Measured with [an Azure Service Bus emulator Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs)
 
@@ -139,7 +139,7 @@ Microsoft says [the emulator is for local development and testing only](https://
 - **Assume renewal can still fail.** A network problem or a process pause can lose the lock even with renewal on (general knowledge, not tested here), and case 3 shows what follows.
 - **Make the handler idempotent and order-aware.** Store a per-session sequence or version in the same transaction as the side effect. Skip only duplicates; on a gap, abandon or alert.
 - **Handle both exception types** when you complete a message: `ServiceBusException` (check `Reason`) and `ObjectDisposedException`. A failed complete after the side effect means the message will come back, so the idempotent handler is what makes that safe.
-- **Log `SessionLockLostAsync` and watch `ProcessErrorAsync`.** In case 1 they were the only signs of a stalled session. Microsoft's docs note renewal can briefly continue after completion and produce a few false lock-lost signals, so treat the event as a signal to stop, not proof of a duplicate.
+- **Log `SessionLockLostAsync` and watch `ProcessErrorAsync`.** In case 1 they were the only signs of a stalled session. The SDK's remarks on `MaxAutoLockRenewalDuration` say renewal can go on briefly after a message completes and cause a few false `SessionLockLost` exceptions, so a lock-lost error in `ProcessErrorAsync` is a reason to look, not proof of a duplicate.
 - **Stop work when the lock is lost.** Use the `SessionLockLostAsync` event (or `args.CancellationToken`) to stop before side effects. The tests' handler does not do this.
 - **Alert on a session that stops moving.** A queue with messages and nobody completing them is the outside view of case 1.
 

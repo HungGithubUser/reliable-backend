@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html
 - Summary: A reliability review of the Basket outbox in mehmetozkaya/EshopModularMonoliths, tested on PostgreSQL 17: one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times; the consumer creates a new order per delivery. With a tested fix.
 
@@ -53,7 +54,7 @@ after the first pass:  3 delivered, 5 of 5 outbox rows still unprocessed
 after the second pass: 8 deliveries for 5 checkouts (3 of them delivered twice)
 ```
 
-A broker restart, a network blip or a publish timeout is enough. The more messages are waiting, the bigger the burst of duplicates: a failure at message 500 of a backlog resends the 499 before it.
+Any publish that throws is enough, and so is a crash or a kill in the middle of a pass. A broker outage alone may not be: in [my test with MassTransit 8.5](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html) a publish without a timeout waited for the broker and did not throw, and then the pass stalls instead (the project uses 8.2.3, which I did not test). The more messages are waiting, the bigger the burst of duplicates: a failure at message 500 of a backlog resends the 499 before it.
 
 From reading the code, a normal shutdown does the same: cancelling `stoppingToken` mid-pass makes `Publish` throw, the catch skips `SaveChangesAsync`, and a deploy can resend what was published in that pass.
 
@@ -147,6 +148,8 @@ The tests and the fixed processor are in [reliable-orders](https://github.com/Hu
 Related: [when an outbox publish fails: mark it done, stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html), tested against a transient failure, a poison message and a broker outage.
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
+
+Correction, 23 December 2026: finding 1 said "a broker restart, a network blip or a publish timeout is enough". The processor publishes without a timeout, and in my own MassTransit test such a publish waits for the broker and does not throw, so the sentence now names what does trigger the duplicates: a publish that throws, or a crash in the middle of a pass.
 
 * * *
 

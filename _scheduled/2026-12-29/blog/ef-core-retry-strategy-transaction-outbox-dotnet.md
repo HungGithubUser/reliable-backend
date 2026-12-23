@@ -132,7 +132,7 @@ Measured: [EnableRetryOnFailure against a frozen PostgreSQL doubled an insert an
 
 Measured: [at SERIALIZABLE, retrying only the write still lost 19 of 20 updates; retrying the whole unit gave the right total](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html).
 
-Counted: [one SaveChanges is 1 round trip to PostgreSQL, 4 inside your own transaction, and 7 with two calls](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html).
+Counted: [a SaveChanges of one row is 1 round trip to PostgreSQL (2 for an order and its outbox row), 4 inside your own transaction, and 7 with two calls](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html).
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
 

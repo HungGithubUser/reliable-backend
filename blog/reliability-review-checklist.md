@@ -4,13 +4,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-16
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
 - Summary: A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice.
 
 Duong Quang Hung · 15 December 2026 (updated 16 December 2026: four more searches) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
-The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written five articles about exactly these patterns. That author was me.
+The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.
 
 The review still produced seven findings, and two of them were serious. In one, a fifteen-second database outage stopped the whole service. In the other, the service would publish events of the same order out of order the day it was scaled to two instances. Neither was visible in code review, and neither was caught by the test suite, because every component did what it was designed to do. The bugs lived **between** the components: in what one does when another misbehaves, and in what changes when there are two of something.
 

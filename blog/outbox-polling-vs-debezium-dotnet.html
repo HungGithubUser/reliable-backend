@@ -71,7 +71,7 @@
 <thead><tr><th></th><th>Polling relay in your service</th><th>Debezium (PostgreSQL connector + Outbox Event Router)</th></tr></thead>
 <tbody>
 <tr><td>Runs where</td><td>Inside your .NET service, a <code>BackgroundService</code></td><td>Kafka Connect cluster (or Debezium Server), Java</td></tr>
-<tr><td>Latency</td><td>Half the poll interval on average; under 1 ms with LISTEN/NOTIFY (<a href="outbox-listen-notify-dotnet.html">measured</a>)</td><td>Low: changes are streamed from the WAL as they commit</td></tr>
+<tr><td>Latency</td><td>Until the relay picks a row up: half the poll interval on average; under 1 ms with LISTEN/NOTIFY (<a href="outbox-listen-notify-dotnet.html">measured</a>)</td><td>Low: changes are streamed from the WAL as they commit</td></tr>
 <tr><td>Commit-order gap</td><td>Avoid it yourself: read <em>unpublished</em> rows, never "id &gt; last seen" (<a href="outbox-commit-order-postgresql.html">why</a>)</td><td>None: the WAL is read in commit order</td></tr>
 <tr><td>Writes per event</td><td>Insert, mark published, delete later</td><td>Insert (and optionally delete)</td></tr>
 <tr><td>New failure mode</td><td>A slow relay builds a backlog in the table</td><td>A stopped connector makes the replication slot retain WAL until the disk fills</td></tr>
@@ -81,7 +81,7 @@
 <p>If your team already runs Kafka Connect, Debezium is usually the better relay. If it does not, a polling relay with the right query and LISTEN/NOTIFY gives you most of the benefit for a fraction of the operational surface. The rest of this article is the detail behind that.</p>
 
 <h2>What Debezium actually does for an outbox</h2>
-<p>The PostgreSQL connector uses logical decoding, normally with the <code>pgoutput</code> plugin that ships with PostgreSQL 10 and later. On managed PostgreSQL (RDS, Cloud SQL) the docs tell you to set <code>plugin.name</code> to <code>pgoutput</code> explicitly. The connector holds a <strong>replication slot</strong>: PostgreSQL keeps every WAL segment the slot has not confirmed yet.</p>
+<p>The PostgreSQL connector uses logical decoding, normally with the <code>pgoutput</code> plugin that ships with PostgreSQL 10 and later. The connector&#39;s default <code>plugin.name</code> is <code>decoderbufs</code>; on managed PostgreSQL the docs (for example for Amazon RDS) tell you to set it to <code>pgoutput</code> explicitly. The connector holds a <strong>replication slot</strong>: PostgreSQL keeps every WAL segment the slot has not confirmed yet.</p>
 <p>On top of the raw change stream sits the <strong>Outbox Event Router</strong>, a single message transform. By default it expects an outbox table with the columns <code>id</code>, <code>aggregatetype</code>, <code>aggregateid</code>, <code>type</code> and <code>payload</code>, and it:</p>
 <ul>
 <li>routes each row to a topic named after its aggregate type: <code>outbox.event.${routedByValue}</code>, so an <code>aggregatetype</code> of <code>order</code> lands in <code>outbox.event.order</code>;</li>

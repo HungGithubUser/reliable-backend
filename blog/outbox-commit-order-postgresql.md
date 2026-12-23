@@ -39,14 +39,14 @@ The relay in reliable-orders does not keep a watermark at all. It marks each row
 ```sql
 select id, stream_id, type, payload from outbox
 where published_at is null
-order by created_at, id
+order by seq
 limit 100
 for update skip locked;
 ```
 
 A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox: you need a published marker for cleanup and monitoring anyway, and a partial index on unpublished rows keeps the query cheap however large the table grows.
 
-It does give up one thing: rows that commit late are published late, so the outbox is no longer read in id order. For messages about *different* orders that does not matter. For messages about the *same* order it would, so a test checks that it cannot happen: two transactions appending to the same order collide on the unique `(stream_id, version)` constraint, the second one waits until the first commits and then fails. Events of one order therefore always commit in sequence, and the outbox rows written in the same transactions do too. If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.
+It does give up one thing: rows that commit late are published late, so the outbox is not read in strict `seq` order (`seq` is an identity column, handed out at insert). For messages about *different* orders that does not matter. For messages about the *same* order it would, so a test checks that it cannot happen: two transactions appending to the same order collide on the unique `(stream_id, version)` constraint, the second one waits until the first commits and then fails. Events of one order therefore always commit in sequence, and the outbox rows written in the same transactions do too: each transaction inserts its event first, so it takes its `seq` numbers only after it got past that constraint. Rows written in one transaction keep the order of their inserts. If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.
 
 ## Fix 2: a watermark that is safe
 
@@ -66,7 +66,7 @@ limit 100;
 
 Both halves matter. Two tests use a nasty interleaving: an *older* transaction takes the *higher* id and commits while a younger one, holding the lower id, is still open. With the xmin filter but a watermark on the id alone, the reader publishes id 2, remembers 2, and loses id 1 again. Ordered and remembered by `(tx, id)`, it publishes both. (Comparing `xid8` to a parameter is awkward from .NET; the test casts it with `tx::text::numeric`.)
 
-The price is latency: one long-running write transaction anywhere in the database holds every reader back until it ends. Alert on transaction age (`pg_stat_activity.xact_start`) if you go this way; a forgotten open transaction in a psql session will stall your pipeline.
+The price is latency: one long-running write transaction anywhere on the PostgreSQL server, in any of its databases, holds every reader back until it ends. Alert on transaction age (`pg_stat_activity.xact_start`) if you go this way; a forgotten open transaction in a psql session will stall your pipeline.
 
 ## Fix 3: read the write-ahead log
 
@@ -83,6 +83,8 @@ Change data capture (Debezium, or PostgreSQL logical replication directly) reads
 The relay itself, with the table design and the idempotent consumer, is in [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+
+Correction, 23 December 2026: the relay query in Fix 1 was `order by created_at, id`, which can swap events written in one transaction; it is now `order by seq`, an identity column. And a long transaction stalls the Fix 2 watermark from any database on the server, not only this one.
 
 * * *
 

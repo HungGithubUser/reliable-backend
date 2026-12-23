@@ -69,7 +69,7 @@ A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, als
 - Choose `Command Timeout` and `Timeout` together. On a frozen server, expect `Command Timeout + 2 × Timeout` with default encryption settings. If you do not use GSS encryption, `GSS Encryption Mode=Disable` removed one `Timeout` in the test. Test your own values with `docker pause`.
 - Treat a failed COMMIT as *unknown*, not *failed*, and make retried transactions idempotent.
 - Health checks should run a query, not just open a connection.
-- Keepalives detect a peer that is unreachable, not a server process that hangs while its network stack still answers, as in this test. On the client, Npgsql has `Keepalive` (an application-level keepalive query) and `Tcp Keepalive`. On the server, `tcp_keepalives_*` and `tcp_user_timeout` help PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished.
+- TCP keepalive (Npgsql's `Tcp Keepalive`) detects a peer that is unreachable, not a server process that hangs while its network stack still answers, as in this test. Npgsql's `Keepalive` is different: it is a round trip to the server on an idle connection, so against a hung server it should time out after `Command Timeout` and break that idle connection. It does not shorten the wait of a command that is already running. I did not test either setting here. On the server, `tcp_keepalives_*` and `tcp_user_timeout` help PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished.
 
 ## What this test does not cover
 
@@ -83,6 +83,8 @@ What EF Core's retry does with this: [a silent duplicate insert, and errors for 
 The opposite case, a server that restarts and closes connections: [the Npgsql pool after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html).
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+
+Correction, 23 December 2026: this article said Npgsql's `Keepalive`, like TCP keepalive, cannot detect a hung server process. It is a round trip to the server, so it should; the keepalive point above now says so. Not tested.
 
 * * *
 

@@ -87,7 +87,7 @@ The speed-up is eight times because there were eight workers and the jobs did no
   - If the worker process crashes, the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.
   - If the machine disappears or the network is cut, the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.
   - Set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count` (or `tcp_user_timeout`) on the server. Client-side keepalive does not help the server notice a client that has vanished.
-  - Set `idle_in_transaction_session_timeout` to end sessions that sit idle inside an open transaction.
+  - Set `idle_in_transaction_session_timeout` to end sessions that sit idle inside an open transaction, and set it longer than your longest job. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.
 
 - **For long jobs, claim with a lease and commit before doing the work.** In that case the claim itself must still use SKIP LOCKED:
 
@@ -123,7 +123,7 @@ The same clause is what lets a polling [outbox relay](https://hunggithubuser.git
 - [ ]  Every query that claims work from a table uses `FOR UPDATE SKIP LOCKED`, either directly or inside a claiming update.
 - [ ]  A claim that returns nothing is treated as "queue empty" only if the claim skips locked rows.
 - [ ]  Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.
-- [ ]  Dead connections and sessions left idle inside a transaction are detected (keepalive, `idle_in_transaction_session_timeout`).
+- [ ]  Dead connections and sessions left idle inside a transaction are detected (keepalive, `idle_in_transaction_session_timeout` longer than the longest job).
 - [ ]  The claim query has a matching index, and finished jobs are cleaned up.
 
 All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
@@ -131,6 +131,8 @@ All 40 checks: [the .NET message processing reliability checklist](https://hungg
 The same SKIP LOCKED queue inside a library: [when a Hangfire job runs twice on PostgreSQL, measured](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html).
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+
+Correction, 23 December 2026: the advice to set `idle_in_transaction_session_timeout` lacked its condition. It must be longer than the longest job, or it ends healthy workers mid-job.
 
 * * *
 

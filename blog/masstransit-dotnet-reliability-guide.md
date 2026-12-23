@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
 - Summary: A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.
 
@@ -19,11 +20,11 @@ I wanted to know what MassTransit actually does when RabbitMQ restarts, a consum
 
 ## Publishing when the broker is down, and the outbox
 
-- [MassTransit Publish when RabbitMQ goes away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): with MassTransit 8.5 and RabbitMQ 4.1, Publish without a token never threw (pending 150+ s when the broker was frozen). A publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts, and with a 10 s heartbeat one completed publish was delivered twice.
+- [MassTransit Publish when RabbitMQ goes away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): with MassTransit 8.5 and RabbitMQ 4.1, Publish without a token never threw (pending 150+ s when the broker was frozen). A publish cancelled at 5 s was delivered in 4 of 4 freezes with the default heartbeat, 1 of 4 with a 10 s heartbeat and 0 of 4 restarts, and with a 10 s heartbeat one completed publish was delivered twice.
 - [A MassTransit outbox bug worth checking for](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, Publish after `SaveChangesAsync` silently drops the event, reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Found in evolutionary-architecture-by-example, with an unregistered consumer and a service without an outbox.
 - [When an outbox publish fails: mark it done, stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html): on PostgreSQL 17 with MassTransit in-memory, marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.
 - [EshopModularMonoliths' outbox, reviewed](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html): a hand-written outbox that publishes through MassTransit. On PostgreSQL 17, one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times.
-- For comparison, [Wolverine's durable outbox when RabbitMQ is down](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html): with WolverineFx 7.1.1, during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5 s. Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 3 background retries.
+- For comparison, [Wolverine's durable outbox when RabbitMQ is down](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html): with WolverineFx 7.1.1, during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 3 background retries.
 
 ## Consumer crashes and redelivery
 
@@ -42,7 +43,7 @@ I wanted to know what MassTransit actually does when RabbitMQ restarts, a consum
 
 ## What to check in your own code
 
-- Every `Publish` gets a token with a deadline, and a cancellation or timeout is treated as "maybe delivered": retry the same message with the same id.
+- Every `Publish` gets a token with a deadline, and a cancellation or timeout is treated as "maybe delivered": retry the same message with the same `MessageId`, set explicitly on the publish (a plain second `Publish` gets a new id).
 - With the bus outbox, every publish outside a consumer happens before the `SaveChangesAsync` that should carry it, and every service that changes state and publishes uses the outbox.
 - Side effects are idempotent: a unique constraint on a processed-message key, written in the same transaction as the side effect, and the message id passed as the idempotency key to external APIs that take one.
 - In-memory retry is short, seconds not minutes; exceptions that will never succeed are on `Ignore`; and you have multiplied retries by redeliveries before shipping the policy.

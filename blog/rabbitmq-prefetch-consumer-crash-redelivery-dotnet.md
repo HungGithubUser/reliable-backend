@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html
 - Summary: Tested with RabbitMQ.Client 7 on a real broker: with manual acks and prefetch 5, a crash requeues exactly the 5 held messages, flagged Redelivered; with autoAck the broker pushed all 10 despite prefetch 5, and after the crash none came back. How to choose a prefetch.
@@ -44,7 +45,7 @@ It is also why autoAck can overload a consumer: the broker sends as fast as it c
 
 ## Choosing a prefetch
 
-With manual acks, the prefetch is the upper bound on how many messages a crash sends back per consumer (a process with several consumers returns up to that many times the prefetch), and so on how many duplicates it can produce. A lower value means fewer redeliveries and less memory per consumer; a higher value keeps the consumer busy while acks travel back. RabbitMQ's [guidance](https://www.rabbitmq.com/docs/confirms) is that values from 100 to 300 usually give optimal throughput without much risk of overwhelming consumers, that 1 is the most conservative, and that the right value is found by trial for each workload. A prefetch of 0 means unlimited: nothing is lost with manual acks, but a consumer can pile up a large in-memory backlog, and a crash then redelivers all of it at once. [Quorum queues cap the prefetch at 2,000](https://www.rabbitmq.com/docs/consumer-prefetch) (the tests use a classic queue).
+With manual acks, the prefetch is the upper bound on how many messages a crash sends back per consumer (a process with several consumers returns up to that many times the prefetch), and so on how many duplicates it can produce. A lower value means fewer redeliveries and less memory per consumer; a higher value keeps the consumer busy while acks travel back. RabbitMQ's [guidance](https://www.rabbitmq.com/docs/confirms) is that values from 100 to 300 usually give optimal throughput without much risk of overwhelming consumers, that 1 is the most conservative, and that the right value is found by trial for each workload. A prefetch of 0 means unlimited: nothing is lost with manual acks, but a consumer can pile up a large in-memory backlog, and a crash then redelivers all of it at once. [Quorum queues cap the prefetch at 2,000](https://www.rabbitmq.com/docs/confirms) (the tests use a classic queue).
 
 One RabbitMQ-specific detail: the prefetch applies to each consumer separately, not to the whole channel, which is what `global: false` asks for anyway; the per-channel mode is deprecated, and disabled by default from RabbitMQ 4.3.
 

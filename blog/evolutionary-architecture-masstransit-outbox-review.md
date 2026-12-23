@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/evolu
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html
 - Summary: A reliability review of the MassTransit messaging in evolutionary-architecture-by-example. With the bus outbox, Publish after SaveChangesAsync silently drops the event: reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Plus an unregistered consumer, a service without an outbox, and the fixes.
 
@@ -32,7 +33,7 @@ await publishEndpoint.Publish(passExpiredEvent, cancellationToken);
 
 With the bus outbox, `Publish` does not send anything. It [adds an `OutboxMessage` entity to the DbContext](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkScopedBusContext.cs#L59-L82), and the message only exists once a `SaveChangesAsync` stores it. Here that save has already happened, nothing saves afterwards, and the request scope ends. The pass is marked expired, the endpoint returns 204, and `PassExpiredEvent` is never stored or sent. No exception, no log line.
 
-I reproduced this with a [small test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs) against real PostgreSQL (Testcontainers) and MassTransit's EF outbox with `UseBusOutbox()`, run on both **MassTransit 8.3.2, the version the project uses**, and 8.5.13:
+I reproduced this with a [small test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs) against real PostgreSQL (Testcontainers) and MassTransit's EF outbox with `UseBusOutbox()`, run on both **MassTransit 8.3.2, the version the project uses**, and 8.5.13. The test project in the repository pins 8.5.13; the 8.3.2 run was the same test with the MassTransit packages set to 8.3.2:
 
 - `Publish`, then `SaveChangesAsync`: the consumer receives the message in about a second.
 - `SaveChangesAsync`, then `Publish`: after 15 seconds (longer than the outbox delivery service's 10-second default query delay) the consumer has received nothing, the state change is in the database, and the outbox table holds **0** messages.

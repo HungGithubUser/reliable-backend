@@ -71,7 +71,7 @@ What happens next depends on where A does its work.
 ### A publishes through a separate pooled connection: two leaders
 
 ```
-+0.00 s  pg_terminate_backend returned for A's lock connection
++0.00 s  test sends pg_terminate_backend for A's lock connection
 +0.00 s  observer: A's session no longer holds the lock
 +0.19 s  B became leader (its next poll)
 rows written by A after the kill: 57; while B was leader: 53-54; rows by B: 51-54
@@ -86,7 +86,7 @@ This is the natural way to write a relay: take the lock once, set an `isLeader` 
 ### A publishes through the lock connection: one leader
 
 ```
-+0.00 s  pg_terminate_backend returned for A's lock connection
++0.00 s  test sends pg_terminate_backend for A's lock connection
 +0.19 s  observer: A's session no longer holds the lock
 +0.19 s  B became leader
 +0.20 s  A stopped: PostgresException: 57P01: terminating connection due to administrator command
@@ -95,9 +95,9 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58
 
 Because A's work went through the session that held the lock, nothing A wrote could land after the lock was gone. Its next insert failed, and A stopped.
 
-The busy session did not end the moment `pg_terminate_backend` returned (that function only signals the backend). A's session kept the lock for another 0.19 seconds and wrote 3 to 4 more rows in that time, all before B took over.
+The 0.19 seconds is not how long the session lived after the kill. The test reads its clock before it sends `pg_terminate_backend`, and in this variant the pool had no idle connection, so the command first had to open one. The 0.19 seconds include that. A wrote 3 to 4 more rows in that time, all before B took over.
 
-That 0.19 seconds matched B's poll timing in every run. I have not worked out why the busy session took that long to go, so read it as a measurement, not a constant. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.
+I did not measure how long the session lived after the signal. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.
 
 ## What the lock fences, and what it doesn't
 
@@ -135,6 +135,8 @@ All 40 checks: [the .NET message processing reliability checklist](https://hungg
 Behind PgBouncer? Measured: [in transaction pooling, two instances both got the same session advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html).
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+
+Correction, 23 December 2026: this article said A's busy session kept the lock for 0.19 seconds after `pg_terminate_backend` returned. The test's clock starts before the kill is sent, so that time includes opening a connection and sending it. The result (no row by A after B became leader) is unchanged.
 
 * * *
 

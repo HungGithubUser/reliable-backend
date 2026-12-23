@@ -7,9 +7,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-rev
 
 This is what the one-week, €450 review delivers. To show it with real code, I reviewed my own open-source service the way I review a client's.
 
-**About this sample.** The system reviewed is [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the open-source example behind my [blog series](https://hunggithubuser.github.io/reliable-backend/blog/), at commit `2e1b411`. It was written to demonstrate good practice, and it still has the findings below. Client reports are confidential and never published; this one is public because the code is mine.
+**About this sample.** The system reviewed is [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the open-source example behind my [blog series](https://hunggithubuser.github.io/reliable-backend/blog/), at commit `2e1b411`. It was written to demonstrate good practice, and it still has the findings below. Client reports are confidential and never published; this one is public because the code is mine. Section 1 is for whoever decides what to fix; section 4 is for whoever fixes it.
 
-**Update:** F1, F2 and F3 have since been fixed, each with a test that failed before the fix. How, and why those fixes: [Fixing the findings](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). Since then (16 December): F5 is fixed with replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)); the outbox half of F6 is fixed by a cleanup job (processed-message ids still grow); and the throughput part of F3 is fixed by `linger.ms=0`, with an opt-in pipelined relay ([measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)). F4 is fixed by a monitor that exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). F7 is fixed by storing the offset after processing and letting the client commit in the background. The other half of F6 is fixed too: processed-message ids are deleted after 14 days, longer than Kafka's default 7-day retention. All seven findings are now fixed.
+**Update:** all seven findings have since been fixed. [What was done for each](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update) is at the end of this page. The report below is as it was delivered.
 
 ## 1. Summary
 
@@ -221,8 +221,17 @@ Set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the transa
 
 In a client engagement, this report is followed by a 30-minute walkthrough call. If you want the fixes done, I implement them at €40/hour; for this system the estimate is 4–5 days for F1–F7, or 1 day for F1 and F2 alone.
 
+**Since this report: all seven findings are fixed.**
+
+- **F1, F2, F3:** fixed, each with a test that failed before the fix. How, and why those fixes: [Fixing the findings](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
+- **F3, the throughput part** (16 December): fixed by `linger.ms=0`, with an opt-in pipelined relay ([measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
+- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)).
+- **F5** (16 December): replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)).
+- **F6:** a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 14 days, longer than Kafka's default 7-day retention.
+- **F7:** the offset is stored after processing and the client commits in the background.
+
 ## Want this for your system?
 
 One week, €450 fixed, report and walkthrough included. If the report contains nothing worth acting on, you do not pay.
 
-[How the review works and what it costs](https://hunggithubuser.github.io/reliable-backend/review.html) [Email me about a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review)
+[How the review works and what it costs](https://hunggithubuser.github.io/reliable-backend/review.html) or [email me about a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review). I reply to every email within one working day.

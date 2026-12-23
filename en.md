@@ -11,9 +11,9 @@ Orders processed twice, messages that disappear, errors nobody can reproduce. I'
 
 [Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-I reply to every email within one working day.
+I reply to every email within one working day. One bug fixed costs from $60 (on Upwork); a one-week review is €450 fixed.
 
-Not ready to talk? [Send me one consumer for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
+Not ready to talk? [Send me one piece of message-handling code (one consumer) for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): written findings in 3 working days, no call.
 
 ## What I can do for you
 
@@ -25,17 +25,23 @@ from $60 fixed · [Order on Upwork](https://www.upwork.com/services/product/2135
 
 from $60 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
-**Message-processing reliability review**One week: I trace how your .NET services publish and consume messages and deliver a written report with prioritised fixes. If it contains nothing worth acting on, you do not pay.
+**Message-processing reliability review**Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how your .NET services publish and consume them, and you get a written report with the fixes in order of priority.
 
-€450 fixed · no useful findings, no fee · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
+€450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 
-**Fix sprint**I implement the fixes: outbox, idempotent consumers, retries and dead-letter handling, tests against real infrastructure.
+**Fix sprint**I implement the fixes from the report: outbox, idempotent consumers, retries and dead-letter handling, with tests against real infrastructure.
 
 €40/hour
 
 **Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring.
 
 €40/hour · monthly
+
+## What happens after you write
+
+1. [Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) what goes wrong and what you expected instead. You do not need to know the cause or the technical words for it.
+2. To look at your code I need read-only access, with passwords and keys removed. I never need production data or credentials, and I will sign an NDA.
+3. You pay for a review after delivery: I invoice it once you have the report.
 
 ## Selected work
 
@@ -49,14 +55,20 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · 
 
 ## Writing
 
-- [The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) (new)
-- [Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) (new)
+**If you hire developers**
+
+- [Customers are charged or emailed twice: how to find out why](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html)
+- [It works in testing and breaks when everyone joins at once](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html)
+- [Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
+- [Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html)
+- [Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html)
+
+**If you write the code**
+
+- [The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html)
+- [Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html)
 - [Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html)
 - [The outbox pattern in .NET without a framework (and the 3 bugs it prevents)](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html)
-- [Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html)
-- [Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) (for people who hire developers)
-- [Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html) (for people who hire developers)
-- [Customers are charged or emailed twice: how to find out why](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html) (for people who hire developers)
-- [It works in testing and breaks when everyone joins at once](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html) (for people who hire developers)
 - [Free PDF: The .NET Message Processing Reliability Checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks)
-- [All articles](https://hunggithubuser.github.io/reliable-backend/blog/)
+
+[All articles](https://hunggithubuser.github.io/reliable-backend/blog/), grouped by problem

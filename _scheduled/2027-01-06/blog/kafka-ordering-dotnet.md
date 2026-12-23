@@ -45,12 +45,12 @@ The outbox relay reads unpublished rows in a stable order and publishes them:
 select id, stream_id, type, payload::text
 from outbox
 where published_at is null
-order by created_at, id
+order by seq
 limit $1
 for update skip locked
 ```
 
-Two properties protect order here. Rows are published in `created_at, id` order. And the relay **stops at the first failure**: if message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage.
+Two properties protect order here. Rows are published in `seq` order, an identity column, so in the order they were inserted. And the relay **stops at the first failure**: if message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage.
 
 The trap is scaling the relay out. `SKIP LOCKED` lets two relay instances pick different rows, which is good for throughput and bad for order: instance A takes `OrderPlaced` for order 42, instance B takes `OrderCancelled` for order 42, and B is faster. If you need more than one relay, partition the work by key, for example with `where (hashtext(stream_id::text) & 1) = 0` on one instance and `= 1` on the other (not `% 2`: `hashtext` can be negative, and in PostgreSQL `-7 % 2` is `-1`, so half the rows would match neither relay), or run one active relay with a standby.
 
@@ -103,18 +103,18 @@ new ProducerConfig
 }
 ```
 
-**Changing the partition count.** The partition for a key is a hash modulo the number of partitions. Add partitions, and most keys map somewhere new. Order 42's next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3. Kafka lets you add partitions but never remove them, so pick a count with headroom up front, and if you must increase it, do it when the topic is drained or when per-key order temporarily does not matter.
+**Changing the partition count.** The partition for a key is a hash modulo the number of partitions. Add partitions, and many keys map somewhere new: about half when the count doubles, more otherwise. Order 42's next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3. Kafka lets you add partitions but never remove them, so pick a count with headroom up front, and if you must increase it, do it when the topic is drained or when per-key order temporarily does not matter.
 
 ### 5. The consumer: where most ordering bugs actually live
 
-Within a consumer group, each partition is assigned to exactly one consumer at a time, and `Consume()` returns its messages in order. The reliable-orders consumer handles each message fully, then commits its offset, then takes the next:
+Within a consumer group, each partition is assigned to exactly one consumer at a time, and `Consume()` returns its messages in order. The reliable-orders consumer handles each message fully, then stores its offset (the client commits stored offsets in the background), then takes the next:
 
 ```csharp
 while (!ct.IsCancellationRequested)
 {
     var result = consumer.Consume(ct);
-    await HandleWithRetryAsync(result.Message, ct);
-    consumer.Commit(result);
+    await HandleWithRetryAsync(result, ct);
+    consumer.StoreOffset(result);
 }
 ```
 
@@ -197,6 +197,8 @@ The producer, relay and consumer discussed here are in **[github.com/HungGithubU
 All Kafka articles on this site, grouped by where the problem happens: [Kafka in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).
 
 Measured: [what producer retries without idempotence did to 50 messages after a frozen broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
+
+Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction (rows of one transaction share `created_at`, and the id is random within a millisecond). It is now `order by seq`, an identity column. The consumer loop in section 5 showed a `Commit` per message; reliable-orders stores the offset and lets the client commit in the background.
 
 * * *
 

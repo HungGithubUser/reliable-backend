@@ -3,7 +3,7 @@
     "slug": "outbox-listen-notify-dotnet",
     "date": "16 December 2026",
     "title": "Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured",
-    "description": "A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers."
+    "description": "A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 99–114 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers."
   },
   {
     "slug": "outbox-commit-order-postgresql",
@@ -26,7 +26,7 @@
   {
     "slug": "rabbitmq-dead-letter-queue-dotnet",
     "date": "16 December 2026",
-    "title": "RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why requeue: true loops forever",
+    "title": "RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+",
     "description": "How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit."
   },
   {

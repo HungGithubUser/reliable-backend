@@ -29,7 +29,7 @@ One setting to know up front: every scenario except section 4 ran with `No Reset
 | `SET statement_timeout` | Another instance inherited it; its 2-second query was cancelled after 1.2 s | Silent, then an error somewhere else |
 | Npgsql default reset on close | One instance's reset wiped another instance's setting and released its advisory lock | Silent |
 | Explicit `Prepare()`, `max_prepared_statements=0` | 42P05 "already exists"; with a pool of 2, an instance got another instance's query result | Loud, and silent |
-| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05; in one run a 4th returned another instance's result for all its 150 commands | Both |
+| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05 (plus one more error in one run); in one run a 4th returned another instance's result for all its 150 commands | Both |
 | Prepared statements, `max_prepared_statements=200` | All correct | Works |
 | `LISTEN` | The notification never arrived | Silent |
 | `pg_advisory_xact_lock` | Worked: the second instance waited, then got it | Works |
@@ -112,7 +112,7 @@ Npgsql's automatic preparation (`Max Auto Prepare=10;Auto Prepare Min Usages=2`)
 | 2 | 749 ok, 451 errors 42P05 | 1,200 ok |
 | 3 | 750 ok, 450 errors 42P05 | 1,200 ok |
 
-Each worker ran 150 commands, and the counts are whole workers: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance's result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.
+Each worker ran 150 commands, and the counts are whole workers, except one extra error in run 2: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance's result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.
 
 The wrong results appeared in one run of three. That is the problem with them: a test run can pass while production returns another tenant's row.
 

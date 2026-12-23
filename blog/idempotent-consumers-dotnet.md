@@ -155,13 +155,13 @@ Redis is fine as a cache in front of the real check, to avoid a database round t
 
 ## Commit the offset after, not before
 
-Idempotency handles the duplicates that at-least-once delivery produces. It does not help if the consumer loses messages, and the usual way to lose messages is auto-commit. With `EnableAutoCommit = true`, the Kafka client commits offsets in the background on a timer, whether or not your handler finished. A crash after an auto-commit and before your transaction committed loses the message.
+Idempotency handles the duplicates that at-least-once delivery produces. It does not help if the consumer loses messages, and the usual way to lose messages is auto-commit. With the defaults, `EnableAutoCommit = true` and `EnableAutoOffsetStore = true`, the Kafka client commits offsets in the background on a timer, whether or not your handler finished. A crash after an auto-commit and before your transaction committed loses the message.
 
 [![Sequence diagram: the consumer applies a message, crashes before committing the offset, receives it again, and skips it because the processed-messages insert affects zero rows](https://hunggithubuser.github.io/reliable-backend/blog/img/idempotent-redelivery.svg)](https://hunggithubuser.github.io/reliable-backend/blog/img/idempotent-redelivery.svg)
 
 Committing the offset after the transaction can produce a duplicate. The processed-messages insert turns that duplicate into a no-op.
 
-The consumer in reliable-orders turns auto-commit off and commits each offset only after the handler's transaction committed:
+The simplest safe loop turns auto-commit off and commits each offset only after the handler's transaction committed:
 
 ```csharp
 using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
@@ -181,16 +181,20 @@ while (!ct.IsCancellationRequested)
 }
 ```
 
+The consumer in reliable-orders gets the same safety with fewer round trips: it keeps `EnableAutoCommit = true`, sets `EnableAutoOffsetStore = false`, and calls `consumer.StoreOffset(result)` only after the handler returned. The background commit then only ever covers handled messages.
+
 Committing after every message costs throughput. A synchronous commit is a round trip to the broker. For higher volumes, commit every N messages or every few hundred milliseconds instead. Because the handler is idempotent, committing *less* often is always safe: it only means more redelivery after a crash. Committing *before* processing is the one thing that is never safe.
 
 ## Poison messages: when retrying forever is the bug
 
 A Kafka partition is processed in order. If one message fails every time (a payload the code cannot parse, a reference to an entity that will never exist), a naive retry loop blocks every message behind it on that partition, indefinitely. Your consumer lag graph climbs, and the healthy messages wait behind the broken one.
 
-The consumer therefore distinguishes between "failed this time" and "will never succeed". It retries a few times with exponential backoff for transient failures, then parks the message in a dead-letter table and moves on:
+The consumer therefore distinguishes between "failed this time" and "will never succeed". It retries a failing message a few times with exponential backoff, then parks it in a dead-letter table and moves on. A failure of the database or the network is not the message's fault and must not count: for those it waits and retries until the dependency is back, and never dead-letters. Without that first `catch`, a database restart longer than the few seconds of retries would park healthy messages:
 
 ```csharp
-for (var attempt = 1; ; attempt++)
+var attempts = 0;
+var outageRetries = 0;
+while (true)
 {
     try
     {
@@ -198,18 +202,36 @@ for (var attempt = 1; ; attempt++)
         if (!applied) log.LogInformation("Skipped duplicate message {MessageId}", messageId);
         return;
     }
-    catch (Exception ex) when (attempt < MaxAttempts && !ct.IsCancellationRequested)
+    catch (Exception ex) when (IsTransient(ex) && !ct.IsCancellationRequested)
     {
-        log.LogWarning(ex, "Attempt {Attempt} failed for {MessageId}", attempt, messageId);
-        await Task.Delay(TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempt)), ct);
+        // The database or network is down: wait for as long as the outage lasts. Consumer lag is the alert.
+        outageRetries++;
+        var delay = TimeSpan.FromMilliseconds(Math.Min(200 * Math.Pow(2, Math.Min(outageRetries, 8)), 30_000));
+        log.LogWarning(ex, "Dependency unavailable while handling {MessageId}, retrying in {Delay}", messageId, delay);
+        await Task.Delay(delay, ct);
     }
     catch (Exception ex) when (!ct.IsCancellationRequested)
     {
-        log.LogError(ex, "Dead-lettering {MessageId} after {Attempts} attempts", messageId, attempt);
+        if (++attempts < MaxAttempts)
+        {
+            log.LogWarning(ex, "Attempt {Attempt} failed for {MessageId}", attempts, messageId);
+            await Task.Delay(TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempts)), ct);
+            continue;
+        }
+
+        log.LogError(ex, "Dead-lettering {MessageId} after {Attempts} attempts", messageId, attempts);
         await InsertDeadLetter(messageId, type, message.Value, ex.Message, ct);
         return;
     }
 }
+
+// Failures of the infrastructure, not of the message: connection refused or reset, timeouts, failover.
+static bool IsTransient(Exception ex) => ex switch
+{
+    NpgsqlException { IsTransient: true } => true,
+    TimeoutException => true,
+    _ => ex.InnerException is { } inner && IsTransient(inner),
+};
 ```
 
 Dead-lettering is a trade: you give up strict ordering for that one entity in exchange for the partition staying alive. That is usually right, but not always. If later events for the same order depend on the parked one, they will now fail too, and land next to it. A dead-letter table needs an owner, an alert when it is not empty, and a way to replay its rows once the cause is fixed. Replay is safe for exactly the reason this article exists: the handler is idempotent, so replaying a message that partly succeeded before does no harm. The next article in this series goes deeper into retries, backoff and dead letters.
@@ -261,7 +283,7 @@ If you only remember one section, make it this one:
 - [ ]  Every message has a stable, unique id, set by the producer, not the consumer.
 - [ ]  The consumer records the id **in the same transaction** as its side effect, keyed by consumer name.
 - [ ]  The "check" is an insert with a uniqueness constraint, not a select.
-- [ ]  Offsets are committed after the transaction, never before; auto-commit is off.
+- [ ]  Offsets are committed, or stored for auto-commit, after the transaction, never before; auto-commit with the automatic offset store is off.
 - [ ]  Calls to external systems pass an idempotency key derived from the message id.
 - [ ]  Failing messages retry with backoff, then go to a dead-letter store that someone is alerted about.
 - [ ]  Processed ids are kept at least as long as messages can be redelivered.
@@ -282,6 +304,8 @@ Background jobs need this too: [Hangfire ran a job twice after a killed worker, 
 MassTransit's EF Core inbox does this for you, within limits: [a duplicate that arrives after the duplicate detection window (30 minutes by default) runs the consumer again](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), and [a copy that arrives while another copy is being processed fails to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html) unless the endpoint has a retry.
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
+
+Correction, 23 December 2026: the dead-letter loop shown here counted every exception, so a database outage of a few seconds would have dead-lettered healthy messages; it now has the separate `catch` for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.
 
 * * *
 

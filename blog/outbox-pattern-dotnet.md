@@ -48,12 +48,15 @@ create table outbox (
     type         text        not null,
     payload      jsonb       not null,
     created_at   timestamptz not null default now(),
-    published_at timestamptz null
+    published_at timestamptz null,
+    seq          bigint generated always as identity   -- the relay's order: the order of the inserts
 );
-create index outbox_unpublished on outbox (created_at, id) where published_at is null;
+create index outbox_unpublished_seq on outbox (seq) where published_at is null;
 ```
 
 The partial index keeps the relay's query fast, however many published rows pile up.
+
+The relay orders by `seq`, not by `created_at, id`. `created_at` is the transaction's start time, so rows written in one transaction share it, and a version 7 UUID is random within one millisecond. With that order, a test that appends 5 events in one transaction, 200 times, had 18, 70 and 103 of the 200 relayed out of order in three runs ([OutboxOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OutboxOrderTests.cs)).
 
 ## Step 2: write state and message in one transaction
 
@@ -77,14 +80,14 @@ If anything throws before `CommitAsync`, PostgreSQL rolls back both inserts. The
 
 ## Step 3: the relay
 
-A `BackgroundService` polls for unpublished rows, publishes them, and marks them:
+A `BackgroundService` reads the unpublished rows, publishes them, and marks them:
 
 ```csharp
 var batch = await Query(conn, tx, """
     select id, stream_id, type, payload::text
     from outbox
     where published_at is null
-    order by created_at, id
+    order by seq
     limit $1
     for update skip locked
     """);
@@ -96,22 +99,24 @@ await MarkPublished(conn, tx, batch.Select(m => m.Id));
 await tx.CommitAsync(ct);
 ```
 
-Four details matter here:
+Five details matter here:
 
 - **`FOR UPDATE SKIP LOCKED`** lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It is a safety net for an accidental second instance, not a scaling strategy: two relays can publish events of the same order in parallel, which breaks per-order ordering (see the trade-offs below).
 - **Stop at the first failure.** If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage.
 - **Mark after publishing, never before.** If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.
+- **A sequence number is insert order, not commit order.** For one order that is still the right order here: its transactions insert the event first, and the unique `(stream_id, version)` makes a second writer wait there until the first has committed. Without such a constraint, two writers to one order can take their numbers in either order.
 - **Ask for unpublished rows, never for rows newer than the last one.** Ids are handed out at insert but rows appear at commit, so a relay that remembers the highest id it published skips rows that commit late, silently. Details and tests: [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 
 When the broker is down, the relay backs off exponentially (up to 10 s) and the outbox simply grows. Requests keep succeeding, because they never talk to Kafka.
 
-On the producer side, two settings do a lot of work:
+On the producer side, a few settings do a lot of work:
 
 ```csharp
 new ProducerConfig
 {
     Acks = Acks.All,            // wait for all in-sync replicas
     EnableIdempotence = true,   // broker drops the producer's own retries
+    MessageTimeoutMs = 30_000,  // default is 5 minutes; the relay's transaction stays open while a publish hangs
     LingerMs = 0,               // this relay awaits every message: don't wait 5 ms to fill a batch
 }
 ```
@@ -136,7 +141,7 @@ Two things surprised me:
 
 So the relay in the repo awaits every message with `linger.ms=0` by default, and pipelining is a switch (`Kafka:PipelinedPublish`) for systems whose consumers can handle that rare reordering, for example because they check a per-order version. On a real network the sequential numbers fall with the round trip (at 1 ms, expect well under 1,000 msg/s), while pipelining barely notices it. That is the point where the switch starts to pay off.
 
-Throughput is one half; latency is the other. A relay that polls every 200 ms adds about 100 ms to the median message. Waking it with PostgreSQL LISTEN/NOTIFY brings that under a millisecond, at a cost for concurrent writers: [Outbox relay latency: polling vs LISTEN/NOTIFY, measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html).
+Throughput is one half; latency is the other. A relay that polls every 200 ms lets the median row wait about 100 ms before it is picked up. Waking it with PostgreSQL LISTEN/NOTIFY, as the repo's relay does by default, brings that wait under a millisecond, at a cost for concurrent writers: [Outbox relay latency: polling vs LISTEN/NOTIFY, measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html).
 
 ## Step 4: accept that it is at-least-once
 
@@ -166,7 +171,7 @@ Mocks hide exactly the failures this pattern exists for, so the tests run agains
 - a redelivered message is applied once
 - an end-to-end test sends HTTP commands, including a client retry, and waits until the Kafka-fed read model shows the paid order
 
-The whole suite runs in about a minute on a GitHub Actions runner.
+The Orders.Tests project runs in about 8 minutes on a GitHub Actions runner.
 
 ## When you do not need this
 
@@ -176,7 +181,7 @@ The whole suite runs in about a minute on a GitHub Actions runner.
 
 ## Trade-offs
 
-- **Latency.** Messages leave after the relay's next poll (200 ms here). Use PostgreSQL `LISTEN/NOTIFY` or logical replication (Debezium) if that matters.
+- **Latency.** A relay that only polls adds about half its interval (100 ms at 200 ms). The repo's relay is woken by PostgreSQL `LISTEN/NOTIFY` by default and polls every 5 s as a fallback; logical replication (Debezium) is the other option.
 - **Cleanup.** Published rows need archiving or deleting on a schedule. The repo's [OutboxCleanup](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxCleanup.cs) deletes rows published more than 7 days ago in batches of 1,000, and never touches unpublished rows: an old unpublished row is something to alert on, not garbage.
 - **Locks held during network calls.** This relay keeps its transaction, and the row locks, open while it talks to Kafka, one round trip per message. With `linger.ms=0` that is a few thousand messages a second on a fast network, which covers most services. Pipelining the batch is much faster and keeps locks shorter, but it can reorder one order's events after a long broker outage (see the measurements above).
 - **Several relays and strict ordering.** `SKIP LOCKED` spreads the work, but two relays can then publish events of the same order in parallel. Run one relay, or partition the outbox by key.
@@ -199,6 +204,8 @@ The full code, with a diagram and the consumer side, is at **[github.com/HungGit
 Related: [when an outbox publish fails: mark it done, stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html), tested against a transient failure, a poison message and a broker outage.
 
 Measured with Wolverine: [its durable outbox delivered 200 of 200 through a RabbitMQ outage](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html), and what its Inline and Buffered modes lost.
+
+Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction; the table now has a `seq` identity column and the relay orders by it. The producer settings now include `MessageTimeoutMs`: without it, a publish to an unreachable broker hangs for 5 minutes with the relay's transaction open.
 
 * * *
 

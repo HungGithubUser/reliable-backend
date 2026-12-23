@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/testi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html
 - Summary: Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code.
 
@@ -131,7 +132,7 @@ public class FaultInjectionTests(Infrastructure infra) : IAsyncLifetime
 }
 ```
 
-`WebApplicationFactory` runs the real `Program`: the HTTP endpoints, the outbox relay and the Kafka consumer as hosted services. The test talks to it over HTTP like any client would. Nothing is mocked. On my laptop each fault test takes about eight seconds, most of it starting the broker, and the whole suite of fifteen tests runs in about a minute.
+`WebApplicationFactory` runs the real `Program`: the HTTP endpoints, the outbox relay and the Kafka consumer as hosted services. The test talks to it over HTTP like any client would. Nothing is mocked. When I wrote this, each fault test took about eight seconds on my laptop, most of it starting the broker, and the whole suite of fifteen tests ran in about a minute; the repository has grown since.
 
 ## Fault 1: the broker freezes
 
@@ -357,7 +358,7 @@ If your service has no asynchronous messaging, the fault tests in this article h
 - [ ]  Message headers and payloads are read inside the consumer's error handling; nothing a producer sends can stop the host.
 - [ ]  The suite runs in CI on every change, not only on a developer's laptop.
 
-All fifteen tests, including the four fault-injection tests and the fixed consumer, are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
+The tests, including the fault-injection tests and the fixed consumer, are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 
 *I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 

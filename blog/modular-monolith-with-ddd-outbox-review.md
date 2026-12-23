@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/modul
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html
 - Summary: A reliability review of the outbox and inbox in kgrzybek/modular-monolith-with-ddd: the atomic outbox write is right, but a retry after a partial publish fails on the inbox primary key and stalls the module, one bad message blocks all behind it, and two instances process the same rows. With the fixes.
 
@@ -11,7 +12,7 @@ Duong Quang Hung · 16 December 2026 · Code read at commit [91c8ef2](https://gi
 
 [kgrzybek/modular-monolith-with-ddd](https://github.com/kgrzybek/modular-monolith-with-ddd) is one of the most starred .NET reference applications (over 14,000 stars), and for good reason: it is a carefully explained example of a modular monolith with Domain-Driven Design, with an outbox and an inbox per module for the communication between modules. Because so many teams copy its building blocks, I read its message-processing path the way I would in a paid [reliability review](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html): follow one event from the transaction that creates it to the module that consumes it, and ask what happens when something on the way fails, retries or runs twice.
 
-The architecture holds up. Three details in the processing code are worth changing before you copy it into a production system, and one of them can stop a module's outbox for good. Everything below is from reading the code at commit [`91c8ef2`](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8) (the latest, from June 2024); I did not run it against SQL Server, so read the scenarios as "what the code does", with the exact lines linked.
+The architecture holds up. Three details in the processing code are worth changing before you copy it into a production system, and one of them can stop a module's outbox for good. Everything below is from reading the code at commit [`91c8ef2`](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8) (the latest, from April 2024); I did not run it against SQL Server, so read the scenarios as "what the code does", with the exact lines linked.
 
 ## What is already right
 

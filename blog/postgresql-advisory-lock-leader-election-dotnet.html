@@ -107,7 +107,7 @@ after the pooled connection was reused: False      True</code></pre>
 <p>What happens next depends on where A does its work.</p>
 
 <h3>A publishes through a separate pooled connection: two leaders</h3>
-<pre><code>+0.00 s  pg_terminate_backend returned for A's lock connection
+<pre><code>+0.00 s  test sends pg_terminate_backend for A's lock connection
 +0.00 s  observer: A's session no longer holds the lock
 +0.19 s  B became leader (its next poll)
 rows written by A after the kill: 57; while B was leader: 53-54; rows by B: 51-54</code></pre>
@@ -116,14 +116,14 @@ rows written by A after the kill: 57; while B was leader: 53-54; rows by B: 51-5
 <p>This is the natural way to write a relay: take the lock once, set an <code>isLeader</code> flag, and do the work through the normal data source. Every check the code makes still says A is the leader.</p>
 
 <h3>A publishes through the lock connection: one leader</h3>
-<pre><code>+0.00 s  pg_terminate_backend returned for A's lock connection
+<pre><code>+0.00 s  test sends pg_terminate_backend for A's lock connection
 +0.19 s  observer: A's session no longer holds the lock
 +0.19 s  B became leader
 +0.20 s  A stopped: PostgresException: 57P01: terminating connection due to administrator command
 rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58</code></pre>
 <p>Because A's work went through the session that held the lock, nothing A wrote could land after the lock was gone. Its next insert failed, and A stopped.</p>
-<p>The busy session did not end the moment <code>pg_terminate_backend</code> returned (that function only signals the backend). A's session kept the lock for another 0.19 seconds and wrote 3 to 4 more rows in that time, all before B took over.</p>
-<p>That 0.19 seconds matched B's poll timing in every run. I have not worked out why the busy session took that long to go, so read it as a measurement, not a constant. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.</p>
+<p>The 0.19 seconds is not how long the session lived after the kill. The test reads its clock before it sends <code>pg_terminate_backend</code>, and in this variant the pool had no idle connection, so the command first had to open one. The 0.19 seconds include that. A wrote 3 to 4 more rows in that time, all before B took over.</p>
+<p>I did not measure how long the session lived after the signal. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.</p>
 
 <h2>What the lock fences, and what it doesn't</h2>
 <p>The second variant fences writes to <em>this database</em>, and only those. A real relay does two things per message: it publishes to Kafka or RabbitMQ, then marks the row as sent.</p>
@@ -162,6 +162,7 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58</
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=advlock">the .NET message processing reliability checklist</a>.</p>
 <p>Behind PgBouncer? Measured: <a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">in transaction pooling, two instances both got the same session advisory lock</a>.</p>
 <p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
+<p>Correction, 23 December 2026: this article said A's busy session kept the lock for 0.19 seconds after <code>pg_terminate_backend</code> returned. The test's clock starts before the kill is sent, so that time includes opening a connection and sending it. The result (no row by A after B became leader) is unchanged.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/postgresql-advisory-lock-leader-election-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-postgresql-advisory-lock-lea#free" data-goatcounter-click="free/freelook-postgresql-advisory-lock-lea">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

@@ -88,12 +88,13 @@ Ignore:             host kept running; the failed service's task is Faulted
                     Environment.ExitCode: 0</code></pre>
 <p>With the default, one consumer's bug stops the whole host. The healthy heartbeat stops too: not because it failed, but because the host cancels every service's token when it shuts down.</p>
 <p>That is usually what you want, with one catch the test shows: <strong>the exit code is still 0</strong>.</p>
+<p>That is .NET 10 and earlier. From .NET 11, <code>RunAsync</code> fails with the service's exception and the process typically exits non-zero (<a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure">.NET 11 breaking change note</a>). I did not rerun the test on .NET 11.</p>
 <ul>
 <li>A Kubernetes Deployment restarts the container anyway, because its restart policy is <code>Always</code>.</li>
 <li>A Kubernetes Job, <code>restartPolicy: OnFailure</code>, or systemd's <code>Restart=on-failure</code> sees a clean exit and does not restart it.</li>
 <li>A dashboard shows "Completed", not "Error".</li>
 </ul>
-<p>If anything depends on the exit code, set it yourself: catch the fatal exception in the loop, set <code>Environment.ExitCode = 1</code>, and rethrow.</p>
+<p>If anything depends on the exit code and you are on .NET 10 or earlier, set it yourself: catch the fatal exception in the loop, set <code>Environment.ExitCode = 1</code>, and rethrow.</p>
 <p>With <code>Ignore</code> the exception is logged once, and that is all. Nothing restarts the consumer, the process keeps running, and its health checks will presumably stay green unless one of them looks at the consumer. After the one log line, the only sign is a growing consumer lag. Before .NET 6 this was the default, and back then the exception was not even logged (see Microsoft's <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling">.NET 6 breaking change note</a>).</p>
 <p>What to do:</p>
 <ul>

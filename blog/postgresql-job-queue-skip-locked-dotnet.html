@@ -113,7 +113,7 @@ jobs per worker: 50 each</code></pre>
 <li>If the worker process crashes, the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.</li>
 <li>If the machine disappears or the network is cut, the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.</li>
 <li>Set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code> (or <code>tcp_user_timeout</code>) on the server. Client-side keepalive does not help the server notice a client that has vanished.</li>
-<li>Set <code>idle_in_transaction_session_timeout</code> to end sessions that sit idle inside an open transaction.</li>
+<li>Set <code>idle_in_transaction_session_timeout</code> to end sessions that sit idle inside an open transaction, and set it longer than your longest job. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.</li>
 </ul></li>
 <li><strong>For long jobs, claim with a lease and commit before doing the work.</strong> In that case the claim itself must still use SKIP LOCKED:
 <pre><code class="language-sql">update jobs set locked_until = now() + interval '5 minutes'
@@ -143,12 +143,13 @@ A lease also means a slow worker whose lease runs out can see its job taken over
 <li><input disabled="" type="checkbox"> Every query that claims work from a table uses <code>FOR UPDATE SKIP LOCKED</code>, either directly or inside a claiming update.</li>
 <li><input disabled="" type="checkbox"> A claim that returns nothing is treated as "queue empty" only if the claim skips locked rows.</li>
 <li><input disabled="" type="checkbox"> Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.</li>
-<li><input disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code>).</li>
+<li><input disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code> longer than the longest job).</li>
 <li><input disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgqueue">the .NET message processing reliability checklist</a>.</p>
 <p>The same SKIP LOCKED queue inside a library: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">when a Hangfire job runs twice on PostgreSQL, measured</a>.</p>
 <p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
+<p>Correction, 23 December 2026: the advice to set <code>idle_in_transaction_session_timeout</code> lacked its condition. It must be longer than the longest job, or it ends healthy workers mid-job.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-postgresql-job-queue-skip-lo#free" data-goatcounter-click="free/freelook-postgresql-job-queue-skip-lo">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

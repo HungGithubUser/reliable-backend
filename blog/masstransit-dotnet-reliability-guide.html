@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"A guide to MassTransit reliability in .NET with RabbitMQ: Publish when the broker is down, the outbox, consumer crashes and redelivery, retries, poison messages, dead letters and the EF Core inbox, with Wolverine's durable outbox as a comparison. Each article is backed by tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -75,11 +75,11 @@
 
 <h2>Publishing when the broker is down, and the outbox</h2>
 <ul>
-<li><a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>: with MassTransit 8.5 and RabbitMQ 4.1, Publish without a token never threw (pending 150+ s when the broker was frozen). A publish cancelled at 5 s was delivered in 4 of 4 freezes and 0 of 4 restarts, and with a 10 s heartbeat one completed publish was delivered twice.</li>
+<li><a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>: with MassTransit 8.5 and RabbitMQ 4.1, Publish without a token never threw (pending 150+ s when the broker was frozen). A publish cancelled at 5 s was delivered in 4 of 4 freezes with the default heartbeat, 1 of 4 with a 10 s heartbeat and 0 of 4 restarts, and with a 10 s heartbeat one completed publish was delivered twice.</li>
 <li><a href="evolutionary-architecture-masstransit-outbox-review.html">A MassTransit outbox bug worth checking for</a>: with the bus outbox, Publish after <code>SaveChangesAsync</code> silently drops the event, reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Found in evolutionary-architecture-by-example, with an unregistered consumer and a service without an outbox.</li>
 <li><a href="outbox-publish-failure-strategies-dotnet.html">When an outbox publish fails: mark it done, stop, or retry and park</a>: on PostgreSQL 17 with MassTransit in-memory, marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.</li>
 <li><a href="eshop-modular-monoliths-outbox-review.html">EshopModularMonoliths' outbox, reviewed</a>: a hand-written outbox that publishes through MassTransit. On PostgreSQL 17, one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times.</li>
-<li>For comparison, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine's durable outbox when RabbitMQ is down</a>: with WolverineFx 7.1.1, during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5 s. Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 3 background retries.</li>
+<li>For comparison, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine's durable outbox when RabbitMQ is down</a>: with WolverineFx 7.1.1, during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 3 background retries.</li>
 </ul>
 
 <h2>Consumer crashes and redelivery</h2>
@@ -102,7 +102,7 @@
 
 <h2>What to check in your own code</h2>
 <ul>
-<li>Every <code>Publish</code> gets a token with a deadline, and a cancellation or timeout is treated as "maybe delivered": retry the same message with the same id.</li>
+<li>Every <code>Publish</code> gets a token with a deadline, and a cancellation or timeout is treated as "maybe delivered": retry the same message with the same <code>MessageId</code>, set explicitly on the publish (a plain second <code>Publish</code> gets a new id).</li>
 <li>With the bus outbox, every publish outside a consumer happens before the <code>SaveChangesAsync</code> that should carry it, and every service that changes state and publishes uses the outbox.</li>
 <li>Side effects are idempotent: a unique constraint on a processed-message key, written in the same transaction as the side effect, and the message id passed as the idempotency key to external APIs that take one.</li>
 <li>In-memory retry is short, seconds not minutes; exceptions that will never succeed are on <code>Ignore</code>; and you have multiplied retries by redeliveries before shipping the policy.</li>

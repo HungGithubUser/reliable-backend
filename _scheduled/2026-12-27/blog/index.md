@@ -55,7 +55,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Any broker[Retries, backoff and dead letters: failing without losing messages](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) 15 Dec 2026
 - RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 - RabbitMQ[Consumer timeout: RabbitMQ 4.1 acted after 60 s and closed the whole channel](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) 17 Dec 2026
-- RabbitMQ[Dead-letter queues: setup, delayed retries, and why `requeue: true` loops forever](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) 16 Dec 2026
+- RabbitMQ[Dead-letter queues: setup, delayed retries, and why nack with `requeue: true` loops forever on RabbitMQ 4.3+](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) 16 Dec 2026
 - MassTransit[Poison messages: `Interval(3, 1 s)` delayed every message behind it by at least 3 s](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html) 17 Dec 2026
 - Kafka[One hung transaction held back all later messages on its partition for 13 to 15 s](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html) 17 Dec 2026
 - Npgsql["The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html) 17 Dec 2026
@@ -85,7 +85,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - EF Core[`EnableRetryOnFailure` around an outbox transaction left 1 order and 2 outbox messages](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) 17 Dec 2026
 - Wolverine[Durable outbox: 200 orders committed during a 20 s RabbitMQ outage, all 200 delivered](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html) 17 Dec 2026
 - MassTransit[Bus outbox: Publish after SaveChanges drops the event, on MassTransit 8.3.2 and 8.5.13](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html) 16 Dec 2026
-- PostgreSQL[Relay latency: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
+- PostgreSQL[Relay latency: 99–114 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
 - PostgreSQL[Relay: polling vs Debezium, and when each is worth it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) 16 Dec 2026
 - Kafka[`linger.ms` took the relay from 170 to about 4,000 messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) 16 Dec 2026
 

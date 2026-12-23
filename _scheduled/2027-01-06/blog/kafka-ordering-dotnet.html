@@ -83,11 +83,11 @@
 <pre><code class="language-sql">select id, stream_id, type, payload::text
 from outbox
 where published_at is null
-order by created_at, id
+order by seq
 limit $1
 for update skip locked
 </code></pre>
-<p>Two properties protect order here. Rows are published in <code>created_at, id</code> order. And the relay <strong>stops at the first failure</strong>: if message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage.</p>
+<p>Two properties protect order here. Rows are published in <code>seq</code> order, an identity column, so in the order they were inserted. And the relay <strong>stops at the first failure</strong>: if message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage.</p>
 <p>The trap is scaling the relay out. <code>SKIP LOCKED</code> lets two relay instances pick different rows, which is good for throughput and bad for order: instance A takes <code>OrderPlaced</code> for order 42, instance B takes <code>OrderCancelled</code> for order 42, and B is faster. If you need more than one relay, partition the work by key, for example with <code>where (hashtext(stream_id::text) &amp; 1) = 0</code> on one instance and <code>= 1</code> on the other (not <code>% 2</code>: <code>hashtext</code> can be negative, and in PostgreSQL <code>-7 % 2</code> is <code>-1</code>, so half the rows would match neither relay), or run one active relay with a standby.</p>
 <h3>3. The producer: retries and in-flight requests</h3>
 <p>A Kafka producer sends batches and may have several requests in flight to the same partition at once. If request 1 fails with a transient error and request 2 succeeds, a naive retry of request 1 appends it <em>after</em> request 2. Your messages are now reordered inside a single partition, which is the one place you thought order was guaranteed.</p>
@@ -121,14 +121,14 @@ for update skip locked
     ...
 }
 </code></pre>
-<p><strong>Changing the partition count.</strong> The partition for a key is a hash modulo the number of partitions. Add partitions, and most keys map somewhere new. Order 42&#39;s next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3. Kafka lets you add partitions but never remove them, so pick a count with headroom up front, and if you must increase it, do it when the topic is drained or when per-key order temporarily does not matter.</p>
+<p><strong>Changing the partition count.</strong> The partition for a key is a hash modulo the number of partitions. Add partitions, and many keys map somewhere new: about half when the count doubles, more otherwise. Order 42&#39;s next event goes to partition 7 while its earlier events, possibly still unconsumed, sit in partition 3. Kafka lets you add partitions but never remove them, so pick a count with headroom up front, and if you must increase it, do it when the topic is drained or when per-key order temporarily does not matter.</p>
 <h3>5. The consumer: where most ordering bugs actually live</h3>
-<p>Within a consumer group, each partition is assigned to exactly one consumer at a time, and <code>Consume()</code> returns its messages in order. The reliable-orders consumer handles each message fully, then commits its offset, then takes the next:</p>
+<p>Within a consumer group, each partition is assigned to exactly one consumer at a time, and <code>Consume()</code> returns its messages in order. The reliable-orders consumer handles each message fully, then stores its offset (the client commits stored offsets in the background), then takes the next:</p>
 <pre><code class="language-csharp">while (!ct.IsCancellationRequested)
 {
     var result = consumer.Consume(ct);
-    await HandleWithRetryAsync(result.Message, ct);
-    consumer.Commit(result);
+    await HandleWithRetryAsync(result, ct);
+    consumer.StoreOffset(result);
 }
 </code></pre>
 <p>That loop is ordered. Here is what breaks it.</p>
@@ -188,6 +188,7 @@ where order_summaries.version &lt; excluded.version;
 
 <p>All Kafka articles on this site, grouped by where the problem happens: <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</p>
 <p>Measured: <a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">what producer retries without idempotence did to 50 messages after a frozen broker</a>.</p>
+<p>Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction (rows of one transaction share <code>created_at</code>, and the id is random within a millisecond). It is now <code>order by seq</code>, an identity column. The consumer loop in section 5 showed a <code>Commit</code> per message; reliable-orders stores the offset and lets the client commit in the background.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/kafka-ordering-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-ordering#free" data-goatcounter-click="free/freelook-kafka-ordering">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure whether your producers, relay or consumers can reorder events? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: a written report with prioritised fixes, €450 fixed, and no fee if it finds nothing worth fixing. <a href="../sample-review.html">See a sample report</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="../en.html">Services</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

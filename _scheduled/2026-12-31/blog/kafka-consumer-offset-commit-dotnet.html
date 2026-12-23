@@ -76,22 +76,32 @@
     EnableAutoOffsetStore = false,  // ...but only offsets you stored yourself
 };
 
-while (!ct.IsCancellationRequested)
+try
 {
-    var result = consumer.Consume(ct);
-    try
+    while (!ct.IsCancellationRequested)
     {
-        await HandleAsync(result, ct);     // your processing, e.g. a database transaction
-        consumer.StoreOffset(result);      // done: will be committed with the next background commit
-    }
-    catch (Exception ex)
-    {
-        log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
-        consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
-        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        var result = consumer.Consume(ct);
+        try
+        {
+            await HandleAsync(result, ct);     // your processing, e.g. a database transaction
+            consumer.StoreOffset(result);      // done: will be committed with the next background commit
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogError(ex, "Failed at {Position}", result.TopicPartitionOffset);
+            consumer.Seek(result.TopicPartitionOffset);  // read it again, never step over it
+            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        }
     }
 }
-consumer.Close();                           // commits what was stored, then leaves the group</code></pre>
+catch (OperationCanceledException) when (ct.IsCancellationRequested)
+{
+    // shutdown: Consume(ct) throws when the token is cancelled
+}
+finally
+{
+    consumer.Close();                       // commits what was stored, then leaves the group
+}</code></pre>
 <p>That is what <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">OrderEventsConsumer.cs</a> in reliable-orders does. The rest of this article shows why each line is there.</p>
 
 <aside class="series" style="background:#eef6ff"><b>Losing or duplicating Kafka messages?</b> I review Kafka consumers in .NET services for this kind of bug. <a href="../review.html?utm_source=blog&utm_campaign=top-kafka-offset#free" data-goatcounter-click="top/kafka-offset-free">Free first look</a>: one consumer, a written reply in 3 working days. Or the <a href="../review.html?utm_source=blog&utm_campaign=top-kafka-offset#pricing" data-goatcounter-click="top/kafka-offset-pricing">€180 consumer check</a> (3 days) and the €450 one-week review, each bug proven by a failing test, no fee if nothing is worth fixing.</aside>
@@ -149,6 +159,7 @@ consumer.Close();                           // commits what was stored, then lea
 <li>What happens to the in-flight offset when the pod is stopped: <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">SIGTERM, SIGKILL and Close(), measured</a>.</li>
 <li>A message that cannot be deserialized never reaches your handler: <a href="kafka-poison-message-deserialization-error-dotnet.html">a Kafka poison message in .NET, tested</a> (dropped with lag 0, skipped by a crash, or 60 messages stuck behind it).</li>
 </ul>
+<p>Correction, 23 December 2026: the loop in the short answer had <code>consumer.Close()</code> after the <code>while</code>, without a <code>try</code>/<code>finally</code>. On shutdown <code>Consume(ct)</code> throws, so <code>Close()</code> was skipped and the last stored offsets were not committed. The code now matches the one in reliable-orders.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/kafka-consumer-offset-commit-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-consumer-offse#free" data-goatcounter-click="free/freelook-kafka-consumer-offse">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

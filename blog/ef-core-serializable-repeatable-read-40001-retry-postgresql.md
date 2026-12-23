@@ -130,7 +130,7 @@ Handlers finished at (s): 0.02 0.03 0.03 1.03 1.04 1.04 1.05 1.06 1.06 1.08 1.09
 
 That is repeatable read, run 1. One handler won the first round. Nineteen retried at once (the first retry has no delay), and two of them got through. The rest waited about 1 second, and twelve succeeded then. The last five waited about 3 more seconds and finished at about 4.2 seconds, on their fourth attempt.
 
-The database work is a small part of that. Without retries, the whole burst was over in 0.02 to 0.07 seconds. Almost all of the 4 seconds was the strategy sleeping. And the random factor only spreads each wave by 10 percent: the 1-second wave spread over about 0.1 seconds, so its handlers collided again with each other.
+The database work is a small part of that. Without retries, the burst at repeatable read and serializable was over in 0.02 to 0.07 seconds. Almost all of the 4 seconds was the strategy sleeping. And the random factor only spreads each wave by 10 percent: the 1-second wave spread over about 0.1 seconds, so its handlers collided again with each other.
 
 How close did it come to the limit? The worst handler used 4 of its 7 attempts. The next delays would have been about 7, 15 and 30 seconds. My inference, not tested: with more handlers on one row, some would wait those out and, after about a minute, fail with `RetryLimitExceededException`.
 

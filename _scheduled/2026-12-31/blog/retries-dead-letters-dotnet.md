@@ -60,7 +60,7 @@ static bool IsTransient(Exception ex) => ex switch
 
 Npgsql marks deadlocks, serialization failures and connection drops with `IsTransient`, which saves you from maintaining a list of SQLSTATE codes. For Kafka, "not fatal" is not the same as "transient": a message that is too large or a topic you are not authorized for will fail forever, so list the codes that really are temporary. A plain `500` is also excluded: it is as often a bug as a blip, so retry it only for services you know. The default branch is `false` on purpose: an exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.
 
-The consumer in [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example service behind this series, is simpler. It retries every exception a fixed number of times. That is a reasonable starting point for a small service, and a classification function like the one above is the first thing to add as it grows.
+The consumer in [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example service behind this series, uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception gets a fixed number of attempts.
 
 ## Question 2: how long to wait
 
@@ -151,7 +151,7 @@ The rule that prevents this: **retry at one layer only**, usually the one closes
 
 ### Bound attempts, and bound time
 
-Every retry loop needs a hard stop. For a message consumer, the stop is not just "after N attempts" but also "before this blocks everything behind it". A Kafka partition is processed in order, so a consumer stuck retrying one message is a consumer not processing any of the thousands queued behind it. The reliable-orders consumer allows five attempts with exponential backoff, a little over three seconds in total, and then stops:
+Every retry loop needs a hard stop. For a message consumer, the stop is not just "after N attempts" but also "before this blocks everything behind it". A Kafka partition is processed in order, so a consumer stuck retrying one message is a consumer not processing any of the thousands queued behind it. For a failure that is not an outage, the reliable-orders consumer allows five attempts with exponential backoff, a little over three seconds in total, and then stops (shortened here; a database or network outage is retried until it ends, with the wait capped at 30 s):
 
 ```csharp
 for (var attempt = 1; ; attempt++)
@@ -312,7 +312,7 @@ create index dead_letters_open_by_key on dead_letters (entity_key, parked_seq) w
 if (message.Key is { } key && await HasOpenDeadLettersAsync(key, ct))
 {
     await DeadLetterAsync(messageId, key, type, message.Value,
-        When ordering per entity matters, park the entity, not just the message. Before handling a message, check whether its key already has a dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it.quot;Parked behind an earlier dead-lettered message of {key}", ct);
+        $"Parked behind an earlier dead-lettered message of {key}", ct);
     return; // the offset is committed: the partition moves on, this order waits
 }
 ```

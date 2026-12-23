@@ -79,7 +79,7 @@
       <li><span class="tech">Kafka</span><a href="kafka-static-membership-group-instance-id-dotnet.html"><code>group.instance.id</code>: a restart without a rebalance, but a member that is gone holds its partitions for 45 to 48 s</a> <span class="when">4 Jan 2027</span></li>
       <li><span class="tech">Kafka</span><a href="kafka-message-size-too-large-dotnet.html">MsgSizeTooLarge: the client rejects at 999,958 bytes, the broker at 1,048,510</a> <span class="when">2 Jan 2027</span></li>
       <li><span class="tech">Kafka</span><a href="kafka-poison-message-deserialization-error-dotnet.html">One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it</a> <span class="when">31 Dec 2026</span></li>
-      <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> of one row is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
       <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
   </ul>
   <h2 id="lost">A message was lost</h2>
@@ -123,7 +123,7 @@
       <li><span class="tech">Any broker</span><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters: failing without losing messages</a> <span class="when">15 Dec 2026</span></li>
       <li><span class="tech">RabbitMQ</span><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer</a> <span class="when">23 Dec 2026</span></li>
       <li><span class="tech">RabbitMQ</span><a href="rabbitmq-consumer-timeout-dotnet.html">Consumer timeout: RabbitMQ 4.1 acted after 60 s and closed the whole channel</a> <span class="when">17 Dec 2026</span></li>
-      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-dead-letter-queue-dotnet.html">Dead-letter queues: setup, delayed retries, and why <code>requeue: true</code> loops forever</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-dead-letter-queue-dotnet.html">Dead-letter queues: setup, delayed retries, and why nack with <code>requeue: true</code> loops forever on RabbitMQ 4.3+</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">MassTransit</span><a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">Poison messages: <code>Interval(3, 1 s)</code> delayed every message behind it by at least 3 s</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Kafka</span><a href="kafka-transactions-read-committed-dotnet.html">One hung transaction held back all later messages on its partition for 13 to 15 s</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Npgsql</span><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s</a> <span class="when">17 Dec 2026</span></li>
@@ -156,7 +156,7 @@
       <li><span class="tech">EF Core</span><a href="ef-core-retry-strategy-transaction-outbox-dotnet.html"><code>EnableRetryOnFailure</code> around an outbox transaction left 1 order and 2 outbox messages</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Wolverine</span><a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Durable outbox: 200 orders committed during a 20 s RabbitMQ outage, all 200 delivered</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">MassTransit</span><a href="evolutionary-architecture-masstransit-outbox-review.html">Bus outbox: Publish after SaveChanges drops the event, on MassTransit 8.3.2 and 8.5.13</a> <span class="when">16 Dec 2026</span></li>
-      <li><span class="tech">PostgreSQL</span><a href="outbox-listen-notify-dotnet.html">Relay latency: 108 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="outbox-listen-notify-dotnet.html">Relay latency: 99–114 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">PostgreSQL</span><a href="outbox-polling-vs-debezium-dotnet.html">Relay: polling vs Debezium, and when each is worth it</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">Kafka</span><a href="kafka-outbox-relay-linger-ms-dotnet.html"><code>linger.ms</code> took the relay from 170 to about 4,000 messages a second</a> <span class="when">16 Dec 2026</span></li>
   </ul>
@@ -177,7 +177,7 @@
       <li><span class="tech">PostgreSQL</span><a href="postgresql-advisory-lock-leader-election-dotnet.html">Leader election with an advisory lock: which connection holds it matters</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">PgBouncer</span><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: <code>FOR UPDATE SKIP LOCKED</code> ran each of 400 jobs once, 8 times faster</a> <span class="when">17 Dec 2026</span></li>
-      <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> of one row is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
   </ul>
   <h2 id="guides">Guides: every post for one technology</h2>
   <ul class="post-list topics">

@@ -81,26 +81,11 @@
 <p>The tests start a RabbitMQ container with Testcontainers, publish persistent messages to a durable queue, and attach a consumer whose handler throws for any message id starting with <code>poison</code> and acks the others. Queue counts come from <code>rabbitmqctl list_queues</code> run inside the container.</p>
 <pre><code>consumer.ReceivedAsync += async (_, ea) =&gt;
 {
-    try
-    {
-        await HandleAsync(ea, ea.CancellationToken);
-    }
-    catch (Exception ex)
-    {
-        logger.LogError(ex, "Handler failed for {MessageId}", ea.BasicProperties.MessageId);
-        try
-        {
-            // to the DLX if the queue has one; no token here, a cancelled one would skip the nack
-            await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
-        }
-        catch (Exception nackEx)
-        {
-            // channel already closed: the broker requeues the message anyway
-            logger.LogWarning(nackEx, "Nack failed for {MessageId}", ea.BasicProperties.MessageId);
-        }
-        return;
-    }
-    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the try: never nack after an ack
+    var id = ea.BasicProperties.MessageId!;
+    rig.Deliveries.Enqueue((id, ea.Redelivered));
+    if (id.StartsWith("poison")) throw new InvalidOperationException("handler boom " + id);
+    rig.Handled.Enqueue(id);
+    await rig.Channel.BasicAckAsync(ea.DeliveryTag, false);
 };</code></pre>
 <p>The channel also subscribes to <code>CallbackExceptionAsync</code> and <code>ChannelShutdownAsync</code> so the test can count them:</p>
 <pre><code>rig.Channel.CallbackExceptionAsync += (_, e) =&gt; { rig.CallbackEvents.Enqueue(e.Exception.GetType().Name + ": " + e.Exception.Message); return Task.CompletedTask; };</code></pre>
@@ -108,8 +93,8 @@
 <h2>The prefetch consequence</h2>
 <p>An unacked message counts against the consumer's prefetch limit (one consumer per channel here, <code>BasicQosAsync</code> with <code>global: false</code>), so the stuck message takes a slot until the channel closes. What that does depends on the prefetch value:</p>
 <table>
-<tr><th>Prefetch</th><th>Queue</th><th>Result after 5 s</th></tr>
-<tr><td>1</td><td>poison first, then 2 ok messages</td><td>Only the poison message was delivered. ready = 2, unacked = 1. The consumer is stalled. After closing the channel: ready = 3, unacked = 0.</td></tr>
+<tr><th>Prefetch</th><th>Queue</th><th>Result</th></tr>
+<tr><td>1</td><td>poison first, then 2 ok messages</td><td>After 5 s: only the poison message was delivered. ready = 2, unacked = 1. The consumer is stalled. After closing the channel: ready = 3, unacked = 0.</td></tr>
 <tr><td>3</td><td>poison, then 5 ok messages</td><td>All 5 ok messages were handled. The poison message holds one slot (unacked = 1).</td></tr>
 <tr><td>10</td><td>poison, then 2 ok messages</td><td>Both ok messages were delivered and handled. The poison message stays unacked.</td></tr>
 </table>
@@ -130,14 +115,24 @@
 {
     try
     {
-        await HandleAsync(ea);
-        await channel.BasicAckAsync(ea.DeliveryTag, false);
+        await HandleAsync(ea, ea.CancellationToken);
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "Handler failed for {MessageId}", ea.BasicProperties.MessageId);
-        await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false);   // to the DLX if the queue has one
+        try
+        {
+            // to the DLX if the queue has one; no token here, a cancelled one would skip the nack
+            await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
+        }
+        catch (Exception nackEx)
+        {
+            // channel already closed: the broker requeues the message anyway
+            logger.LogWarning(nackEx, "Nack failed for {MessageId}", ea.BasicProperties.MessageId);
+        }
+        return;
     }
+    await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the try: never nack after an ack
 };</code></pre>
 <p>Decide what a transient failure should do before you copy this. A nack with <code>requeue: true</code> puts the message straight back and can loop on a message that will never succeed, so a delayed retry path or a retry count is usually safer than a bare requeue. Quorum queues differ here: they count redeliveries and enforce a delivery limit, which bounds such a loop; see <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the quorum queue delivery limit post</a>.</p>
 
@@ -165,6 +160,7 @@
 </ul>
 <p>I ran the final version of the suite three times and every run was green (12 of 12 each time). Each test prints its counts, so you can see the numbers above for yourself. Only RabbitMQ 4.1 and classic queues were tested.</p>
 <p>Related: <a href="rabbitmq-consumer-timeout-dotnet.html">RabbitMQ consumer timeout in .NET</a>, <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>, <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>, and the <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ .NET reliability guide</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqhandlerthrow">the .NET message processing reliability checklist</a>.</p>
+<p>Correction, 23 December 2026: the code under "The test" was the recommended handler, not the handler the test uses. The test's handler is shown there now, and the sketch under "What to do" is the recommended one: the ack after the <code>try</code>, and the nack in its own <code>try</code>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/rabbitmq-async-consumer-exception-unacked-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-rabbitmq-async-consumer-exce#free" data-goatcounter-click="free/freelook-rabbitmq-async-consumer-exce">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
