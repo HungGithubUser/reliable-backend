@@ -50,7 +50,7 @@ Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. A
 | `DuplicateDetectionWindow` (30 minutes) | The longest time a copy can still come back, including a replay from `_error` | A late copy runs again |
 | Dead-letter exchange on a quorum queue (none) | One for every queue, by policy if the queue exists | The broker drops a message after 21 deliveries |
 
-MassTransit v8 is supported until 31 December 2026, and v9 needs a paid license. Take that into account if you choose a version now.
+Support for MassTransit v8 has an end date of 31 December 2026, and v9 needs a paid license. Take that into account when you choose a version.
 
 ## What to check in your own code
 

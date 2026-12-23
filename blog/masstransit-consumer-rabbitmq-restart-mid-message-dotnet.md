@@ -137,7 +137,7 @@ So in this test, a frozen broker gave duplicates when the client gave up on the 
 ## What this test does not cover
 
 - One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, one consumer instance, two messages.
-- MassTransit v9. Its [release notes](https://masstransit.massient.com/support/upgrade/) list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 [ends on 31 December 2026](https://massient.com/), and v9 needs a license.
+- MassTransit v9. Its [release notes](https://masstransit.massient.com/support/upgrade/) list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 [has 31 December 2026 as its end date](https://massient.com/), and v9 needs a license.
 - A freeze long enough for the default 60-second heartbeat to expire. Going by the 5-second case, I would expect the same duplicates once the handler outlives the close, but I did not measure it.
 - A network partition that drops packets. `docker pause` keeps the TCP connection accepting bytes.
 - Non-durable queues or transient messages across a restart.

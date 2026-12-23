@@ -133,7 +133,7 @@ The full relay, with batching, ordering and the idempotent consumer, is in [The 
 
 Note: through PgBouncer in transaction mode, [LISTEN heard nothing in my test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html); connect listeners directly.
 
-Correction, 23 December 2026: the table was headed "commit-to-publish latency". The publisher in the test is an in-memory stub, so the figures are the wait until the relay picks a row up, without the Kafka produce. The description said "108 ms median"; the measured range is 99–114 ms.
+Correction, 23 December 2026: the table was headed "commit-to-publish latency". The publisher in the test is an in-memory stub, so the figures are the wait until the relay picks a row up, without the Kafka produce. The description said "108 ms median"; the measured range was 99–114 ms, and 106–110 ms in the rerun with durable settings.
 
 Second correction, 23 December 2026: the first version of both tables was measured on a PostgreSQL started by Testcontainers for .NET, which turns off `fsync`, `full_page_writes` and `synchronous_commit` by default. Commits did not wait for the disk, so the cost of NOTIFY looked much smaller: 16,800–18,500 commits/s with the trigger at 32 writers, and no clear cost at 8. I measured everything again with the three settings on, and replaced both tables and the advice. If you benchmark commits with Testcontainers, check `show fsync` first.
 

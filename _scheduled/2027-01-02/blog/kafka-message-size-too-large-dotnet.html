@@ -99,7 +99,7 @@
 <tr><td>7</td><td>gzip, client limit raised, topic default, 3 MB repetitive JSON</td><td>delivered; a consumer reads a 3,000,000-byte value</td></tr>
 <tr><td>8</td><td>gzip, client limit raised, topic default, 3 MB random</td><td><code>MsgSizeTooLarge</code></td></tr>
 <tr><td>9</td><td>gzip, client <strong>default</strong>, 3 MB repetitive JSON</td><td><code>MsgSizeTooLarge</code></td></tr>
-<tr><td>10</td><td>Topic limit set to 5,000,000 on the live topic, client limit 5,000,000, 3 MB random</td><td>rejected before the change, delivered after it by the same producer instance. A consumer with default settings reads it</td></tr>
+<tr><td>10</td><td>Topic limit set to 5,000,000 on the live topic, client limit 5,000,000, 3 MB random</td><td>rejected before the change, delivered after it by the same producer instance. A consumer with default settings reads it. A 5,000,000-byte value is still rejected by the client</td></tr>
 <tr><td>11</td><td>Ordered relay, 10 rows, row 3 is 1.2 MB, stop the pass on a failure, 5 passes</td><td>delivered <strong>3 of 10</strong>, 5 failed sends, 7 rows still pending</td></tr>
 <tr><td>12</td><td>The same relay, but it parks the row on <code>MsgSizeTooLarge</code></td><td>delivered <strong>9 of 10</strong>, 1 failed send, row 3 parked, 0 pending</td></tr>
 <tr><td>13</td><td>All defaults, 1.2 MB, <code>Produce</code> without a delivery handler, bootstrap server <code>127.0.0.1:1</code></td><td><code>Produce</code> itself throws a <code>ProduceException</code> with <code>MsgSizeTooLarge</code></td></tr>

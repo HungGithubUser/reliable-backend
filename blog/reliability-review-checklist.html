@@ -65,7 +65,7 @@
   <h1>How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase</h1>
   <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 and 23 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.</p>
-<p>The review still produced <a href="#findings">seven findings</a>, and two of them were serious. A fifteen-second database outage stopped the whole service. And the service would publish events of the same order out of order the day it was scaled to two instances.</p>
+<p>The review still produced <a href="#findings">seven findings</a>, and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.</p>
 <p>Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived <strong>between</strong> the components: in what one does when another misbehaves, and in what changes when there are two of something.</p>
 <p>The review fits in one week: about four days of work, in five steps you can follow on your own system:</p>
 <ol>
@@ -94,7 +94,7 @@
 <li><strong>The hand-off.</strong> How the rest of the world finds out: a published message, a webhook, a call to another API.</li>
 <li><strong>The side effects downstream.</strong> What consumers do with it, especially anything that costs money or cannot be undone: charging, refunding, e-mailing, shipping.</li>
 </ol>
-<p>Also note how many instances run each component in production, and how many could. One of the two serious findings in my service only exists with two replicas.</p>
+<p>Also note how many instances run each component in production, and how many could. One of the two serious findings in my service needs two instances, and a rolling deploy is enough.</p>
 <p>A team usually knows its two or three most important flows by heart. Look hardest for the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.</p>
 
 <h2 id="trace">Step 2: trace one message's life (one day)</h2>
@@ -124,7 +124,7 @@
 <td>A crash between the two lines loses the message; publish-first creates phantom events. See the <a href="outbox-pattern-dotnet.html">outbox article</a>.</td>
 </tr>
 <tr>
-<td><code>rg -n &quot;ConsumerConfig&quot; -A 10</code> and check <code>EnableAutoCommit</code></td>
+<td><code>rg -n &quot;ConsumerConfig&quot; -A 10</code> and check <code>EnableAutoCommit</code> with <code>EnableAutoOffsetStore</code></td>
 <td>Consumers that commit offsets <strong>before</strong> processing</td>
 <td>The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message.</td>
 </tr>

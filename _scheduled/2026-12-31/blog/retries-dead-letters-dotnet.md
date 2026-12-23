@@ -193,7 +193,7 @@ while (true)
 
 Afterwards the consumer commits the offset, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. (Which offset gets committed, and why a failure must be followed by a `Seek` rather than the next message: [Kafka consumer offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
 
-**Kafka sets a time limit of its own.** If one message keeps the loop away from `Consume` for longer than `max.poll.interval.ms`, 5 minutes by default, the group gives the partition to another instance, which starts the same message again; for longer waits, [pause the assignment and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
+**Kafka sets a time limit of its own.** If one message keeps the loop away from `Consume` for longer than `max.poll.interval.ms`, 5 minutes by default, the group gives the partition to another instance, which starts the same message again, and this consumer's next commit or `Consume` throws: catch that, or the loop and the host stop. For longer waits, [pause the assignment and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
 ## Timeouts, retry budgets and circuit breakers
 

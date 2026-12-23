@@ -106,7 +106,7 @@ Two deliveries are ordinary at-least-once behaviour, but it is worth seeing once
 ## What this test does not cover
 
 - One version pair (MassTransit 8.5.13, RabbitMQ 4.1). I did not run the default 60-second heartbeat past 150 seconds.
-- MassTransit v9. Its [release notes](https://masstransit.massient.com/support/upgrade/) list changes to RabbitMQ reconnecting and publisher-confirm recovery (9.1 to 9.2.5). Support for v8 [ends on 31 December 2026](https://massient.com/), and v9 needs a license.
+- MassTransit v9. Its [release notes](https://masstransit.massient.com/support/upgrade/) list changes to RabbitMQ reconnecting and publisher-confirm recovery (9.1 to 9.2.5). Support for v8 [has 31 December 2026 as its end date](https://massient.com/), and v9 needs a license.
 - `docker pause` keeps the TCP connection accepting bytes. A partition that drops packets behaves differently for writes; in that case, a cancelled publish is less likely to have reached the broker.
 - Publisher confirms are on by default in MassTransit's RabbitMQ transport. With them off, a publish can "complete" without the broker having the message. See [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html).
 - Delivery order is not measured. MassTransit consumers run concurrently by default, so the order the test's consumer recorded says nothing about queue order.

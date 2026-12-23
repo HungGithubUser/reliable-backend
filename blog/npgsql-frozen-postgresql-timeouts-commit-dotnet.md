@@ -97,7 +97,7 @@ A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, als
   - TCP keepalive (Npgsql's `Tcp Keepalive`) detects a peer that is unreachable, not a server process that hangs while its network stack still answers, as in this test.
   - Npgsql's `Keepalive` is a round trip to the server on an idle connection. Against a hung server it should time out after `Command Timeout` and break that idle connection. It does not shorten the wait of a command that is already running.
   - I did not test either setting here.
-- **On the server**, `tcp_keepalives_*` and `tcp_user_timeout` help PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished.
+- **On the server**, the three `tcp_keepalives_*` settings let PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished. `tcp_user_timeout` alone does not help an idle one.
 
 ## What this test does not cover
 

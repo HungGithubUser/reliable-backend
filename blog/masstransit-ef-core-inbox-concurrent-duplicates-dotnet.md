@@ -24,7 +24,7 @@ I measured this with MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17 and Npgsql'
 
 ### Can this happen to you?
 
-The inbox only sees copies with the same `MessageId`. Two plain `Publish` calls get two ids, so this is about copies of one message: a publisher that retries a send, an outbox that delivers a message again, or a broker that redelivers while the first copy is still running. Those copies can sit in the queue a few milliseconds apart. With a prefetch above 1, or two instances of your service, both are picked up at once.
+The inbox only sees copies with the same `MessageId`. Two plain `Publish` calls get two ids, so this is about copies of one message: a publisher that resends with a `MessageId` it set itself, an outbox that delivers a message again, or a broker that redelivers while the first copy is still running. Those copies can sit in the queue a few milliseconds apart. With a prefetch above 1, or two instances of your service, both are picked up at once.
 
 ## The results
 
@@ -182,7 +182,7 @@ I read the MassTransit source at the `v8.5.13` tag. The inbox work happens in [`
 ## What this test does not cover
 
 - One consumer on one endpoint, a single-node broker and database.
-- MassTransit v9. It [needs a license, and support for v8 ends on 31 December 2026](https://massient.com/).
+- MassTransit v9. It [needs a license, and the end date of v8 support is 31 December 2026](https://massient.com/).
 - Other isolation levels. The default is `RepeatableRead`. Under `ReadCommitted`, PostgreSQL lets a blocked `SELECT ... FOR UPDATE` see the committed row, so the waiting copy would probably be skipped instead of failing. The insert race would still fail with `23505`. The test covers neither.
 - `EnableRetryOnFailure`. From the source, `NpgsqlRetryingExecutionStrategy` derives from `ExecutionStrategy` ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), line 19), so the factory would run each pass through it, which would retry `40001` inside the inbox. `23505` is not transient, so the insert race would still fail. Not tested.
 - SQL Server, MySQL and the other lock statements. They lock differently, so the errors will be different.

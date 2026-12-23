@@ -35,7 +35,7 @@ The rules are short enough to read in the source:
 
 - A `PostgresException` is transient for a [fixed list of SQLSTATE codes](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238): mainly deadlocks, serialization failures, lock timeouts, resource limits, shutdowns and connection errors.
 - Any other `NpgsqlException` is transient when it [wraps an `IOException`, `SocketException` or `TimeoutException`](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46).
-- EF Core's Npgsql provider retries on exactly that, [plus a bare `TimeoutException`](https://github.com/npgsql/efcore.pg/blob/v11.0.0/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs).
+- EF Core's Npgsql provider retries on exactly that, [plus a bare `TimeoutException`](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs).
 
 ### The two timeouts disagree
 

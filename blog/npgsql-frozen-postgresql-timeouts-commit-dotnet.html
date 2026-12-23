@@ -133,7 +133,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <li>Npgsql's <code>Keepalive</code> is a round trip to the server on an idle connection. Against a hung server it should time out after <code>Command Timeout</code> and break that idle connection. It does not shorten the wait of a command that is already running.</li>
 <li>I did not test either setting here.</li>
 </ul></li>
-<li><strong>On the server</strong>, <code>tcp_keepalives_*</code> and <code>tcp_user_timeout</code> help PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished.</li>
+<li><strong>On the server</strong>, the three <code>tcp_keepalives_*</code> settings let PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished. <code>tcp_user_timeout</code> alone does not help an idle one.</li>
 </ul>
 
 <h2>What this test does not cover</h2>

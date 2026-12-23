@@ -176,7 +176,7 @@
 <h2>What this test does not cover</h2>
 <ul>
 <li>One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, one consumer instance, two messages.</li>
-<li>MassTransit v9. Its <a href="https://masstransit.massient.com/support/upgrade/">release notes</a> list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 <a href="https://massient.com/">ends on 31 December 2026</a>, and v9 needs a license.</li>
+<li>MassTransit v9. Its <a href="https://masstransit.massient.com/support/upgrade/">release notes</a> list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 <a href="https://massient.com/">has 31 December 2026 as its end date</a>, and v9 needs a license.</li>
 <li>A freeze long enough for the default 60-second heartbeat to expire. Going by the 5-second case, I would expect the same duplicates once the handler outlives the close, but I did not measure it.</li>
 <li>A network partition that drops packets. <code>docker pause</code> keeps the TCP connection accepting bytes.</li>
 <li>Non-durable queues or transient messages across a restart.</li>

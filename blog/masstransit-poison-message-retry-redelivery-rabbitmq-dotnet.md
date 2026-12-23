@@ -137,7 +137,7 @@ So a missing plugin does not just break redelivery for the bad message. The endp
 
 Its README now starts with ["Team RabbitMQ no longer maintains this project."](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange#readme), and its repository is archived. It stores delayed messages in Mnesia "with a single disk replica on the current node", and Mnesia was removed from RabbitMQ in the 4.3.0 development cycle. The README points to message delivery delay in quorum queues from RabbitMQ 4.4 instead. I tested the plugin on 4.1 only.
 
-In MassTransit 8, delayed redelivery on RabbitMQ depends on this plugin. MassTransit 9.1 added `UseQueueBasedDelayedRedelivery`, which uses delay queues instead; it is not in 8.5.13 and I have not tested it. v9 [needs a license, and support for v8 ends on 31 December 2026](https://massient.com/).
+In MassTransit 8, delayed redelivery on RabbitMQ depends on this plugin. MassTransit 9.1 added `UseQueueBasedDelayedRedelivery`, which uses delay queues instead; it is not in 8.5.13 and I have not tested it. v9 [needs a license, and the end date of v8 support is 31 December 2026](https://massient.com/).
 
 ## What to do
 

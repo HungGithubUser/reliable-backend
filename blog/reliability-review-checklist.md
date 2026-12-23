@@ -12,7 +12,7 @@ Duong Quang Hung · 15 December 2026 (updated 16 and 23 December 2026) · Code: 
 
 The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.
 
-The review still produced [seven findings](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html#findings), and two of them were serious. A fifteen-second database outage stopped the whole service. And the service would publish events of the same order out of order the day it was scaled to two instances.
+The review still produced [seven findings](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html#findings), and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.
 
 Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived **between** the components: in what one does when another misbehaves, and in what changes when there are two of something.
 
@@ -45,7 +45,7 @@ Before reading any code in detail, list every flow where a change in one place m
 3. **The hand-off.** How the rest of the world finds out: a published message, a webhook, a call to another API.
 4. **The side effects downstream.** What consumers do with it, especially anything that costs money or cannot be undone: charging, refunding, e-mailing, shipping.
 
-Also note how many instances run each component in production, and how many could. One of the two serious findings in my service only exists with two replicas.
+Also note how many instances run each component in production, and how many could. One of the two serious findings in my service needs two instances, and a rolling deploy is enough.
 
 A team usually knows its two or three most important flows by heart. Look hardest for the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.
 
@@ -68,7 +68,7 @@ Tracing finds the deep problems in one flow. Searching covers the rest of the co
 | Search | What it finds | Why it matters |
 |---|---|---|
 | `rg -n "SaveChanges(Async)?\(" -A 15` and look for `Produce`, `Publish`, `SendAsync` in the next lines | **Dual writes**: save, then publish, in one method | A crash between the two lines loses the message; publish-first creates phantom events. See the [outbox article](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). |
-| `rg -n "ConsumerConfig" -A 10` and check `EnableAutoCommit` | Consumers that commit offsets **before** processing | The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message. |
+| `rg -n "ConsumerConfig" -A 10` and check `EnableAutoCommit` with `EnableAutoOffsetStore` | Consumers that commit offsets **before** processing | The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message. |
 | `rg -n "catch \(Exception" -g "*Consumer*.cs" -g "*Worker*.cs" -g "*Service*.cs"` | What consumers and background services do with errors | Swallowed exceptions lose messages; rethrown ones stop the host. Read every `catch` body, and whatever it calls. |
 | `rg -n "Task\.Delay" -B 5` | **Hand-written retry loops** | Check for a bound on attempts and total time, error classification, and jitter. |
 | `rg -n "AddStandardResilienceHandler\|AddPolicyHandler\|AddResilienceHandler"` | HTTP retries, especially on `POST` | The standard handler retries unsafe methods by default; on a payment call that can charge twice. See the [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). |

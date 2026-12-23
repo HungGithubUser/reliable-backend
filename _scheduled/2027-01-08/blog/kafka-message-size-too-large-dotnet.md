@@ -49,7 +49,7 @@ I ran [the test project](https://github.com/HungGithubUser/reliable-orders/tree/
 | 7 | gzip, client limit raised, topic default, 3 MB repetitive JSON | delivered; a consumer reads a 3,000,000-byte value |
 | 8 | gzip, client limit raised, topic default, 3 MB random | `MsgSizeTooLarge` |
 | 9 | gzip, client **default**, 3 MB repetitive JSON | `MsgSizeTooLarge` |
-| 10 | Topic limit set to 5,000,000 on the live topic, client limit 5,000,000, 3 MB random | rejected before the change, delivered after it by the same producer instance. A consumer with default settings reads it |
+| 10 | Topic limit set to 5,000,000 on the live topic, client limit 5,000,000, 3 MB random | rejected before the change, delivered after it by the same producer instance. A consumer with default settings reads it. A 5,000,000-byte value is still rejected by the client |
 | 11 | Ordered relay, 10 rows, row 3 is 1.2 MB, stop the pass on a failure, 5 passes | delivered **3 of 10**, 5 failed sends, 7 rows still pending |
 | 12 | The same relay, but it parks the row on `MsgSizeTooLarge` | delivered **9 of 10**, 1 failed send, row 3 parked, 0 pending |
 | 13 | All defaults, 1.2 MB, `Produce` without a delivery handler, bootstrap server `127.0.0.1:1` | `Produce` itself throws a `ProduceException` with `MsgSizeTooLarge` |

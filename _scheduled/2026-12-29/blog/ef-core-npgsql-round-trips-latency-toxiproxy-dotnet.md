@@ -202,7 +202,7 @@ The open failed at 2,814 ms, not at 2.0 seconds, and about the same in all three
 - **If you need your own transaction, call `SaveChanges` once inside it.** Every extra call added 3 round trips here: the insert and its two savepoint commands.
 - **Turn off `AutoSavepointsEnabled` only where you roll back the whole transaction on any failure.** It took 7 down to 3. Read the warning in the API reference first, and set it per context where you need it.
 - **Count the price of `ExecuteInTransactionAsync`.** 4 round trips instead of 2 for the same two rows. That may be fine; it should be a decision.
-- **Use `ExecuteUpdateAsync` where you do not need the entity.** 1 round trip instead of 2.
+- **Use `ExecuteUpdateAsync` where you do not need the entity.** 1 round trip instead of 2. It skips the concurrency token and commits by itself, so put the rule in the `WHERE` and make a repeat harmless ([lost updates post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#atomic)).
 
 ### Loading
 
@@ -242,7 +242,8 @@ All 4 tests in [the test project](https://github.com/HungGithubUser/reliable-ord
 - **Delay in both directions.** The delay is only on what the server sends. That is why one round trip costs 100 ms here; on a real link with 100 ms each way it costs 200 ms. The counts do not change.
 - **Other authentication methods and GSS.** SCRAM-SHA-256 only. Another method changes the open count, and Npgsql 10 defaults to `GSS Encryption Mode=Prefer`, which may cost another round trip where Kerberos credentials are present. Not measured.
 - **Large results and bandwidth.** A large result arrives in several chunks, and Toxiproxy delays each from its own arrival, so they do not add up. Limited bandwidth was not tested.
-- **Other providers and versions.** The savepoint and `BEGIN` behaviour is as measured with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (which depends on EF Core 10.0.4 and Npgsql 10.0.2) on PostgreSQL 17. SQL Server and others may differ.
+- **Durable commits.** PostgreSQL ran with the Testcontainers defaults, which turn off fsync and synchronous_commit. The baseline times are without the disk flush of a durable commit; the round-trip counts are differences, so they do not change.
+- **Other providers and versions.** The savepoint and `BEGIN` behaviour is as measured with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (which depends on EF Core 10.0.4 and Npgsql 10.0.2) on PostgreSQL 17. Version 11.0.0 is out and was not tested. SQL Server and others may differ.
 - **A failing `SaveChanges` with `AutoSavepointsEnabled = false`,** and why the `Timeout=2` open failed at 2.8 seconds.
 - **Other machines.** One laptop, Docker in WSL 2, three runs. The counts are stable; the millisecond figures belong to this machine.
 

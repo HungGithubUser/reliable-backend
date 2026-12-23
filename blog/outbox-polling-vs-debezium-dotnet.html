@@ -69,7 +69,7 @@
 <li>A <strong>polling relay</strong> is a background service in your app that queries the outbox table.</li>
 <li><strong>Debezium</strong> is a Kafka Connect connector that reads PostgreSQL's write-ahead log (WAL) and turns outbox inserts into Kafka messages.</li>
 </ul>
-<p><strong>If your team already runs Kafka Connect, Debezium is usually the better relay.</strong> If it does not, a polling relay with the right query and LISTEN/NOTIFY gives you most of the benefit for a fraction of the operational work. Both are correct when done right, but they fail in different places.</p>
+<p><strong>If your team already runs Kafka Connect, Debezium is usually the better relay.</strong> If it does not, a polling relay with the right query gives you most of the benefit for a fraction of the operational work, and LISTEN/NOTIFY adds low latency below about 1,000 commits a second. Both are correct when done right, but they fail in different places.</p>
 <p>The polling side comes from running it in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. The Debezium side comes from its documentation (version 3.x), not from a test of mine.</p>
 
 <h2>The short answer</h2>
@@ -101,7 +101,7 @@
 <li><strong>Skipped rows.</strong> A relay that remembers the highest id it published loses rows that commit out of id order. This is the most common outbox bug I find, and it never throws. The fix is to select unpublished rows (<code>where published_at is null ... for update skip locked</code>), as reliable-orders does. A <a href="outbox-commit-order-postgresql.html">test of both approaches</a> commits two transactions out of order on a real PostgreSQL.</li>
 <li><strong>Two relays at once.</strong> <code>skip locked</code> stops them publishing the same row twice, but they can publish one order's events out of order. Run one at a time. <a href="postgresql-advisory-lock-leader-election-dotnet.html">Leader election with an advisory lock, tested</a>, shows how, and two ways it goes wrong.</li>
 <li><strong>Latency or load.</strong> Poll every 200 ms and the median message waits about 100 ms; poll every 10 ms and you run a query 100 times a second on an empty table. LISTEN/NOTIFY fixes this, at the price of serializing commits that fire the trigger, which put a ceiling of about 1,000 commits a second on my machine (<a href="outbox-listen-notify-dotnet.html">cost measured here</a>).</li>
-<li><strong>Throughput.</strong> A relay that awaits each Kafka publish waits out librdkafka's 5 ms <code>linger.ms</code> per message: 170 messages a second until I set <code>LingerMs = 0</code>, then about 4,000 (<a href="kafka-outbox-relay-linger-ms-dotnet.html">measured</a>). Debezium produces in batches by design.</li>
+<li><strong>Throughput.</strong> A relay that awaits each Kafka publish waits out librdkafka's 5 ms <code>linger.ms</code> per message: 170 messages a second until I set <code>LingerMs = 0</code>, then about 4,000, or about 2,000 when PostgreSQL commits wait for the disk (<a href="kafka-outbox-relay-linger-ms-dotnet.html">measured</a>). Debezium produces in batches by design.</li>
 <li><strong>Table bloat.</strong> Marking rows published is an update, and cleanup is a delete: dead tuples that autovacuum must keep up with. A partial index on unpublished rows keeps the relay's query fast regardless.</li>
 </ul>
 

@@ -89,7 +89,7 @@
 <ul>
 <li>A <code>PostgresException</code> is transient for a <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238">fixed list of SQLSTATE codes</a>: mainly deadlocks, serialization failures, lock timeouts, resource limits, shutdowns and connection errors.</li>
 <li>Any other <code>NpgsqlException</code> is transient when it <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46">wraps an <code>IOException</code>, <code>SocketException</code> or <code>TimeoutException</code></a>.</li>
-<li>EF Core's Npgsql provider retries on exactly that, <a href="https://github.com/npgsql/efcore.pg/blob/v11.0.0/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs">plus a bare <code>TimeoutException</code></a>.</li>
+<li>EF Core's Npgsql provider retries on exactly that, <a href="https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs">plus a bare <code>TimeoutException</code></a>.</li>
 </ul>
 <h3>The two timeouts disagree</h3>
 <p>The same slow query is retried when the client gives up (<code>CommandTimeout</code>) and not retried when the server gives up (<code>statement_timeout</code>, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. But if you set <code>statement_timeout</code> to protect the database, know that it also switches retries off for those queries.</p>

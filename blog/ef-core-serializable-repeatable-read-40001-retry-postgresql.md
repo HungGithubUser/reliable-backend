@@ -215,7 +215,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 - **Lock rows in a fixed order.** A retried deadlock still cost one second each time.
 
-- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers, but nothing stops it with more. Let the message go to your retry and dead-letter path.
+- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers, but nothing stops it with more. Send that message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries [multiply](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
 
 ## The rules behind the results, from the docs and the source
 
