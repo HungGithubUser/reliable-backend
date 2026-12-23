@@ -63,14 +63,30 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 December 2026: four more searches) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 and 23 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.</p>
-<p>The review still produced seven findings, and two of them were serious. In one, a fifteen-second database outage stopped the whole service. In the other, the service would publish events of the same order out of order the day it was scaled to two instances. Neither was visible in code review, and neither was caught by the test suite, because every component did what it was designed to do. The bugs lived <strong>between</strong> the components: in what one does when another misbehaves, and in what changes when there are two of something.</p>
-<p>That is why reliability needs its own kind of review, separate from the code review a pull request gets. This article describes how I run one: five steps, the code searches that find most problems in an afternoon, how to rate what you find, and the full set of findings from that service, published as a <a href="../sample-review.html">sample report</a>. It is part of a series on reliable message processing in .NET; the next part fixes the findings. The earlier parts explain each pattern in depth: the <a href="outbox-pattern-dotnet.html">outbox</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>, <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>, <a href="kafka-ordering-dotnet.html">ordering</a>, <a href="optimistic-concurrency-event-sourcing-dotnet.html">optimistic concurrency</a> and <a href="testing-distributed-failure-testcontainers.html">testing failure</a>.</p>
+<p>The review still produced <a href="#findings">seven findings</a>, and two of them were serious. A fifteen-second database outage stopped the whole service. And the service would publish events of the same order out of order the day it was scaled to two instances.</p>
+<p>Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived <strong>between</strong> the components: in what one does when another misbehaves, and in what changes when there are two of something.</p>
+<p>The review fits in one week: about four days of work, in five steps you can follow on your own system:</p>
+<ol>
+<li><a href="#map">Map the flows</a> (half a day).</li>
+<li><a href="#trace">Trace one message's life</a> (one day).</li>
+<li><a href="#search">Search the codebase</a> (half a day). These searches find most problems in an afternoon.</li>
+<li><a href="#break">Break the scariest thing</a> (one day).</li>
+<li><a href="#rate">Rate and write it up</a> (one day). My own report is published as a <a href="../sample-review.html">sample</a>.</li>
+</ol>
+
 <h2>Why pull-request review misses these bugs</h2>
-<p>A pull request shows a diff. Reliability bugs rarely live in a diff. The consumer bug in my service was in the interaction of three things written at different times: a retry loop, a dead-letter write that used the same database as the handler, and a .NET default (an unhandled exception in a <code>BackgroundService</code> stops the host) that nobody chose. Each piece looked right on its own.</p>
-<p>A reliability review inverts the question. A code review asks &quot;is this change correct?&quot;. A reliability review picks each message flow and asks &quot;what happens to this message if any component on its path is slow, down, duplicated, restarted or doubled?&quot;. That question has a finite number of answers, and they are the same in most systems. That is what makes a checklist and a fixed one-week format possible.</p>
-<h2>Step 1: map the flows (half a day)</h2>
+<p>A pull request shows a diff, and reliability bugs rarely live in a diff. The consumer bug in my service came from three things written at different times:</p>
+<ul>
+<li>a retry loop,</li>
+<li>a dead-letter write that used the same database as the handler,</li>
+<li>a .NET default that nobody chose: an unhandled exception in a <code>BackgroundService</code> stops the host.</li>
+</ul>
+<p>Each piece looked right on its own.</p>
+<p>A code review asks "is this change correct?". A reliability review picks each message flow and asks "what happens to this message if any component on its path is slow, down, duplicated, restarted or doubled?". That question has a finite number of answers, and they are the same in most systems. That is what makes a checklist and a fixed one-week format possible.</p>
+
+<h2 id="map">Step 1: map the flows (half a day)</h2>
 <p>Before reading any code in detail, list every flow where a change in one place must cause an effect somewhere else. For each one, write down four things:</p>
 <ol>
 <li><strong>The trigger.</strong> An HTTP request, a scheduled job, a message from another service.</li>
@@ -78,9 +94,10 @@
 <li><strong>The hand-off.</strong> How the rest of the world finds out: a published message, a webhook, a call to another API.</li>
 <li><strong>The side effects downstream.</strong> What consumers do with it, especially anything that costs money or cannot be undone: charging, refunding, e-mailing, shipping.</li>
 </ol>
-<p>A team usually knows its two or three most important flows by heart. The review becomes valuable on the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.</p>
-<p>For each flow, also note how many instances run each component in production, and how many could. Several findings in my service only exist with two replicas.</p>
-<h2>Step 2: trace one message&#39;s life (one day)</h2>
+<p>Also note how many instances run each component in production, and how many could. One of the two serious findings in my service only exists with two replicas.</p>
+<p>A team usually knows its two or three most important flows by heart. Look hardest for the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.</p>
+
+<h2 id="trace">Step 2: trace one message's life (one day)</h2>
 <p>Pick the most valuable flow and follow one message through the code, from trigger to the last side effect. At every hop, ask the same five questions:</p>
 <ul>
 <li><strong>Crash:</strong> if the process dies right after this line, what is saved and what is lost?</li>
@@ -89,10 +106,11 @@
 <li><strong>Down:</strong> if the next component refuses connections for an hour, where does the work pile up, and does anyone find out?</li>
 <li><strong>Two:</strong> if there are two instances of this component, can they both do this at once, and does the order still hold?</li>
 </ul>
-<p>Write down every answer you are not sure about. Most findings start as &quot;I am not sure what happens here&quot;.</p>
-<h2>Step 3: search the codebase (half a day)</h2>
-<p>Tracing finds the deep problems in one flow. Searching finds the shallow ones everywhere. These searches, run with <code>rg</code> (ripgrep) or your IDE&#39;s find-in-files, point at the code worth reading. Not every hit is a bug; every hit deserves a look.</p>
-<table>
+<p>Write down every answer you are not sure about. Most findings start as "I am not sure what happens here".</p>
+
+<h2 id="search">Step 3: search the codebase (half a day)</h2>
+<p>Tracing finds the deep problems in one flow. Searching covers the rest of the code quickly, and sometimes finds a serious one too. Run these with <code>rg</code> (ripgrep) or your IDE's find-in-files. Not every hit is a bug; every hit deserves a look.</p>
+<div style="overflow-x:auto"><table>
 <thead>
 <tr>
 <th>Search</th>
@@ -180,10 +198,15 @@
 <td>What a consumer does when partitions move</td>
 <td>No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy.</td>
 </tr>
-</tbody></table>
-<p>Two searches found the two most serious problems in my service. <code>AddHostedService&lt;</code> showed that the outbox relay runs in every API instance, which, combined with <code>FOR UPDATE SKIP LOCKED</code>, lets two instances publish events of the same order in parallel. Reading the <code>catch</code> bodies in the consumer showed a dead-letter write that depends on the database whose failure it is handling.</p>
-<h2>Step 4: break the scariest thing (one day)</h2>
-<p>A finding backed by a failing test is a different kind of finding. It ends discussions about likelihood, it shows the fix works, and it stays behind as a regression test. Pick the one or two findings with the highest impact and reproduce them, using the techniques from the <a href="testing-distributed-failure-testcontainers.html">testing article</a>: real containers, a fault injected on purpose, an assertion on what should have happened.</p>
+</tbody></table></div>
+<h3>The two searches that found the most serious problems in my service</h3>
+<ul>
+<li><code>AddHostedService&lt;</code> showed that the outbox relay runs in every API instance. Combined with <code>FOR UPDATE SKIP LOCKED</code>, that lets two instances publish events of the same order in parallel.</li>
+<li>Reading the <code>catch</code> bodies in the consumer showed a dead-letter write that depends on the database whose failure it is handling.</li>
+</ul>
+
+<h2 id="break">Step 4: break the scariest thing (one day)</h2>
+<p>Pick the one or two findings with the highest impact and reproduce them with a failing test. The test ends discussions about likelihood, shows that the fix works, and stays behind as a regression test. The <a href="testing-distributed-failure-testcontainers.html">testing article</a> has the techniques: real containers, a fault injected on purpose, an assertion on what should have happened.</p>
 <p>For the consumer finding in my service, the reproduction is ten lines: start the app with its own PostgreSQL and Kafka, stop PostgreSQL, publish one valid message, wait fifteen seconds, assert that the host is still running.</p>
 <pre><code class="language-csharp">[Fact]
 public async Task A_short_database_outage_does_not_stop_the_service()
@@ -199,10 +222,11 @@ public async Task A_short_database_outage_does_not_stop_the_service()
         &quot;The service stopped because the database was unavailable for 15 seconds&quot;);
 }
 </code></pre>
-<p>It failed on the first run. Here the fixed <code>Task.Delay</code> is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.</p>
-<h2>Step 5: rate and write it up (one day)</h2>
+<p>It failed on the first run. The fixed <code>Task.Delay</code> is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.</p>
+
+<h2 id="rate">Step 5: rate and write it up (one day)</h2>
 <p>A list of forty concerns is not useful to a team with a backlog. A short list, in the order to fix it, is. I rate each finding on one question: <strong>what does it cost, and how routine is the event that triggers it?</strong></p>
-<table>
+<div style="overflow-x:auto"><table>
 <thead>
 <tr>
 <th>Severity</th>
@@ -225,8 +249,8 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 <td>Costs performance or operations effort later, not correctness now</td>
 <td>Unbounded table growth; a commit per message limiting throughput</td>
 </tr>
-</tbody></table>
-<p>Each finding gets the same structure, because the team reading it will act on it one finding at a time:</p>
+</tbody></table></div>
+<p>Each finding gets the same structure, because the team will act on the report one finding at a time:</p>
 <ul>
 <li><strong>Where</strong>: file and lines, linked to the exact commit reviewed.</li>
 <li><strong>What</strong>: the mechanism, in two or three sentences.</li>
@@ -235,10 +259,11 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 <li><strong>Fix</strong>: concrete enough to estimate, not a full implementation.</li>
 <li><strong>Effort</strong>: hours or days.</li>
 </ul>
-<p>The report also lists <strong>what is already good</strong>. That is not politeness. It tells the team which patterns to keep when they fix the rest, and it stops a fix for one finding from undoing a guarantee somewhere else.</p>
-<h2>What the review found</h2>
-<p>Here is the summary from the <a href="../sample-review.html">sample report</a> on my own service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>:</p>
-<table>
+<p>The report also lists <strong>what is already good</strong>. That tells the team which patterns to keep when they fix the rest, and it stops a fix for one finding from undoing a guarantee somewhere else.</p>
+
+<h2 id="findings">What the review found: seven findings, two of them serious</h2>
+<p>This is the summary from the <a href="../sample-review.html">sample report</a> on my own service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>:</p>
+<div style="overflow-x:auto"><table>
 <thead>
 <tr>
 <th>#</th>
@@ -289,16 +314,19 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 <td>Low</td>
 <td>2 h</td>
 </tr>
-</tbody></table>
-<p>Notice what is <strong>not</strong> on the list. Atomic publishing, idempotent consumption, keyed and idempotent producing, and concurrency control were all in place, because the service was designed around them. The findings are all about <strong>behaviour under failure and scale</strong>: what happens when the database hiccups, when the broker hangs, when there are two replicas, and when something goes wrong at 3 a.m. with nobody watching. That shape is common in systems built by competent teams: the patterns get implemented, and the failure behaviour around them does not get tested.</p>
+</tbody></table></div>
+<p>Atomic publishing, idempotent consumption, keyed and idempotent producing, and concurrency control are <strong>not</strong> on the list. They were all in place, because the service was designed around them. The findings are all about <strong>behaviour under failure and scale</strong>: what happens when the database hiccups, when the broker hangs, when there are two replicas, and when something goes wrong at 3 a.m. with nobody watching.</p>
+<p>That shape is common in systems built by competent teams: the patterns get implemented, and the failure behaviour around them does not get tested. The next article <a href="fixing-reliability-review-findings.html">fixes the findings</a>.</p>
+
 <h2>Doing it yourself</h2>
-<p>You can run this review on your own system. The steps above and the <a href="../checklist.html">free checklist PDF</a> (40 checks, one per line, grouped as in this series) are enough. Three suggestions if you do:</p>
+<p>The steps above and the <a href="../checklist.html">free checklist PDF</a> (40 checks, one per line, grouped as in this series) are enough. Three suggestions:</p>
 <ul>
 <li><strong>Timebox it to a week</strong> and keep the written report short. A review that takes a month will be finished after the next incident.</li>
 <li><strong>Have someone review a service they did not build.</strong> The author knows what the code is supposed to do, and reads that instead of what it does. I wrote the service above, and needed a deliberate review to see its two worst problems.</li>
 <li><strong>Reproduce the top finding.</strong> One failing test convinces a team, and its product owner, more than a page of reasoning.</li>
 </ul>
-<p>When an outside review is worth it: when the flows move money, when the team that built them has moved on, before scaling out or migrating brokers, or after an incident nobody fully explained.</p>
+<p>An outside review is worth it when the flows move money, when the team that built them has moved on, before scaling out or migrating brokers, or after an incident nobody fully explained.</p>
+
 <h2>Checklist</h2>
 <p>The full checklist is the <a href="../checklist.html">free PDF</a>. The review itself, in one list:</p>
 <ul>
@@ -309,6 +337,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 <li><input disabled="" type="checkbox"> Findings are rated by cost and how routine the trigger is, and written up with where, what, impact, evidence, fix and effort.</li>
 <li><input disabled="" type="checkbox"> The report lists what is already good, so fixes do not undo it.</li>
 </ul>
+<p>Each pattern in depth: the <a href="outbox-pattern-dotnet.html">outbox</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>, <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>, <a href="kafka-ordering-dotnet.html">ordering</a>, <a href="optimistic-concurrency-event-sourcing-dotnet.html">optimistic concurrency</a> and <a href="testing-distributed-failure-testcontainers.html">testing failure</a>.</p>
 <p><em>I review .NET message-processing systems for reliability: one week, €450 fixed, written report and a walkthrough call, and no fee if the report finds nothing worth fixing. <a href="../sample-review.html">See the sample report</a>, or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">email me</a>.</em></p>
 
   </article>

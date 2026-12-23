@@ -62,18 +62,26 @@
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>EshopModularMonoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice</h1>
+  <h1>Eshop<wbr>Modular<wbr>Monoliths' outbox, reviewed: one failed publish resends the batch, overlapping replicas send it twice</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · A reliability review of a public sample (commit a6994d9) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">the tests</a></p>
-<p><a href="https://github.com/mehmetozkaya/EshopModularMonoliths">EshopModularMonoliths</a> is the companion repository of a popular course on modular monoliths in .NET. It is MIT-licensed, has around 70 forks, and is a clear, readable sample.</p>
-<p>Its Basket module has a hand-written transactional outbox. The checkout handler writes a <code>BasketCheckoutIntegrationEvent</code> to an outbox table in the same transaction that deletes the basket, and a background service publishes it to RabbitMQ through MassTransit. That is the right shape, and the write side is correct.</p>
-<p>The publishing side has two problems, and the consumer has a third. They are worth knowing before the pattern is copied into a real service.</p>
-<p>I reviewed commit <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b">a6994d9</a>. The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">tests</a> run the processing pass of the repository's <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs"><code>OutboxProcessor</code></a>, copied verbatim under its MIT license. The only changes: the 10-second loop is replaced by a method that runs one pass at a time, and the <code>DbContext</code> is passed in instead of resolved from a DI scope. The event is a cut-down stand-in with a test-only <code>CheckoutId</code> for counting deliveries; the real event has no such id (see finding 3).</p>
+<p>Did you copy the outbox from <a href="https://github.com/mehmetozkaya/EshopModularMonoliths">EshopModularMonoliths</a> into a real service? Its write side is correct. Three things after that turn one checkout into two:</p>
 <ul>
-<li>The outbox table is real PostgreSQL 17.</li>
-<li>The bus is MassTransit's in-memory transport, with a consumer that counts deliveries.</li>
-<li>The publish failure is simulated with a MassTransit publish filter.</li>
+<li><strong><a href="#finding-1">One failed publish resends the earlier messages.</a></strong> The fourth of five publishes failed, and the next pass delivered the first three again: 8 deliveries for 5 checkouts.</li>
+<li><strong><a href="#finding-2">Two replicas can publish the same rows.</a></strong> There is no row lock, so two overlapping processors delivered 20 checkouts 40 times.</li>
+<li><strong><a href="#finding-3">The consumer creates a new order for every delivery.</a></strong> Nothing on the path carries an id it could use to spot a duplicate. This one is from reading the code.</li>
 </ul>
-<p>Each test ran three times with the same counts.</p>
+<p>A <a href="#fix">tested fix for the processor</a> is below: row locks, a batch limit, and a stop at the first failure. The consumer needs its own fix.</p>
+
+<h2>What I reviewed, and how</h2>
+<p>EshopModularMonoliths is the companion repository of a popular course on modular monoliths in .NET. It is MIT-licensed, has around 70 forks, and is a clear, readable sample.</p>
+<p>Its Basket module has a hand-written transactional outbox. The checkout handler writes a <code>BasketCheckoutIntegrationEvent</code> to an outbox table in the same transaction that deletes the basket. A background service publishes it to RabbitMQ through MassTransit. That is the right shape.</p>
+<p>I reviewed commit <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b">a6994d9</a>. The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">tests</a> run the processing pass of the repository's <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs"><code>OutboxProcessor</code></a>, copied verbatim under its MIT license, with only these changes:</p>
+<ul>
+<li>The 10-second loop is replaced by a method that runs one pass at a time.</li>
+<li>The <code>DbContext</code> is passed in instead of resolved from a DI scope.</li>
+<li>The event is a cut-down stand-in with a test-only <code>CheckoutId</code> for counting deliveries. The real event has no such id (see finding 3).</li>
+</ul>
+<p>The outbox table is real PostgreSQL 17. The bus is MassTransit's in-memory transport, with a consumer that counts deliveries, and a MassTransit publish filter simulates the publish failure. Each test ran three times with the same counts.</p>
 
 <h2>The processor, in short</h2>
 <pre><code class="language-csharp">var outboxMessages = await dbContext.OutboxMessages
@@ -90,26 +98,36 @@ foreach (var message in outboxMessages)
 await dbContext.SaveChangesAsync(stoppingToken);   // once, after the loop</code></pre>
 <p>Everything sits inside a <code>try</code>/<code>catch</code> that logs the error, and the pass repeats every 10 seconds.</p>
 
-<h2>Finding 1: one failed publish sends the earlier messages again</h2>
+<h2 id="finding-1">Finding 1: one failed publish sends the earlier messages again</h2>
 <p><code>ProcessedOn</code> is set in memory after each publish but saved only once, after the loop. If a publish fails partway through, the exception skips <code>SaveChangesAsync</code>. The messages that were already published stay unprocessed in the database, and the next pass publishes them again.</p>
 <p>The test writes five checkouts to the outbox and makes the fourth publish of the first pass fail:</p>
 <pre><code>after the first pass:  3 delivered, 5 of 5 outbox rows still unprocessed
 after the second pass: 8 deliveries for 5 checkouts (3 of them delivered twice)</code></pre>
-<p>Any publish that throws is enough, and so is a crash or a kill in the middle of a pass. A broker outage alone may not be: in <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">my test with MassTransit 8.5</a> a publish without a timeout waited for the broker and did not throw, and then the pass stalls instead (the project uses 8.2.3, which I did not test). The more messages are waiting, the bigger the burst of duplicates: a failure at message 500 of a backlog resends the 499 before it.</p>
-<p>From reading the code, a normal shutdown does the same: cancelling <code>stoppingToken</code> mid-pass makes <code>Publish</code> throw, the catch skips <code>SaveChangesAsync</code>, and a deploy can resend what was published in that pass.</p>
-<p>The same happens if <code>SaveChangesAsync</code> itself fails after every publish succeeded, and that case is inherent to any outbox. Finding 1 adds a second, avoidable path.</p>
-<p>A side note from the same run: the order in which checkouts got duplicated changed between runs. The query has no <code>ORDER BY</code>, so the publish order is whatever PostgreSQL returns.</p>
+<p>The more messages are waiting, the bigger the burst of duplicates: a failure at message 500 of a backlog resends the 499 before it.</p>
+<p>The order in which checkouts got duplicated changed between runs. The query has no <code>ORDER BY</code>, so the publish order is whatever PostgreSQL returns.</p>
+<h3>What triggers it, and what may not</h3>
+<ul>
+<li><strong>A failed publish or a crash.</strong> Any publish that throws is enough, and so is a crash or a kill in the middle of a pass.</li>
+<li><strong>A normal shutdown</strong>, from reading the code: cancelling <code>stoppingToken</code> mid-pass makes <code>Publish</code> throw, the catch skips <code>SaveChangesAsync</code>, and a deploy can resend what was published in that pass.</li>
+<li><strong>A broker outage alone may not.</strong> In <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">my test with MassTransit 8.5</a> a publish without a timeout waited for the broker and did not throw, and then the pass stalls instead. The project uses 8.2.3, which I did not test.</li>
+<li><strong>A failing <code>SaveChangesAsync</code></strong> after every publish succeeded does the same, but that case is inherent to any outbox. Finding 1 adds a second, avoidable path.</li>
+</ul>
 
-<h2>Finding 2: two replicas can publish the same rows twice</h2>
+<h2 id="finding-2">Finding 2: two replicas can publish the same rows twice</h2>
 <p>The query takes every unprocessed row, with no lock and no limit. <code>AddBasketModule</code> registers the processor as a hosted service, so a modular monolith scaled to two instances runs two processors (the repository's docker-compose runs one). Whenever their passes overlap, both read the same rows. In the test, a barrier made two processors start a pass at the same moment over 20 checkouts:</p>
 <pre><code>two processors, 20 checkouts: 40 deliveries; every checkout delivered twice</code></pre>
-<p>That is the worst case, forced. In normal running, each pass takes milliseconds every 10 seconds on unaligned timers, so usually one instance marks a row before the other polls. Passes do overlap when instances start together (the first pass runs before any delay) and during a long pass over a backlog, which is exactly when duplicates hurt most.</p>
+<p>That is the worst case, forced. In normal running, each pass takes milliseconds every 10 seconds on unaligned timers, so usually one instance marks a row before the other polls. Passes do overlap in two situations:</p>
+<ul>
+<li>when instances start together, because the first pass runs before any delay;</li>
+<li>during a long pass over a backlog, which is exactly when duplicates hurt most.</li>
+</ul>
 <p>The unbounded query also means that after a long broker outage, one pass loads the entire backlog into one <code>DbContext</code> and publishes it in one go.</p>
 
-<h2>Finding 3: the consumer turns a duplicate into a second order</h2>
-<p>At-least-once delivery means duplicates happen anyway: findings 1 and 2, a redelivery after a consumer crash, a broker failover. The consumer has to make them harmless. In the Ordering module, <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Ordering/Ordering/Orders/EventHandlers/BasketCheckoutIntegrationEventHandler.cs"><code>BasketCheckoutIntegrationEventHandler</code></a> builds a <code>CreateOrderCommand</code> with <code>var orderId = Guid.NewGuid();</code> for every delivery. <code>CreateOrderHandler</code> then adds a new order. Nothing ties the order to the checkout it came from, so each duplicate delivery becomes another order.</p>
-<p>I did not run the Ordering module. This finding is from reading the code.</p>
-<p>The fix takes three changes, because there is no stable id anywhere on the path today:</p>
+<h2 id="finding-3">Finding 3: the consumer turns a duplicate into a second order</h2>
+<p>At-least-once delivery means duplicates happen anyway: findings 1 and 2, a redelivery after a consumer crash, a broker failover. The consumer has to make them harmless.</p>
+<p>In the Ordering module, <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Ordering/Ordering/Orders/EventHandlers/BasketCheckoutIntegrationEventHandler.cs"><code>BasketCheckoutIntegrationEventHandler</code></a> builds a <code>CreateOrderCommand</code> with <code>var orderId = Guid.NewGuid();</code> for every delivery. <code>CreateOrderHandler</code> then adds a new order. Nothing ties the order to the checkout it came from, so each duplicate delivery becomes another order. I did not run the Ordering module. This finding is from reading the code.</p>
+<h3>The consumer fix takes three changes</h3>
+<p>There is no stable id anywhere on the path today, so all three are needed:</p>
 <ul>
 <li>The base <code>IntegrationEvent</code> declares <code>public Guid EventId =&gt; Guid.NewGuid();</code>, an expression-bodied getter that returns a new value every time it is read. The event needs a stored id, for example the outbox row's <code>Id</code>, set when the checkout handler writes it.</li>
 <li>The consumer must use that id instead of <code>Guid.NewGuid()</code>.</li>
@@ -117,7 +135,7 @@ after the second pass: 8 deliveries for 5 checkouts (3 of them delivered twice)<
 </ul>
 <p>Then a second insert hits the primary key. Alternatively, record processed event ids in the same transaction as the order. See <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>.</p>
 
-<h2>The fix for the processor, tested</h2>
+<h2 id="fix">The fix for the processor, tested</h2>
 <pre><code class="language-csharp">await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
 var outboxMessages = await dbContext.OutboxMessages
     .FromSql($"""
@@ -138,34 +156,42 @@ foreach (var message in outboxMessages)
 
 await dbContext.SaveChangesAsync(ct);   // marks for what was published
 await transaction.CommitAsync(ct);</code></pre>
+<p>The same two tests against the fixed processor:</p>
 <pre><code>one failed publish:  2 of 5 left unprocessed after the first pass; 5 deliveries in total, each once, in outbox order
 two processors:      20 deliveries for 20 checkouts, none twice</code></pre>
 <p>Three changes do the work:</p>
 <ul>
 <li><code>FOR UPDATE SKIP LOCKED</code> lets each instance claim different rows. See <a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a> for what it does to throughput.</li>
 <li><code>LIMIT</code> bounds each pass.</li>
-<li>Stopping at the first failure and committing the marks for what was already published means nothing is sent twice by the relay. Within one instance it also keeps outbox order: a later checkout is not published before an earlier one that failed.</li>
+<li>Stopping at the first failure and committing the marks for what was already published means a failed publish no longer resends the messages before it. Within one instance it also keeps outbox order: a later checkout is not published before an earlier one that failed.</li>
 </ul>
-<p>Duplicates are still possible if the process dies after a publish and before the commit, or if <code>SaveChanges</code> or the commit fails: the rollback releases the rows and they go out again. That is why finding 3 matters regardless.</p>
-<p>Two more things before using this snippet in a real service:</p>
+<h3>Duplicates are still possible</h3>
+<p>If the process dies after a publish and before the commit, or if <code>SaveChanges</code> or the commit fails, the rollback releases the rows and they go out again. A normal shutdown in the middle of a pass does this too (from reading the code, not tested): the cancelled <code>ct</code> stops the loop, and then <code>SaveChangesAsync(ct)</code> throws on the same token. Passing <code>CancellationToken.None</code> to the save and the commit closes that case.</p>
+<p>A crash can still send a message twice, which is why finding 3 matters regardless.</p>
+<h3>Before using this snippet in a real service</h3>
 <ul>
-<li>Keep the original outer <code>try</code>/<code>catch</code> and loop around it. An exception escaping <code>ExecuteAsync</code> stops the whole host by default (<a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">measured here</a>).</li>
-<li>The transaction and its row locks stay open while up to 100 messages are published. If the broker is unreachable, a publish can wait until reconnect or cancellation, holding a pooled connection idle in a transaction. Give publishing a timeout, or claim rows with a short lease column instead of holding locks across network calls.</li>
+<li><strong>Keep the original outer <code>try</code>/<code>catch</code> and loop around it.</strong> An exception escaping <code>ExecuteAsync</code> stops the whole host by default (<a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">measured here</a>).</li>
+<li><strong>Give publishing a timeout</strong>, or claim rows with a short lease column instead of holding locks across network calls. The transaction and its row locks stay open while up to 100 messages are published. If the broker is unreachable, a publish can wait until reconnect or cancellation, holding a pooled connection idle in a transaction.</li>
 </ul>
-<p>What this fix does not handle: a message whose type cannot be resolved is still skipped and retried on every pass, as in the original, and it never stops being retried. A real service should mark it with an error or move it aside, and alert. With several instances, <code>SKIP LOCKED</code> also lets them publish in parallel (if one instance stops at row 5, another goes on with later rows), and a row whose transaction commits late is invisible to a pass, so ordering becomes approximate. If the order of events for the same basket matters, see <a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay at a time</a> or <a href="outbox-commit-order-postgresql.html">commit order</a>.</p>
+<h3>What this fix does not handle</h3>
+<ul>
+<li><strong>A message whose type cannot be resolved</strong> is still skipped and retried on every pass, as in the original, and it never stops being retried. A real service should mark it with an error or move it aside, and alert. With <code>LIMIT 100</code> this matters more than before: 100 such messages at the front fill every pass, and nothing newer is published.</li>
+<li><strong>A message that fails on every publish</strong> stops the pass at the same place each time, so everything behind it waits. Count attempts and move it aside after a few.</li>
+<li><strong>A large backlog drains slowly.</strong> With the original 10-second delay, <code>LIMIT 100</code> means at most about 10 messages a second per instance. Start the next pass at once when a pass was full and nothing failed.</li>
+<li><strong>Order across instances is only approximate.</strong> With several instances, <code>SKIP LOCKED</code> also lets them publish in parallel (if one instance stops at row 5, another goes on with later rows), and a row whose transaction commits late is invisible to a pass. If the order of events for the same basket matters, see <a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay at a time</a> or <a href="outbox-commit-order-postgresql.html">commit order</a>.</li>
+</ul>
 
-<h2>Not a reliability issue, but worth fixing</h2>
+<h2>Not a reliability issue, but worth fixing: card data in the event</h2>
 <p>The checkout event carries the payment card number, CVV and expiry. The consumer maps them into the order's payment data. So card data is stored as plain JSON in the outbox table and published to RabbitMQ. In a sample, that is understandable. In a real shop, card data should not travel in integration events at all: send a payment token instead.</p>
 
-<h2>Summary</h2>
+<h2>Code, method and related reviews</h2>
 <ul>
-<li><strong>Outbox write:</strong> transactionally correct: the event and the basket deletion are in one transaction. But the event carries no stable id.</li>
-<li><strong>Processor:</strong> saves its progress only at the end of a pass, so one failure republishes everything before it. No locking, so replicas whose passes overlap publish the same rows twice. No <code>ORDER BY</code> and no batch limit.</li>
-<li><strong>Consumer:</strong> not idempotent. Each delivery creates a new order, and nothing on the path carries an id it could use.</li>
+<li>The tests and the fixed processor are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">reliable-orders</a>.</li>
+<li>The same review method found similar issues in <a href="eshop-messaging-reliability-review.html">Microsoft's eShop</a>, <a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd</a> and <a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example</a>.</li>
+<li>The full list of checks is in <a href="../checklist.html?utm_source=blog&amp;utm_campaign=emmreview">the .NET message processing reliability checklist</a>.</li>
+<li>Related: <a href="outbox-publish-failure-strategies-dotnet.html">when an outbox publish fails: mark it done, stop, or retry and park</a>, tested against a transient failure, a poison message and a broker outage.</li>
+<li>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</li>
 </ul>
-<p>The tests and the fixed processor are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">reliable-orders</a>. The same review method found similar issues in <a href="eshop-messaging-reliability-review.html">Microsoft's eShop</a>, <a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd</a> and <a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example</a>. The full list of checks is in <a href="../checklist.html?utm_source=blog&amp;utm_campaign=emmreview">the .NET message processing reliability checklist</a>.</p>
-<p>Related: <a href="outbox-publish-failure-strategies-dotnet.html">when an outbox publish fails: mark it done, stop, or retry and park</a>, tested against a transient failure, a poison message and a broker outage.</p>
-<p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
 <p>Correction, 23 December 2026: finding 1 said "a broker restart, a network blip or a publish timeout is enough". The processor publishes without a timeout, and in my own MassTransit test such a publish waits for the broker and does not throw, so the sentence now names what does trigger the duplicates: a publish that throws, or a crash in the middle of a pass.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/eshop-modular-monoliths-outbox-review">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-eshop-modular-monoliths-outb#free" data-goatcounter-click="free/freelook-eshop-modular-monoliths-outb">How it works</a></aside>
