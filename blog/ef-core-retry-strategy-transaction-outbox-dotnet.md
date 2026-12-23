@@ -94,9 +94,9 @@ Both worked in the test, and in both the change tracker was empty at the start o
 
 Either way, load what the block needs inside the block.
 
-The first option in full, for a handler whose order id comes from the message ([why that matters](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#stable-key)). The linked test does not include the check for an existing order. In a separate test I ran the same steps, but with both rows in one `SaveChanges`, and cut the connection before, during and after the commit. The order and its message were saved exactly once.
+The first option in full, for a handler whose order id comes from the message ([why that matters](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#stable-key)). The linked test does not include the check for an existing order. In a separate test I ran exactly this code and cut the connection between the two `SaveChanges` calls, and before, during and after the commit, 3 runs each. The order and its message were saved exactly once every time.
 
-The handler can still fail for an order that was saved. Two deliveries at the same moment, or a retry that starts while the first commit is still running, can both pass the check. One then fails on the primary key (23505), and the strategy does not retry that. Let the message be delivered again: it is then skipped. Or avoid the error with [an insert with `on conflict do nothing`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit).
+The handler can still fail for an order that was saved. It did in 3 of 3 runs when I cut the connection during a commit that I had slowed down to 1 second. Two deliveries at the same moment, or a retry that starts while the first commit is still running, can both pass the check. One then fails on the primary key (23505), and the strategy does not retry that. Let the message be delivered again: it is then skipped. Or avoid the error with [an insert with `on conflict do nothing`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit).
 
 ```
 await using var outer = await factory.CreateDbContextAsync(ct);
@@ -137,11 +137,11 @@ If the connection drops while the commit is in flight, nobody knows whether it c
 - `ExecuteInTransactionAsync` with a `verifySucceeded` check;
 - a transactions table.
 
-The keys must be stable across attempts, generated outside the delegate (for example from the incoming message id). A `Guid.NewGuid()` inside the delegate, as in the first, wrong version, gives every attempt a new key, and a duplicate would go in without an error.
+The keys must be stable across attempts, generated outside the delegate (for example from the incoming message id). A `Guid.NewGuid()` inside the delegate, as in the first, wrong version, gives every attempt a new key, and the duplicate goes in without an error. I tested that with a new `DbContext` per attempt: cut during or after the commit, it left 2 orders and 2 messages in 3 of 3 runs each, and the call reported success.
 
 With a stable key, also check at the start of the block whether the order is already there, and stop if it is. Otherwise every redelivery fails on the duplicate key, until the message is dead-lettered although its order was saved.
 
-This test killed the connection before the commit, not during it. The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) covers that case, with plain Npgsql and with EF Core, by cutting the connection during the commit.
+The linked test killed the connection before the commit, not during it; the separate test above did both. The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) covers that case, with plain Npgsql and with EF Core, by cutting the connection during the commit.
 
 ### Side effects and state outside the block
 

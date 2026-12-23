@@ -40,7 +40,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html</guid>
       <pubDate>Wed, 23 Dec 2026 06:53:44 GMT</pubDate>
-      <description>30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. 29 passed. What the one failure shows, and what to check before release.</description>
+      <description>30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. With a friendly payment provider 29 passed; with a strict one, 14 charged twice. What to check before release.</description>
     </item>
     <item>
       <title>Customers are charged or emailed twice: how to find out why</title>

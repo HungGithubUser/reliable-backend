@@ -126,7 +126,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## AI-written code and coding agents
 
-- Tested[30 AI-written versions of one booking and payment service, tested: 29 passed](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
+- Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 
 ## Not a developer? For founders and product owners

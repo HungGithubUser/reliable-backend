@@ -53,7 +53,7 @@ The lock goes away only when:
 
 With `No Reset On Close=true` the reset never happens, so the lock survives reuse too, as the second column shows.
 
-A session-level lock needs a connection that the leader opens for that purpose and keeps open for as long as it leads. Give that connection `Pooling=false`, so that disposing it ends the session and releases the lock (not in this test).
+A session-level lock needs a connection that the leader opens for that purpose and keeps open for as long as it leads. Give that connection `Pooling=false`, so that disposing it ends the session and releases the lock (checked in a separate test).
 
 ## When the leader's lock connection dies
 
@@ -130,12 +130,15 @@ With the `update` alone, the new leader can wait for ever while the old one writ
 
 With eight parallel writers on each side, this whole recipe gave no late row in 30 takeovers. Without the check there were about 90 per takeover.
 
-It has two limits, also tested:
+It has limits, also tested:
 
 - **The lock covers the whole table**, so give each leader election its own fence table. With one shared table, a hanging writer of the other election blocked the takeover.
-- **The new leader waits for writes that are already running.** When one of them hung, the `lock table` failed after 30 seconds, Npgsql's default command timeout, and nobody could write meanwhile. Set `transaction_timeout` for the writers (PostgreSQL 17 and later): with 3 seconds the takeover went through. Make it longer than your longest healthy write, because it closes the connection of any transaction that takes longer. On PostgreSQL 16 and earlier, set `statement_timeout` and `idle_in_transaction_session_timeout` together (not tested). `idle_in_transaction_session_timeout` helps only when the transaction sits idle, not when a statement hangs.
+- **The new leader waits for writes that are already running.** When one of them hung, the `lock table` failed after 30 seconds, Npgsql's default command timeout, and nobody could write meanwhile. Set `transaction_timeout` for the writers (PostgreSQL 17 and later): with 3 seconds the takeover went through. Make it longer than your longest healthy write, because it closes the connection of any transaction that takes longer.
+- **PostgreSQL 16 does not have that setting.** Set two others for the writers: `statement_timeout` against a hung statement, and `idle_in_transaction_session_timeout` against a client that freezes between two statements. You need both. With 2 seconds each, the takeover went through in both cases. Make them longer than your longest healthy statement and pause. They do not limit the whole transaction: a writer that kept sending short statements still blocked the takeover.
+- **Set these limits only on the writers' connections.** The new leader's `lock table` is a statement that waits, so a limit for the whole database can end it too (not tested).
+- **None of these timeouts helps in one case:** a client that freezes while the server is sending it a large result. The takeover then failed on PostgreSQL 16 and 17.
 
-If raising the term fails, do not write. Roll back and try again, or close the lock connection so that another instance can lead. Closing helps only if that connection has `Pooling=false`: a pooled one keeps the lock.
+If raising the term fails, do not write. Roll back first: without that, the next try on the same connection fails with 25P02. Then try again, or close the lock connection so that another instance can lead. While a writer still hangs, the next try has to wait for it too. End that writer's session with `pg_terminate_backend`: in the test the next try then worked at once. Closing helps only if that connection has `Pooling=false`: another instance then got the lock at once. With a pooled connection it did not get it in the 20 seconds that I waited (3 runs each).
 
 Two more failures this test does not cover:
 
@@ -152,8 +155,8 @@ Two more failures this test does not cover:
 
 ## Checklist
 
-- [ ]  A session-level advisory lock is taken on a dedicated connection that stays open for as long as the instance leads, never on a pooled connection that gets disposed.
-- [ ]  The leader's database work goes through the lock connection, so losing the lock stops the writes.
+- [ ]  A session-level advisory lock is taken on a dedicated connection with `Pooling=false` that stays open for as long as the instance leads.
+- [ ]  The leader's database work goes through the lock connection, so losing the lock stops the writes. Writes on other connections check the leader's term in their own transaction.
 - [ ]  After a reconnect or failover, the relay takes the lock again before it does anything else.
 - [ ]  Consumers tolerate the duplicates a deposed leader can still publish.
 - [ ]  Server-side `tcp_keepalives_*` settings bound how long a vanished leader keeps the lock, and the leader notices a dead lock connection sooner than the server does.

@@ -167,6 +167,7 @@ The consumer is slow, so someone wraps the handler in `Task.Run` or a `Parallel.
 Parallelism is fine, but only *across* keys. A common .NET design fans messages out to a fixed set of workers by key hash, with one `Channel<T>` per worker, so each key is always handled by the same worker in sequence:
 
 ```csharp
+// sketch, not for production: it keeps the order per key, but loses messages on a crash and on a normal stop
 var workers = Enumerable.Range(0, 8)
     .Select(_ => Channel.CreateBounded<ConsumeResult<string, string>>(100))
     .ToArray();
@@ -177,7 +178,12 @@ var worker = workers[(int)((uint)key.GetHashCode() % workers.Length)];   // the 
 await worker.Writer.WriteAsync(result, ct);
 ```
 
-The hard part is offsets. Workers finish out of order across keys, so you can only commit up to the lowest offset that *every* earlier message has finished. The sketch above leaves that out, so do not use it as it is: with the default settings, a crash loses the messages that are still in the channels.
+The hard part is offsets. Workers finish out of order across keys, so you can only commit up to the lowest offset that *every* earlier message has finished. The sketch above leaves that out, so **do not use it as it is: it loses messages**. With the default settings the client commits every 5 seconds and again in `Close()`, including messages that still wait in a channel. Measured:
+
+- **Killed, with a handler of 100 ms:** three kills lost 373 to 811 of 6,000 messages per run.
+- **Killed, with a handler of 0 to 10 ms:** it depends on the moment. A random kill lost nothing in 8 of 9 cases. A kill right after a commit lost 92 to 230 messages in 8 of 9.
+- **A normal stop** that calls `Close()` without waiting for the workers lost messages in all 18 stops.
+- **The simple loop above** lost nothing in 9 kills.
 
 In a test the sketch kept all 100 keys in order. But when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. Java teams have Confluent's Parallel Consumer library for this bookkeeping, while .NET does not have an equivalent with the same maturity.
 
@@ -228,9 +234,22 @@ This is an upsert, not a plain `update`, and the opening story shows why. `Order
 
 "Messages must arrive in order" becomes "late messages are ignored", a much weaker and easier requirement. In a test with 200 orders whose events arrived out of order, all 200 ended with the right status. Without the `where` clause, 93 to 113 were wrong.
 
-**If the table is already in use**, add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right. If you already added a nullable column, run `update order_summaries set version = 0 where version is null` and then make it `not null`.
+**If the table is already in use**, add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right.
 
-A row at version 0 accepts any event, also an old one that is delivered again. If you can, fill the column with the real versions before the consumer starts to use it (not tested).
+**If you already added a nullable column**, stop the consumers, run `update order_summaries set version = 0 where version is null`, and then make it `not null`. New events then work again, but the events that were ignored before the repair stay lost: all 200 orders kept the old status until their next event.
+
+To get them back, read the topic again from the beginning, if it still holds all events. With a new consumer group that repaired all 200 orders. On the way every order first went back to an older status, so let nothing act on the table until the consumer has caught up. A consumer that skips messages it has already handled will skip these too.
+
+A row at version 0 accepts any event, also an old one that is delivered again. When I sent the first event of 200 orders once more, all 200 went back to Placed and stayed there until their next event. With the real versions filled in, none changed.
+
+So fill in the real versions if you can, in this order:
+
+1. Stop the services that write events. Let the outbox relay publish what is left.
+2. Let the consumer handle every event, also those in a retry topic or parked as dead letters. Then stop all its instances.
+3. Add the column as above, and set each row to the newest version of its order in the event store.
+4. Start the consumer with the new write, then the other services.
+
+The version must be the one that the row has applied. When I filled in the newest one while the consumer was two events behind, both events were ignored for all 200 orders. If you cannot stop the writers, leave the old rows at 0.
 
 ### The limit: a version check does not handle a gap
 
@@ -263,7 +282,7 @@ Run these against a real broker in a container. In-memory fakes deliver everythi
 - [ ]  Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure; `SKIP LOCKED` alone does not keep order.
 - [ ]  Each key is processed in order; parallel consumers commit no further than the oldest unfinished message.
 - [ ]  Retry topics are used only for messages where order does not matter.
-- [ ]  Consumers carry and check a version, so a late or replayed event cannot move state backwards.
+- [ ]  Consumers carry and check a version, so a late or replayed event cannot move state backwards. The version column is `not null`.
 - [ ]  Tests reorder and redeliver messages against a real broker.
 
 The producer, relay and consumer discussed here are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**. The version check is not. All Kafka articles on this site, grouped by where the problem happens: [Kafka in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).

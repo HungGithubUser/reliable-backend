@@ -98,7 +98,7 @@
 
 ## Plain-language articles for people who hire developers
 
-- [Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.md): 29 of 30 AI-written versions of one small booking service passed tests for overbooking, double charges and crashes. What the one failure shows. Published 2026-12-23.
+- [Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.md): 29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice. Published 2026-12-23.
 - [It works in testing and breaks when everyone joins at once](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.md): Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down. Published 2026-12-23.
 - [Customers are charged or emailed twice: how to find out why](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.md): Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer. Published 2026-12-23.
 - [Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.md): Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code. Published 2026-12-23.
