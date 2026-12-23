@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -64,29 +64,44 @@
   <article>
   <h1>What a RabbitMQ consumer crash redelivers, and what autoAck loses: tested in .NET</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">the tests</a></p>
-<p>A consumer process dies: a deploy, an out-of-memory kill, a node drained. What happens to the messages it had already received depends on two settings in <code>BasicConsumeAsync</code> and <code>BasicQosAsync</code>: whether you acknowledge manually, and the prefetch. I tested both on a real broker with RabbitMQ.Client 7.3.1 and RabbitMQ 4.1, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">two tests</a>, with ten messages in a queue and a "crash" simulated by closing the consumer's own connection without acknowledging. A killed process drops the TCP connection instead of closing it politely; the broker requeues the same way, but only once it notices. Results were identical over two runs.</p>
+<p>A consumer process dies: a deploy, an out-of-memory kill, a drained node. What happens to the messages it had already received? <strong>That depends on whether you acknowledge manually</strong> (<code>autoAck</code> in <code>BasicConsumeAsync</code>) and on the prefetch (<code>BasicQosAsync</code>). I put ten messages in a classic queue on RabbitMQ 4.1, set a prefetch of 5, and closed the consumer's connection while it was working:</p>
+<ul>
+<li><strong><code>autoAck: false</code>: nothing lost.</strong> The 5 messages it was holding came back, marked <code>Redelivered = true</code>.</li>
+<li><strong><code>autoAck: true</code>: everything delivered is gone.</strong> The broker had pushed all 10 despite the prefetch, and none came back.</li>
+</ul>
+<p>So use manual acks, ack after the work is done, and make handlers idempotent: one consumer's crash sends back up to a full prefetch of messages.</p>
+<p>The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">two tests</a> use RabbitMQ.Client 7.3.1, and the results were identical over two runs. The "crash" is a closed connection; a killed process drops the TCP connection instead, and the broker requeues the same way once it notices. The <a href="https://www.rabbitmq.com/docs/confirms">docs for 4.4</a> describe the same rules; I ran only 4.1.</p>
 
 <h2>Manual acks: nothing lost, and the redelivered ones say so</h2>
 <pre><code class="language-csharp">await channel.BasicQosAsync(0, prefetchCount: 5, global: false);
 consumer.ReceivedAsync += async (_, ea) =&gt;
 {
-    await HandleAsync(ea);
+    await HandleAsync(ea);   // on an error: BasicNackAsync with requeue: false (to a DLX), or it stays unacked
     await channel.BasicAckAsync(ea.DeliveryTag, multiple: false); // only after the work is done
 };
 await channel.BasicConsumeAsync(queue, autoAck: false, consumer);</code></pre>
-<p>The first consumer acknowledges its first two deliveries and then stops acknowledging, standing in for a handler that dies mid-work. With a prefetch of 5 the broker keeps exactly five unacknowledged messages in flight: it delivered 7 in total (2 acked, 5 held) and no more. Then the channel closes.</p>
-<p>A second consumer then receives <strong>8 messages: the 5 the first one was holding, plus the 3 it never got</strong>, and exactly those 5 (the test compares the message ids) arrive with <code>Redelivered = true</code>. Nothing is lost. RabbitMQ's documentation <a href="https://www.rabbitmq.com/docs/confirms">describes this</a>: any delivery that was not acked is requeued when its channel or connection closes. In a real crash the broker first has to notice the connection is gone, which takes a heartbeat timeout or a TCP error, so the requeue is not instant.</p>
-<p>The price is duplicates: some of those 5 may have been fully processed, with only the ack missing. <code>Redelivered</code> is a hint, not proof; the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be <a href="idempotent-consumers-dotnet.html">idempotent</a>, and <code>Redelivered = true</code> is a good moment to log or check more carefully.</p>
+<p>In the test, the first consumer acknowledges its first two deliveries and then stops. The broker delivered 7 in total (2 acked, 5 held) and no more: a prefetch of 5 allows five unacknowledged messages. Then the connection closes.</p>
+<p>A second consumer then receives <strong>8 messages: the 5 the first one was holding, plus the 3 it never got</strong>. Exactly those 5 arrive with <code>Redelivered = true</code> (the test compares the message ids). RabbitMQ's documentation <a href="https://www.rabbitmq.com/docs/confirms">describes this</a>: any delivery that was not acked is requeued when its channel or connection closes. In a real crash the broker first has to notice, through a heartbeat timeout or a TCP error.</p>
+<h3>The price is duplicates</h3>
+<p>Some of those 5 may have been fully processed, with only the ack missing. <code>Redelivered</code> is a hint, not proof: the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be <a href="idempotent-consumers-dotnet.html">idempotent</a>, and <code>Redelivered = true</code> is a good moment to log or check more carefully.</p>
+<h3>Quorum queues limit failed deliveries to 20</h3>
+<p>The tests use a classic queue. On a quorum queue, from RabbitMQ 4.0, a crash also counts towards <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">a delivery limit of 20</a>. A message that keeps killing its consumer is then dropped, or dead-lettered if the queue has a dead-letter exchange.</p>
 
 <h2>autoAck: the broker pushes everything, and a crash loses it</h2>
 <pre><code class="language-csharp">await channel.BasicConsumeAsync(queue, autoAck: true, consumer); // fire and forget</code></pre>
-<p>Same ten messages, same prefetch of 5, but with <code>autoAck: true</code>. The first consumer receives <strong>all 10</strong>, despite the prefetch of 5: with automatic acknowledgements there is no limit on unacknowledged messages, because nothing is unacknowledged; in RabbitMQ's words, <a href="https://www.rabbitmq.com/docs/confirms">"there is no such limit by definition"</a>. Then its connection closes.</p>
-<p>The second consumer receives <strong>nothing</strong>. In automatic mode a message counts as delivered as soon as it is sent, so the broker had already removed all ten from the queue. <strong>Whatever the handler had not finished is gone</strong>: if it had completed two, the other eight existed only in the dead process's memory, and nothing on the broker side reports the loss. The docs call automatic acknowledgement unsafe for that reason, and recommend it only for consumers that can process deliveries efficiently and at a steady rate.</p>
-<p>It is also why autoAck can overload a consumer: the broker sends as fast as it can, and a slow handler builds an in-memory backlog. Every message in that backlog is a message a crash loses.</p>
+<p>With the same ten messages and the same prefetch of 5, the first consumer receives <strong>all 10</strong>. The prefetch limits unacknowledged messages, and with automatic acknowledgements nothing is unacknowledged; in RabbitMQ's words, <a href="https://www.rabbitmq.com/docs/confirms">"there is no such limit by definition"</a>. Then its connection closes.</p>
+<p>The second consumer receives <strong>nothing</strong>. In automatic mode a message counts as delivered as soon as it is sent, so the broker had already removed all ten from the queue. <strong>Whatever the handler had not finished is gone</strong>: if it had completed two, the other eight existed only in the dead process's memory, and nothing on the broker side reports the loss.</p>
+<p>It is also why autoAck can overload a consumer: the broker sends as fast as it can, and a slow handler builds an in-memory backlog that a crash then loses. The docs call automatic acknowledgement unsafe, and recommend it only for consumers that can process deliveries efficiently and at a steady rate.</p>
 
-<h2>Choosing a prefetch</h2>
-<p>With manual acks, the prefetch is the upper bound on how many messages a crash sends back per consumer (a process with several consumers returns up to that many times the prefetch), and so on how many duplicates it can produce. A lower value means fewer redeliveries and less memory per consumer; a higher value keeps the consumer busy while acks travel back. RabbitMQ's <a href="https://www.rabbitmq.com/docs/confirms">guidance</a> is that values from 100 to 300 usually give optimal throughput without much risk of overwhelming consumers, that 1 is the most conservative, and that the right value is found by trial for each workload. A prefetch of 0 means unlimited: nothing is lost with manual acks, but a consumer can pile up a large in-memory backlog, and a crash then redelivers all of it at once. <a href="https://www.rabbitmq.com/docs/confirms">Quorum queues cap the prefetch at 2,000</a> (the tests use a classic queue).</p>
-<p>One RabbitMQ-specific detail: the prefetch applies to each consumer separately, not to the whole channel, which is what <code>global: false</code> asks for anyway; the per-channel mode is deprecated, and disabled by default from RabbitMQ 4.3.</p>
+<h2>Choosing a prefetch: throughput against duplicates after a crash</h2>
+<p>With manual acks, a process with several consumers sends back up to that many times the prefetch.</p>
+<ul>
+<li><strong>A lower value</strong> means fewer redeliveries and less memory per consumer. 1 is the most conservative.</li>
+<li><strong>A higher value</strong> keeps the consumer busy while acks travel back. RabbitMQ's <a href="https://www.rabbitmq.com/docs/confirms">guidance</a> is that 100 to 300 usually gives optimal throughput without much risk of overwhelming consumers, and that the right value is found by trial for each workload.</li>
+<li><strong>0 means unlimited.</strong> With manual acks nothing is lost, but a consumer can pile up a large in-memory backlog, and a crash then redelivers all of it at once. <a href="https://www.rabbitmq.com/docs/confirms">Quorum queues cap the prefetch at 2,000</a>.</li>
+</ul>
+<p>The prefetch applies to each consumer separately, not to the whole channel. That is what <code>global: false</code> asks for; the per-channel mode is deprecated, and disabled by default from RabbitMQ 4.3.</p>
+<p>A deploy does not have to look like a crash. <a href="https://www.rabbitmq.com/docs/consumers#unsubscribing">Cancel the consumer</a> first, let the running handlers finish and ack, and only then close the channel.</p>
 
 <h2>Checklist</h2>
 <ul class="contains-task-list">
@@ -96,7 +111,7 @@ await channel.BasicConsumeAsync(queue, autoAck: false, consumer);</code></pre>
 <li><input disabled="" type="checkbox"> Messages that fail repeatedly go to a dead-letter queue instead of being requeued forever.</li>
 </ul>
 <p>That last point, and how to retry with a delay, is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>; the publishing side is in <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rmqprefetch">the .NET message processing reliability checklist</a>.</p>
-<p>A consumer that is alive but too slow is handled by a different mechanism, the delivery acknowledgement timeout: <a href="rabbitmq-consumer-timeout-dotnet.html">RabbitMQ consumer timeout in .NET, tested on 4.1 and 4.4</a>.</p>
+<p>A consumer that is alive but too slow is handled by a different mechanism, the delivery acknowledgement timeout (from 4.3 only on quorum queues): <a href="rabbitmq-consumer-timeout-dotnet.html">RabbitMQ consumer timeout in .NET, tested on 4.1 and 4.4</a>.</p>
 <p>The Redis Streams version, measured: <a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">a crashed consumer&#39;s message stays pending until someone runs XAUTOCLAIM</a>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/rabbitmq-prefetch-consumer-crash-redelivery-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-rabbitmq-prefetch-consumer-c#free" data-goatcounter-click="free/freelook-rabbitmq-prefetch-consumer-c">How it works</a></aside>

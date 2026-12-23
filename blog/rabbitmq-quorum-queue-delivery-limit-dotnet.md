@@ -11,41 +11,17 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 Duong Quang Hung · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs)
 
-A consumer takes a message and dies before it acks. The broker puts the message back, and the next consumer takes it and dies too. On a classic queue that can go on forever. Quorum queues have a delivery limit, and since RabbitMQ 4.0 it is on by default, set to 20. After that, the message leaves the queue.
+A consumer takes a message and dies before it acks. The broker puts the message back, and the next consumer takes it and dies too. On a classic queue that can go on forever. On a quorum queue, from RabbitMQ 4.0, a default delivery limit of 20 ends it. I measured where the message goes, on RabbitMQ 4.1.8 and 4.4.2:
 
-So where does it go? After how many deliveries, exactly? Does it matter how the consumer fails? And what about MassTransit, which has its own `_error` queue?
+- **After 21 deliveries it leaves the queue.** Without a dead-letter exchange it is deleted, and the consumer gets no signal. With one, it lands there with reason `delivery_limit`.
+- **`BasicNack` with requeue is the exception.** It counted on 4.1.8. On 4.4.2 it did not, and the message looped until the test stopped it. The docs put the change in 4.3.
+- **MassTransit's `_error` queue does not cover this.** It catches exceptions. A MassTransit 8.5.13 consumer that was cut off mid-message lost the message after 21 tries, on 4.1.8.
 
-The [previous test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html) ended with this question in its "does not cover" list. This one measures it, on RabbitMQ 4.1.8 and 4.4.2, with RabbitMQ.Client 7.3 and MassTransit 8.5.13.
-
-## What the docs say
-
-- The default: "Starting with RabbitMQ 4.0, the delivery limit for quorum queues defaults to 20." ([quorum queues guide](https://www.rabbitmq.com/docs/quorum-queues))
-- What happens after it: "When a message has been redelivered more times than the limit the message will be dropped (removed) or dead-lettered" if a dead-letter exchange is set.
-- What counts changed in 4.3: "Before 4.3, a message requeued using `basic.nack` counted towards the delivery limit. Starting with 4.3, it does not." In the guide's table, `basic.reject` still counts.
-- The header: quorum queues expose the count "in the "x-delivery-count" header".
-- The dead-letter reason: `delivery_limit`, "the message is returned more times than the limit" ([dead letter exchanges](https://www.rabbitmq.com/docs/dlx)).
-
-## The setup
-
-One message is published to a quorum queue. A consumer with prefetch 1 takes it and never acks. On every delivery it does one of four things:
-
-- **Closes its channel** (`channel.CloseAsync()`).
-- **Aborts its connection** (`connection.AbortAsync()`), then opens a new one.
-- **Nacks with `requeue: true`**.
-- **Rejects with `requeue: true`**.
-
-The queue has either no dead-letter exchange, a dead-letter exchange with the default strategy (`at-most-once`), or one with `x-dead-letter-strategy: at-least-once` and `x-overflow: reject-publish`, which that strategy needs. The test records the redelivered flag and the `x-delivery-count` header of every delivery. It stops when no delivery comes for 2 seconds, or at 60 deliveries.
-
-Then it checks the queue and the dead-letter queue with a passive declare and `rabbitmqctl list_queues`, and reads the dead-lettered message's headers.
-
-For MassTransit, a receive endpoint is made a quorum queue with `e.SetQuorumQueue()`. No retry is configured. Two consumers:
-
-- one that **throws**;
-- one that is **cut off mid-message**: while it is handling the message, the test runs `rabbitmqctl close_all_connections`. Then the handler returns. This stands in for a consumer process that dies or loses its connection before the ack.
-
-Each scenario ran twice with the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs). The delivery counts were the same in both runs.
+**What to do:** give every quorum queue a dead-letter exchange, also with MassTransit, and do not use `BasicNack(requeue: true)` as a retry loop. [The full list is below](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#what-to-do).
 
 ## The results
+
+One message, and a consumer that never acks it. [How the test works](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#setup) is further down.
 
 | Consumer failure | RabbitMQ | Deliveries | Last `x-delivery-count` | Without a DLX | With a DLX |
 |---|---|---|---|---|---|
@@ -89,15 +65,15 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
 
 The first delivery had no `x-delivery-count` header. Each redelivery had one, counting 1, 2, 3 and so on. The 21st delivery had `x-delivery-count = 20`. When that one also failed, the message left the queue. There was no 22nd delivery.
 
-So "a delivery limit of 20" means 20 redeliveries after the first attempt. If your handler does a side effect before it fails, it can do it 21 times.
+So if your handler does a side effect before it fails, it can do it 21 times.
 
-It was fast. With a consumer that fails at once, all 21 deliveries took 0.04 to 0.38 seconds. Nothing slows a poison message down; the limit is a count, not a time.
+It was fast. With a consumer that fails at once, all 21 deliveries took 0.04 to 0.38 seconds. The limit is a count, not a time, and by default nothing slows a poison message down.
 
 ## 2. Without a dead-letter exchange, the message is just gone
 
-With no `x-dead-letter-exchange`, after the 21st delivery the queue was empty: 0 ready, 0 unacked, on both versions. The consumer saw nothing different on the last delivery, and got no signal afterwards. The docs say "dropped (removed)", and that is what happened.
+With no `x-dead-letter-exchange`, after the 21st delivery the queue was empty: 0 ready, 0 unacked, on both versions. The consumer saw nothing different on the last delivery, and got no signal afterwards. The [docs](https://www.rabbitmq.com/docs/quorum-queues) say "dropped (removed)", and that is what happened.
 
-This is the part that is easy to miss. A quorum queue without a dead-letter exchange deletes messages that fail 21 times in a row, by default, since 4.0.
+Easy to miss: the limit is on by default since 4.0.
 
 ## 3. With a dead-letter exchange, it lands there with reason `delivery_limit`
 
@@ -105,11 +81,13 @@ With a dead-letter exchange bound to a classic queue, the message arrived there 
 
 - `x-death`: one entry, `count = 1`, `reason = delivery_limit`, `queue` = the quorum queue, `exchange` empty (it was published to the default exchange), `routing-keys` = the queue name.
 - `x-first-death-reason` and `x-last-death-reason`: `delivery_limit`.
-- No `x-delivery-count`. The count of 20 is not on the dead-lettered message. If you want to know how many attempts it had, the reason `delivery_limit` plus your queue's limit is all you get.
+- No `x-delivery-count`. If you want to know how many attempts it had, the reason `delivery_limit` plus your queue's limit is all you get.
 
-Note `count = 1` in `x-death`. It counts how many times the message was dead-lettered, not how many times it was delivered.
+The `count = 1` in `x-death` is how many times the message was dead-lettered, not how many times it was delivered.
 
-The two dead-letter strategies gave identical results here. The difference is in what happens if the dead-letter step itself fails. The docs describe `at-most-once`, the default, as fit for messages where "it does not matter so much if they are lost in transit between queues". With `at-least-once`, the quorum queue will "retain the dead-lettered messages until they have been acknowledged" by the dead-letter target. Nothing failed in this test, so it did not show that difference.
+### The two dead-letter strategies differ only when dead-lettering itself fails
+
+The docs describe `at-most-once`, the default, as fit for messages where "it does not matter so much if they are lost in transit between queues". With `at-least-once`, the quorum queue will "retain the dead-lettered messages until they have been acknowledged" by the dead-letter target. Nothing failed in this test, so it did not show that difference.
 
 ## 4. A channel close, a connection abort and a reject all count the same
 
@@ -119,49 +97,85 @@ Closing the channel, aborting the connection and `BasicReject` with requeue all 
 
 On RabbitMQ 4.1.8, `BasicNack(requeue: true)` behaved like the others: 21 deliveries, then the DLQ.
 
-On 4.4.2, it did not count at all. The message was delivered 60 times in 0.14 to 0.19 seconds, until the test stopped it at 60. No redelivery had an `x-delivery-count` header. Nothing reached the DLQ, and the message was still in the queue at the end. This matches the docs: from 4.3, `basic.nack` no longer counts. The [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) saw the same hot loop on 4.4.2, at 993 deliveries in two seconds.
+On 4.4.2, it did not count at all. The message was delivered 60 times in 0.14 to 0.19 seconds, until the test stopped it at 60. No redelivery had an `x-delivery-count` header. Nothing reached the DLQ, and the message was still in the queue at the end. The [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) saw the same hot loop on 4.4.2, at 993 deliveries in two seconds.
 
-So the same consumer code ends in the DLQ on 4.1 and loops forever on 4.4. If your handler nacks with requeue and you rely on the delivery limit to stop it, upgrading to 4.3 or later (per the docs; I did not test 4.2 or 4.3) removes that safety net.
+So the same consumer code ends in the DLQ on 4.1 and loops forever on 4.4. If you rely on the delivery limit to stop a nack loop, upgrading to 4.3 or later removes that safety net. That version comes from [the docs](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#docs); I did not test 4.2 or 4.3.
 
-In this test, `BasicReject(requeue: true)` still counted on 4.4.2. That is also what the docs' table says.
+`BasicReject(requeue: true)` still counted on 4.4.2, as the docs' table says.
 
 ## 6. MassTransit: a throwing consumer never reaches the limit
 
-When the MassTransit consumer threw, it was called once. MassTransit moved the message to `mt-throws_error` and acked the original. MassTransit's [error transport filter](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs) does that: "In the case of an exception, the message is moved to the destination transport." The delivery count never went up; the redelivery had no chance to happen.
-
-The `_error` queue was a quorum queue too. MassTransit copies the receive queue's arguments to the error queue ([`RabbitMqErrorSettings`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Transports/MassTransit.RabbitMqTransport/RabbitMqTransport/Topology/RabbitMqErrorSettings.cs)), so `x-queue-type: quorum` came along. The receive queue had no other arguments: `SetQuorumQueue()` sets `x-queue-type` and nothing about the delivery limit or a dead-letter exchange.
+When the MassTransit consumer threw, it was called once. MassTransit moved the message to `mt-throws_error` and acked the original. Its [error transport filter](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs) does that: "In the case of an exception, the message is moved to the destination transport."
 
 So for exceptions, the delivery limit does not matter in MassTransit. Its error queue handles them (and its retry, if you configure one), before the broker sees a failed delivery.
 
+The `_error` queue was a quorum queue too. MassTransit copies the receive queue's arguments to the error queue ([`RabbitMqErrorSettings`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Transports/MassTransit.RabbitMqTransport/RabbitMqTransport/Topology/RabbitMqErrorSettings.cs)), so `x-queue-type: quorum` came along. The receive queue had no other arguments: `SetQuorumQueue()` sets `x-queue-type` and nothing about the delivery limit or a dead-letter exchange.
+
 ## 7. MassTransit: a consumer that dies mid-message loses the message after 21 tries
 
-This is different. When the connection was closed while the handler was working, the handler returned, but the ack had nowhere to go. MassTransit logged "Consumer Channel Shutdown" at error level, reconnected, and the broker redelivered the message with the next `x-delivery-count`.
+When the connection was closed while the handler was working, the handler returned, but the ack had nowhere to go. MassTransit logged "Consumer Channel Shutdown" at error level, reconnected, and the broker redelivered the message with the next `x-delivery-count`.
 
-After 21 handler calls (the last with `x-delivery-count = 20`), the message was gone. The 21st call came 35 to 46 seconds after the publish, and the last connection close a second or two later. The main queue was empty. There was no `mt-crash_error` queue: it was never created, because MassTransit never got to move anything there. The receive queue had no dead-letter exchange, so the broker dropped the message.
+After 21 handler calls (the last with `x-delivery-count = 20`), the message was gone. The 21st call came 35 to 46 seconds after the publish, and the last connection close a second or two later. The main queue was empty. There was no `mt-crash_error` queue, because MassTransit never got to move anything there. The receive queue had no dead-letter exchange, so the broker dropped the message.
 
-MassTransit logged 21 identical "Consumer Channel Shutdown" errors. Nothing marked the 21st as the last one. There was no `_error` message and no log line saying a message was dropped. (The test did not observe faults, so I cannot say whether a fault was published; nothing threw in the handler.)
+### Nothing in the log says a message was dropped
 
-MassTransit's retry and redelivery would not have helped: they react to exceptions in the consume pipe, and here the handler returned normally and the ack was lost. What would route the message is a dead-letter exchange on the receive queue, which MassTransit can declare with `e.BindDeadLetterQueue(...)` (it sets `x-dead-letter-exchange`). I did not test that. Reading the source, the `_error` queue copies the receive queue's arguments, so it would get the same dead-letter exchange and, as a quorum queue, the same limit of 20.
+MassTransit logged 21 identical "Consumer Channel Shutdown" errors. Nothing marked the 21st as the last one. (The test did not observe faults, so I cannot say whether a fault was published; nothing threw in the handler.)
 
-In real life this could be a message that crashes the process (out of memory, a stack overflow, a native crash), or a pod that gets killed during long work. A handler that always runs longer than the [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) is different by version: on 4.1 the timeout closes the channel, which likely counts; from 4.3 the docs say a consumer timeout does not increase the delivery count, so it would loop instead. I tested neither. Whether repeated [broker restarts](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html) count is not something I measured either; the docs list connection loss as counted but have no row for a broker restart. These failures are exactly the ones MassTransit cannot catch, so the broker's limit is what decides.
+### Retry does not help; a dead-letter exchange on the receive queue would
+
+MassTransit's retry and redelivery react to exceptions in the consume pipe, and here the handler returned normally and the ack was lost. What would route the message is a dead-letter exchange on the receive queue, which MassTransit can declare with `e.BindDeadLetterQueue(...)` (it sets `x-dead-letter-exchange`). I did not test that. Reading the source, the `_error` queue copies the receive queue's arguments, so it would get the same dead-letter exchange and, as a quorum queue, the same limit of 20.
+
+### Which real failures hit the limit, and which don't
+
+- **A message that crashes the process** (out of memory, a stack overflow, a native crash), or a pod that gets killed during long work. MassTransit cannot catch these, so the broker's limit decides.
+- **A handler that always runs longer than the [consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html)** differs by version. On 4.1 the timeout closes the channel, which likely counts. From 4.3 the docs say a consumer timeout does not increase the delivery count, so it would loop instead. I tested neither.
+- **Repeated [broker restarts](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html)**: not measured. The docs list connection loss as counted but have no row for a broker restart.
 
 ## What to do
 
-- **Give every quorum queue a dead-letter exchange.** Without one, a message that fails 21 times is deleted. With one, it was there with `reason = delivery_limit` in every run. A [policy](https://www.rabbitmq.com/docs/policies) with `dead-letter-exchange` covers queues you or MassTransit already declared; changing `x-` arguments on an existing queue fails with `PRECONDITION_FAILED` (see the [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html)). I did not test the policy route here.
-- **With MassTransit, do not count on `_error` catching everything.** It catches exceptions. It does not catch a consumer that dies or loses its connection before the ack. Those messages are dropped by the broker after 21 deliveries unless the receive queue has a dead-letter exchange.
-- **Consider `at-least-once` dead-lettering** if losing a dead-lettered message matters. It needs `overflow: reject-publish`, so publishers to a full queue are rejected instead of old messages being dropped. In this test it behaved the same as the default.
-- **Do not use `BasicNack(requeue: true)` as a retry loop.** On 4.3 and later it is not counted, has no `x-delivery-count` header, and loops without end. Nack or reject with `requeue: false` to dead-letter, or use a delayed retry. If you must requeue, `BasicReject(requeue: true)` was still counted on 4.4.2.
-- **Read `x-delivery-count` in the handler.** It was there on every counted redelivery. A handler can log a warning, or stop trying, when it gets close to the limit. Absent means first delivery, or a redelivery that was not counted. On 4.3 and later, the docs add `x-acquired-count`, which counts every delivery, including nacks, consumer timeouts and partitions; read that too if you want to stop a loop. I did not record it.
-- **Remember that a crash returns every unacked message on the channel.** With a prefetch above 1, as in MassTransit's default, the innocent messages in flight with a poison message are counted too, and can reach the limit and be dropped with it. The test used prefetch 1 with one message, so it does not show this.
+- **Give every quorum queue a dead-letter exchange.** A [policy](https://www.rabbitmq.com/docs/policies) with `dead-letter-exchange` covers queues you or MassTransit already declared; changing `x-` arguments on an existing queue fails with `PRECONDITION_FAILED` (see the [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html)). Declare the exchange, its queue and the binding first: if the exchange is missing, dead-lettered messages are [silently dropped](https://www.rabbitmq.com/docs/dlx). I did not test the policy route here.
+- **With MassTransit, do not count on `_error` catching everything.** A consumer that dies or loses its connection before the ack needs that dead-letter exchange on the receive queue.
+- **Do not use `BasicNack(requeue: true)` as a retry loop.** On 4.3 and later it is not counted, has no `x-delivery-count` header, and loops without end. Nack or reject with `requeue: false` to dead-letter, or reject with a delayed retry. From 4.3, quorum queues have [one built in](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry), off by default (not tested here). If you must requeue, `BasicReject(requeue: true)` was still counted on 4.4.2.
 - **Make side effects idempotent.** A message can run 21 times before the limit stops it. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
+- **Remember that a crash returns every unacked message on the channel.** With a prefetch above 1, as in MassTransit's default, the innocent messages in flight with a poison message are counted too, and can reach the limit and be dropped with it. The test used prefetch 1 with one message, so it does not show this.
+- **Read `x-delivery-count` in the handler.** It was there on every counted redelivery. A handler can log a warning, or stop trying, when it gets close to the limit. Absent means first delivery, or a redelivery that was not counted. On 4.3 and later, the docs add `x-acquired-count`, which counts every delivery, including nacks, consumer timeouts and partitions; read that too if you want to stop a loop. I did not record it.
+- **Consider `at-least-once` dead-lettering** if losing a dead-lettered message matters. It needs `overflow: reject-publish`, so publishers to a full queue are rejected instead of old messages being dropped.
 - **Watch the DLQ.** A message there with `x-first-death-reason = delivery_limit` means a consumer kept failing before the ack, not that it threw.
 - **Do not trust `rabbitmqctl list_queues` right after.** In one exploratory run, before the final test, it still showed 1 ready message on several quorum queues shortly after the message had been dead-lettered or dropped. A passive declare already showed 0. The final test waits for the two to agree.
+
+## What the docs say, and for which versions
+
+- The default, from 4.0 and still in the 4.4 docs: "Starting with RabbitMQ 4.0, the delivery limit for quorum queues defaults to 20." ([quorum queues guide](https://www.rabbitmq.com/docs/quorum-queues))
+- What happens after it: "When a message has been redelivered more times than the limit the message will be dropped (removed) or dead-lettered" if a dead-letter exchange is set.
+- What counts changed in 4.3: "Before 4.3, a message requeued using `basic.nack` counted towards the delivery limit. Starting with 4.3, it does not." In the guide's table, `basic.reject` still counts.
+- The header: quorum queues expose the count "in the "x-delivery-count" header".
+- The dead-letter reason: `delivery_limit`, "the message is returned more times than the limit" ([dead letter exchanges](https://www.rabbitmq.com/docs/dlx)).
+
+## How the test works
+
+One message is published to a quorum queue. A RabbitMQ.Client 7.3 consumer with prefetch 1 takes it and never acks. On every delivery it does one of four things:
+
+- **Closes its channel** (`channel.CloseAsync()`).
+- **Aborts its connection** (`connection.AbortAsync()`), then opens a new one.
+- **Nacks with `requeue: true`**.
+- **Rejects with `requeue: true`**.
+
+The queue has either no dead-letter exchange, a dead-letter exchange with the default strategy (`at-most-once`), or one with `x-dead-letter-strategy: at-least-once` and `x-overflow: reject-publish`, which that strategy needs. The test records the redelivered flag and the `x-delivery-count` header of every delivery. It stops when no delivery comes for 2 seconds, or at 60 deliveries.
+
+Then it checks the queue and the dead-letter queue with a passive declare and `rabbitmqctl list_queues`, and reads the dead-lettered message's headers.
+
+For MassTransit, a receive endpoint is made a quorum queue with `e.SetQuorumQueue()`. No retry is configured. Two consumers:
+
+- one that **throws**;
+- one that is **cut off mid-message**: while it is handling the message, the test runs `rabbitmqctl close_all_connections`. Then the handler returns. This stands in for a consumer process that dies or loses its connection before the ack.
+
+Each scenario ran twice with the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs). The delivery counts were the same in both runs.
 
 ## What this test does not cover
 
 - One message, one consumer, a single-node broker. RabbitMQ 4.1.8 and 4.4.2, RabbitMQ.Client 7.3, MassTransit 8.5.13. Two runs of the final test, plus two earlier runs with the same delivery counts. The times are from three more runs on 23 December 2026, on a laptop that was running other tests at the same time, with the same counts.
 - A real process crash or a network drop. The tests closed the channel, called `AbortAsync` on the connection, or had the broker close the connection. A killed process or a dropped TCP connection should look the same to the broker, but I did not test it.
-- RabbitMQ 4.2 and 4.3. 4.3 is where the docs say the nack change came in.
+- RabbitMQ 4.2 and 4.3.
 - Without a dead-letter exchange, only the channel close was tested on raw RabbitMQ.Client. The other failures were tested with one.
 - A failure of the dead-letter step itself, which is where `at-least-once` and `at-most-once` differ.
 - A custom `delivery-limit`, a limit of `-1` (the docs say it disables the limit), or a limit set by policy.

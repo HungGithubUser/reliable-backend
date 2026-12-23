@@ -62,7 +62,7 @@ BrokerRedeliveryAfterCommit:
 
 In the log, the lost ack shows as a receive fault with `OperationInterruptedException` and "Consumer Channel Shutdown" at error level. That this fault is the failed ack is my inference: the test only sees that the receive faulted after the consumer had finished.
 
-In the [publish outage test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html), one publish that completed once was delivered twice. I did not check whether those two copies shared a `MessageId`. If they did, the inbox would drop the second one.
+In the [publish outage test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html), one publish that completed once was delivered twice. A later check showed that the two copies had different `MessageId`s, so the inbox would not drop the second one. It would if the publisher set `ctx.MessageId` itself, from the first attempt.
 
 ## 2. After the window, the same MessageId ran again
 
