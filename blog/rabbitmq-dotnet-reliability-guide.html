@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck · Reliable Backend</title>
-<meta name="description" content="A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.">
+<meta name="description" content="A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, with tests for every measured claim.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck">
-<meta property="og:description" content="A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.">
+<meta property="og:description" content="A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, with tests for every measured claim.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, each backed by tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck","description":"A guide to RabbitMQ reliability in .NET with RabbitMQ.Client 7 and MassTransit: publisher confirms, outboxes, consumer crashes, prefetch, the consumer timeout, dead letters and reviews of real codebases, with tests for every measured claim.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -64,42 +64,64 @@
   <article>
   <h1>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · A guide to the RabbitMQ articles on this site · <a href="https://github.com/HungGithubUser/reliable-orders">the tests</a></p>
-<p>This page collects the articles on this site about RabbitMQ in .NET, with RabbitMQ.Client 7 and MassTransit, grouped by where a message can go missing. Articles that make a measured claim link the tests behind them, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, run against a real broker with Testcontainers. The one-line summaries repeat what each article found; the details and limits are in the articles.</p>
-
-<h2>Publishing</h2>
+<p>What do you see in your .NET service? Find the symptom, read the one-line answer, and open the post for the test and the fix.</p>
 <ul>
-<li><a href="rabbitmq-publisher-confirms-dotnet.html">Publisher confirms</a>: without confirms, 20 publishes to a full queue all succeeded and 10 messages vanished; confirms do not catch unroutable messages; awaiting each confirm on a classic queue capped at about 2,500 messages a second, batches of 100 brought it back above 55,000.</li>
-<li><a href="evolutionary-architecture-masstransit-outbox-review.html">MassTransit's bus outbox and Publish after SaveChanges</a>: the event is silently dropped, reproduced on MassTransit 8.3.2 and 8.5.13.</li>
-<li><a href="outbox-pattern-dotnet.html">The outbox pattern without a framework</a>: why saving and publishing need to be one write.</li>
+<li><a href="#lost"><b>Messages are missing</b></a>: a publish without confirms, a consumer with autoAck, or a queue without a dead-letter exchange.</li>
+<li><a href="#twice"><b>Messages are processed twice</b></a>: the handler finished, but its ack never reached the broker.</li>
+<li><a href="#stuck"><b>The queue is stuck, slow, or one message loops</b></a>: a handler threw without a nack, or a nack used <code>requeue: true</code>.</li>
+<li><a href="#settings"><b>You are setting up a new queue</b></a>: the settings that matter most, in one table.</li>
+</ul>
+<p>The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured claim link their tests, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, run against a real broker with Testcontainers. Several answers differ between RabbitMQ versions, so check yours first.</p>
+
+<h2 id="lost">Messages are missing</h2>
+<ul>
+<li><a href="rabbitmq-publisher-confirms-dotnet.html">The publish succeeded, but the message is not in the queue</a>: without publisher confirms, 20 publishes to a full queue all succeeded and 10 messages vanished. Confirms report those; a message that no queue is bound for also needs <code>mandatory: true</code>.</li>
+<li><a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">A consumer crash lost messages</a>: with autoAck the broker had pushed all 10 messages, and none came back. With manual acks and prefetch 5, exactly the 5 held messages came back, flagged Redelivered.</li>
+<li><a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">A message disappeared after about 20 tries</a>: a quorum queue on RabbitMQ 4.0 or later delivers a message 21 times by default, then drops it. With a dead-letter exchange it is kept.</li>
+<li><a href="outbox-pattern-dotnet.html">The order was saved, but its event was never published</a>: saving and publishing are two writes. An outbox makes them one transaction.</li>
+<li><a href="evolutionary-architecture-masstransit-outbox-review.html">The MassTransit outbox does not send the event</a>: with the bus outbox, a <code>Publish</code> after <code>SaveChangesAsync</code> outside a consumer is silently dropped, on MassTransit 8.3.2 and 8.5.13. Publish first, then save.</li>
 </ul>
 
-<h2>Consuming</h2>
+<h2 id="twice">Messages are processed twice</h2>
 <ul>
-<li><a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">What a consumer crash redelivers</a>: with manual acks and prefetch 5, exactly the 5 held messages came back, flagged Redelivered; with autoAck the broker pushed all 10 and none came back.</li>
-<li><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">A handler that throws</a>: with RabbitMQ.Client 7 and autoAck false, the message stayed unacked and was not redelivered while the channel stayed open; with prefetch 1 that one message stalled the consumer until the channel closed.</li>
-<li><a href="rabbitmq-consumer-timeout-dotnet.html">The consumer timeout</a>: on RabbitMQ 4.4 a slow consumer was cancelled after about 5 seconds and its late ack raised no error; on 4.1 the check ran once a minute and closed the whole channel.</li>
-<li><a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>: every redelivery above ends in a duplicate unless the handler makes it harmless.</li>
+<li><a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">RabbitMQ restarted while a handler was running</a>: the ack failed and the handler ran again. A 20-second freeze with the default heartbeat caused no duplicate. Measured with MassTransit.</li>
+<li><a href="rabbitmq-consumer-timeout-dotnet.html">A handler ran longer than the consumer timeout</a> (30 minutes by default): the broker gives the message to another consumer. RabbitMQ 4.4 cancelled the consumer, and its late ack raised no error; 4.1 checked once a minute and closed the whole channel.</li>
+<li><a href="idempotent-consumers-dotnet.html">Whatever the cause</a>: each of these ends in a duplicate unless the handler makes it harmless. Insert the message id in the same transaction as the change.</li>
 </ul>
 
-<h2>Failures, retries and dead letters</h2>
+<h2 id="stuck">The queue is stuck, slow, or one message loops</h2>
 <ul>
-<li><a href="rabbitmq-dead-letter-queue-dotnet.html">Dead-letter queues and delayed retries</a>: PRECONDITION_FAILED on existing queues, and nack with <code>requeue: true</code> looping past the delivery limit on RabbitMQ 4.3 and later, confirmed on 4.4.</li>
-<li><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>: when to retry, how long to wait, and a dead-letter store someone can work with.</li>
-<li><a href="testing-distributed-failure-testcontainers.html">Testing distributed failure with Testcontainers</a>: breaking the broker and the database on purpose in tests.</li>
+<li><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">The consumer looks healthy but gets no messages</a>: a handler that throws leaves its message unacked until the channel closes, and with prefetch 1 that stalls the consumer. Catch the exception and nack with <code>requeue: false</code>.</li>
+<li><a href="rabbitmq-dead-letter-queue-dotnet.html">A failing message comes back at once, again and again</a>: a nack with <code>requeue: true</code> is a loop, and from RabbitMQ 4.3 the delivery limit no longer stops it (confirmed on 4.4). Use a dead-letter exchange, and a wait queue for delayed retries.</li>
+<li><a href="rabbitmq-dead-letter-queue-dotnet.html">PRECONDITION_FAILED after adding a dead-letter exchange</a>: you cannot add arguments to an existing queue. Set the exchange with a policy.</li>
+<li><a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit <code>Publish</code> hangs while the broker is down</a>: without a cancellation token it never threw. Pass a token with a deadline, and treat a cancelled publish as "maybe delivered".</li>
+<li><a href="rabbitmq-publisher-confirms-dotnet.html">Publishing became slow with confirms</a>: awaiting each confirm on a classic queue capped at about 2,500 messages a second, and batches of 100 brought it back to 55,000 or more. A classic queue confirms without an fsync (<a href="https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473">4.1.8 source</a>). A quorum queue waits for one, and awaiting each confirm took about four times as long.</li>
+<li><a href="retries-dead-letters-dotnet.html">When to retry, and when to give up</a>: retry only what a later attempt can fix, wait longer each time, then park the message where someone looks at it. The examples use Kafka.</li>
 </ul>
+
+<h2 id="settings">The settings that matter most</h2>
+<p>They do not replace an idempotent handler.</p>
+<div style="overflow-x:auto"><table>
+<tr><th>Setting (default)</th><th>Set it to</th><th>Otherwise</th></tr>
+<tr><td>Publisher confirms and tracking, in <code>CreateChannelOptions</code> (off)</td><td>Both on. Await the publishes in batches if you need speed</td><td>A rejected publish looks like a success</td></tr>
+<tr><td><code>mandatory</code> on a publish (<code>false</code> unless you pass it)</td><td><code>true</code>, or an alternate exchange</td><td>A message that no queue is bound for is confirmed and dropped</td></tr>
+<tr><td><code>autoAck</code></td><td><code>false</code>, and ack after the work is committed</td><td>A crash loses what the consumer had received</td></tr>
+<tr><td>Prefetch (0, unlimited)</td><td>An explicit number. It is the most messages one consumer sends back in a crash. RabbitMQ's guidance is 100 to 300; 1 is the most careful</td><td>A slow consumer collects a large backlog in memory</td></tr>
+<tr><td><code>requeue</code> on a nack</td><td><code>false</code></td><td>A message that always fails loops at full speed (a quorum queue on 4.0 to 4.2 drops it at the delivery limit)</td></tr>
+<tr><td>Dead-letter exchange (none)</td><td>One for every work queue; by policy if the queue exists</td><td>Rejected messages, and those over the delivery limit, are deleted</td></tr>
+<tr><td>Consumer timeout (30 minutes)</td><td>Well above your slowest handler, per queue. From RabbitMQ 4.3 only quorum queues have one</td><td>The message goes to another consumer while the first still works</td></tr>
+</table></div>
 
 <h2>Reviews of real codebases</h2>
 <ul>
 <li><a href="eshop-messaging-reliability-review.html">Microsoft's eShop</a>: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice, each shown with a failing test.</li>
-<li><a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example</a>: the MassTransit outbox finding above, plus an unregistered consumer and a service without an outbox.</li>
-<li><a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd</a>: an inbox that stalls after a partial publish, one bad message blocking the rest, and two instances processing the same rows.</li>
+<li><a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example</a>: the MassTransit outbox bug above, reproduced, plus an unregistered consumer and a service without an outbox, both found by reading.</li>
+<li><a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd</a>: an inbox that stalls after a partial publish, one bad message blocking the rest, and two instances processing the same rows. Found by reading the code, not run. It uses an in-memory bus, not RabbitMQ.</li>
 </ul>
 
 <h2>Checking your own service</h2>
-<p>The questions behind all of these, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rabbithub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=rabbithub">the reliability review</a>. The Kafka side is in <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</p>
-<p>New: <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish during a RabbitMQ restart and a frozen broker</a>, measured.</p>
-<p>Measured: <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">what a MassTransit consumer does when RabbitMQ restarts or freezes mid-message</a>.</p>
-<p>Measured: <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the quorum queue delivery limit</a> (21 deliveries, then dropped without a dead-letter exchange).</p>
+<p>To break the broker and the database on purpose in your own tests, see <a href="testing-distributed-failure-testcontainers.html">testing distributed failure with Testcontainers</a> (with Kafka).</p>
+<p>The questions behind all of these, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rabbithub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=rabbithub">the reliability review</a>. More on MassTransit is in <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability in .NET</a>, and the Kafka side in <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-rabbitmq-dotnet-reliability-#free" data-goatcounter-click="free/freelook-rabbitmq-dotnet-reliability-">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-rabbitmq-dotnet-reliability-guide-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

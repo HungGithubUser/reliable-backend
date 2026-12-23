@@ -10,46 +10,54 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 Duong Quang Hung · 17 December 2026 · A guide to the MassTransit articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
-I wanted to know what MassTransit actually does when RabbitMQ restarts, a consumer is cut off mid-message or a message keeps failing, so I tested it. This page groups those articles by the question they answer, with Wolverine's durable outbox as a comparison. Articles that make a measured claim link the tests behind them, in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The summaries below repeat what each article measured, under the conditions it states; the details and limits are in the articles.
+What do you see in your service? Find the symptom, read the one-line answer, and open the post for the test and the fix.
 
-## Start here
+- [**An event was never sent, or `Publish` hangs**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#publish): a `Publish` after the save, a broker outage without a deadline, or an outbox that gives up or blocks.
+- [**A handler ran twice**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#twice): the connection closed before the ack, or the inbox did not recognise the copy.
+- [**Messages land in `_error`, block the queue or vanish**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#error): no retry, a retry that holds the queue, or a consumer that dies.
+- [**You are setting up a new endpoint**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#settings): the settings that matter most, in one table.
 
-1. [Publish after SaveChanges with the bus outbox](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): the event is silently dropped. The fix is to swap two lines.
-2. [A RabbitMQ restart mid-message runs the handler twice](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html): what that means for your side effects.
-3. [Poison messages, retry and redelivery](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html): how a retry policy holds up the queue or multiplies handler calls.
+Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. Articles that make a measured claim link their tests, in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The conditions and limits are in the articles.
 
-## Publishing when the broker is down, and the outbox
+## An event was never sent, or `Publish` hangs
 
-- [MassTransit Publish when RabbitMQ goes away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): with MassTransit 8.5 and RabbitMQ 4.1, Publish without a token never threw (pending 150+ s when the broker was frozen). A publish cancelled at 5 s was delivered in 4 of 4 freezes with the default heartbeat, 1 of 4 with a 10 s heartbeat and 0 of 4 restarts, and with a 10 s heartbeat one completed publish was delivered twice.
-- [A MassTransit outbox bug worth checking for](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, Publish after `SaveChangesAsync` silently drops the event, reproduced on MassTransit 8.3.2 and 8.5.13 against real PostgreSQL. Found in evolutionary-architecture-by-example, with an unregistered consumer and a service without an outbox.
-- [When an outbox publish fails: mark it done, stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html): on PostgreSQL 17 with MassTransit in-memory, marking the row processed lost a message after a one-off failure; stopping left 3 messages stuck behind a poison one; naive retry-then-park parked 2 healthy messages during an outage.
-- [EshopModularMonoliths' outbox, reviewed](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html): a hand-written outbox that publishes through MassTransit. On PostgreSQL 17, one failed publish left all 5 rows unprocessed and the next pass sent 3 duplicates; two processors whose passes overlapped delivered 20 checkouts 40 times.
-- For comparison, [Wolverine's durable outbox when RabbitMQ is down](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html): with WolverineFx 7.1.1, during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 3 background retries.
+- [The state was saved, but the outbox table is empty](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, a `Publish` after `SaveChangesAsync` outside a consumer is silently dropped. The fix is to swap two lines. Reproduced on 8.3.2 and 8.5.13 against real PostgreSQL.
+- [`Publish` hangs while RabbitMQ is away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): without a token it never threw, and was still pending after 150 s against a frozen broker. A publish cancelled at 5 s was still delivered in 4 of 4 freezes with the default heartbeat, 1 of 4 with a 10 s heartbeat and 0 of 4 restarts. So a cancelled publish means "maybe delivered".
+- [Your own outbox lost a message, or is stuck behind one](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html): marking a failed row as processed lost it after a one-off failure; stopping left 3 messages stuck behind a poison one. Retry, then park the row, but do not count a broker outage as a try: that parked 2 healthy messages. Tested with the in-memory transport.
+- [Your own outbox sends messages again](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html): in EshopModularMonoliths, one failed publish left all 5 rows unprocessed, and the next pass sent 3 duplicates. Two processors whose passes overlapped delivered 20 checkouts 40 times. The tested fix locks the rows, limits the batch and stops at the first failure.
+- For comparison, [Wolverine's durable outbox](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html) (WolverineFx 7.1.1): 200 orders placed during a 20 s outage all committed, and all 200 messages arrived within 5.1 s after it. Without the outbox, Buffered sending dropped the oldest 100 without an error, and Inline lost a lone message after 4 attempts.
 
-## Consumer crashes and redelivery
+## A handler ran twice
 
-- [MassTransit consumer, RabbitMQ outage mid-message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html): with MassTransit 8.5.13 on RabbitMQ 4.1, when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in that test.
+- [RabbitMQ restarted or froze in the middle of a message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html): when the connection closed before the ack, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in that test.
+- [The EF Core inbox let a duplicate through](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html): it drops copies with the same MessageId, for 30 minutes by default. After that window (3 s in the test), or with a new MessageId, the consumer ran twice.
+- [Whatever the cause](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): every pipeline that loses nothing delivers some messages twice, so the handler has to make duplicates harmless. MassTransit's EF Core inbox does that for writes in its DbContext and for messages the consumer sends, not for an email or a card charge.
 
-## Retries, poison messages and dead letters
+## Messages land in `_error`, block the queue or vanish
 
-- [MassTransit poison messages on RabbitMQ](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html): with MassTransit 8.5.13 on RabbitMQ 4.1, the defaults sent a failing message to the `_error` queue after one call. At concurrency 1, `Interval(3, 1 s)` delayed every message behind it by at least 3 s; delayed redelivery plus retry ran the handler 6 times but kept the queue moving; without the delayed-exchange plugin the endpoint stopped consuming.
-- [The quorum queue delivery limit](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html): on RabbitMQ 4.1.8 and 4.4.2, a message whose consumer closes its channel, aborts its connection or rejects with requeue is delivered 21 times, then dropped, or dead-lettered with reason `delivery_limit`. A MassTransit consumer cut off mid-message lost the message after 21 tries, with no `_error` entry.
+- [One failing message goes straight to `_error`, or holds up the rest](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html): by default the handler runs once. At concurrency 1, `Interval(3, 1 s)` delayed every message behind it by at least 3 s. Delayed redelivery plus retry kept the queue moving, but ran the handler 6 times; without the delayed-exchange plugin the endpoint stopped consuming.
+- [`_error` shows 23505 or 40001 from the inbox](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html): copies of one MessageId arrived at the same time. The consumer ran once, but without a retry each losing copy failed and went to `_error`. Configure a message retry before `UseEntityFrameworkOutbox`.
+- [A message vanished, with no `_error` entry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html): a consumer that was cut off mid-message lost it after 21 tries on a quorum queue. `_error` catches exceptions only, so give the queue a dead-letter exchange. The limit of 21 deliveries was the same on RabbitMQ 4.1.8 and 4.4.2.
 
-## The inbox and duplicates
+## The settings that matter most
 
-- [MassTransit EF Core inbox, measured](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html): on RabbitMQ and PostgreSQL, a redelivery, or the same MessageId sent 3 times, called the consumer once. After the duplicate detection window (30 min by default, 3 s in the test), or with a new MessageId, it ran twice.
-- [MassTransit EF Core inbox, concurrent duplicates](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html): two or three copies of one MessageId at the same time ran the consumer once, but without a retry each losing copy failed with 23505 or 40001 and went to _error.
-- [Idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): every reliable pipeline delivers some messages twice, so the handler has to make duplicates harmless. If you turn on MassTransit's inbox, check whether it stores the processed id in the same transaction as your handler's writes.
+| Setting (default) | Set it to | Otherwise |
+|---|---|---|
+| Token on `Publish` (none, no timeout) | A deadline, for example 10 s, linked to the stopping token | A frozen broker holds the caller, and its transaction |
+| `UseMessageRetry` (none) | Short: seconds, not minutes. Put it before `UseEntityFrameworkOutbox` | One database blip sends the message to `_error` |
+| `UseDelayedRedelivery` (none) | For longer waits, placed before the retry. Handler calls are (1 + retries) × (1 + redeliveries). On 8.5 it needs the delayed-exchange plugin on every node. The plugin is archived and keeps a delayed message on one node only, so check it on your RabbitMQ version | Long waits hold a concurrency slot; without the plugin, the endpoint stops |
+| `Ignore<T>` (none) | Exceptions that never succeed, in the retry and in the redelivery policy | A bad message runs every attempt |
+| `DuplicateDetectionWindow` (30 minutes) | The longest time a copy can still come back, including a replay from `_error` | A late copy runs again |
+| Dead-letter exchange on a quorum queue (none) | One for every queue, by policy if the queue exists | The broker drops a message after 21 deliveries |
+
+MassTransit v8 is supported until 31 December 2026, and v9 needs a paid license. Take that into account if you choose a version now.
 
 ## What to check in your own code
 
-- Every `Publish` gets a token with a deadline, and a cancellation or timeout is treated as "maybe delivered": retry the same message with the same `MessageId`, set explicitly on the publish (a plain second `Publish` gets a new id).
+- A cancelled or timed-out `Publish` is treated as "maybe delivered": set your own `MessageId` from the first attempt and retry with the same one. A second `Publish` call gets a new id, also from a retried handler, and in my test so did MassTransit's own resend after a broken connection. `UseMessageRetry` and delayed redelivery keep the id of the incoming message.
 - With the bus outbox, every publish outside a consumer happens before the `SaveChangesAsync` that should carry it, and every service that changes state and publishes uses the outbox.
 - Side effects are idempotent: a unique constraint on a processed-message key, written in the same transaction as the side effect, and the message id passed as the idempotency key to external APIs that take one.
-- In-memory retry is short, seconds not minutes; exceptions that will never succeed are on `Ignore`; and you have multiplied retries by redeliveries before shipping the policy.
-- The delayed-exchange plugin is checked on every node, or at startup, before you rely on delayed redelivery.
-- Every quorum queue has a dead-letter exchange: `_error` catches exceptions, not a consumer that dies or loses its connection before the ack.
-- The inbox's `DuplicateDetectionWindow` is set from your real redelivery horizon, and a business key with a unique constraint covers retries that come with a new MessageId.
+- A business key with a unique constraint covers messages that are published again with a new MessageId.
 - There are alerts on the error queue depth and on the age of the oldest unpublished outbox row.
 
 ## Checking your own service

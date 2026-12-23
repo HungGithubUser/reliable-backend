@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core and PostgreSQL reliability in .NET: what the tests showed","description":"A guide to EF Core, Npgsql and PostgreSQL reliability in .NET: lost updates and concurrency, retries and transient errors, connection pools and restarts, and queues, locks and the outbox on Postgres. Each measured claim is backed by tests against a real PostgreSQL.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core and PostgreSQL reliability in .NET: what the tests showed","description":"A guide to EF Core, Npgsql and PostgreSQL reliability in .NET: lost updates and concurrency, retries and transient errors, connection pools and restarts, and queues, locks and the outbox on Postgres. Each measured claim is backed by tests against a real PostgreSQL.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -64,47 +64,60 @@
   <article>
   <h1>EF Core and PostgreSQL reliability in .NET: what the tests showed</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · A guide to the EF Core, Npgsql and PostgreSQL articles on this site · <a href="https://github.com/HungGithubUser/reliable-orders">the tests</a></p>
-<p>The database behind a message handler fails in its own ways: two handlers overwrite each other, a retry writes a row twice, a restart empties the connection pool. I tested these with EF Core and Npgsql against a real PostgreSQL, and this page groups the articles by the question they answer. Articles that make a measured claim link the tests behind them, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. The summaries below repeat what each article measured, under the conditions it states; the details and limits are in the articles.</p>
-
-<h2>Start here</h2>
-<ol>
-<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel message handlers</a>: read-modify-write in EF Core silently loses updates, and what to use instead.</li>
-<li><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EnableRetryOnFailure against a frozen PostgreSQL</a>: a retry that inserts the same row twice and reports success.</li>
-<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: why parallel handlers run out of connections, and the fix that served all 30.</li>
-</ol>
-
-<h2>Lost updates and concurrency</h2>
+<p>What do you see in your service? Find the symptom, read the one-line answer, and open the post for the test and the fix.</p>
 <ul>
-<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel .NET message handlers</a>: twenty concurrent handlers reserving stock with EF Core on PostgreSQL 17. Without a concurrency token 19 of 20 updates vanished silently; an xmin token with retries was correct but hit 84 to 159 conflicts in a forced burst; <code>ExecuteUpdateAsync</code> with the rule in WHERE was correct with none.</li>
-<li><a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html">EF Core with SERIALIZABLE on PostgreSQL</a>: with Npgsql EF Core 10, 20 concurrent read-modify-write handlers on one row. Read committed lost updates; repeatable read and serializable failed with 40001 instead. Wrapping the whole unit in the retrying execution strategy gave the right total; retrying only the write still lost 19 updates, even at serializable.</li>
-<li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency in event sourcing</a>: event sourcing does not prevent the lost update by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten.</li>
+<li><a href="#lost"><b>Updates disappear, or totals are wrong</b></a>: two handlers read the same row before either of them wrote.</li>
+<li><a href="#twice"><b>A row, a message or a job appears twice</b></a>: a retry of a write that had already been saved, or two workers that claimed the same job.</li>
+<li><a href="#errors"><b>Queries fail or hang</b></a>: an exhausted pool, a restart, a frozen server, or a transaction that must be retried as a whole.</li>
+<li><a href="#locks"><b>A lock or the outbox misbehaves</b></a>: two leaders, a setting that leaks through PgBouncer, or a skipped outbox row.</li>
+<li><a href="#settings"><b>You are configuring a new service</b></a>: the settings that matter most, in one table.</li>
+</ul>
+<p>The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a line says otherwise. Articles that make a measured claim link their tests, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. The conditions and limits are in the articles.</p>
+
+<h2 id="lost">Updates disappear, or totals are wrong</h2>
+<ul>
+<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Stock or a balance is wrong after a burst</a>: of twenty concurrent handlers, 19 lost their update without any error. <code>ExecuteUpdateAsync</code> with the rule in WHERE was correct with no conflicts. An xmin token with retries was also correct, but hit 84 to 159 conflicts in a forced burst.</li>
+<li><a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html">Would SERIALIZABLE fix it?</a> Only if you retry the whole unit, including the read. Repeatable read and serializable failed with 40001 instead of losing updates; retrying only the write still lost 19 updates, even at serializable.</li>
+<li><a href="optimistic-concurrency-event-sourcing-dotnet.html">Two requests both succeed, and together they are impossible</a>: event sourcing does not prevent this by itself. Append with the version you read, and when you lose, reload and decide again. The same idea in EF Core and Marten is in the post.</li>
 </ul>
 
-<h2>Retries and transient errors</h2>
+<h2 id="twice">A row, a message or a job appears twice</h2>
 <ul>
-<li><a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors</a>: on PostgreSQL 17 with Npgsql 10, deadlocks, serialization failures and killed connections are transient, a server <code>statement_timeout</code> is not, and a retried statement inside an aborted transaction fails with 25P02.</li>
-<li><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EnableRetryOnFailure against a frozen PostgreSQL</a>: with Npgsql EF Core 10, when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. <code>ExecuteInTransaction</code> with <code>verifySucceeded</code> got it right.</li>
-<li><a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EnableRetryOnFailure with an outbox transaction</a>: on PostgreSQL 17 with a real dropped connection, the retrying strategy refused explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.</li>
-<li><a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql when PostgreSQL stops answering</a>: with default settings a command against a frozen PostgreSQL 17 failed after Command Timeout plus twice Timeout (60 s), because of the cancel request. A COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.</li>
+<li><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">One <code>SaveChanges</code> inserted two rows</a>: PostgreSQL froze, and <code>EnableRetryOnFailure</code> ran the insert again and reported success. With a client-generated key the caller got 23505 for a row that was saved. <code>ExecuteInTransaction</code> with <code>verifySucceeded</code> got it right.</li>
+<li><a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">An outbox message for an order that does not exist</a>: the retried block reused an injected DbContext, which left 1 order and 2 outbox messages. A new context per attempt left 1 and 1. The same post covers the error you get for an explicit transaction under a retrying strategy.</li>
+<li><a href="postgresql-job-queue-skip-locked-dotnet.html">Jobs in a table run more than once</a>: with eight workers and a plain select, each job ran 5 to 8 times on average. <code>FOR UPDATE</code> ran each once, but one at a time. <code>FOR UPDATE SKIP LOCKED</code> ran each once with every worker busy, 4 to 8 times faster.</li>
+<li><a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">A Hangfire job ran twice</a>: with Hangfire.PostgreSql 1.21.1, a job longer than the invisibility timeout (30 minutes by default) was started again while it still ran, and a graceful shutdown re-ran the job at once. Set <code>UseSlidingInvisibilityTimeout = true</code>, and make every job safe to run twice.</li>
 </ul>
 
-<h2>Connection pools and restarts</h2>
+<h2 id="errors">Queries fail or hang</h2>
 <ul>
-<li><a href="npgsql-connection-pool-after-postgresql-restart.html">The Npgsql pool after a PostgreSQL restart</a>: with Npgsql 10, the pool handed out a dead connection without a round trip to the server, then emptied itself after the first failure. 1 of 20 sequential requests failed, all 10 of a concurrent burst failed, and EF Core's <code>EnableRetryOnFailure</code> hid every failure for these reads.</li>
-<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: 30 parallel handlers, a pool of 10, a 5 s API call. Holding the connection across the call failed 20 of 30 after 3 s with transient-flagged errors; making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s.</li>
-<li><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">Npgsql through PgBouncer transaction pooling</a>: with PgBouncer 1.26.1 in transaction mode, two instances both got one session advisory lock, a SET reached another client, Npgsql's default reset released someone else's lock, and with <code>max_prepared_statements=0</code> a prepared command returned another client's result.</li>
+<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: 30 parallel handlers held a pool of 10 across a 5 s API call, and 20 of them failed after 3 s. Making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s.</li>
+<li><a href="npgsql-connection-pool-after-postgresql-restart.html">Requests fail after a PostgreSQL restart</a>: the pool hands out a dead connection, then empties itself after the first failure. 1 of 20 sequential requests failed, and all 10 of a concurrent burst. <code>EnableRetryOnFailure</code> hid every failure for these reads.</li>
+<li><a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">A 30-second timeout takes 60 seconds, or a failed COMMIT was saved</a>: on a frozen server a command fails after Command Timeout plus twice Timeout. A COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.</li>
+<li><a href="npgsql-transient-errors-retries-dotnet.html">Which errors should you retry, and why do you see 25P02?</a> Deadlocks, serialization failures and killed connections are transient; a server <code>statement_timeout</code> is not. 25P02 means that one statement was retried inside a failed transaction: retry the whole transaction.</li>
 </ul>
 
-<h2>Queues, locks and the outbox on Postgres</h2>
+<h2 id="locks">A lock or the outbox misbehaves</h2>
 <ul>
-<li><a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a>: eight workers claiming 400 short jobs. A naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; <code>FOR UPDATE SKIP LOCKED</code> ran each once with every worker busy, 4 to 8 times faster.</li>
-<li><a href="postgresql-advisory-lock-leader-election-dotnet.html">Leader election with an advisory lock</a>: a lock taken on a pooled connection was still held after the using block until the connection was reused, and when the leader's lock connection was killed, a leader publishing through other connections kept writing next to the new leader for the rest of the test.</li>
-<li><a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, with no error, because sequence order is not commit order in PostgreSQL. Three fixes, each proven with tests on PostgreSQL 17.</li>
+<li><a href="postgresql-advisory-lock-leader-election-dotnet.html">Two leaders at once, or a lock that nobody holds</a>: a lock taken on a pooled connection was still held after the using block. When the leader's lock connection was killed, a leader that published through other connections kept writing next to the new one.</li>
+<li><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">Strange results behind PgBouncer</a>: in transaction mode (1.26.1), two instances both got one session advisory lock, a SET reached another client, and Npgsql's default reset released someone else's lock. With <code>max_prepared_statements=0</code> a prepared command returned another client's result.</li>
+<li><a href="outbox-commit-order-postgresql.html">The outbox relay skips a row</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, with no error, because sequence order is not commit order in PostgreSQL. Ask for unpublished rows instead; the post has three fixes.</li>
 </ul>
+
+<h2 id="settings">The settings that matter most</h2>
+<div style="overflow-x:auto"><table>
+<tr><th>Setting (default)</th><th>Set it to</th><th>Otherwise</th></tr>
+<tr><td><code>EnableRetryOnFailure</code> (off)</td><td>On, once inserts have a key that the caller chooses and your own transactions run inside the strategy</td><td>Off: a restart fails requests. On without the key: a retry can insert twice</td></tr>
+<tr><td>Concurrency token (none)</td><td><code>[Timestamp]</code> on a <code>uint</code> property (PostgreSQL's xmin), for entities that concurrent handlers modify</td><td>The last writer silently wins</td></tr>
+<tr><td><code>Max Pool Size</code> (100)</td><td>Small enough that pool × instances, plus other clients, stays below <code>max_connections</code> (also 100)</td><td>PostgreSQL refuses new connections</td></tr>
+<tr><td><code>Command Timeout</code> (30 s) and <code>Timeout</code> (15 s)</td><td>Choose them together: a frozen server costs the first plus twice the second</td><td>A request waits a full minute</td></tr>
+<tr><td><code>No Reset On Close</code> (false)</td><td><code>true</code> behind PgBouncer in transaction mode, with no plain SET, session lock or LISTEN</td><td>The reset hits other clients</td></tr>
+<tr><td><code>idle_in_transaction_session_timeout</code> (off)</td><td>Longer than your longest job</td><td>Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours</td></tr>
+</table></div>
 
 <h2>What to check in your own code</h2>
 <ul>
-<li>Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause; other entities that concurrent handlers modify have a concurrency token.</li>
+<li>Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause.</li>
 <li>Under repeatable read or serializable, or with an explicit transaction under <code>EnableRetryOnFailure</code>, the whole unit is retried (begin, read, decide, write, commit) with a new DbContext per attempt, and nothing is read before the retried block.</li>
 <li>Inserts are not trusted to <code>EnableRetryOnFailure</code> alone: rows have a client-generated or unique business key, or the write uses <code>ExecuteInTransaction</code> with <code>verifySucceeded</code>.</li>
 <li>A failed or timed-out COMMIT is treated as unknown, not failed, and retried transactions are idempotent.</li>
