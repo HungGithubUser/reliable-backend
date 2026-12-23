@@ -77,13 +77,23 @@
   table.matrix th:first-child, table.matrix td:first-child { text-align:left; }
   .y { color:var(--ok); font-weight:700; } .n { color:var(--bad); font-weight:700; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: duplicate and out-of-order messages, interactive","description":"Redeliver a message after a crash, swap the order of two events, replay an old one. Watch four consumer designs handle it, and see which one keeps the read model right and sends the payment email exactly once.","url":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","datePublished":"2026-12-15","dateModified":"2026-12-15","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: duplicate and out-of-order messages, interactive","description":"Redeliver a message after a crash, swap the order of two events, replay an old one. Watch four consumer designs handle it, and see which one keeps the read model right and sends the payment email exactly once.","url":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <h1>Break it yourself: duplicate and out-of-order messages</h1>
-  <p class="lead">Order #42 produces three events: <b>Placed</b>, <b>Paid</b>, <b>Shipped</b>. A consumer turns them into a read model and sends the customer a payment email. Kafka delivers at least once, and not always in the order you hope. Switch on some faults, pick a consumer design, and deliver the messages one by one.</p>
+  <p class="lead">A message broker can hand your consumer the same message twice, or an old one after a newer one. Break this consumer, and see what the customer would notice.</p>
+
+  <div class="try" style="margin:0 0 22px">
+    <b>Start here</b>
+    <ol>
+      <li>Tick <i>Crash before offset commit</i>.</li>
+      <li>Press <b>Deliver all</b>. The <b>Naive</b> consumer sends the customer two payment emails.</li>
+      <li>Click <b>Versioned upsert</b> and press <b>Deliver all</b> again. Same crash, one email.</li>
+    </ol>
+  </div>
+  <p style="max-width:760px">Order #42 produces three events: <b>Placed</b>, <b>Paid</b>, <b>Shipped</b>. A consumer turns them into a read model, the row that your screens show, and emails the customer when the order is paid. Pick one of four consumer designs, tick the faults, and deliver. <b>Deliver next</b> goes one message at a time.</p>
 
   <div class="modes" id="modes"></div>
   <p class="mode-desc" id="modeDesc"></p>
@@ -106,9 +116,8 @@
   <div class="log" id="log"></div>
 
   <div class="try">
-    <b>Try this</b>
+    <b>More to try</b>
     <ol>
-      <li><b>Naive</b> + <i>Crash before offset commit</i>: the customer gets two payment emails.</li>
       <li><b>Naive</b> + <i>Old Placed replayed</i>: a shipped order goes back to Placed.</li>
       <li><b>Processed-ids table</b> + <i>Out of order</i>: no duplicates, but Paid is lost, because its update found no row.</li>
       <li><b>Version check</b> + <i>Out of order</i>: same trap. The version check rejects stale events, but cannot apply an event for a row that does not exist yet.</li>
@@ -117,13 +126,22 @@
   </div>
 
   <h2 style="font-size:1.1rem;margin-top:30px">Which design survives which fault</h2>
-  <table class="matrix">
+  <div style="overflow-x:auto"><table class="matrix">
     <tr><th>Consumer design</th><th>Duplicate delivery</th><th>Out of order</th><th>Old event replayed</th></tr>
     <tr><td>Naive</td><td class="n">✖ email twice</td><td class="n">✖ Paid lost</td><td class="n">✖ goes backwards</td></tr>
     <tr><td>Processed-ids table</td><td class="y">✔</td><td class="n">✖ Paid lost</td><td class="y">✔</td></tr>
     <tr><td>Version check (update)</td><td class="y">✔</td><td class="n">✖ Paid lost</td><td class="y">✔</td></tr>
     <tr><td>Versioned upsert</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td></tr>
-  </table>
+  </table></div>
+
+  <h2 style="font-size:1.1rem;margin-top:30px">Where a real consumer differs</h2>
+  <ul style="max-width:760px">
+    <li><b>The email is not safe yet.</b> Here the crash always comes after the database commit and the email. A real one can also come between those two. If the commit came first, the three designs that skip duplicates never send the email. If the email came first, any design can send it twice. Write the email to an outbox table in the same transaction, and send it with an <a href="idempotent-consumers-dotnet.html#downstream-keys">idempotency key</a>.</li>
+    <li><b>Versioned upsert is only tested here with Paid before Placed.</b> If Shipped overtakes Paid, it skips Paid as stale, and no payment email goes out. And when Paid comes first, the customer is still empty at that moment, so the Paid event must carry what the email needs.</li>
+    <li><b>The naive Placed overwrites the row.</b> With a plain <code>INSERT</code> and a primary key, the replay fails with an error instead of moving the order back.</li>
+    <li><b>Kafka keeps order inside one partition.</b> Out of order happens when one order's events reach two partitions, go through a retry topic, or are published by two relays at once. A producer without idempotence can also swap messages when it retries.</li>
+    <li><b>RabbitMQ repeats messages too:</b> a consumer that dies before its ack gets the message again.</li>
+  </ul>
   <p class="muted">The full explanations, with .NET and PostgreSQL code: <a href="idempotent-consumers-dotnet.html">Idempotent consumers</a> and <a href="kafka-ordering-dotnet.html">Ordering with Kafka</a>. Also try the <a href="outbox-explainer.html">outbox simulator</a>.</p>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
@@ -170,10 +188,10 @@
 <script>
 (function(){
   var MODES = [
-    { id:'naive', name:'Naive', desc:'Placed inserts the row. Paid and Shipped run UPDATE ... SET status. Paid sends the email. No duplicate or order checks.' },
+    { id:'naive', name:'Naive', desc:'Placed inserts or overwrites the row. Paid and Shipped run UPDATE ... SET status. Paid sends the email. No duplicate or order checks.' },
     { id:'dedupe', name:'Processed-ids table', desc:'Before handling, INSERT the message id into processed_messages in the same transaction; a duplicate id means skip everything, including the email. Updates are still plain UPDATEs.' },
-    { id:'version', name:'Version check (update)', desc:'UPDATE ... WHERE version < . Duplicates and stale events change nothing. Placed inserts the row if it does not exist.' },
-    { id:'upsert', name:'Versioned upsert', desc:'INSERT ... ON CONFLICT DO UPDATE ... WHERE version < . Status only moves forward; data an older event carries (customer, amount) is filled in if still empty. Email only when the event was actually applied.' }
+    { id:'version', name:'Version check (update)', desc:'UPDATE ... WHERE version < the event version. Duplicates and stale events change nothing. Placed inserts the row if it does not exist.' },
+    { id:'upsert', name:'Versioned upsert', desc:'INSERT ... ON CONFLICT DO UPDATE without a WHERE: status changes only when the event is newer (CASE), and customer and amount are filled in if still empty (COALESCE). Email only when the event was actually applied.' }
   ];
   var EV = { 1:{ id:'m-a1', v:1, type:'OrderPlaced', status:'Placed' }, 2:{ id:'m-b2', v:2, type:'OrderPaid', status:'Paid' }, 3:{ id:'m-c3', v:3, type:'OrderShipped', status:'Shipped' } };
   var mode = 'naive', queue = [], pos = 0, row = null, seen = {}, emails = 0, log = [], lastAction = '';
@@ -228,7 +246,7 @@
     if (pos >= queue.length) return;
     var m = queue[pos++];
     lastAction = '<b>' + m.e.type + '</b> (v' + m.e.v + ', ' + m.e.id + ')<br>' + apply(m);
-    log.push('#' + pos + ' ' + m.e.type + ' v' + m.e.v + (m.tag ? ' [' + m.tag + ']' : '') + ' → ' + lastAction.replace(/<[^>]+>/g, ' ').replace(/s+/g, ' '));
+    log.push('#' + pos + ' ' + m.e.type + ' v' + m.e.v + (m.tag ? ' [' + m.tag + ']' : '') + ' → ' + lastAction.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
     render();
     if (pos === queue.length && window.goatcounter && window.goatcounter.count)
       window.goatcounter.count({ path:'sim/consumer/' + mode + '/' + verdictOk(), title:'consumer simulator run', event:true });

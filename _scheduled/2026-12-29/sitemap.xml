@@ -48,7 +48,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</loc><lastmod>2026-12-16</lastmod></url>
@@ -75,7 +75,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-first-look.html</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/postgresql.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/review.html</loc><lastmod>2026-12-15</lastmod></url>
 </urlset>

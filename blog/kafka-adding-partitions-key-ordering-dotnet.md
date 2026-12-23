@@ -4,31 +4,52 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html
 - Summary: Measured on a real broker with Confluent.Kafka 2.16 and 1,000 keys: going from 3 to 6 partitions moves 508 keys, a producer that was already running keeps the old mapping until its next metadata refresh, and the default CRC32 partitioner and the Java-compatible murmur2 option disagree on 839 keys. How to change partitions without losing order or messages.
 
 Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs)
 
-Kafka keeps messages in order per partition, and a producer sends every message with the same key to the same partition. That is the whole basis of "all events for order 42 are processed in order". It holds only while the key-to-partition mapping never changes, and two ordinary things change it: adding partitions to a topic, and producing from more than one client library. I measured both on a real broker with Confluent.Kafka 2.16, using 1,000 keys (`order-1` to `order-1000`), in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs). The numbers were identical over two runs.
+You want to add partitions to a Kafka topic that is in use. Are "all events for order 42" still processed in order afterwards?
+
+**Not by themselves.** Kafka keeps order inside one partition, and the key decides the partition. That holds only while the mapping from key to partition stays the same. I measured two ordinary things that change it, with 1,000 keys:
+
+- **Going from 3 to 6 partitions** moved 508 of the 1,000 keys to another partition. A producer that was already running kept using the old mapping.
+- **A second client library:** the default partitioner of Confluent.Kafka and the Java-compatible one disagreed on 839 of the 1,000 keys.
+
+To add partitions safely, [stop the producers, drain, add, and wait for the consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe). To share a topic with Java producers, [set `Partitioner.Murmur2Random`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#java).
+
+The tests ran on a real broker with Confluent.Kafka 2.16 and the keys `order-1` to `order-1000`, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs). The numbers were identical over two runs. The tests measure where keys land; I did not run the safe procedure below as a test.
 
 ## Adding partitions moves half the keys
 
 The topic starts with 3 partitions. The test produces every key once and records its partition, raises the topic to 6 partitions with `CreatePartitionsAsync`, and produces the same keys again from a new producer: **508 of the 1,000 keys land on a different partition.**
 
-That is the expected result of hashing: the partition is the key's hash modulo the partition count, so changing the count changes the answer for many keys: about half here, because the count doubled and a key on partition p either stays or moves to p+3. What it means for ordering: say order 42's earlier events sit in partition 1, its new events go to partition 4. Different consumers, or the same consumer at different positions, read those partitions independently, so the new `OrderShipped` can be processed before the old `OrderPaid` that is still waiting in partition 1's backlog.
+That is the expected result of hashing. The partition is the key's hash modulo the partition count, so changing the count changes the answer for many keys. It is about half here because the count doubled: a key on partition p either stays or moves to p+3.
+
+What it means for ordering: say order 42's earlier events sit in partition 1, and its new events go to partition 4. Different consumers, or the same consumer at different positions, read those partitions independently. So the new `OrderShipped` can be processed before the old `OrderPaid` that is still waiting in partition 1's backlog.
 
 ## Until the next metadata refresh, two copies of one service disagree
 
-The second test keeps a producer running across the change. Right after the topic goes to 6 partitions, that producer still sends every key to its old partition (0 of 1,000 moved), while a newly started producer uses the new mapping. **The two disagree on 508 keys.** A running producer only learns about new partitions when it refreshes topic metadata, which librdkafka does every [5 minutes by default](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) (`topic.metadata.refresh.interval.ms = 300000`).
+The second test keeps a producer running across the change. Right after the topic goes to 6 partitions, that producer still sends every key to its old partition (0 of 1,000 moved), while a newly started producer uses the new mapping. **The two disagree on 508 keys.**
 
-The test samples once, about a second after the change, so it shows the old mapping is still in use, not how long it lasts; the interval says until the next refresh, which can also come earlier, for example after a leader change. In a deployment with several replicas, that is a window in which two live instances of the same service write one key to two partitions, interleaved, and even a single producer switches partitions mid-stream when it refreshes.
+A running producer only learns about new partitions when it refreshes topic metadata, which librdkafka does every [5 minutes by default](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) (`topic.metadata.refresh.interval.ms = 300000`). The refresh can also come earlier, for example after a leader change. The test samples once, about a second after the change, so it shows that the old mapping is still in use, not how long it lasts.
+
+With several replicas, that is a window in which two live instances of the same service write one key to two partitions, interleaved. And even a single producer switches partitions mid-stream when it refreshes.
 
 ## librdkafka and the Java producer put the same key in different places
 
 The third test produces the same keys to a 6-partition topic twice: once with Confluent.Kafka's default partitioner, once with `Partitioner.Murmur2Random`. They disagree on **839 of the 1,000 keys**. Both producers in the test are Confluent.Kafka; that `Murmur2Random` matches the Java producer is what librdkafka documents, not something I measured against a Java client.
 
-librdkafka, which Confluent.Kafka wraps (as do the Python, Go and Node clients built on it), defaults to `consistent_random`, a CRC32 hash of the key. The Java producer hashes with murmur2; librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) describes `murmur2_random` as "functionally equivalent to the default partitioner in the Java Producer". So if a Java service, Kafka Streams, ksqlDB or a Kafka Connect source writes to the same topic as a .NET service, or two topics are expected to be co-partitioned by key across languages, the same key ends up on different partitions and per-key order between them is gone. A .NET producer that has to agree with Java producers should set:
+The reason is the hash. librdkafka, which Confluent.Kafka wraps (as do the Python, Go and Node clients built on it), defaults to `consistent_random`, a CRC32 hash of the key. The Java producer hashes with murmur2. librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) describes `murmur2_random` as "functionally equivalent to the default partitioner in the Java Producer".
+
+This matters in two cases:
+
+- A Java service, Kafka Streams, ksqlDB or a Kafka Connect source writes to the same topic as a .NET service.
+- Two topics are expected to be co-partitioned by key across languages, for example for a join.
+
+In both, the same key ends up on different partitions, and per-key order between the producers is gone. A .NET producer that has to agree with Java producers should set:
 
 ```csharp
 var config = new ProducerConfig
@@ -38,14 +59,36 @@ var config = new ProducerConfig
 };
 ```
 
-The partitioner hashes the serialized key bytes, so this only lines up if both sides also serialize the key identically: a Java producer using an Avro or JSON Schema Registry serializer (which adds a magic byte and schema id) will still place keys differently. Changing the partitioner of an existing producer is itself a remapping, 839 keys in this test, so it needs the same care as adding partitions.
+The partitioner hashes the serialized key bytes, so this only lines up if both sides also serialize the key identically. A Java producer that uses an Avro or JSON Schema Registry serializer for the key (which adds a magic byte and schema id) will still place keys differently.
+
+Changing the partitioner of an existing producer is itself a remapping, 839 keys in this test, so it needs the same care as adding partitions.
 
 ## Changing the mapping safely
 
-- **Avoid it:** create topics with enough partitions for the expected consumer parallelism from the start. Some headroom is cheap; each partition still costs broker resources and rebalance time, so stay within reason.
-- **If you must add partitions:** stop the producers gracefully (flush, so no retries are pending), let the consumers drain until the lag is zero on every partition, add the partitions, and **wait until the consumer group owns the new partitions** before starting the producers again, all of them, so no old instance keeps the old mapping. The wait matters: consumers also find new partitions only on their metadata refresh, the new partitions have no committed offset, and librdkafka's `auto.offset.reset` defaults to `largest`, so messages written there before the group picks them up are skipped without an error. Setting `auto.offset.reset = earliest` on the consumers closes that gap too.
-- **If you cannot stop producing:** create a new topic with the new partition count, switch every producer to it, and have consumers start on the new topic only once every producer has switched and the old topic is drained. That needs an explicit cut-over signal, and new messages wait during the switch, so it trades a producer stop for consumer latency rather than avoiding the cost.
-- **Consumers that must tolerate it anyway** can check a per-key version or sequence number and park an event that arrives ahead of its predecessor, the same defence as against [relay reordering](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
+### Avoid it: start with enough partitions
+
+Create topics with enough partitions for the expected consumer parallelism from the start. Some headroom is cheap; each partition still costs broker resources and rebalance time, so stay within reason.
+
+### If you must add partitions: stop, drain, add, wait, start
+
+1. **Set `auto.offset.reset = earliest` on the consumers first.** The new partitions have no committed offset, and librdkafka's default is `largest`. Messages written there before the group has a position are then skipped without an error. Check first that the group has a committed offset on every old partition: one without it is read from the start.
+2. **Stop the producers gracefully**, all of them, with a flush, so no retries are pending.
+3. **Drain:** let every consumer group finish: zero lag on every partition, empty retry topics, no work still running.
+4. **Add the partitions.**
+5. **Wait until the consumer group owns the new partitions.** Consumers also find them only on their metadata refresh.
+6. **Start the producers again**, all of them restarted, so no old instance keeps the old mapping.
+
+Draining protects only groups that are caught up. Kafka [does not move the existing messages](https://kafka.apache.org/37/operations/basic-kafka-operations/), so a group that later reads the topic from the start, or a compacted topic, still finds one key in two partitions, in no fixed order. Such a reader needs the version check below, or a new topic filled from the old one.
+
+### If you cannot stop producing: switch to a new topic
+
+Create a new topic with the new partition count. Stop all producers of the old topic before the first write to the new one: in a rolling switch, a later event can still go to the old topic and be read first. Have consumers start on the new topic only once every producer has switched and the old topic is drained. They need `earliest` here too: with the default, they skip everything written to the new topic before they start.
+
+That needs an explicit cut-over signal, and new messages wait during the switch. So it trades a producer stop for consumer latency rather than avoiding the cost.
+
+### Consumers that must tolerate it anyway
+
+They can check a per-key version or sequence number and park an event that arrives ahead of its predecessor, the same defence as against [relay reordering](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 
 ## Checklist
 
