@@ -61,13 +61,13 @@
   .try li { margin:5px 0; }
   footer { margin-top:44px; border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:.95rem; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: an interactive outbox pattern simulator","description":"Crash the service, take the broker down, redeliver messages. See exactly how 'save then publish' loses orders, and how the transactional outbox and an idempotent consumer survive it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","datePublished":"2026-12-15","dateModified":"2026-12-15","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: an interactive outbox pattern simulator","description":"Crash the service, take the broker down, redeliver messages. See exactly how 'save then publish' loses orders, and how the transactional outbox and an idempotent consumer survive it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <h1>Break it yourself: the outbox pattern, interactive</h1>
-  <p class="lead">An order service saves an order and tells billing about it through Kafka. Pick a strategy, step through it, and press <b>Crash now</b> at the worst possible moment. Then take the broker down, restart the service, and see which strategy keeps the database, Kafka and billing in agreement. The full explanation is in the article <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+  <p class="lead">An order service saves an order and tells billing about it through Kafka. A crash between the two leaves them disagreeing. Of the strategies below, only the outbox with an idempotent consumer survives such a crash. Try to break it: step through a strategy, press <b>Crash now</b> at the worst possible moment, take Kafka down, and restart the service. The full explanation is in the article <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
 
   <div class="modes" id="modes"></div>
   <div class="controls">
@@ -95,7 +95,7 @@
       <li><b>Save, then publish:</b> run step 1, then crash. The order exists, billing never hears about it.</li>
       <li><b>Save, then publish:</b> tick “Kafka is down” and step through. Same loss, no crash needed.</li>
       <li><b>Publish, then save:</b> run step 1, then crash. Billing charges for an order that does not exist.</li>
-      <li><b>Outbox:</b> crash anywhere, take Kafka down, restart. Nothing is lost. Crash between “publish” and “mark”, restart, and the message is delivered twice.</li>
+      <li><b>Outbox:</b> crash anywhere, take Kafka down, restart. No saved order is lost. Crash between “publish” and “mark”, restart, and the message is delivered twice.</li>
       <li><b>Outbox:</b> do that again with “Consumer is idempotent” unticked. Now the customer is charged twice. That is why the outbox and idempotent consumers come as a pair; see <a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>.</li>
     </ul>
   </div>
@@ -207,9 +207,9 @@ function runStep() {
     }
     s.step++;
   } catch (e) {
-    log(`✖ Step failed: ${e.message}.` + (m === "outbox" ? " Relay backs off and retries later; the row stays unpublished." : " The service logs an error and gives up."));
+    log(`✖ Step failed: ${e.message}.` + (m === "outbox" ? " Relay backs off and retries later; the row stays unpublished." : m === "flipped" ? " The request fails before anything was saved." : " The service logs an error and gives up."));
     if (m === "outbox") { s.step = 2; }
-    else { s.step++; s.failedStep = i; }
+    else { s.step = m === "flipped" ? MODES[m].steps.length : i + 1; s.failedStep = i; }
   }
   render();
 }
@@ -251,7 +251,8 @@ function verdict() {
   if (order && !delivered && (s.crashed || s.step >= MODES[mode].steps.length || s.failedStep !== undefined)) return ["bad", "Lost event: the order is saved, but billing will never hear about it."];
   if (order && charges === 1 && s.kafka.length > 1) return ["ok", "Delivered twice, applied once. At-least-once delivery plus an idempotent consumer: correct."];
   if (order && charges === 1) return ["ok", "Consistent: one order, one event, one charge."];
-  if (!order && !delivered && s.crashed) return ["ok", "Consistent: the crash happened before anything was committed, so nothing exists anywhere. The client got an error and can retry."];
+  if (!order && !delivered && s.failedStep === undefined && (s.crashed || s.step >= MODES[mode].steps.length)) return ["ok", "Consistent: the crash happened before anything was committed, so nothing exists anywhere. The client got an error and can retry."];
+  if (!order && !delivered && s.failedStep !== undefined) return ["ok", "Consistent here: the publish failed first and nothing was saved. In a real system a failed publish can still have reached Kafka, and then this is a ghost event."];
   return ["", "In progress. Step through, or crash it."];
 }
 

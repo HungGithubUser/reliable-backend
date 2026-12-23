@@ -4,34 +4,38 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/optim
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
+- Updated: 2026-12-23
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html
 - Summary: The lost update is the oldest concurrency bug in business software, and event sourcing does not prevent it by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten.
 
 Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
-Picture two browser tabs. In one, a customer pays for their order. In the other, opened a minute earlier, they click "Cancel order". Both requests arrive at the server within the same few milliseconds. Both load the order and see it as **Placed**. Both check their business rule: a placed order can be paid, and a placed order can be cancelled. Both write.
+Picture two browser tabs. In one, a customer pays for their order. In the other, opened a minute earlier, they click "Cancel order". Both requests load the order, both see it as **Placed**, both pass their business rule, and both write. Now the order is paid *and* cancelled: money was taken for an order that will never ship, and every rule in the code was checked and passed.
 
-Now the order is paid *and* cancelled. Money was taken for an order that will never ship, and every rule in the code was checked and passed.
+This is the **lost update**. Event sourcing does not prevent it by itself: an append-only stream records both decisions. Two things together do:
 
-This is the **lost update**, the oldest concurrency bug in business software. It does not need high traffic, only two writers and an unlucky millisecond. It is the fifth topic in a series on reliable message processing in .NET, and it sits underneath all the others: the [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) and [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) all assume that the events being published describe a history that actually makes sense. Concurrency control is what guarantees that.
+- **[Append with the version you read](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#expected-version).** A unique constraint on `(stream_id, version)` lets only one of the two writers append the next version.
+- **[When you lose, reload and decide again](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#retry).** Never send the old events again with a new version number.
+
+The code below is C# on PostgreSQL, without a framework. [EF Core and Marten](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#ef-marten) have the same check built in. This is the fifth topic in a series on reliable message processing in .NET. The [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) and [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) posts build on the events this check protects.
 
 ## Why event sourcing does not save you by itself
 
-Event sourcing has a reputation for avoiding update conflicts: events are only ever appended, never overwritten, so nothing gets lost. It is half true. Nothing is overwritten, but the bug above survives intact. Both requests append an event, `OrderPaid` and `OrderCancelled`, and the stream now contains a history where an order was cancelled after being paid, which your domain says is impossible.
+Events are only ever appended, never overwritten, so it is easy to think nothing gets lost. That is half true. Nothing is overwritten, but both requests append an event, `OrderPaid` and `OrderCancelled`, and the stream now says that an order was cancelled after being paid, which your domain says is impossible.
 
-The problem was never the overwrite. It was that each request made a **decision based on a state that was no longer current** by the time it wrote. Append-only storage records both decisions faithfully. Something has to reject the second one.
+The problem was never the overwrite. It was that each request made a **decision based on a state that was no longer current** by the time it wrote. Something has to reject the second one.
 
 ## Pessimistic or optimistic?
 
 There are two ways to stop the second writer.
 
-**Pessimistic locking** takes a lock before reading: `select ... for update` on the order row, and the second request waits until the first commits, then reads the new state. It is simple and correct, and it holds a database lock for the whole decision, including any slow call made in the middle of it. Under load, locks queue, and one slow request makes everyone behind it slow.
+**Pessimistic locking** takes a lock before reading: `select ... for update` on the order row. The second request waits until the first commits, then reads the new state. It is simple and correct, but it holds a database lock for the whole decision, including any slow call made in the middle of it. Under load, locks queue, and one slow request makes everyone behind it slow.
 
-**Optimistic concurrency** takes no lock. Each writer remembers the version of the state it read, and the write succeeds only if the version is still the same. If someone else wrote first, the write fails, and the loser deals with it. It is ideal when conflicts are rare, which in most business systems they are: two people editing the same order at the same moment is unusual. It needs no locks held across code, and it works naturally with event streams, which already have a version.
+**Optimistic concurrency** takes no lock while it decides. Each writer remembers the version of the state it read, and the write succeeds only if the version is still the same. If someone else wrote first, the write fails, and the loser deals with it. It fits when conflicts are rare, which in most business systems they are, and it fits event streams, which already have a version.
 
-## The expected-version check
+## The expected-version check: let the database refuse the second writer
 
-In an event store, every event in a stream has a sequence number. The stream's version is the number of the last event. Appending says: "here are new events, and I decided them based on version N". The store accepts the append only if the stream is still at version N.
+In an event store, every event in a stream has a sequence number, and the stream's version is the number of the last event. An append says: "here are new events, and I decided them based on version N". The store accepts it only if the stream is still at version N.
 
 In [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example service behind this series, the database does the checking with a constraint:
 
@@ -68,15 +72,21 @@ foreach (var e in events)
 await tx.CommitAsync(ct);
 ```
 
-Back to the two tabs. Both load the order at version 1 (one event: `OrderPlaced`). The payment request appends `OrderPaid` as version 2 and commits. The cancel request tries to append `OrderCancelled` as version 2, and the unique constraint refuses it. The database itself guarantees that two writers cannot both append version N, without any lock held across application code.
+The constraint rejects only a version that already exists. If the expected version can come from a client, as with [`If-Match`](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#if-match) below, also reject one that is higher than the current version. Otherwise the insert succeeds and leaves a gap in the stream.
+
+Back to the two tabs. Both load the order at version 1 (one event: `OrderPlaced`). The payment request appends `OrderPaid` as version 2 and commits. The cancel request tries to append `OrderCancelled` as version 2, and the unique constraint refuses it.
 
 [![Sequence diagram: two requests load order 42 at version 1; the payment appends version 2; the cancellation also tries version 2, is rejected by the unique constraint, reloads and returns 409](https://hunggithubuser.github.io/reliable-backend/blog/img/concurrency-conflict.svg)](https://hunggithubuser.github.io/reliable-backend/blog/img/concurrency-conflict.svg)
 
 The second writer holds no lock while it decides. Its insert is refused (after waiting for the first transaction to end, if that is still open); it then reloads and decides again on the current state.
 
-This is why a unique constraint is better than checking in code (`select max(version)` and compare). Two requests can both run the check, both see version 1, and both insert. The constraint is checked atomically by the database at insert time; the code check is a race.
+### Why not check the version in code?
 
-There is a bonus that matters for this series: the event insert and the outbox insert are in **one transaction**. When the cancel request's event is rejected, its outbox message is rolled back with it. No message is ever published for a decision that lost. The repo has a test for exactly that:
+With `select max(version)` and a compare, two requests can both run the check, both see version 1, and both insert. The code check is a race; the database checks the constraint atomically at insert time.
+
+### A rejected decision publishes nothing
+
+The event insert and the outbox insert are in **one transaction**. When the cancel request's event is rejected, its outbox message is rolled back with it, so no message is ever published for a decision that lost. The repo has a test for exactly that:
 
 ```csharp
 [Fact]
@@ -105,7 +115,7 @@ catch (ConcurrencyException)
 }
 ```
 
-That is the lost update again, with extra steps. The events were decided against version 1, where the order was Placed and cancelling was allowed. Appending them on top of version 2 skips the business rule check against the state that actually exists now, where the order is Paid.
+That is the lost update again. The events were decided against version 1, where the order was Placed and cancelling was allowed. Appending them on top of version 2 skips the business rule check against the state that exists now, where the order is Paid.
 
 The correct retry reloads the state and **runs the decision again**:
 
@@ -131,6 +141,8 @@ private async Task HandleAsync(Guid id, Func<OrderState, OrderEvent[]> decide, C
 }
 ```
 
+Each attempt needs its own transaction, as here: after the unique violation, PostgreSQL refuses every further command in the old one ([`25P02`](https://www.postgresql.org/docs/current/errcodes-appendix.html)) until it is rolled back.
+
 On the second attempt, the cancel request loads version 2, sees a Paid order, and the decision function says no:
 
 ```csharp
@@ -143,11 +155,11 @@ public static OrderEvent[] Cancel(OrderState s, Guid id, string reason, DateTime
 };
 ```
 
-The customer gets a clear answer ("this order is paid; request a refund") instead of a silently contradictory history. Notice that the retry needs no special conflict-resolution code. The business rules already know what to do with a Paid order. The concurrency check only has to make sure they are asked about the *current* state.
+The customer gets a clear answer ("this order is paid; request a refund") instead of a silently contradictory history. The retry needs no special conflict-resolution code: the business rules already know what to do with a Paid order. The concurrency check only has to make sure they are asked about the *current* state.
 
-### Why pure decision functions matter here
+### Keep the decision pure, or the retry repeats its side effects
 
-This retry is only safe because `decide` is a **pure function**: state in, events out, no side effects. Running it twice costs nothing. If the decision function had sent an email or called a payment provider before returning its events, the retry would send the email twice, and a conflict would turn into a duplicate side effect. Keep decisions pure, return events, and let side effects happen downstream of the committed events: through the outbox and an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), where duplicates are already handled.
+This retry is only safe because `decide` is a **pure function**: state in, events out, no side effects. If it had sent an email or called a payment provider before returning its events, the retry would do that twice. Let side effects happen downstream of the committed events: through the outbox and an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), where duplicates are already handled.
 
 Pure deciders are also the easiest code in the system to test. The reliable-orders decider tests need no database, no mocks and no setup beyond a list of past events:
 
@@ -162,19 +174,25 @@ public void A_paid_order_cannot_be_cancelled()
 
 ### Idempotent commands make retries free
 
-Look again at the `Cancel` decider: cancelling an order that is already cancelled returns *no events*, not an error. `Pay` does the same for an already paid order. That makes the command idempotent, so two kinds of retry become harmless at once: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times and one `OrderPaid` event in the stream.
+Look again at the `Cancel` decider: cancelling an order that is already cancelled returns *no events*, not an error. `Pay` does the same for an already paid order. (The example does not compare the `paymentId`. In a real system, compare it: a second payment with another id is not a retry and needs a refund or an alert.) Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times and one `OrderPaid` event in the stream.
 
 ### Bound the retries
 
-The loop gives up after three attempts. If a stream is contended so heavily that three attempts are not enough, retrying harder will not help. That is a design signal, covered below.
+The loop gives up after three attempts. If a stream is contended so heavily that three attempts are not enough, retrying harder will not help. That is [a design signal](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#hot-stream).
 
 ## Conflicts the user should see
 
-Server-side retries handle conflicts between requests that each make sense on any current state. A different kind of conflict needs the user: someone edits an order's delivery address in a form they opened ten minutes ago, while a colleague changed the same address in the meantime. Silently re-running the edit on the new state would overwrite the colleague's change, which is exactly the lost update we set out to prevent.
+A server-side retry works when the request still makes sense on the new state. A different kind of conflict needs the user: someone edits an order's delivery address in a form they opened ten minutes ago, while a colleague changed the same address in the meantime. Silently re-running the edit would overwrite the colleague's change, which is exactly the lost update we set out to prevent.
 
-For those, carry the version to the client. HTTP has this built in: return the stream version as an `ETag`, require it back as `If-Match` on the update, and answer `412 Precondition Failed` when it no longer matches. The client shows "this order was changed by someone else; review the changes" instead of overwriting. Rule of thumb: **retry automatically when the command expresses an intent that can be re-evaluated** ("cancel this order"), **ask the user when it expresses a full replacement of data they saw** ("set the address to what is in this form").
+For those, carry the version to the client. HTTP has this built in:
 
-## The same idea without hand-written SQL
+1. Return the stream version as an `ETag`, and require it back as `If-Match` on the update.
+2. Append with *that* version as the expected version, not with the one you just loaded.
+3. Answer `412 Precondition Failed` when it no longer matches. The client shows "this order was changed by someone else; review the changes" instead of overwriting.
+
+Rule of thumb: **retry automatically when the command expresses an intent that can be re-evaluated** ("cancel this order"), **ask the user when it expresses a full replacement of data they saw** ("set the address to what is in this form").
+
+## The same check in EF Core and Marten
 
 You do not need a custom event store to get this.
 
@@ -197,11 +215,11 @@ public class Order
 
 ## When conflicts are not rare
 
-Optimistic concurrency assumes conflicts are rare. When retries start failing their attempts, the model is telling you something:
+When commands keep running out of attempts, the model is telling you something:
 
 - **A stream that everyone writes to.** A single "inventory" stream for a popular product, or a "company account" stream that every employee's expense touches, will conflict constantly. The fix is usually to change the boundaries: split one hot stream into smaller ones (per warehouse, per day, per reservation), so unrelated writes stop colliding.
 - **Long decisions.** If loading and deciding takes a second because it calls another service, the window for conflicts is a second long. Fetch the external data first, then load the stream and decide quickly.
-- **Genuine contention.** Some things really are contended: the last ticket for a concert. There, a short pessimistic lock, or a queue that serializes commands per stream, can be the honest answer. Optimistic concurrency is a default, not a religion.
+- **Genuine contention.** Some things really are contended: the last ticket for a concert. There, a short pessimistic lock, or a queue that serializes commands per stream, can be the honest answer.
 
 ## Checklist
 
