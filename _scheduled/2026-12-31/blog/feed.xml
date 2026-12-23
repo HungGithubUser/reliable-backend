@@ -383,7 +383,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 08:00:00 GMT</pubDate>
-      <description>A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 99–114 ms (median) for a 200 ms polling relay, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers.</description>
+      <description>A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: a committed row waits 106–110 ms (median) for a 200 ms polling relay, about 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, which cut throughput 4 to 9 times at 32 concurrent writers.</description>
     </item>
     <item>
       <title>The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL</title>

@@ -86,7 +86,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - EF Core[`EnableRetryOnFailure` around an outbox transaction left 1 order and 2 outbox messages](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) 17 Dec 2026
 - Wolverine[Durable outbox: 200 orders committed during a 20 s RabbitMQ outage, all 200 delivered](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html) 17 Dec 2026
 - MassTransit[Bus outbox: Publish after SaveChanges drops the event, on MassTransit 8.3.2 and 8.5.13](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html) 16 Dec 2026
-- PostgreSQL[Relay latency: 99–114 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
+- PostgreSQL[Relay latency: 106–110 ms median with 200 ms polling, about 1 ms with LISTEN/NOTIFY, which caps commits](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
 - PostgreSQL[Relay: polling vs Debezium, and when each is worth it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) 16 Dec 2026
 - Kafka[`linger.ms` took the relay from 170 to about 4,000 messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) 16 Dec 2026
 

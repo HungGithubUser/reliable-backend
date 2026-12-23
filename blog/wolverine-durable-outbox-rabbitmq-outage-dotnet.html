@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Wolverine's durable outbox when RabbitMQ is down: 200 of 200 delivered, and what Inline and Buffered sending lose","description":"Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Wolverine's durable outbox when RabbitMQ is down: 200 of 200 delivered, and what Inline and Buffered sending lose","description":"Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.","url":"https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -69,7 +69,7 @@
 <ul>
 <li><strong>Durable outbox:</strong> all 200 orders committed, and all 200 messages were delivered after the broker came back (after 3.8 s in one run, 5.1 s in the other). No duplicates.</li>
 <li><strong>Buffered sending, no outbox:</strong> 100 of the 200 messages were lost, with no exception and no log line about them.</li>
-<li><strong>Inline sending, no outbox:</strong> no exception either. 2 of 200 messages were lost. A single order sent on its own was lost.</li>
+<li><strong>Inline sending, no outbox:</strong> no exception either. 2 of 200 messages were lost in both runs. A single order sent on its own was lost.</li>
 <li><strong>Process killed after the commit and before the send, with the outbox:</strong> another node sent all 200, but with the default settings that took 69 to 79 seconds.</li>
 </ul>
 <p>This applies to you if a Wolverine service publishes to RabbitMQ and a lost message would be a problem. The advice is in <a href="#what-to-do">What to do</a>, and the limits are in <a href="#not-covered">What this test does not cover</a>.</p>
@@ -143,7 +143,7 @@ await outbox.SaveChangesAndFlushMessagesAsync();</code></pre>
     | Information Recovered 100 messages from outbox for destination rabbitmq://queue/orders-placed@26.9s</code></pre>
 
 <h2 id="commit">1. With the outbox, the commit does not need RabbitMQ</h2>
-<p>All 200 requests returned normally while the broker was down. They took 0.4 to 0.5 seconds in total. All 200 orders were committed, and right after the last call there were exactly 200 rows in <code>wolverine_outgoing_envelopes</code>. The message is a row in the same transaction as the order, so the broker is not part of the commit at all.</p>
+<p>All 200 requests returned normally while the broker was down. They took 0.4 to 0.5 seconds in total, with commits that do not wait for the disk (the Testcontainers default for PostgreSQL). All 200 orders were committed, and right after the last call there were exactly 200 rows in <code>wolverine_outgoing_envelopes</code>. The message is a row in the same transaction as the order, so the broker is not part of the commit at all.</p>
 <p>The sending agent noticed the outage on its own. Within a second it logged <code>Sending agent for rabbitmq://queue/orders-placed is latched</code>. "Latched" means the circuit breaker is open: after <code>FailuresBeforeCircuitBreaks</code> (3) failed sends, the agent stops sending, and a watcher pings the broker every <code>PingIntervalForCircuitResume</code> (1 second) until it answers (<code>Endpoint.cs</code>, <code>SendingAgent.cs</code>, <code>CircuitWatcher.cs</code>).</p>
 
 <h2 id="waiting">2. Where they wait: 100 in memory, 100 handed back to the database</h2>
@@ -213,12 +213,13 @@ await outbox.SaveChangesAndFlushMessagesAsync();</code></pre>
 <li><strong>Buffered with fewer than 100 waiting messages.</strong> From the source it should keep them all and send them when the circuit resumes, so a single order would likely arrive, where Inline lost it. I did not run it.</li>
 <li><strong>Other machines.</strong> Timings are from one machine, Testcontainers on Docker in WSL2. The counts should carry over; the seconds will not exactly.</li>
 <li><strong>Other versions and topologies.</strong> WolverineFx 7.1.1, PostgreSQL 17, RabbitMQ 4.1, a single-node broker, one queue, one message type.</li>
-<li><strong>Run-to-run variation.</strong> The numbers are from two runs of the final test. Earlier exploratory runs gave the same outbox and Buffered counts; one Inline run lost 1 order instead of 2, and one outbox run took 8.5 s to deliver all 200.</li>
+<li><strong>Run-to-run variation.</strong> The numbers are from two runs of the final test. Earlier exploratory runs gave the same outbox and Buffered counts; Inline lost 1 order in one of them, and 11 and 5 were missing in two later runs on a busier machine; one outbox run took 8.5 s to deliver all 200.</li>
 <li><strong>Other kinds of outage.</strong> The broker was stopped with <code>rabbitmqctl stop_app</code>, which closes connections cleanly. A frozen broker (<code>docker pause</code>) or a dropped network may behave differently: sends may hang instead of failing fast.</li>
 <li><strong>Outages of other lengths.</strong> Inline's losses depend on outage length and traffic; I measured one 20-second outage with 1 and with 200 messages.</li>
 <li><strong>Handlers and middleware.</strong> Wolverine message handlers and HTTP endpoints with transactional middleware. I used <code>IDbContextOutbox&lt;T&gt;</code> from plain code. Marten was not tested.</li>
 <li><strong>Settings left at their defaults.</strong> <code>UseSyncRetryBlock</code>, publisher confirms, and lower <code>StaleNodeTimeout</code> values.</li>
 <li><strong>Other shutdowns.</strong> A graceful shutdown during the outage, and a crash with more than one live node.</li>
+<li><strong>The order of delivery.</strong> The test counts messages per order id; it does not look at the order they arrive in. Two paths sent them after the outage, 100 from memory and 100 recovered from the table, so I cannot say that messages arrive in the order they were published.</li>
 <li><strong>The receiving side.</strong> The durable inbox and what a consumer does with duplicates.</li>
 </ul>
 <p>More: <a href="outbox-pattern-dotnet.html">the outbox pattern in .NET without a framework</a>, <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>, and <a href="outbox-publish-failure-strategies-dotnet.html">when an outbox publish fails</a>.</p>
