@@ -4,20 +4,21 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
+- Updated: 2026-12-23
 - Tested: Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html
 - Summary: Tested on PostgreSQL 17 with a real dropped connection: EF Core's retrying strategy refuses explicit transactions, and wrapping the transaction in the strategy while reusing an injected DbContext left 1 order and 2 outbox messages, one for an order that never committed. A new context per attempt left 1 and 1.
 
 Duong Quang Hung · 17 December 2026 · Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs)
 
-Two common pieces of advice for EF Core on PostgreSQL meet in every message handler that uses an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html):
+You save an order and its [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) message in one explicit transaction, and you turn on `EnableRetryOnFailure` for connection problems. Both are common advice for EF Core on PostgreSQL. Together they fail in two ways:
 
-- turn on connection resiliency with `EnableRetryOnFailure`;
-- save the order and its outbox message in one explicit transaction.
+- **[Loud](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#refused):** EF Core refuses the transaction with an `InvalidOperationException`.
+- **[Quiet](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#orphan):** you wrap the transaction in the retry strategy, as the message says, but reuse the injected `DbContext`. After one dropped connection I had 1 order and 2 outbox messages, one of them for an order that never committed.
 
-Put together, they fail in two ways. The first is loud. The second is quiet, and it corrupts the outbox. I tested both with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17, in [one test class](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs), several times with identical results.
+**The fix: [start every attempt with an empty change tracker](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#fix)**, best with a new `DbContext` inside the retried block. That gave 1 order and 1 message.
 
-The transient failure is real, not mocked. An EF Core interceptor terminates the context's own PostgreSQL backend just before the first outbox insert, so the connection dies in the middle of the transaction. That is what a database failover or a dropped connection does.
+I tested this with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17, in [one test class](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs), several times with identical results. The failure is real, not mocked: an EF Core interceptor terminates the context's own PostgreSQL backend just before the first outbox insert, so the connection dies in the middle of the transaction, as in a database failover.
 
 ## The loud one: an explicit transaction is refused
 
@@ -34,11 +35,13 @@ support user-initiated transactions. Use the execution strategy returned by
 retriable unit.
 ```
 
-A retrying strategy can retry a `SaveChanges` that runs on its own, but it cannot retry half of your transaction, so it refuses to run inside one. The fix, from the message and from Microsoft's [connection resiliency docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), is to hand the whole transaction to the strategy as a delegate. On a transient failure, the strategy runs the delegate again from the top.
+A retrying strategy can retry a `SaveChanges` that runs on its own, but it cannot replay the statements that ran earlier in your transaction, so it refuses to run inside one. The fix, from the message and from Microsoft's [connection resiliency docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), is to hand the whole transaction to the strategy as a delegate. On a transient failure, the strategy runs the delegate again from the top.
+
+If one `SaveChanges` can write both rows, you need no explicit transaction: it is [atomic by default](https://learn.microsoft.com/en-us/ef/core/saving/transactions), and the strategy retries it as a unit (from the docs, not tested here).
 
 ## The quiet one: the retried block reuses the change tracker
 
-This is the obvious way to apply that fix in a handler that already has a `DbContext` injected:
+This is the obvious way to apply that fix in a handler that already has a `DbContext` injected. It is wrong:
 
 ```csharp
 var strategy = db.Database.CreateExecutionStrategy();
@@ -62,18 +65,20 @@ change tracker at the start of attempt 2: [OutboxMessage:Added, Order:Unchanged]
 in the database: 1 order, 2 outbox messages, 1 pointing at an order that does not exist
 ```
 
-The change tracker at the start of the second attempt explains it:
+A relay would publish the leftover message like any other. Downstream services would get an event for an order that never committed, next to the real one.
+
+### Where the extra message comes from
 
 1. The first attempt's first `SaveChanges` succeeded inside the transaction, so EF marked that order `Unchanged`.
 2. The connection then died during the outbox insert, and the transaction was gone with it, order included.
 3. The failed `SaveChanges` left its outbox message `Added`.
-4. The retry created a new order with a new id. Its first `SaveChanges` saved everything that was `Added`: the new order, plus the leftover outbox message pointing at the first order's id. That is why there were three outbox insert commands across the two attempts.
+4. The retry created a new order with a new id. Its first `SaveChanges` saved everything that was `Added`: the new order, plus the leftover message pointing at the first order's id. That is why there were three outbox insert commands across the two attempts.
 
-A relay would publish that leftover message like any other, so downstream services would get an event for an order that never committed, next to the real one.
+EF Core also still tracks the first order as saved (`Unchanged`), but it is not in the database. Any later change to it would produce an update that matches no row.
 
-The first order is also left behind as a ghost, tracked as `Unchanged` but not in the database. Any later change to it would produce an update that matches no row.
+### The logs do not show it
 
-EF's logs show a transient failure and a retry: `CommandError` and `SaveChangesFailed` at Error level, and `ExecutionStrategyRetrying` at Information. Nothing in them says the retry also committed leftovers from the failed attempt.
+EF logs a transient failure and a retry: `CommandError` and `SaveChangesFailed` at Error level, and `ExecutionStrategyRetrying` at Information. Nothing says that the retry also committed leftovers from the failed attempt.
 
 ## The fix: every attempt starts from an empty change tracker
 
@@ -84,10 +89,29 @@ ChangeTracker.Clear() first:        attempts 2, 1 order, 1 outbox message, 0 orp
 
 Both worked in the test, and in both the change tracker was empty at the start of each attempt.
 
-- **A new context per attempt** is the pattern in Microsoft's example, which creates the `DbContext` inside the delegate. The page doesn't say that this is what makes the retry safe. With dependency injection that means `IDbContextFactory`, with only `CreateExecutionStrategy()` called on another context. This is the safer default.
-- **`ChangeTracker.Clear()`** at the top of the delegate fits a scoped, injected context, but it throws away everything else tracked in that scope. That includes entities loaded earlier, changes not yet saved, and anything a framework added to the same context before your handler ran. MassTransit's EF Core bus outbox, for example, puts its own outbox rows into your `DbContext` (see [the MassTransit outbox review](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html)). Use it only when you know the context holds nothing but what the block itself adds.
+- **A new context per attempt** is the safer default. Microsoft's example does this: it creates the `DbContext` inside the delegate, but the page doesn't say that this is what makes the retry safe. With dependency injection, use `IDbContextFactory`, and use a second context only to create the strategy.
+- **`ChangeTracker.Clear()`** at the top of the delegate fits a scoped, injected context, but it throws away everything else tracked in that scope: entities loaded earlier, changes not yet saved, and anything a framework added before your handler ran. MassTransit's EF Core bus outbox, for example, puts its own outbox rows into your `DbContext` (see [the MassTransit outbox review](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html)). Use it only when you know the context holds nothing but what the block itself adds.
 
 Either way, load what the block needs inside the block.
+
+The first option in full, for a handler whose order id comes from the message ([why that matters](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#stable-key)). The test did not include the check for an existing order; I only compiled it. Two deliveries at the same moment can both pass that check. One then fails on the primary key, and its redelivery is skipped.
+
+```
+await using var outer = await factory.CreateDbContextAsync(ct);
+var strategy = outer.Database.CreateExecutionStrategy();
+await strategy.ExecuteAsync(async () =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);   // a new, empty change tracker on every attempt
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    if (await db.Orders.AnyAsync(o => o.Id == message.OrderId, ct))
+        return;                                                    // an earlier attempt or delivery already committed
+    db.Orders.Add(new Order { Id = message.OrderId, Customer = message.Customer });
+    await db.SaveChangesAsync(ct);
+    db.Outbox.Add(new OutboxMessage { OrderId = message.OrderId, Type = "OrderPlaced" });
+    await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
+});
+```
 
 ## A stable key turns the quiet failure into a loud one
 
@@ -99,22 +123,27 @@ with the same key value for {'Id'} is already being tracked.
 in the database: 0 orders, 0 outbox messages
 ```
 
-Nothing was written, and the exception is not transient, so the strategy stops there. The message handler fails, and its own retry, with a fresh scope and context, would start clean. That is a much better failure than an orphan.
-
-A stable key also matters for the next section.
+Nothing was written, and the exception is not transient, so the strategy stops there. The message handler fails, and its own retry, with a fresh scope and context, would start clean.
 
 ## What retrying cannot fix
 
-- **A failure during commit.** If the connection drops while the commit is in flight, nobody knows whether it committed. By default the strategy retries as if it had rolled back. The docs list the options:
+### A failure during commit
 
-  - keys that make a duplicate insert fail;
-  - `ExecuteInTransactionAsync` with a `verifySucceeded` check;
-  - a transactions table.
+If the connection drops while the commit is in flight, nobody knows whether it committed. By default the strategy assumes it did not, and runs the block again. The docs list the options:
 
-  The keys must be stable across attempts, generated outside the delegate (for example from the incoming message id). A `Guid.NewGuid()` inside the delegate, as in the snippet above, gives every attempt a new key, and a duplicate would go in without an error. This test killed the connection before the commit, not during it. The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) tests that case with plain Npgsql.
+- keys that make a duplicate insert fail;
+- `ExecuteInTransactionAsync` with a `verifySucceeded` check;
+- a transactions table.
 
-- **Side effects inside the delegate.** The block can run more than once. An HTTP call or a direct publish to the broker inside it happens again on every attempt. That is one more reason to go through the outbox.
+The keys must be stable across attempts, generated outside the delegate (for example from the incoming message id). A `Guid.NewGuid()` inside the delegate, as in the first, wrong version, gives every attempt a new key, and a duplicate would go in without an error.
 
+With a stable key, also check at the start of the block whether the order is already there, and stop if it is. Otherwise every redelivery fails on the duplicate key, until the message is dead-lettered although its order was saved.
+
+This test killed the connection before the commit, not during it. The [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) covers that case with plain Npgsql, simulated by running the same keyed insert twice.
+
+### Side effects and state outside the block
+
+- **Side effects inside the delegate.** An HTTP call or a direct publish to the broker inside it happens again on every attempt. That is one more reason to go through the outbox.
 - **State captured from outside the delegate.** Counters, lists and flags keep their values from the failed attempt, just like the change tracker.
 
 ## Checklist
@@ -123,7 +152,7 @@ A stable key also matters for the next section.
 - [ ]  Each attempt uses a new `DbContext` (or a cleared one that holds nothing else) and loads its own data.
 - [ ]  Keys come from the incoming message, not from inside the delegate.
 - [ ]  Nothing in the delegate has side effects outside the database transaction.
-- [ ]  Commit failures are handled with stable keys or a `verifySucceeded` check.
+- [ ]  Commit failures are handled with stable keys plus a check for the existing row, or with `verifySucceeded`.
 - [ ]  A test kills the connection mid-transaction and counts the rows, not just the exceptions.
 
 All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
