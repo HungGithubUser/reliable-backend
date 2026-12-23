@@ -11,6 +11,11 @@
 <meta property="og:description" content="A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-is-the-bug-really-fixed.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Is the bug really fixed? Ask for the test that failed before: it fails on the old code and passes on the new code.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
   * { box-sizing:border-box; }
@@ -66,6 +71,7 @@
 <p><b>3. The cause, in two sentences.</b> "I added a retry" is a change, not a cause. If nobody can say why it happened, it may only have become rarer.</p>
 <p><b>4. The result of all the other tests.</b> A fix for one failure can break the handling of another.</p>
 <p><b>5. What was not checked.</b> Every fix has limits. A developer who can name them has looked.</p>
+<figure style="margin:28px -14px"><img src="img/test-fails-then-passes.svg" alt="Diagram: the same test is run twice. On the old code it fails with the message &quot;Expected 1 charge, found 2&quot;. On the new code it passes. If it passes on both, it does not detect your bug. The question to ask: could this test pass while my customer still has the problem?" width="480" height="596" loading="lazy" style="margin:0 auto"><figcaption>The two results to ask for, and the question to ask about the test.</figcaption></figure>
 <h2>Why the first test may not be enough</h2>
 <p>Here is an example from my own sample order service. When the database was away for fifteen seconds, the whole service stopped. The first test cut the database off, waited, and checked that the service was still running. It failed on the old code, as it should.</p>
 <p>But a service could pass that test by putting every order it received during the outage aside and carrying on. It would be running, and those orders would be missing.</p>

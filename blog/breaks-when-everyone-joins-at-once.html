@@ -11,6 +11,11 @@
 <meta property="og:description" content="Your app works when you try it and fails for a few minutes when many people use it at once. What to write down, the likely causes, and a message to send your developer.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-breaks-when-everyone-joins-at-once.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="It works in testing and breaks when everyone joins at once. In a test with 30 requests and 10 connections, 20 failed; after one change all 30 succeeded.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
   * { box-sizing:border-box; }
@@ -83,6 +88,7 @@
 <p>When a task kept its connection during the slow call, 20 of the 30 failed, all after three seconds. The other ten finished.</p>
 <p>Then I changed one thing: the task makes the slow call first and takes a connection only for the moment it needs one. All 30 succeeded, in five seconds, with the same ten connections.</p>
 <p>So the limit of ten was not the problem.</p>
+<figure style="margin:28px -14px"><img src="img/thirty-requests-ten-connections.svg" alt="Diagram of a test, not a client's system: 30 requests arrive at once and the app has 10 database connections. When each request holds its connection during a 5-second call to a slow outside service, 10 finish and 20 fail after 3 seconds. When the connection is taken only for the moment it is needed, all 30 succeed in 5 seconds with the same 10 connections." width="480" height="690" loading="lazy" style="margin:0 auto"><figcaption>From my own test, not a client's system.</figcaption></figure>
 <h2>Copy this into your job post or message</h2>
 <blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Our app works with a few users and fails when about [number] use it at once. Attached: the times, the error text and what users were doing. Please reproduce it with an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, and up to what load you tested.</blockquote>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">

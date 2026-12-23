@@ -11,6 +11,11 @@
 <meta property="og:description" content="Fixed-price code audit offers look alike. Five things to check in a sample report before you pay, with examples from a public review of Microsoft's eShop.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-what-a-backend-review-should-find.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Paying for a backend review? Check five things first: what happens to the business, proof, what was fine, a fix list to start on, what it does not cover.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
   * { box-sizing:border-box; }
@@ -60,6 +65,7 @@
   <p class="meta">Duong Quang Hung · 23 December 2026</p>
 <p>Fixed-price code audits are advertised from about $200 to $2,000 and more. The offers look alike: "expert review, detailed report". What you want to know is whether you'll be able to act on the result.</p>
 <p>Ask for a sample report and check these five things. My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors flag some of these gaps themselves.</p>
+<figure style="margin:28px -14px"><img src="img/five-things-in-a-review-report.svg" alt="Checklist: five things a review report should show. 1, what happens to the business. 2, proof: a test or the steps that lead to the problem. 3, what was fine. 4, a fix list your team can start on: place in the code, smallest fix, estimate. 5, what it does not cover. Example of proof from my review of eShop, a demo application: a test starts with 10 items in stock and delivers the same order of 2 twice; the stock should be 8 and ends at 6." width="480" height="630" loading="lazy" style="margin:0 auto"><figcaption>The five checks in this article. The example is from my review of eShop, a demo application.</figcaption></figure>
 <h2>1. Does each finding say what happens to the business?</h2>
 <p>Weak: "Message acknowledgement is not handled correctly."</p>
 <p>Useful: "If the database times out at the wrong moment, a paid order stays stuck and the stock is never reduced. One line in a log is the only trace."</p>

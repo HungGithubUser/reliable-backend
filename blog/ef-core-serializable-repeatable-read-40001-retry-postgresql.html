@@ -11,6 +11,11 @@
 <meta property="og:description" content="Tested with Npgsql EF Core 10 on PostgreSQL 17, 20 concurrent read-modify-write handlers on one row. Read committed lost updates; repeatable read and serializable failed with 40001 instead. Wrapping the whole unit in the retrying execution strategy gave the right total; retrying only the write still lost 19 updates, even at serializable.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, senior .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
   * { box-sizing:border-box; }
@@ -198,7 +203,7 @@ Failed attempt x5: at second UPDATE: PostgresException 40P01 'deadlock detected'
 </ul>
 <p>More: <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">lost updates in parallel handlers</a>, <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EnableRetryOnFailure with an outbox transaction</a>, <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and the two retry traps</a> and <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">EnableRetryOnFailure against a frozen PostgreSQL</a>.</p>
   </article>
-  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-ef-core-serializable-repeata#free" data-goatcounter-click="free/freelook-ef-core-serializable-repeata">How it works</a></aside>
+  <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/ef-core-serializable-repeatable-read-40001-retry-postgresql">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-ef-core-serializable-repeata#free" data-goatcounter-click="free/freelook-ef-core-serializable-repeata">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, each finding proven by a failing test, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>

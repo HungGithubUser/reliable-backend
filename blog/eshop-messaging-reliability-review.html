@@ -11,6 +11,11 @@
 <meta property="og:description" content="A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, senior .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
   * { box-sizing:border-box; }
@@ -167,7 +172,7 @@ await catalogContext.SaveChangesAsync();</code></pre>
 <p>The full report, with business impact, effort estimates and all ten tests, is on GitHub: <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a>. The tests need no Docker: they run on fakes and in-memory SQLite. I have shared the findings and tests with the eShop team in <a href="https://github.com/dotnet/eShop/issues/1134">issue #1134</a>, with an offer to send fixes.</p>
 <p>The same method on another widely copied reference application, with an outbox and inbox per module: <a href="modular-monolith-with-ddd-outbox-review.html">What I would change in modular-monolith-with-ddd&#39;s outbox and inbox before production</a>.</p>
   </article>
-  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-eshop-messaging-reliability-#free" data-goatcounter-click="free/freelook-eshop-messaging-reliability-">How it works</a></aside>
+  <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/eshop-messaging-reliability-review">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-eshop-messaging-reliability-#free" data-goatcounter-click="free/freelook-eshop-messaging-reliability-">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Want the same review on your own service? <a href="../review.html"><b>Message-processing reliability review</b></a>: €450 fixed for one service in a week, or €180 for one consumer in three days. No fee if it finds nothing worth fixing. <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review">Email me</a> · <a href="../en.html">Services</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>

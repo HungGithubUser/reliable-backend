@@ -11,6 +11,11 @@
 <meta property="og:description" content="A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-charged-or-emailed-twice.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Customers charged or emailed twice? In my own test, one call made four orders; with a unique key, one order.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
   * { box-sizing:border-box; }
@@ -85,10 +90,11 @@
 <p>The result of one call: four orders. The client was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.</p>
 <p>When the server gave that answer only once, there were two orders, and the client saw a normal success. Nothing in the reply said that another order existed.</p>
 <p>When each request carried a unique key and the server refused a second order with the same key, the same test ended with one order. These last two runs used shorter waiting times to keep the test fast. The number of retries was the standard one.</p>
+<figure style="margin:28px -14px"><img src="img/one-call-four-orders.svg" alt="Diagram of a test on my own test service. Without a unique key, one call is tried four times; each time the server saves the order and then answers &quot;temporarily unavailable&quot;, so four orders exist. With a unique key carried by every attempt, the server refuses a second order with the same key and one order exists." width="480" height="680" loading="lazy" style="margin:0 auto"><figcaption>From my own test service, not a client's system.</figcaption></figure>
 <h2>Copy this into your job post or message</h2>
 <blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Some customers are charged (or emailed) twice. Attached: [number] cases with record IDs and exact times. Please find the cause and show it with an automated test that creates the duplicate on the current code and passes after the fix. Tell me which duplicates the fix prevents and which it does not, and how to find the duplicates we already have.</blockquote>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
-<p>Or send that message to me. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/charged-or-emailed-twice">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note on the cause. The technical version of the example is <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient retries and POST: an order per attempt</a>.</p>
+<p>Or send that message to me. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/charged-or-emailed-twice">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note on the cause. The technical version of the example is <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient retries and POST: an order per attempt</a>. A second, smaller constructed example, with the failing test and the fix: <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix">a Rails payment webhook that credits an order twice</a>.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; before that he built event-driven booking and payment flows at Ascenda.</div></aside>
   <section class="fb" id="fb">
