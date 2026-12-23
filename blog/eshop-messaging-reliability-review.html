@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop","description":"A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop","description":"A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -65,15 +65,24 @@
   <h1>Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</h1>
   <p class="meta">Duong Quang Hung · 16 December 2026 · Code and tests: <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a></p>
 
-<p class="lead">eShop is Microsoft's reference app for .NET microservices. Its messaging code is clean, readable and close to what many teams ship. That makes it a good place to show the four failure paths I look for first in any review, each with a test that proves it.</p>
+<p class="lead">When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test.</p>
 
-<p>A fair warning before we start: eShop is a demo, not a shop. Its authors say so in the code, and several gaps below are flagged in their own comments. The point here is not that eShop is wrong. It is that the same code, copied into a real system, behaves exactly like this. I checked commit <code>f75cb1d</code> (30 November 2026). All quotes are from eShop, MIT licensed.</p>
+<p>eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say so in the code and flag several of these gaps in their own comments, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.</p>
 
-<p>The foundations are good, so let's credit them first. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and order status changes ignore late or repeated events. The trouble is in what happens <b>after</b> something fails.</p>
+<ol>
+<li><b>A handler fails:</b> the message is acknowledged anyway, and lost.</li>
+<li><b>A publish fails:</b> the event stays in the outbox, and nothing sends it again.</li>
+<li><b>An event is marked "published"</b> before the broker confirms it has it.</li>
+<li><b>"Order paid" arrives twice:</b> stock is reduced twice.</li>
+</ol>
+
+<p>I checked commit <code>f75cb1d</code> (30 November 2026), which was still the newest on the main branch on 23 December. All quotes are from eShop, MIT licensed, with log lines left out.</p>
+
+<p>The foundations are good. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and order status changes ignore late or repeated events. The gaps are in what happens <b>after</b> something fails.</p>
 
 <h2>1. The handler fails, the message is acknowledged anyway</h2>
 
-<p>Here is the end of <code>RabbitMQEventBus.OnMessageReceived</code>:</p>
+<p>This is the end of <code>RabbitMQEventBus.OnMessageReceived</code>:</p>
 
 <pre><code>catch (Exception ex)
 {
@@ -85,17 +94,22 @@
 // in a REAL WORLD app this should be handled with a Dead Letter Exchange (DLX).
 await _consumerChannel.BasicAckAsync(eventArgs.DeliveryTag, multiple: false);</code></pre>
 
-<p>The ack sits outside the <code>try</code>, so it runs whether the handler worked or not. The queue is declared with <code>arguments: null</code>, so there is no dead-letter exchange either. A database timeout inside a handler means the message is gone, with one warning in the log as the only trace.</p>
+<p>The ack sits outside the <code>try</code>, so it runs whether the handler worked or not. The queue is declared with <code>arguments: null</code>, so there is no dead-letter exchange either. The message is gone, and one warning in the log is the only trace.</p>
 
-<p>What that costs: if Ordering's payment-succeeded handler hits that timeout, the order stays in "stock confirmed" forever and Catalog never reduces stock. Nobody is told.</p>
+<p><b>What it costs:</b> say the database is down while Ordering handles "payment succeeded". EF Core's own retries, which Ordering turns on, cover a short outage. If it lasts longer, the order stays in "stock confirmed" forever, Catalog never reduces stock, and nobody is told.</p>
 
 <p><b>The test</b> runs eShop's real consumer against a fake channel, makes the handler throw, and asserts the message was not acked. It fails: the delivery tag is acked once.</p>
 
-<p><b>The fix:</b> ack only on success. Send transient failures to a retry queue with a delay; send permanent ones (bad JSON, validation) to a parking queue with <code>BasicNackAsync(requeue: false)</code> and a dead-letter exchange. Then someone can see them and replay them. The setup, with delayed retries and two traps, is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</p>
+<p><b>The fix:</b> ack only on success.</p>
+<ul>
+<li>Transient failures go to a retry queue with a delay.</li>
+<li>Permanent ones (bad JSON, validation) go to a parking queue, with <code>BasicNackAsync(requeue: false)</code> and a dead-letter exchange, where someone can see and replay them.</li>
+</ul>
+<p>The setup is in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>, with delayed retries and two traps. One of them: declaring an existing queue again with a dead-letter exchange fails.</p>
 
-<h2>2. The outbox writes the event, but nothing ever re-sends it</h2>
+<h2>2. The outbox stores the event, but nothing sends it again</h2>
 
-<p>eShop saves events in the same transaction as the order, which is exactly right. Publishing happens right after the commit:</p>
+<p>eShop saves events in the same transaction as the order, which is exactly right. It publishes them right after the commit:</p>
 
 <pre><code>var pendingLogEvents = await _eventLogService
     .RetrieveEventLogsPendingToPublishAsync(transactionId);
@@ -114,23 +128,25 @@ foreach (var logEvt in pendingLogEvents)
     }
 }</code></pre>
 
-<p>The pending query looks for events of <b>this</b> transaction that were <b>never tried</b>. An event marked "failed", or left "in progress" because the process died between two lines, matches neither condition, and no background job looks for it later. The publish does retry two network exceptions with backoff, which covers short blips inside one process. It does not survive a restart.</p>
+<p>The pending query returns only events of <b>this</b> transaction that were <b>never tried</b>. An event marked "failed", or left "in progress" because the process died between two lines, is not returned, and no background job looks for it later.</p>
 
-<p>So the outbox has the event safely stored, and that is where it stays. The order waits in "awaiting validation" until someone notices and fixes it by hand.</p>
+<p>The publish code has a retry with backoff for two network exceptions, but it never runs: the asynchronous publish is started with Polly's synchronous <code>Execute</code>, which returns before the publish has failed. In a later check, a <code>SocketException</code> from the channel led to one attempt and no retry. (The report, and this page until 23 December, said this retry covers short outages. That was wrong.)</p>
+
+<p><b>What it costs:</b> the event is safely stored, and that is where it stays. The order waits in "awaiting validation" until someone notices and fixes it by hand.</p>
 
 <p><b>The tests</b> use eShop's own event log service on in-memory SQLite: one marks an event failed, one leaves it in progress, and both then ask "what still needs sending?" Both get an empty list.</p>
 
-<p><b>The fix:</b> a small background relay that publishes everything not yet published, by state and age instead of transaction id. That is the half of the outbox pattern that turns "stored" into "delivered". (I wrote about the full pattern in <a href="outbox-pattern-dotnet.html">the outbox post</a>.)</p>
+<p><b>The fix:</b> a small background relay that publishes everything not yet published, by state and age instead of transaction id. That half of the <a href="outbox-pattern-dotnet.html">outbox pattern</a> turns "stored" into "delivered".</p>
 
 <h2>3. "Published" before the broker says it has it</h2>
 
-<p>The publish channel is created with <code>CreateChannelAsync()</code> and no options, so publisher confirms are off. <code>BasicPublishAsync</code> returns once the message is written to the socket, and the event is marked published. If the broker restarts before writing it to disk, the event is lost, and the outbox says it was sent.</p>
+<p>The publish channel is created with <code>CreateChannelAsync()</code> and no options, so publisher confirms are off. <code>BasicPublishAsync</code> returns once the message is written to the socket, and the event is marked published. If the broker restarts before it has stored the message, the event is lost, and the outbox says it was sent.</p>
 
 <p>There is a second gap. eShop publishes with <code>mandatory: true</code>, which tells RabbitMQ to send back messages that no queue is bound for. But nothing subscribes to those returns, so they vanish too.</p>
 
-<p><b>The tests</b> check the channel options and the return handler: confirms are not requested, and a returned message reaches no listener. This one is partly protocol knowledge rather than a crash you can watch, and the report says so.</p>
+<p><b>The tests</b> check the channel options and the return handler: confirms are not requested, and nothing listens for returned messages. They prove the precondition. The loss itself follows from how the RabbitMQ protocol works and was not reproduced, and the report says so.</p>
 
-<p><b>The fix:</b> turn on publisher confirms with tracking, and handle returned messages as failures so the relay from point 2 tries again.</p>
+<p><b>The fix:</b> turn on <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a> with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again.</p>
 
 <h2>4. A redelivered "order paid" removes stock twice</h2>
 
@@ -143,18 +159,20 @@ foreach (var logEvt in pendingLogEvents)
 }
 await catalogContext.SaveChangesAsync();</code></pre>
 
-<p>RabbitMQ delivers at least once. If Catalog saves and then crashes before the ack, the same message comes back and stock is reduced again. The test starts with 10 units, delivers an order of 2 twice, and expects 8. It gets 6.</p>
+<p>RabbitMQ delivers at least once. If Catalog saves and then crashes before the ack, the same message comes back and stock is reduced again.</p>
 
-<p>This matters more once you fix point 2: a relay that re-sends events will deliver some of them twice by design. Duplicates stop being rare.</p>
+<p><b>The test</b> starts with 10 units, delivers an order of 2 twice, and expects 8. It gets 6.</p>
 
 <p><b>The fix:</b> record processed event ids per handler in the same transaction as the stock change, and skip ids already seen. My <a href="idempotent-consumers-dotnet.html">idempotent consumers post</a> walks through it.</p>
+
+<p><b>Do this before fixes 1 and 2, or together with them.</b> Retries and a relay deliver some events twice by design, so duplicates stop being rare.</p>
 
 <h2>What was checked and was fine</h2>
 
 <ul>
 <li>Order status transitions are guarded, so a late or repeated status event is ignored.</li>
 <li>OrderProcessor's grace-period loop re-sends its event every cycle, so it heals itself.</li>
-<li>The Basket delete and the Catalog stock check are safe to repeat.</li>
+<li>The Catalog stock check is safe to repeat. The Basket delete is safe to repeat at once, but a late one empties a basket the customer has filled again.</li>
 <li>I suspected a message without trace headers would crash the consumer before the ack. A test showed OpenTelemetry handles it, so I dropped that finding.</li>
 </ul>
 
@@ -169,6 +187,8 @@ await catalogContext.SaveChangesAsync();</code></pre>
 <li>Are publisher confirms (or your broker's equivalent) on, and are returned or rejected messages handled?</li>
 <li>Pick your handler with the biggest side effect: money, stock, email. What happens if its message arrives twice?</li>
 </ol>
+
+<h2>The report and the tests</h2>
 
 <p>The full report, with business impact, effort estimates and all ten tests, is on GitHub: <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a>. The tests need no Docker: they run on fakes and in-memory SQLite. I have shared the findings and tests with the eShop team in <a href="https://github.com/dotnet/eShop/issues/1134">issue #1134</a>, with an offer to send fixes.</p>
 <p>The same method on another widely copied reference application, with an outbox and inbox per module: <a href="modular-monolith-with-ddd-outbox-review.html">What I would change in modular-monolith-with-ddd&#39;s outbox and inbox before production</a>.</p>
