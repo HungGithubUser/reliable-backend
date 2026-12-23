@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran nearly every job 8 times; FOR UPDATE ran each once but one at a time, and 3 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once with every worker busy, 8 times faster. Tested on PostgreSQL 17.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -64,7 +64,16 @@
   <article>
   <h1>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">the test</a></p>
-<p>A table with a <code>done</code> flag and a few background workers is often the simplest job queue a .NET service can have. It needs no extra infrastructure, and jobs are written in the same transaction as the data they belong to. Whether it works depends on one clause in the query that claims the next job. I measured three ways of claiming with Npgsql on real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">one test</a> with three variants.</p>
+<p>A table with a <code>done</code> flag and a few background workers is often the simplest job queue a .NET service can have. It needs no extra infrastructure, and jobs are written in the same transaction as the data they belong to.</p>
+<p><strong>Whether it works depends on one clause in the query that claims the next job: <code>for update skip locked</code>.</strong></p>
+<pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update skip locked;</code></pre>
+<p>Keep that transaction open until the job is done. Eight workers, 400 jobs of 5 ms each, three ways to claim:</p>
+<ul>
+<li><strong>Select, then update:</strong> nearly every job ran eight times.</li>
+<li><strong><code>FOR UPDATE</code>:</strong> each job ran once, but one at a time, in 3.20 s. Three of the eight workers never got a job.</li>
+<li><strong><code>FOR UPDATE SKIP LOCKED</code>:</strong> each job ran once, with every worker busy, in 0.40 s.</li>
+</ul>
+<p>I measured this with Npgsql on real PostgreSQL 17, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">one test</a> with three variants. No worker crashed and no job failed in it. For those cases, and for jobs that take minutes, read <a href="#before-using">what to know before using it</a>.</p>
 
 <h2>The setup</h2>
 <p>There is a table of 400 jobs and eight workers. Each worker loops:</p>
@@ -73,11 +82,12 @@
 <li>Select the next unfinished job.</li>
 <li>Do the job.</li>
 <li>Mark it done and commit.</li>
-<li>Stop when the select returns nothing.</li>
+<li>Stop when the select returns nothing. (A real worker waits and asks again.)</li>
 </ol>
 <p>The work happens inside the transaction, which is what keeps a claimed job locked while it runs. Here the "job" is a 5 ms <code>Task.Delay</code>, so it costs the database nothing. The only difference between the variants is the select.</p>
 <p>The test also counts how many jobs each worker ran. It checks that no worker stopped while jobs were still pending, and in no run did one.</p>
-<p>One thing matters for the timing: all eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others. The duplicates below depend on workers actually overlapping. A test that does not make them overlap can pass against a broken queue.</p>
+<h3>Workers must overlap, or a broken queue passes the test</h3>
+<p>All eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others.</p>
 <p>The numbers below come from the runs with warm connections, six in all. Their results were close to identical every time.</p>
 
 <h2>Naive select, then update: nearly every job ran eight times</h2>
@@ -86,7 +96,8 @@
 update jobs set done = true where id = @id;</code></pre>
 <pre><code>3,178 to 3,196 executions of 400 jobs, 3.24 s
 jobs per worker: 396 to 400 each</code></pre>
-<p>A plain <code>select</code> takes no lock, so nothing stops the other workers from reading a row while one worker is busy with it. A worker cannot run the same job twice, because after it commits, its own next select no longer sees that job. So no job can run more than eight times. The maximum is 3,200 executions, and the runs got within 4 to 22 of it. Each worker ran almost all 400 jobs, so nearly every job ran eight times. In a real system that would be eight emails, eight charges or eight shipments.</p>
+<p>A plain <code>select</code> takes no lock, so nothing stops the other workers from reading a row while one worker is busy with it. In a real system that would be eight emails, eight charges or eight shipments.</p>
+<p>Eight is the most a job can run here. After a worker commits, its own next select no longer sees that job, so no worker runs the same job twice. The maximum is 3,200 executions, and the runs got within 4 to 22 of it.</p>
 <p>A stricter isolation level does not fix this. Under REPEATABLE READ the extra updates would fail with a serialization error, but only after the work had already run.</p>
 
 <h2>FOR UPDATE: once each, one at a time, and some workers never get a job</h2>
@@ -96,52 +107,59 @@ jobs per worker, one run: 67, 0, 59, 0, 0, 108, 101, 65
 another run:              53, 0, 73, 0, 122, 0, 57, 95
 a third run:              44, 128, 0, 0, 0, 28, 106, 94</code></pre>
 <p>Each job ran once, but the eight workers worked as if they were one. They all want the same first row, so one gets the lock and the other seven wait for it. When the winner commits, PostgreSQL rechecks the row for each waiter, sees it no longer matches <code>not done</code>, and moves on to the next row. Every waiter now wants that next row, so they wait again.</p>
-<p>The run took 3.20 s, eight times longer than the next variant. With eight workers kept busy that equals the jobs running one after another, at about 8 ms each (the 5 ms job plus the database round trips). I worked that 8 ms out from the SKIP LOCKED run; I did not time a single worker separately.</p>
-<p>The per-worker counts show something else. In all three runs where I counted, three of the eight workers never got a single job. Waiting for a row lock is not a fair queue: a worker that wakes up and moves on to the next row competes for it again with the others. Adding workers to this queue adds no throughput, only waiting.</p>
+<p>The run took eight times longer than the next variant. With eight workers kept busy that equals the jobs running one after another, at about 8 ms each (the 5 ms job plus the database round trips). I worked that 8 ms out from the SKIP LOCKED run; I did not time a single worker separately.</p>
+<p>In all three runs where I counted, three of the eight workers never got a single job. Waiting for a row lock is not a fair queue: a worker that wakes up and moves on to the next row competes for it again with the others. Adding workers to this queue adds no throughput, only waiting.</p>
 
 <h2>FOR UPDATE SKIP LOCKED: once each, all workers busy</h2>
-<pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update skip locked;</code></pre>
+<p>With the query at the top of this page:</p>
 <pre><code>400 executions of 400 jobs, 0.40 s
 jobs per worker: 50 each</code></pre>
-<p><code>SKIP LOCKED</code> makes the query skip rows that another transaction has locked, instead of waiting for them. Each worker takes the next free row, nobody waits, and the eight workers really run in parallel. Each ran exactly 50 jobs, and the whole queue took 0.40 seconds.</p>
+<p><code>SKIP LOCKED</code> makes the query skip rows that another transaction has locked, instead of waiting for them. Each worker takes the next free row, nobody waits, and the eight workers really run in parallel.</p>
 <p>The speed-up is eight times because there were eight workers and the jobs did no database work. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.</p>
 
-<h2>Things to know before using it</h2>
+<h2 id="before-using">Things to know before using it</h2>
+<h3>"Once" means once per committed claim</h3>
+<p>Each job here committed exactly once in a run without failures. If a job calls an external API and the transaction then fails, the job runs again, so external effects still need an idempotency key.</p>
+<p>A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside.</p>
+<h3>The lock lasts as long as the transaction</h3>
+<p>If a job takes minutes, the worker holds a connection and an open transaction for minutes (see <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">connection pool exhaustion</a>). What happens to the lock when a worker is gone:</p>
 <ul>
-<li><strong>The lock lasts as long as the transaction.</strong> If a job takes minutes, the worker holds a connection and an open transaction for minutes (see <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">connection pool exhaustion</a>).
+<li><strong>The worker process crashes:</strong> the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.</li>
+<li><strong>The machine disappears or the network is cut:</strong> the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.</li>
+</ul>
+<p>Two settings on the server help:</p>
 <ul>
-<li>If the worker process crashes, the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.</li>
-<li>If the machine disappears or the network is cut, the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.</li>
-<li>Set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code> (or <code>tcp_user_timeout</code>) on the server. Client-side keepalive does not help the server notice a client that has vanished.</li>
-<li>Set <code>idle_in_transaction_session_timeout</code> to end sessions that sit idle inside an open transaction, and set it longer than your longest job. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.</li>
-</ul></li>
-<li><strong>For long jobs, claim with a lease and commit before doing the work.</strong> In that case the claim itself must still use SKIP LOCKED:
+<li><strong>Keepalive:</strong> set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code>. <code>tcp_user_timeout</code> alone is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.</li>
+<li><strong><code>idle_in_transaction_session_timeout</code></strong> ends sessions that sit idle inside an open transaction. Set it longer than your longest job. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again.</li>
+</ul>
+<h3>For long jobs, claim with a lease and commit before doing the work</h3>
+<p>The claim itself must still use SKIP LOCKED:</p>
 <pre><code class="language-sql">update jobs set locked_until = now() + interval '5 minutes'
 where id = (select id from jobs
             where not done and (locked_until is null or locked_until &lt; now())
             order by id limit 1
             for update skip locked)
-returning id;</code></pre>
-Two common versions of this query are unsafe.
+returning id, locked_until;
+
+-- when the job is done; 0 rows: another worker has taken it over
+update jobs set done = true where id = @id and locked_until = @lockedUntil;</code></pre>
+<p>Two common versions of this query go wrong:</p>
 <ul>
 <li>Without <code>for update skip locked</code> in the subquery, two workers can pick the same id and both claim it.</li>
-<li>Repeating the condition in the outer <code>where</code> leaves the second worker with zero rows. A loop like the one above would read that as "queue empty" and stop.</li>
+<li>Repeating the condition in the outer <code>where</code> instead leaves the second worker with zero rows. A loop like the one above would read that as "queue empty" and stop.</li>
 </ul>
-A lease also means a slow worker whose lease runs out can see its job taken over and run twice. I did not test this variant here.</li>
-<li><strong>Order is only roughly kept.</strong> With SKIP LOCKED, workers start jobs in roughly id order, and one slow job does not hold up the ones after it. If jobs for the same entity must run in order, the queue needs a key and a rule for it, as <a href="kafka-ordering-dotnet.html">partitions in Kafka</a> provide.</li>
-<li><strong>Index and vacuum.</strong> The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as <code>create index on jobs (id) where not done</code>.
-<ul>
-<li>Every finished job, and with leases every claim too, updates a row and leaves a dead copy behind, so autovacuum has to keep up on a busy queue table.</li>
-<li>Delete or archive finished jobs.</li>
-</ul></li>
-<li><strong>"Once" means once per committed claim.</strong> Each job here committed exactly once in a run without failures. If a job calls an external API and the transaction then fails, the job runs again, so external effects still need an idempotency key.</li>
-</ul>
-<p>The same clause is what lets a polling <a href="outbox-pattern-dotnet.html">outbox relay</a> run safely on several instances. The outbox has an extra ordering concern, covered in <a href="outbox-commit-order-postgresql.html">sequence ids and commit order</a>.</p>
+<p><strong>Make the lease longer than your longest job, or renew it while working.</strong> A slow worker whose lease runs out sees its job taken over and run twice, and if every run outlasts the lease, the job can repeat forever. Finish in the same transaction as the job's own changes, require that <code>locked_until</code> is still the value you set, and roll back on zero rows: another worker has taken the job. I did not test this variant in the measured test.</p>
+<h3>Order is only roughly kept</h3>
+<p>Workers start jobs in roughly id order, and one slow job does not hold up the ones after it. If jobs for the same entity must run in order, the queue needs a key and a rule for it, as <a href="kafka-ordering-dotnet.html">partitions in Kafka</a> provide.</p>
+<p>A polling <a href="outbox-pattern-dotnet.html">outbox relay</a> uses the same clause, so two relays never publish the same row at the same time. They can still publish one order's messages out of order, so run one relay at a time. The outbox has one more ordering concern, covered in <a href="outbox-commit-order-postgresql.html">sequence ids and commit order</a>.</p>
+<h3>Index and vacuum</h3>
+<p>The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as <code>create index on jobs (id) where not done</code>.</p>
+<p>Every finished job, and with leases every claim too, updates a row and leaves a dead copy behind, so autovacuum has to keep up on a busy queue table. Delete or archive finished jobs.</p>
 
 <h2>Checklist</h2>
 <ul class="contains-task-list">
 <li><input disabled="" type="checkbox"> Every query that claims work from a table uses <code>FOR UPDATE SKIP LOCKED</code>, either directly or inside a claiming update.</li>
-<li><input disabled="" type="checkbox"> A claim that returns nothing is treated as "queue empty" only if the claim skips locked rows.</li>
+<li><input disabled="" type="checkbox"> A worker that claims nothing waits and asks again. It does not stop: the jobs left may be locked by workers that fail.</li>
 <li><input disabled="" type="checkbox"> Long jobs do not hold the claiming transaction open. They use a lease with a timeout, and they are idempotent.</li>
 <li><input disabled="" type="checkbox"> Dead connections and sessions left idle inside a transaction are detected (keepalive, <code>idle_in_transaction_session_timeout</code> longer than the longest job).</li>
 <li><input disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
@@ -149,7 +167,7 @@ A lease also means a slow worker whose lease runs out can see its job taken over
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgqueue">the .NET message processing reliability checklist</a>.</p>
 <p>The same SKIP LOCKED queue inside a library: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">when a Hangfire job runs twice on PostgreSQL, measured</a>.</p>
 <p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
-<p>Correction, 23 December 2026: the advice to set <code>idle_in_transaction_session_timeout</code> lacked its condition. It must be longer than the longest job, or it ends healthy workers mid-job.</p>
+<p>Correction, 23 December 2026: the advice to set <code>idle_in_transaction_session_timeout</code> lacked its condition. It must be longer than the longest job, or it ends healthy workers mid-job. Two more points were wrong: <code>tcp_user_timeout</code> was given as a replacement for the keepalive settings, and SKIP LOCKED was said to let an outbox relay run safely on several instances.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-postgresql-job-queue-skip-lo#free" data-goatcounter-click="free/freelook-postgresql-job-queue-skip-lo">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-postgresql-job-queue-skip-locked-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

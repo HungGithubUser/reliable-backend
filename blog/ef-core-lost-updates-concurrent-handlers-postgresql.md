@@ -4,15 +4,20 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
+- Updated: 2026-12-23
 - Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html
 - Summary: Twenty concurrent handlers reserve stock with EF Core: without a concurrency token 19 of 20 updates vanish silently; an xmin token with retries is correct but hit 84-86 conflicts in a forced worst-case burst; ExecuteUpdateAsync with the rule in WHERE is correct with none. Tested on PostgreSQL 17.
 
 Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs)
 
-A burst of `OrderPlaced` messages arrives, a consumer processes them in parallel, and each handler reserves stock for the same popular product with the usual EF Core code: load the row, subtract, `SaveChangesAsync`. Every handler succeeds, nothing is logged, and the stock count is wrong. I measured how wrong, and what the fixes cost, with EF Core 10 and Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs). The concept, and how it applies to event sourcing, is in [optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html); this post is the measurement.
+A burst of `OrderPlaced` messages is handled in parallel, and each handler reserves stock for the same product with the usual EF Core code: load the row, subtract, `SaveChangesAsync`. Every handler succeeds, nothing is logged, and the stock count is wrong. How wrong, and what do the fixes cost? I let twenty handlers each take one unit from a stock of 100, so the right answer is 80:
 
-The setup: one product with quantity 100, twenty handlers each reserving one unit. A `Barrier` makes all twenty read the row before any of them writes, so the overlap is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers.
+- **[No concurrency token](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#none):** the stock ends at 99. 19 of 20 reservations are lost, without an error.
+- **[An `xmin` token with retries](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#xmin):** 80, at the price of 84 and 86 conflicts in two runs.
+- **[One atomic `ExecuteUpdateAsync`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#atomic):** 80, with no conflicts and no retries. Use this for stock, counters and balances.
+
+Measured with EF Core 10 and Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs). A `Barrier` makes all twenty handlers overlap, so it is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers. The concept, and how it applies to event sourcing, is in [optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
 
 ## Without a concurrency token: 19 of 20 reservations disappear
 
@@ -22,9 +27,9 @@ stock.Quantity -= 1;
 await db.SaveChangesAsync();
 ```
 
-All twenty handlers read 100, all twenty write 99, and all twenty `SaveChangesAsync` calls succeed. The final quantity is **99 instead of 80**: 19 reservations lost, with no exception anywhere. EF Core's `UPDATE` sets the new value it calculated; it has no way to know the value it read is stale. Same result in both runs.
+All twenty handlers read 100, all twenty write 99, and all twenty `SaveChangesAsync` calls succeed. The final quantity is **99 instead of 80**, with no exception anywhere. EF Core's `UPDATE` sets the new value it calculated; it has no way to know the value it read is stale. Same result in both runs.
 
-## With xmin as concurrency token: correct, but 84–86 conflicts for 20 updates
+## With xmin as concurrency token: correct, but 84 and 86 conflicts for 20 updates
 
 ```csharp
 public class Stock
@@ -37,11 +42,41 @@ public class Stock
 }
 ```
 
-With a `uint` marked `[Timestamp]`, Npgsql [maps it to PostgreSQL's `xmin`](https://www.npgsql.org/efcore/modeling/concurrency.html), a system column holding the id of the transaction that wrote the current row version, so it changes with every committed update and no extra column is needed. EF Core adds the version it read to the `WHERE` clause, and when no row matches, `SaveChangesAsync` throws `DbUpdateConcurrencyException`. Each handler catches it, loads the row again with a new `DbContext`, and retries.
+With a `uint` marked `[Timestamp]` (or `IsRowVersion()` in the model), Npgsql [maps it to PostgreSQL's `xmin`](https://www.npgsql.org/efcore/modeling/concurrency.html). That is a system column holding the id of the transaction that wrote the current row version, so it changes with every committed update and no extra column is needed. EF Core adds the version it read to the `WHERE` clause, and when no row matches, `SaveChangesAsync` throws `DbUpdateConcurrencyException`. Each handler catches it, loads the row again with a new `DbContext`, and retries.
 
-The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and each conflict costs a failed `UPDATE` plus a new `SELECT`. That number is a worst case made by the test: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20. As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order edited by its own customer, and gets costly for hot rows such as a popular product's stock, a counter or a balance. (The test's retry loop has no limit, for brevity; real code needs one.)
+The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and each conflict costs a failed `UPDATE` plus a new `SELECT`.
 
-The retry has to repeat the read and the decision, not just the save: rerunning `SaveChangesAsync` with the same entity fails again, because it still carries the version it read. And it needs a limit, so a handler under heavy contention eventually gives up and lets the message go to [the retry and dead-letter path](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
+### Your traffic will see fewer conflicts
+
+That number is a worst case made by the test: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it is expected to grow, roughly quadratically in the worst case, though I only measured 20.
+
+As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order edited by its own customer. It gets costly for hot rows such as a popular product's stock, a counter or a balance.
+
+### Retry the read and the decision, with a limit
+
+Rerunning only `SaveChangesAsync` with the same entity fails again, because it still carries the version it read. The retry also needs a limit, so a handler under heavy contention eventually gives up and lets the message go to [the retry and dead-letter path](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). (The test's retry loop has no limit, for brevity.)
+
+The loop with a limit (compiled, not run):
+
+```csharp
+for (var attempt = 1; ; attempt++)
+{
+    await using var db = await factory.CreateDbContextAsync(ct);   // a new context reads the row again
+    var stock = await db.Stock.SingleAsync(s => s.Id == id, ct);
+    if (stock.Quantity == 0)
+        return ReservationResult.OutOfStock;                       // decide again, on the new value
+    stock.Quantity -= 1;
+    try
+    {
+        await db.SaveChangesAsync(ct);
+        return ReservationResult.Reserved;
+    }
+    catch (DbUpdateConcurrencyException) when (attempt < 10)
+    {
+        await Task.Delay(Random.Shared.Next(10, 50) * attempt, ct);
+    }
+}
+```
 
 ## With an atomic update: correct, no conflicts, no retries
 
@@ -54,11 +89,49 @@ if (updated == 0)
     return ReservationResult.OutOfStock; // reject the reservation
 ```
 
-This sends one statement, roughly `UPDATE stock SET quantity = quantity - 1 WHERE id = @id AND quantity > 0`. Under PostgreSQL's default READ COMMITTED isolation, a concurrent `UPDATE` waits for the row lock and then re-checks the `WHERE` clause against the row as the previous writer left it, so handlers queue for a moment instead of overwriting each other, and the stock rule is checked against the current value. (Under REPEATABLE READ or SERIALIZABLE the same statement raises a serialization failure instead.) Final quantity **80**, zero conflicts, zero retries, one round trip per handler. The rule "never below zero" moves into the `WHERE` clause, and the affected row count tells the handler whether it won.
+This sends one statement, roughly `UPDATE stock SET quantity = quantity - 1 WHERE id = @id AND quantity > 0`. Final quantity **80**, zero conflicts, zero retries, one round trip per handler. The rule "never below zero" moves into the `WHERE` clause, and the affected row count tells the handler whether it won. A count of 0 can also mean that the product does not exist. To take more than one unit, the rule is `s.Quantity >= amount`.
 
-The limit: it only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity, several rows or domain logic, the concurrency token with a retry is the right tool.
+### Why handlers do not overwrite each other
 
-Two other options, not tested here: lock the row with `SELECT ... FOR UPDATE` (through `FromSql`, EF Core has no LINQ operator for it) inside a short transaction, keeping in mind the lock is held until commit and several rows must always be locked in the same order to avoid deadlocks; or avoid the concurrency altogether by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer.
+Under PostgreSQL's default [READ COMMITTED isolation](https://www.postgresql.org/docs/17/transaction-iso.html), a concurrent `UPDATE` waits for the row lock and then re-checks the `WHERE` clause against the row as the previous writer left it. So handlers queue for a moment, and the stock rule is checked against the current value. (Under REPEATABLE READ or SERIALIZABLE the same statement raises a serialization failure instead.)
+
+### It can still run twice
+
+The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. So write the message id to a table with a unique key in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. (From the EF Core source, not tested here.)
+
+The atomic update and the message id in one transaction (compiled, not run). `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
+
+```csharp
+await using var outer = await factory.CreateDbContextAsync(ct);
+return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+    var isNew = await db.Database.ExecuteSqlAsync(
+        $"insert into processed_messages (message_id) values ({messageId}) on conflict do nothing", ct);
+    if (isNew == 0)
+        return ReservationResult.AlreadyDone;    // already reserved: continue as for Reserved
+
+    var updated = await db.Stock
+        .Where(s => s.Id == id && s.Quantity > 0)
+        .ExecuteUpdateAsync(u => u.SetProperty(s => s.Quantity, s => s.Quantity - 1), ct);
+    if (updated == 0)
+        return ReservationResult.OutOfStock;     // id rolled back: a redelivery decides again
+
+    await tx.CommitAsync(ct);
+    return ReservationResult.Reserved;
+});
+```
+
+### When one statement is not enough
+
+An atomic update only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity, several rows or domain logic, the concurrency token with a retry is the right tool.
+
+Two other options, not tested here:
+
+- **Lock the row** with `SELECT ... FOR UPDATE` (through `FromSql`, EF Core has no LINQ operator for it) inside a short transaction. The lock is held until commit, and several rows must always be locked in the same order to avoid deadlocks.
+- **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer.
 
 ## Which one to use
 
@@ -72,7 +145,7 @@ Two other options, not tested here: lock the row with `SELECT ... FOR UPDATE` (t
 
 - [ ]  Every entity that concurrent handlers can modify has a concurrency token, is changed with a single atomic statement, or is only ever handled by one handler at a time per key.
 - [ ]  On `DbUpdateConcurrencyException` the handler reloads and decides again, with a retry limit.
-- [ ]  Counters, stock and balances use atomic updates, with the business rule in the `WHERE` clause.
+- [ ]  Counters, stock and balances use atomic updates, with the business rule in the `WHERE` clause and the message id stored in the same transaction.
 - [ ]  A test overlaps two handlers against a real database; a test that never overlaps them cannot show any of this.
 
 The same handlers also have to cope with the same message arriving twice: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
@@ -83,7 +156,7 @@ Measured with 20 concurrent handlers on one row: [REPEATABLE READ and SERIALIZAB
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
 
-Correction, 23 December 2026: this article said "if you retry those conflicts with `EnableRetryOnFailure`". It never retries a `DbUpdateConcurrencyException`; the sentence now says so.
+Correction, 23 December 2026: this article said "if you retry those conflicts with `EnableRetryOnFailure`". It does not retry a `DbUpdateConcurrencyException` (provider 10); the sentence now says so.
 
 * * *
 

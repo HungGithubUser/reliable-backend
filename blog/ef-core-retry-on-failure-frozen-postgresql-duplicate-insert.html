@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved","description":"Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved","description":"Tested with Npgsql EF Core 10: when PostgreSQL froze during SaveChanges, the retry doubled a row with a database-generated key and reported success; with a client key it threw 23505 for a row that was saved. ExecuteInTransaction with verifySucceeded got it right.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -64,60 +64,79 @@
   <article>
   <h1>EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
-<p>EF Core's <code>EnableRetryOnFailure</code> retries an operation when Npgsql reports a transient error, and a client-side timeout counts as one. But a timeout only tells you the client stopped waiting. If the server had the statement and ran it later, the retry runs it a second time.</p>
-<p>I froze PostgreSQL with <code>docker pause</code> while <code>SaveChanges</code> inserted one row, unfroze it while EF was retrying, and counted the rows. The test uses Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1, <code>postgres:17-alpine</code>, <code>EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: 1 s)</code>, and <code>Command Timeout=3;Timeout=3</code> on the connection string to keep it short. An interceptor logs each attempt. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs">The test</a> is in reliable-orders.</p>
-<p>The three plain cases gave the same result in all ten runs while I built the test. The final version, with the attempt log and the <code>verifySucceeded</code> case, ran twice; the timelines below are from its second run, with the connection warm-up entries left out.</p>
+<p>Is <code>EnableRetryOnFailure</code> safe for an insert? Not by itself. EF Core retries when Npgsql reports a transient error, and a client-side timeout counts as one. But a timeout only tells you the client stopped waiting. If the server had the statement and ran it later, the retry runs it a second time.</p>
+<p>I froze PostgreSQL while <code>SaveChanges</code> inserted one row, unfroze it while EF was retrying, and counted the rows:</p>
+<ul>
+<li><strong><a href="#db-key">Database-generated key</a>:</strong> two rows, and EF reported success.</li>
+<li><strong><a href="#client-key">Client-generated key</a>:</strong> one row, but the caller got a unique violation (23505) for a row that was saved.</li>
+<li><strong><a href="#verify">Client key plus <code>verifySucceeded</code></a>:</strong> one row and a correct answer. This is the documented fix.</li>
+</ul>
 
 <h2>The results</h2>
-<table>
+<div style="overflow-x:auto"><table>
 <tr><th>Case</th><th>What the caller saw</th><th>Rows</th></tr>
 <tr><td>Database-generated key, frozen 12 s</td><td>success after 13.1 s</td><td><strong>2</strong></td></tr>
 <tr><td>Client-generated key, frozen 12 s</td><td><code>DbUpdateException</code>, 23505 unique violation, after 12.1 s</td><td>1</td></tr>
 <tr><td>Database-generated key, frozen 60 s</td><td><code>RetryLimitExceededException</code> after 20.0 s</td><td>1</td></tr>
 <tr><td>Client key with <code>ExecuteInTransaction</code> + <code>verifySucceeded</code>, frozen at COMMIT for 12 s</td><td>success after 12.1 s</td><td>1</td></tr>
-</table>
+</table></div>
 <p>In three of the four cases what the caller was told was misleading or wrong.</p>
+<p>The test uses Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1, <code>postgres:17-alpine</code>, <code>docker pause</code> for the freeze, <code>EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: 1 s)</code>, and <code>Command Timeout=3;Timeout=3</code> on the connection string to keep it short. An interceptor logs each attempt. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs">The test</a> is in reliable-orders.</p>
+<p>The three plain cases gave the same result in all ten runs while I built the test. The final version, with the attempt log and the <code>verifySucceeded</code> case, ran twice; the timelines below are from its second run, with the connection warm-up entries left out.</p>
 
-<h2>1. A database-generated key: a silent duplicate</h2>
+<h2 id="db-key">1. A database-generated key: a silent duplicate</h2>
 <pre><code>INSERT@0.0s; command failed NpgsqlException@9.0s;
 open@9.0s; open failed NpgsqlException@12.0s;
 open@13.0s; INSERT@13.0s   -&gt; success after 13.1 s, 2 rows</code></pre>
-<p>The first INSERT went out at 0 seconds into the frozen server. Npgsql gave up at 9 seconds: the 3-second command timeout plus two 3-second attempts to open the cancel connection, as measured and explained in <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">the Npgsql frozen-server test</a>. EF retried at once (its first retry has no delay). Its first reconnect timed out at 12 seconds, and the next one, at 13 seconds, found the server running again. The second INSERT succeeded.</p>
-<p>The first INSERT was not lost either. I did not watch it on the server, but the row count says it ran, and case 2 below shows when: by 12 seconds, when the server resumed, it had committed. It committed on its own because EF sent no BEGIN. Since EF Core 7, a <code>SaveChanges</code> that needs only one statement runs without an explicit transaction, and the attempt log shows none. With a serial or identity key, the two rows got different ids, and nothing stopped the second one.</p>
-<p>That detail matters. With a <code>SaveChanges</code> of several statements, or <code>AutoTransactionBehavior.Always</code>, EF wraps them in a transaction, and a first attempt that times out before COMMIT is rolled back. Then the duplicate needs the freeze to hit the COMMIT itself, which is case 4.</p>
+<ol>
+<li>The first INSERT went out at 0 seconds into the frozen server. Npgsql gave up at 9 seconds: the 3-second command timeout plus two 3-second attempts to open the cancel connection, as measured and explained in <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">the Npgsql frozen-server test</a>.</li>
+<li>EF retried at once (its first retry has no delay). Its first reconnect timed out at 12 seconds.</li>
+<li>The next one, at 13 seconds, found the server running again, and the second INSERT succeeded.</li>
+</ol>
+<p>The first INSERT was not lost either. I did not watch it on the server, but the row count says it ran, and case 2 below shows when: by 12 seconds, when the server resumed, it had committed. With a serial or identity key, the two rows got different ids, and nothing stopped the second one.</p>
+<h3>The insert committed without a COMMIT</h3>
+<p>EF sent no BEGIN. Since EF Core 7, a <code>SaveChanges</code> that needs only one statement runs without an explicit transaction, so that statement commits by itself. The attempt log shows no transaction.</p>
+<p>With a <code>SaveChanges</code> of several statements, or <code>AutoTransactionBehavior.Always</code>, EF wraps them in a transaction, and a first attempt that times out before COMMIT is rolled back. Then the duplicate needs the freeze to hit the COMMIT itself, which is case 4.</p>
 
-<h2>2. A client-generated key: saved, but the caller gets an error</h2>
+<h2 id="client-key">2. A client-generated key: saved, but the caller gets an error</h2>
 <pre><code>INSERT@0.1s; command failed NpgsqlException@9.1s;
 open@9.1s; INSERT@12.0s; command failed PostgresException@12.0s   -&gt; 23505 after 12.1 s</code></pre>
-<p>With a <code>Guid</code> key set by the application, the retry hit the primary key of the row the first attempt had written. EF does not retry a unique violation, so <code>SaveChanges</code> threw <code>DbUpdateException</code> with SQL state 23505. The payment was saved once, and the caller was told it failed. If the caller then reports a failure to the user, or tries again with a new id, the duplicate comes back under that new id.</p>
-<p>So a client key turns a silent duplicate into a misleading error. That is better, because the duplicate is gone, but the error still needs handling: on a 23505 for your own key, read the row back, and if it is yours, treat the save as done.</p>
+<p>With a <code>Guid</code> key set by the application, the retry hit the primary key of the row the first attempt had written. EF does not retry a unique violation, so <code>SaveChanges</code> threw <code>DbUpdateException</code> with SQL state 23505. The payment was saved once, and the caller was told it failed. If the caller tries again with a new id, the duplicate comes back under that new id.</p>
+<p>So a client key turns a silent duplicate into a misleading error. That is better, but the error still needs handling: on a 23505 for your own key, read the row back with a new <code>DbContext</code>, and if it is yours, treat the save as done. Check <code>PostgresException.ConstraintName</code> first, because another unique index gives the same 23505.</p>
 
 <h2>3. Retries used up: an error, and the row saved later</h2>
 <pre><code>INSERT@0.0s; command failed@9.0s;
 open failed@12.0s; open failed@16.0s; open failed@20.0s
 -&gt; RetryLimitExceededException after 20.0 s; 1 row after the unfreeze at 60 s</code></pre>
 <p>With the server frozen for 60 seconds, each retry failed at its connection open after 3 seconds. The first retry started at once, the later ones after a 1-second delay. EF gave up at 20 seconds. Forty seconds later the server resumed and ran the first INSERT. The caller got <code>RetryLimitExceededException</code>, and the row exists.</p>
-<p>With the defaults, the window is longer but the shape is the same. EF Core's default is 6 retries with up to 30 seconds between them, and Npgsql's default timeouts are 30 seconds for a command and 15 for a connection open. By the same arithmetic, a first attempt on a frozen server would take about 60 seconds (30 + 2 × 15) before EF even retries; I did not run the defaults.</p>
+<p>With the defaults, the window is longer but the shape is the same. EF Core's default is 6 retries with up to 30 seconds between them, and Npgsql's default timeouts are 30 seconds for a command and 15 for a connection open. By the same arithmetic, a first attempt on a frozen server would take about 60 seconds (30 + 2 × 15) before EF even retries, and all attempts together about three and a half minutes. I did not run the defaults.</p>
 
-<h2>4. <code>verifySucceeded</code>: the documented fix worked</h2>
-<p>The EF Core docs on <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency">connection resiliency</a> cover this case. They say that if the connection drops while a transaction is committing, "the resulting state of the transaction is unknown". The fix they describe is <code>ExecuteInTransaction</code> with a <code>verifySucceeded</code> function, which EF calls when the commit fails, to ask the database whether it happened:</p>
+<h2 id="verify">4. <code>verifySucceeded</code>: the documented fix worked</h2>
+<p>The EF Core docs on <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency">connection resiliency</a> cover this case. They say that if the connection drops while a transaction is committing, "the resulting state of the transaction is unknown". The fix they describe is <code>ExecuteInTransaction</code> with a <code>verifySucceeded</code> function. When the commit fails with a transient error, EF calls it to ask the database whether the commit happened:</p>
 <pre><code>await db.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
     ct =&gt; db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct),
     ct =&gt; db.Payments.AsNoTracking().AnyAsync(p =&gt; p.Id == paymentId, ct));
 db.ChangeTracker.AcceptAllChanges();</code></pre>
-<p>To test it, I froze the server at the moment EF sent COMMIT, using a transaction interceptor. The INSERT was done; only the COMMIT's outcome was unknown.</p>
+<p>The payment is already added to <code>db</code>, and <code>paymentId</code> is its key, taken from the message or request. A new <code>Guid</code> per delivery protects nothing. Reusing <code>db</code> works here because the block has one <code>SaveChanges</code>, and <code>acceptAllChangesOnSuccess: false</code> keeps the payment ready for a retry. A block that does more needs <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">a new <code>DbContext</code> per attempt</a>.</p>
+<h3>What happened when the COMMIT was frozen</h3>
+<p>I froze the server at the moment EF sent COMMIT, using a transaction interceptor. The INSERT was done; only the COMMIT's outcome was unknown.</p>
 <pre><code>BEGIN@0.0s; INSERT@0.0s; COMMIT@0.0s; frozen@0.0s;
 Commit failed NpgsqlException@9.0s; verifySucceeded called@9.0s;
 SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code></pre>
 <p>The commit timed out at 9 seconds, and EF called <code>verifySucceeded</code>. Its connection open waited until the server resumed at 12 seconds, only just inside its 3-second timeout. The query then found the row, and EF reported success without running the INSERT again. One row, and the caller was told the truth.</p>
-<p>Had that open timed out, EF would have retried the check: it runs <code>verifySucceeded</code> through the same retrying strategy. The docs warn about exactly this: the context used for the check needs an execution strategy, because the connection is likely to fail again. EF calls <code>verifySucceeded</code> only when the commit itself failed; in an earlier version of this test, where the freeze hit before BEGIN, it was not called.</p>
-<p>It needs something to look for. With a client-generated key that is easy. With a database-generated key, check a unique business reference, such as the payment reference, or, as the docs suggest, write a row with a known id in the same transaction and check for that.</p>
+<p>Had that open timed out, EF would have retried the check: it runs <code>verifySucceeded</code> through the same retrying strategy. The docs warn about exactly this: the context used for the check needs an execution strategy, because the connection is likely to fail again.</p>
+<h3>What <code>verifySucceeded</code> needs from you</h3>
+<ul>
+<li><strong>Something to look for.</strong> With a client-generated key that is easy. With a database-generated key, check a unique business reference, such as the payment reference, or, as the docs suggest, write a row with a known id in the same transaction and check for that.</li>
+<li><strong>A unique constraint on it.</strong> The check can answer "no" while the first COMMIT is still on its way. Then the constraint stops it with a 23505; handle it as in case 2 (by reasoning, not tested).</li>
+<li><strong>A check at the start as well, in a message handler.</strong> EF calls <code>verifySucceeded</code> only when the commit itself failed. In an earlier version of this test, where the freeze hit before BEGIN, it was not called. A redelivered message also starts from the top, so first look whether the row is already there. Two at once can both miss it; the loser gets the 23505.</li>
+</ul>
 
 <h2>What to do</h2>
 <ul>
 <li><strong>Do not treat <code>EnableRetryOnFailure</code> as safe for inserts by itself.</strong> In this test it doubled a row with a database-generated key and reported success.</li>
 <li><strong>Give rows an identity the retry cannot change.</strong> A client-generated key, or a unique business key such as a payment reference, turns a duplicate into a 23505 error.</li>
-<li><strong>Use <code>ExecuteInTransaction</code> with <code>verifySucceeded</code></strong> for writes that must not happen twice. It turned an unknown commit into a correct answer here.</li>
+<li><strong>Use <code>ExecuteInTransaction</code> with <code>verifySucceeded</code></strong> for writes that must not happen twice, together with that key.</li>
 <li><strong>Or record a request id</strong> in a table with a unique constraint, in the same transaction as the write, so a repeat of the same request fails or is skipped.</li>
 <li><strong>Treat "failed" as "maybe".</strong> After <code>RetryLimitExceededException</code> or a timeout, the write may still happen. Check before you tell a user it failed or retry with a new id. In a message handler, an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> handles the redelivery that follows.</li>
 <li>For the retry strategy with explicit transactions and an outbox, see <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core's retry strategy with a transaction and an outbox</a>, and for what counts as transient, <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a>.</li>
@@ -125,7 +144,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 
 <h2>What this test does not cover</h2>
 <ul>
-<li>A frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.</li>
+<li>Other failures than a frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.</li>
 <li>Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws <code>DbUpdateConcurrencyException</code> for an update that succeeded.</li>
 <li>That the first INSERT ran when the server resumed is inferred from the row counts and the 23505, not observed on the server.</li>
 <li>The <code>verifySucceeded</code> case ran twice, and in both its check connected with about 0.1 seconds to spare.</li>

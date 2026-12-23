@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"Measured with Npgsql 10 against a frozen PostgreSQL 17: with default settings a command fails after Command Timeout plus twice Timeout (60 s), because of the cancel request; a COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"Measured with Npgsql 10 against a frozen PostgreSQL 17: with default settings a command fails after Command Timeout plus twice Timeout (60 s), because of the cancel request; a COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -64,9 +64,13 @@
   <article>
   <h1>Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
-<p>Most database outage tests kill the server. Then the client gets a connection error at once, and the retry logic does its job. A server that stops <em>answering</em> is different: a network partition, a hung VM, or a failover that stalls. The TCP connection stays open and nothing comes back.</p>
-<p>I froze PostgreSQL 17 with <code>docker pause</code> and measured what Npgsql 10 does. The answers include a timeout that takes twice as long as configured, and a COMMIT that failed on the client and committed on the server.</p>
-<p>Each test has its own PostgreSQL container. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs">The test</a> is in reliable-orders. The default query and the default COMMIT ran three or more times, with timings identical to the tenth of a second. The other variants ran once or twice, with the same pattern.</p>
+<p>What does Npgsql do when PostgreSQL does not crash, but stops <em>answering</em>? That happens in a network partition, a hung VM, or a failover that stalls: the TCP connection stays open and nothing comes back. I froze PostgreSQL 17 with <code>docker pause</code> and measured Npgsql 10.0.4:</p>
+<ul>
+<li><strong><a href="#timeout">The wait is longer than your timeout.</a></strong> A command fails after <code>Command Timeout</code> plus twice <code>Timeout</code>. With the defaults that is 60 seconds, not 30.</li>
+<li><strong><a href="#commit">A COMMIT that timed out can still commit.</a></strong> The client got an error, and the row was there when the server came back. The error is marked transient, so retry policies run the transaction again.</li>
+<li><strong><a href="#pool">The pool hands out connections to the frozen server.</a></strong> <code>OpenAsync</code> succeeds, and the first query fails.</li>
+</ul>
+<p>What to change is under <a href="#set">What to set</a>.</p>
 
 <h2>The results</h2>
 <pre><code>Open, Timeout=5                       failed after  5.0 s   NpgsqlException, IsTransient=True
@@ -78,36 +82,58 @@ COMMIT, ... Timeout=5                 failed after 13.0 s   committed
 COMMIT, ... GSS Encryption Mode=Disable  failed after 18.0 s   committed
 COMMIT, ... SSL Mode=Disable          failed after 18.0 s   committed
 Pooled: Open took 0.000 s during the freeze; the query failed; after recovery the next Open+query worked</code></pre>
+<p>Each test has its own PostgreSQL container. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs">The test</a> is in reliable-orders. The default query and the default COMMIT ran three or more times, with timings identical to the tenth of a second. The other variants ran once or twice, with the same pattern.</p>
 
-<h2>1. On a frozen server, a command takes Command Timeout plus twice Timeout</h2>
-<p>The default <code>Command Timeout</code> is 30 seconds, but the query on the frozen server failed after 60. With <code>Command Timeout=3</code>, the COMMIT failed after 33. With <code>Command Timeout=3</code> and <code>Timeout=5</code>, it failed after 13.</p>
-<p>All three fit the same pattern: Command Timeout plus twice the connection <code>Timeout</code> (15 seconds by default). <code>Cancellation Timeout=-1</code>, which the <a href="https://www.npgsql.org/doc/connection-string-parameters.html">documentation</a> describes as skipping the wait for a cancellation response, made no difference.</p>
-<p>The documentation does not explain this, but <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs">the Npgsql source</a> does. When the command timeout expires, Npgsql tries to cancel the query the PostgreSQL way: it opens a <em>second</em> connection and sends a cancel request on it. Opening that connection is bounded by <code>Timeout</code>. With the default settings (SSL Mode=Prefer, GSS Encryption Mode=Prefer), a failed attempt is retried once on a fresh <code>Timeout</code>. Against a frozen server, the TCP connect succeeds and the encryption handshake hangs, twice. Only then does Npgsql give up and break the connection.</p>
-<p>The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15). <code>Cancellation Timeout</code> only governs the wait <em>after</em> a cancel request has been delivered, so <code>-1</code> changed nothing. The source also shows that the cancel attempt runs synchronously, so for those seconds it blocks a thread-pool thread even in async code.</p>
-<p>In practice: with default settings, a request that hits a frozen database waits a full minute before it sees an error. If you set <code>Command Timeout</code> to 5 seconds to meet a latency budget, expect 35 seconds on a frozen server, unless you also lower <code>Timeout</code> or disable the encryption you do not use. That applies when the cancel connection hangs. If the host refuses the connection, the cancel attempt fails fast.</p>
-
-<h2>2. A COMMIT that times out can still commit</h2>
-<p>The COMMIT was sent, the server was frozen before it answered, and the client gave up with a transient <code>NpgsqlException</code>. When the server was unfrozen, the row was there. This happened in every run and every variant.</p>
-<p>The COMMIT must have reached the server's socket buffer before the client gave up: when the server resumed, it read it and committed. In a partition that drops packets, the COMMIT might never arrive and the transaction would roll back instead. The client cannot know which way it went. This is the database version of <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">a cancelled publish that is still delivered</a>.</p>
-<p>The exception is marked <code>IsTransient=True</code>. Retry policies, including EF Core's <code>EnableRetryOnFailure</code>, retry transient errors by running the whole transaction again. With default timeouts each attempt takes a minute on a frozen server, so a few retries add up to several minutes before the caller sees an error. If that transaction inserts a row with a database-generated key, or sends an email after the commit, the retry does it twice.</p>
-<p>The fixes are the ones for any unknown commit outcome:</p>
+<h2 id="timeout">1. On a frozen server, a command takes Command Timeout plus twice Timeout</h2>
+<p>The defaults are 30 seconds for <code>Command Timeout</code> and 15 for the connection <code>Timeout</code>. The measured times fit one pattern:</p>
 <ul>
-<li>Make the write idempotent with a client-generated key, so the retry hits the primary key. That case is <a href="npgsql-transient-errors-retries-dotnet.html">tested here</a>, and the <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core retry post</a> shows why the key must be stable across attempts.</li>
+<li>The query with the defaults failed after 60 seconds (30 + 2 × 15).</li>
+<li>The COMMIT with <code>Command Timeout=3</code> failed after 33 (3 + 2 × 15).</li>
+<li>With <code>Command Timeout=3</code> and <code>Timeout=5</code>, it failed after 13 (3 + 2 × 5).</li>
+</ul>
+<h3>The extra time is the cancel request</h3>
+<p>The documentation does not explain this, but <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs">the Npgsql source</a> does. When the command timeout expires, Npgsql tries to cancel the query the PostgreSQL way: it opens a <em>second</em> connection and sends a cancel request on it. Opening that connection is bounded by <code>Timeout</code>. Against a frozen server, the TCP connect succeeds and the encryption handshake hangs.</p>
+<p>With <code>GSS Encryption Mode=Prefer</code>, the default, Npgsql then tries once more without GSS encryption, with a new full <code>Timeout</code>. Only after that does it give up and break the connection. This second attempt came with Npgsql 10: the 9.0.4 source has one attempt, and 11.0.0 still has two. I measured only Npgsql 10.</p>
+<p>The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15).</p>
+<h3>Two settings that do not shorten the wait</h3>
+<ul>
+<li><strong><code>Cancellation Timeout=-1</code></strong> made no difference. The <a href="https://www.npgsql.org/doc/connection-string-parameters.html">documentation</a> describes it as skipping the wait for a cancellation response, and that wait only starts <em>after</em> a cancel request has been delivered.</li>
+<li><strong>A <code>CancellationToken</code></strong> takes the same route: when it fires, Npgsql first tries the same cancel request (from the source, not tested). A 5-second token does not give you a 5-second limit here.</li>
+</ul>
+<p>The source also shows that the cancel attempt runs synchronously, so for those seconds it blocks a thread-pool thread even in async code.</p>
+<h3>What that means for a latency budget</h3>
+<p>If you set <code>Command Timeout</code> to 5 seconds, expect 35 seconds on a frozen server, unless you also lower <code>Timeout</code> or disable GSS encryption. That applies when the cancel connection hangs. If the host refuses the connection, the cancel attempt fails fast.</p>
+
+<h2 id="commit">2. A COMMIT that times out can still commit</h2>
+<p>The COMMIT was sent, the server was frozen before it answered, and the client gave up with a transient <code>NpgsqlException</code>. When the server was unfrozen, the row was there. This happened in every run and every variant.</p>
+<p>The COMMIT must have reached the server's socket buffer before the client gave up: when the server resumed, it read it and committed. In a partition that drops packets, the COMMIT might never arrive, and the transaction would roll back instead. The client cannot know which way it went. This is the database version of <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">a cancelled publish that is still delivered</a>.</p>
+<h3>A retry then runs the transaction twice</h3>
+<p>The exception is marked <code>IsTransient=True</code>. Retry policies, including EF Core's <code>EnableRetryOnFailure</code>, retry transient errors by running the whole unit again. If the transaction inserts a row with a database-generated key, the retry inserts a second row. If the block sends an email before the COMMIT, the email goes out twice.</p>
+<p>The caller also waits longer. With the defaults the first attempt takes a minute, and each later one fails after 15 seconds, when it tries to open a new connection. With EF Core's six default retries and their delays, that adds up to about three and a half minutes (calculated, not run).</p>
+<h3>The fixes are the ones for any unknown commit</h3>
+<ul>
+<li>Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is <a href="npgsql-transient-errors-retries-dotnet.html">tested here</a>, and the <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core retry post</a> shows why the key must be stable across attempts.</li>
 <li>Or, before retrying, check whether the commit happened. EF Core's <code>ExecuteInTransaction</code> with a <code>verifySucceeded</code> callback does this.</li>
 <li>Keep side effects out of the transaction's retry loop. Put them in an <a href="outbox-pattern-dotnet.html">outbox</a>, written in the same transaction.</li>
 </ul>
 
-<h2>3. The pool hands out connections to a frozen server</h2>
-<p>Opening a pooled connection does not talk to the server, so <code>OpenAsync</code> returned in under a millisecond during the freeze. The failure only came on the first query. A health check that only opens a connection says nothing about whether the database answers: run a query, with a short timeout.</p>
-<p>After the timeout, Npgsql had broken and closed the connection. According to the source, a timeout like this also clears the pool. In the pooled test, the next open and query after the server came back made a fresh connection and worked in 0.2 to 0.3 seconds. Nothing needed a restart.</p>
+<h2 id="pool">3. The pool hands out connections to a frozen server</h2>
+<p>Opening a pooled connection does not talk to the server, so <code>OpenAsync</code> returned in under a millisecond during the freeze. The failure only came on the first query. A health check that only opens a connection says nothing about whether the database answers.</p>
+<p>After the timeout, Npgsql had broken and closed the connection. According to the source, a timeout like this also clears the pool, unless you set <code>Cancellation Timeout=-1</code>. In the pooled test, the next open and query after the server came back made a fresh connection and worked in 0.2 to 0.3 seconds. Nothing needed a restart.</p>
 <p>A fresh connection with <code>Timeout=5</code> failed after 5.0 seconds, as configured, also with <code>IsTransient=True</code>.</p>
 
-<h2>What to set</h2>
+<h2 id="set">What to set</h2>
 <ul>
-<li>Choose <code>Command Timeout</code> and <code>Timeout</code> together. On a frozen server, expect <code>Command Timeout + 2 × Timeout</code> with default encryption settings. If you do not use GSS encryption, <code>GSS Encryption Mode=Disable</code> removed one <code>Timeout</code> in the test. Test your own values with <code>docker pause</code>.</li>
-<li>Treat a failed COMMIT as <em>unknown</em>, not <em>failed</em>, and make retried transactions idempotent.</li>
-<li>Health checks should run a query, not just open a connection.</li>
-<li>TCP keepalive (Npgsql's <code>Tcp Keepalive</code>) detects a peer that is unreachable, not a server process that hangs while its network stack still answers, as in this test. Npgsql's <code>Keepalive</code> is different: it is a round trip to the server on an idle connection, so against a hung server it should time out after <code>Command Timeout</code> and break that idle connection. It does not shorten the wait of a command that is already running. I did not test either setting here. On the server, <code>tcp_keepalives_*</code> and <code>tcp_user_timeout</code> help PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished.</li>
+<li><strong>Choose <code>Command Timeout</code> and <code>Timeout</code> together.</strong> On a frozen server, expect <code>Command Timeout + 2 × Timeout</code> with default encryption settings. If you do not use GSS encryption (Kerberos), <code>GSS Encryption Mode=Disable</code> removed one <code>Timeout</code> in the test. Leave SSL on. <code>Timeout</code> also limits the wait for a free connection <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">when the pool is exhausted</a>, so do not set it too low. Test your own values with <code>docker pause</code>.</li>
+<li><strong>Treat a failed COMMIT as <em>unknown</em></strong>, not <em>failed</em>, and make retried transactions idempotent.</li>
+<li><strong>Health checks should run a query</strong>, not just open a connection. Give them a low <code>Command Timeout</code> and a low <code>Timeout</code>, or the check itself hangs for the extra time in section 1.</li>
+<li><strong>Do not count on keepalives for a running command.</strong>
+<ul>
+<li>TCP keepalive (Npgsql's <code>Tcp Keepalive</code>) detects a peer that is unreachable, not a server process that hangs while its network stack still answers, as in this test.</li>
+<li>Npgsql's <code>Keepalive</code> is a round trip to the server on an idle connection. Against a hung server it should time out after <code>Command Timeout</code> and break that idle connection. It does not shorten the wait of a command that is already running.</li>
+<li>I did not test either setting here.</li>
+</ul></li>
+<li><strong>On the server</strong>, <code>tcp_keepalives_*</code> and <code>tcp_user_timeout</code> help PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished.</li>
 </ul>
 
 <h2>What this test does not cover</h2>
