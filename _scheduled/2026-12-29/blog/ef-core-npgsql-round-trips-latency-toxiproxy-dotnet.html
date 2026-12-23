@@ -65,20 +65,18 @@
   <h1>EF Core and Npgsql round trips at 100 ms latency: your own transaction turns 1 into 4</h1>
   <p class="meta">Duong Quang Hung · 29 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/NetworkLatency.Tests">a Toxiproxy and PostgreSQL Testcontainers test project</a></p>
 <p>On localhost a database round trip costs a fraction of a millisecond, so nobody counts them. With the database in another zone or region, each one costs real time, and the number of round trips per request decides how slow the request is. So I counted them: PostgreSQL behind <a href="https://github.com/Shopify/toxiproxy">Toxiproxy</a> with a fixed 100 ms delay, and the extra time of each operation divided by 100.</p>
-<p>Most counts were what you would guess. Three were not. A <code>SaveChanges</code> of one row is 1 round trip, but inside your own <code>BeginTransaction</code> / <code>Commit</code> it is 4, and two <code>SaveChanges</code> calls in one transaction are 7. A new connection is 4 round trips, and 5 for the first one of a pool. And on a slow link with a short <code>Timeout</code>, queries kept working while no new connection could be opened. Npgsql's EF Core provider 10.0.1, .NET 10, PostgreSQL 17.</p>
-
-<h2>The setup</h2>
-<p>PostgreSQL 17 (<code>postgres:17-alpine</code>, <code>log_statement=all</code>, no TLS) and Toxiproxy 2.12.0 run on one Docker network, both started by Testcontainers. The tests connect to the proxy, and the proxy forwards to PostgreSQL. The test drives Toxiproxy over its HTTP API and adds one toxic:</p>
-<pre><code>POST /proxies/pg/toxics
-{ "name": "latency", "type": "latency", "stream": "downstream",
-  "toxicity": 1.0, "attributes": { "latency": 100, "jitter": 0 } }</code></pre>
-<p>Toxiproxy's <a href="https://github.com/Shopify/toxiproxy/blob/main/README.md">README</a> describes the latency toxic as "Add a delay to data on a single proxy stream", and says that <code>downstream</code> "applies the toxic on the <code>server -&gt; client</code> connection". So everything PostgreSQL sends back arrives 100 ms later, and one request with one response costs 100 ms more than without the toxic.</p>
-<p>Each scenario runs once to warm up, then 5 times without the toxic (the baseline is the median), then 3 times with it. Round trips = (median with latency − baseline) / 100. A second test prints what PostgreSQL logged for the less obvious scenarios, so the counts can be checked against the statements the server received.</p>
-<p>The EF Core scenarios use a new <code>DbContext</code> each time and a connection from a warm pool, the way a request handler would. The model is an <code>Order</code> with lines and payments, and an <code>OutboxMessage</code>.</p>
-<p>I ran the final version of <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/NetworkLatency.Tests">the test project</a> three times. All 4 tests passed each time, in about 45 seconds per run. The tables give all three runs.</p>
+<p>Most counts were what you would guess. Three results surprised me:</p>
+<ul>
+<li><strong>Your own transaction.</strong> A <code>SaveChanges</code> of one row is 1 round trip, but inside your own <code>BeginTransaction</code> / <code>Commit</code> it is <a href="#transaction">4</a>, and two <code>SaveChanges</code> calls in one transaction are 7.</li>
+<li><strong>A new connection</strong> is <a href="#connection">4 round trips</a>, and 5 for the first one of a pool.</li>
+<li><strong>A slow link with a short <code>Timeout</code>:</strong> queries <a href="#timeout">kept working while no new connection could be opened</a>.</li>
+</ul>
+<p>The cheapest fix needs no setting: put all rows that belong together in one <code>SaveChanges</code>. An order and its outbox row then cost 2 round trips instead of 7.</p>
+<p>Measured with Npgsql's EF Core provider 10.0.1, .NET 10 and PostgreSQL 17.</p>
 
 <h2>The results</h2>
-<table>
+<p>I ran the final version of the test project three times, and the table gives all three runs. <a href="#setup">How I counted</a> is further down.</p>
+<div style="overflow-x:auto"><table>
 <thead><tr><th>Operation</th><th>Round trips, run 1</th><th>Run 2</th><th>Run 3</th></tr></thead>
 <tbody>
 <tr><td>Open: first connection of a new pool</td><td><strong>5.0</strong></td><td>5.0</td><td>5.0</td></tr>
@@ -108,7 +106,7 @@
 <tr><td>EF: the same with <code>AsSplitQuery</code></td><td>3.0</td><td>3.0</td><td>3.0</td></tr>
 <tr><td>EF: N+1, 10 orders then the lines of each</td><td>11.2</td><td>11.2</td><td>11.1</td></tr>
 </tbody>
-</table>
+</table></div>
 <p>The numbers are not rounded to integers by the test; they come out that close. A few lines of run 3, trimmed:</p>
 <pre><code>scenario                                                      baseline ms  with latency, ms    round trips
 EF: SaveChanges, 1 new row                                            2.9  102 / 102 / 116             1.0
@@ -117,7 +115,7 @@ EF: BeginTransaction + SaveChanges (1 row) + Commit                   5.3  406 /
 EF: BeginTransaction + 2 x SaveChanges (1 row each) + Commit          9.0  710 / 710 / 711             7.0
 EF: same, with AutoSavepointsEnabled = false                          4.6  305 / 305 / 305             3.0</code></pre>
 
-<h2>1. Your own transaction turns 1 round trip into 4</h2>
+<h2 id="transaction">1. Your own transaction turns 1 round trip into 4</h2>
 <p>A bare <code>SaveChanges</code> with one new row was 1 round trip. The server log shows one <code>INSERT</code>, with no <code>BEGIN</code> or <code>COMMIT</code>. That is the EF Core 7 change <a href="https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-7.0/whatsnew#unneeded-transactions-are-eliminated">"Unneeded transactions are eliminated"</a>: a single statement is atomic on its own, so EF does not start a transaction for it.</p>
 <p>Put the same call inside your own transaction:</p>
 <pre><code>await using var tx = await db.Database.BeginTransactionAsync();
@@ -133,12 +131,13 @@ execute &lt;unnamed&gt;: SAVEPOINT "__EFSavePoint"
 execute &lt;unnamed&gt;: INSERT INTO "Outbox" ("Id", "Payload", "Type") [...]
 execute &lt;unnamed&gt;: RELEASE SAVEPOINT "__EFSavePoint"
 statement: COMMIT</code></pre>
-<p>Each <code>SaveChanges</code> became three round trips: create a savepoint, insert, release the savepoint. Plus one for the commit: 3 + 3 + 1 = 7. This is documented behaviour. The EF Core <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions#savepoints">transactions page</a> says: "When <code>SaveChanges</code> is invoked and a transaction is already in progress on the context, EF automatically creates a <em>savepoint</em> before saving any data." If <code>SaveChanges</code> fails, EF rolls back to the savepoint, so the transaction is as it was before the call and you can correct and retry. What the page does not say is that the savepoint and its release are each a round trip of their own. On this provider and version they were.</p>
+<p>Each <code>SaveChanges</code> became three round trips: create a savepoint, insert, release the savepoint. Plus one for the commit: 3 + 3 + 1 = 7.</p>
+<p>The savepoint is documented behaviour. The EF Core <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions#savepoints">transactions page</a> says: "When <code>SaveChanges</code> is invoked and a transaction is already in progress on the context, EF automatically creates a <em>savepoint</em> before saving any data." If <code>SaveChanges</code> fails, EF rolls back to the savepoint, so the transaction is as it was before the call and you can correct and retry. What the page does not say is that the savepoint and its release are each a round trip of their own. On this provider and version they were.</p>
 <p><code>BEGIN</code> itself cost nothing. <code>BeginTransaction</code> alone measured 0.0 round trips with raw Npgsql, and in the EF Core traces the <code>BEGIN</code> still showed up in the server log, so it travelled with the next command. That is a measurement, not a documented guarantee; Npgsql's <a href="https://www.npgsql.org/doc/performance.html">performance page</a> only says that you can batch several statements in one round trip.</p>
 
 <h2>2. The same two rows cost 2, 3, 4 or 7</h2>
 <p>An order and its outbox row, written atomically, four ways:</p>
-<table>
+<div style="overflow-x:auto"><table>
 <thead><tr><th>How</th><th>Round trips</th><th>What the server received</th></tr></thead>
 <tbody>
 <tr><td>One <code>SaveChanges</code> with both rows</td><td><strong>2</strong></td><td><code>BEGIN</code>, 2 inserts, <code>COMMIT</code></td></tr>
@@ -146,41 +145,65 @@ statement: COMMIT</code></pre>
 <tr><td><code>ExecuteInTransactionAsync</code> with one <code>SaveChanges</code> of both rows</td><td><strong>4</strong></td><td><code>BEGIN</code>, <code>SAVEPOINT</code>, 2 inserts, <code>RELEASE SAVEPOINT</code>, <code>COMMIT</code></td></tr>
 <tr><td><code>BeginTransaction</code>, 2 × <code>SaveChanges</code>, <code>Commit</code></td><td><strong>7</strong></td><td>as in the log above</td></tr>
 </tbody>
-</table>
-<p>The first row is the cheapest and needs no code: EF Core wraps a multi-statement <code>SaveChanges</code> in a transaction by default ("all changes in a single call to <code>SaveChanges</code> are applied in a transaction", <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions#default-transaction-behavior">same page</a>), and sends the inserts as one batch. 100 new rows also cost 2 round trips.</p>
-<p><code>ExecuteInTransactionAsync</code> is the method the <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#transaction-commit-failure-and-the-idempotency-issue">connection resiliency page</a> gives for verifying a commit whose outcome is unknown when <code>EnableRetryOnFailure</code> is on. It starts a transaction for you, so the <code>SaveChanges</code> inside it gets a savepoint too: 4 round trips for what a plain <code>SaveChanges</code> does in 2. You get the <code>verifySucceeded</code> check for those 2 extra round trips; whether that is worth it depends on what a duplicate costs you. <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EnableRetryOnFailure with an outbox transaction</a> covers what goes wrong there.</p>
-<p><code>AutoSavepointsEnabled = false</code> removes the savepoints: 7 became 3. It is a real setting with a real warning. The <a href="https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.infrastructure.databasefacade.autosavepointsenabled">API reference</a> says the default is <code>true</code> and: "Setting this value to <code>false</code> should only be done with caution since the database could be left in a corrupted state if <code>SaveChanges()</code> fails." On PostgreSQL a server-side error, such as a unique violation, aborts the transaction. With the savepoint, EF Core rolls back to it and the transaction can go on; without it, every later command fails with 25P02 until you roll the whole transaction back. For a failure EF Core raises itself, such as a <code>DbUpdateConcurrencyException</code>, the rows written before the failure stay in the transaction without the savepoint (both from the docs, not tested). I did not test a failing <code>SaveChanges</code> with the setting off. If your code rolls back the whole transaction on any exception and never continues in it, the savepoint has nothing to do for you. If you catch a <code>DbUpdateException</code> or a <code>DbUpdateConcurrencyException</code> and go on inside the same transaction, keep it on.</p>
+</table></div>
+<h3>One <code>SaveChanges</code>: 2 round trips</h3>
+<p>This is the cheapest way and needs no transaction code. EF Core wraps a multi-statement <code>SaveChanges</code> in a transaction by default ("all changes in a single call to <code>SaveChanges</code> are applied in a transaction", <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions#default-transaction-behavior">same page</a>), and sends the inserts as one batch. 100 new rows also cost 2 round trips. That does not go on for ever: the provider puts at most 1,000 rows in one batch by default, so a larger save needs more round trips (from its source, not measured).</p><p>The outbox payload must be complete before the insert. If it contains the order's id, your code has to create that id, such as the <code>Guid</code> in this test. An id that the database generates is not known until the order is saved.</p>
+<h3><code>AutoSavepointsEnabled = false</code>: 3 instead of 7, with a warning</h3>
+<p>This setting removes the savepoints. The <a href="https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.infrastructure.databasefacade.autosavepointsenabled">API reference</a> says the default is <code>true</code> and: "Setting this value to <code>false</code> should only be done with caution since the database could be left in a corrupted state if <code>SaveChanges()</code> fails."</p>
+<p>What a failure does without the savepoint depends on who raises it (both from the docs; I did not test a failing <code>SaveChanges</code> with the setting off):</p>
+<ul>
+<li><strong>PostgreSQL</strong>, for example a unique violation: the error aborts the transaction. With the savepoint, EF Core rolls back to it and the transaction can go on. Without it, every later command fails with 25P02 until you roll the whole transaction back.</li>
+<li><strong>EF Core itself</strong>, such as a <code>DbUpdateConcurrencyException</code>: without the savepoint, the rows written before the failure stay in the transaction.</li>
+</ul>
+<p>If your code rolls back the whole transaction on any exception and never continues in it, the savepoint has nothing to do for you. If you catch a <code>DbUpdateException</code> or a <code>DbUpdateConcurrencyException</code> and go on inside the same transaction, keep it on.</p>
+<h3><code>ExecuteInTransactionAsync</code>: 4, and you get a commit check</h3>
+<p>This is the method the <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#transaction-commit-failure-and-the-idempotency-issue">connection resiliency page</a> gives for verifying a commit whose outcome is unknown when <code>EnableRetryOnFailure</code> is on. It starts a transaction for you, so the <code>SaveChanges</code> inside it gets a savepoint too: 4 round trips for what a plain <code>SaveChanges</code> does in 2.</p>
+<p>You get the <code>verifySucceeded</code> check for those 2 extra round trips; whether that is worth it depends on what a duplicate costs you. <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EnableRetryOnFailure with an outbox transaction</a> covers what goes wrong there.</p>
 
-<h2>3. A new connection is 4 round trips, and 5 for the first one of a pool</h2>
+<h2 id="connection">3. A new connection is 4 round trips, and 5 for the first one of a pool</h2>
 <p>Opening a connection from a warm pool cost 0 round trips. Opening a new physical connection (measured with <code>Pooling=false</code>) cost 4. With <code>SSL Mode=Disable</code> it cost 3.</p>
-<p>The difference of 1 is most likely the SSL request. Npgsql's default is <code>SSL Mode=Prefer</code> (<a href="https://www.npgsql.org/doc/security.html">security page</a>: "The default mode is <code>Prefer</code>, which allows SSL but does not require it"). In the PostgreSQL protocol the client first sends an SSLRequest, and "the server then responds with a single byte containing <code>S</code> or <code>N</code>" (<a href="https://www.postgresql.org/docs/17/protocol-flow.html">message flow</a>). The test server has no TLS, so it answered no, and that question was one round trip. The other 3 are the startup and the authentication (SCRAM-SHA-256 is the default of the PostgreSQL 17 image; no test checks it). The test did not capture those messages one by one.</p>
+<p>The difference of 1 is most likely the SSL request. Npgsql's default is <code>SSL Mode=Prefer</code> (<a href="https://www.npgsql.org/doc/security.html">security page</a>: "The default mode is <code>Prefer</code>, which allows SSL but does not require it"). In the PostgreSQL protocol the client first sends an SSLRequest, and "the server then responds with a single byte containing <code>S</code> or <code>N</code>" (<a href="https://www.postgresql.org/docs/17/protocol-flow.html">message flow</a>). The test server has no TLS, so it answered no, and that question was one round trip.</p>
+<p>The other 3 are the startup and the authentication (SCRAM-SHA-256 is the default of the PostgreSQL 17 image; no test checks it). The test did not capture those messages one by one.</p>
 <p>The first connection of a new pool cost 5. The server log shows what the extra one is: a multi-statement query that starts with <code>SELECT version();</code>, which is Npgsql loading the type catalog. It appeared once in the trace of a new pool.</p>
-<p>What that means for a burst after a deploy, when the pool is empty: 20 parallel requests, each doing open, <code>SELECT 1</code>, close, with 100 ms latency.</p>
-<table>
+<h3>After a deploy, every request in the first burst pays</h3>
+<p>The pool is empty then. I sent 20 parallel requests, each doing open, <code>SELECT 1</code>, close, with 100 ms latency:</p>
+<div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Per-request median, run 1</th><th>Run 2</th><th>Run 3</th></tr></thead>
 <tbody>
 <tr><td>Cold pool</td><td><strong>629 ms</strong></td><td>623 ms</td><td>621 ms</td></tr>
 <tr><td>Warm pool</td><td><strong>102 ms</strong></td><td>101 ms</td><td>102 ms</td></tr>
 </tbody>
-</table>
+</table></div>
 <p>About 620 ms against 100 ms: the time of 6 round trips (probably 4 for the open, 1 for the type load and 1 for the query; the burst was not traced). All 20 requests paid it, not only the first: in run 3, the slowest cold request took 624 ms and the median 621 ms.</p>
 
-<h2>4. On a slow link, queries worked and new connections did not</h2>
-<p>The last test raises the latency to 700 ms and uses <code>Timeout=2;Command Timeout=30</code>. Both are real settings with different scopes. From Npgsql's <a href="https://www.npgsql.org/doc/connection-string-parameters.html">connection string parameters</a>: <code>Timeout</code> is "the time to wait (in seconds) while trying to establish a connection" (default 15), and <code>Command Timeout</code> is "the time to wait (in seconds) while trying to execute a command" (default 30). One connection was opened before the link got slow.</p>
-<table>
+<h2 id="timeout">4. On a slow link, queries worked and new connections did not</h2>
+<p>The last test raises the latency to 700 ms and uses <code>Timeout=2;Command Timeout=30</code>. These two settings have different scopes. From Npgsql's <a href="https://www.npgsql.org/doc/connection-string-parameters.html">connection string parameters</a>:</p>
+<ul>
+<li><code>Timeout</code> is "the time to wait (in seconds) while trying to establish a connection" (default 15).</li>
+<li><code>Command Timeout</code> is "the time to wait (in seconds) while trying to execute a command" (default 30).</li>
+</ul>
+<p>One connection was opened before the link got slow.</p>
+<div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Run 1</th><th>Run 2</th><th>Run 3</th></tr></thead>
 <tbody>
 <tr><td><code>SELECT 1</code> on the existing connection</td><td>ok, 702 ms</td><td>ok, 702 ms</td><td>ok, 702 ms</td></tr>
 <tr><td>Opening a second connection, <code>Timeout=2</code></td><td><strong>failed after 2814 ms</strong></td><td>failed after 2814 ms</td><td>failed after 2816 ms</td></tr>
 <tr><td>The same open with <code>Timeout=15</code> (the default)</td><td>ok, 3521 ms</td><td>ok, 3517 ms</td><td>ok, 3521 ms</td></tr>
 </tbody>
-</table>
+</table></div>
 <p>The failure was an <code>NpgsqlException</code>, "The operation has timed out", with an inner <code>TimeoutException</code>.</p>
-<p>A query is one round trip, so it took 0.7 seconds and was nowhere near its 30-second limit. An open is several round trips, and <code>Timeout</code> covers all of them together. The open with the default <code>Timeout</code> took 3.5 seconds, the time of 5 round trips of 700 ms (it used a different connection string, so it was the first connection of its own pool and also loaded the types). The open that failed was on a pool that already had a connection, so it needed the 4 round trips counted at 100 ms: 2.8 seconds. The <code>Timeout=2</code> fired at 2,814 ms, just when that open would have finished. Both counts are derived from the 100 ms runs, not counted on this link. No 2-second budget fits either.</p>
 <p>So the test client worked on the connection it already had, and could not get a new one. A pool in that state cannot grow under load, and cannot replace a connection it has closed. With the defaults Npgsql does close connections: <code>Connection Idle Lifetime</code> is 300 seconds and <code>Connection Lifetime</code> is 3600 seconds since Npgsql 9.0 (same parameters page). I did not test how the pool behaves over that time.</p>
-<p>One more thing in that table: with <code>Timeout=2</code> the open failed after 2.8 seconds, not 2.0, in all three runs. I did not investigate why; the test only measures the time. Do not assume <code>Timeout</code> is an exact upper bound. <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql when PostgreSQL stops answering</a> measured the same kind of gap for <code>Command Timeout</code>.</p>
+<h3>Why: <code>Timeout</code> covers all round trips of an open together</h3>
+<p>A query is one round trip, so it took 0.7 seconds and was nowhere near its 30-second limit. An open is several. Both counts below are derived from the 100 ms runs, not counted on this link:</p>
+<ul>
+<li><strong>The open with the default <code>Timeout</code></strong> took 3.5 seconds, the time of 5 round trips of 700 ms. It used a different connection string, so it was the first connection of its own pool and also loaded the types.</li>
+<li><strong>The open that failed</strong> was on a pool that already had a connection, so it needed the 4 round trips counted at 100 ms: 2.8 seconds.</li>
+</ul>
+<p>Both need more than 2 seconds.</p>
+<h3><code>Timeout=2</code> took 2.8 seconds to fail</h3>
+<p>The open failed at 2,814 ms, not at 2.0 seconds, and about the same in all three runs. That is just when it would have finished. I did not investigate why; the test only measures the time. Do not assume <code>Timeout</code> is an exact upper bound. <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Npgsql when PostgreSQL stops answering</a> measured the same kind of gap for <code>Command Timeout</code>.</p>
 
-<h2>5. The expected ones held</h2>
+<h2>5. Batches, split queries and N+1 cost what you would expect</h2>
 <ul>
 <li><strong>One <code>SaveChanges</code> per row is one round trip per row.</strong> 20 × (<code>Add</code> + <code>SaveChanges</code>) was 20 round trips; 100 rows in one <code>SaveChanges</code> was 2.</li>
 <li><strong>A batch is one round trip.</strong> 3 inserts as 3 commands: 3. The same 3 in one <code>NpgsqlBatch</code>: 1.</li>
@@ -191,19 +214,36 @@ statement: COMMIT</code></pre>
 </ul>
 
 <h2>What to do</h2>
+<h3>Saving</h3>
 <ul>
 <li><strong>Write the order and the outbox row in one <code>SaveChanges</code>.</strong> It is atomic by default and was 2 round trips. The explicit transaction with two <code>SaveChanges</code> calls did the same work in 7.</li>
 <li><strong>If you need your own transaction, call <code>SaveChanges</code> once inside it.</strong> Every extra call added 3 round trips here: the insert and its two savepoint commands.</li>
 <li><strong>Turn off <code>AutoSavepointsEnabled</code> only where you roll back the whole transaction on any failure.</strong> It took 7 down to 3. Read the warning in the API reference first, and set it per context where you need it.</li>
 <li><strong>Count the price of <code>ExecuteInTransactionAsync</code>.</strong> 4 round trips instead of 2 for the same two rows. That may be fine; it should be a decision.</li>
-<li><strong>Look for <code>SaveChanges</code> and lazy or explicit loads inside loops.</strong> Those are the 20 and the 11 in the table. At 100 ms that was 2 seconds and 1.1 seconds; the count is the same at any latency.</li>
 <li><strong>Use <code>ExecuteUpdateAsync</code> where you do not need the entity.</strong> 1 round trip instead of 2.</li>
+</ul>
+<h3>Loading</h3>
+<ul>
+<li><strong>Look for <code>SaveChanges</code> and lazy or explicit loads inside loops.</strong> Those are the 20 and the 11 in the table. At 100 ms that was 2 seconds and 1.1 seconds; the count is the same at any latency.</li>
 <li><strong>Choose split queries knowing the cost.</strong> They avoid the cartesian explosion, and they add a round trip per collection.</li>
+</ul>
+<h3>Connections</h3>
+<ul>
 <li><strong>Do not let the first requests after a deploy open the connections.</strong> A request on a cold pool took about 620 ms against 100 ms. Opening a few connections at startup, before the service takes traffic, moves that cost out of the requests. I did not test <code>Minimum Pool Size</code> or a warm-up, so measure it in your service.</li>
-<li><strong>Size <code>Timeout</code> for a whole open, not for one round trip.</strong> An open was 4 to 5 round trips here, before the TCP and TLS handshakes that this test does not count. A <code>Timeout</code> that is fine for one round trip can be too short for an open on the same link. And if you lower it, test it on a slow link: here it left a service that answered queries and could not open connections.</li>
+<li><strong>Size <code>Timeout</code> for a whole open, not for one round trip.</strong> An open was 4 to 5 round trips here, before the TCP and TLS handshakes that this test does not count. If you lower <code>Timeout</code>, test it on a slow link: here it left a service that answered queries and could not open connections.</li>
 <li><strong>Do not copy <code>SSL Mode=Disable</code> from this table.</strong> It saved one round trip per new connection against a server without TLS. With pooling, that is paid once per physical connection, and in production you most likely want TLS on.</li>
 </ul>
 <p>If the pool is the problem and not the latency, see <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted", measured</a>.</p>
+
+<h2 id="setup">How I counted</h2>
+<p>PostgreSQL 17 (<code>postgres:17-alpine</code>, <code>log_statement=all</code>, no TLS) and Toxiproxy 2.12.0 run on one Docker network, both started by Testcontainers. The tests connect to the proxy, and the proxy forwards to PostgreSQL. The test drives Toxiproxy over its HTTP API and adds one toxic:</p>
+<pre><code>POST /proxies/pg/toxics
+{ "name": "latency", "type": "latency", "stream": "downstream",
+  "toxicity": 1.0, "attributes": { "latency": 100, "jitter": 0 } }</code></pre>
+<p>Toxiproxy's <a href="https://github.com/Shopify/toxiproxy/blob/main/README.md">README</a> describes the latency toxic as "Add a delay to data on a single proxy stream", and says that <code>downstream</code> "applies the toxic on the <code>server -&gt; client</code> connection". So everything PostgreSQL sends back arrives 100 ms later, and one request with one response costs 100 ms more than without the toxic.</p>
+<p>Each scenario runs once to warm up, then 5 times without the toxic (the baseline is the median), then 3 times with it. Round trips = (median with latency − baseline) / 100. A second test prints what PostgreSQL logged for the less obvious scenarios, so the counts can be checked against the statements the server received.</p>
+<p>The EF Core scenarios use a new <code>DbContext</code> each time and a connection from a warm pool, the way a request handler would. The model is an <code>Order</code> with lines and payments, and an <code>OutboxMessage</code>.</p>
+<p>All 4 tests in <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/NetworkLatency.Tests">the test project</a> passed in each of the three runs, in about 45 seconds per run.</p>
 
 <h2>What this test does not cover</h2>
 <ul>

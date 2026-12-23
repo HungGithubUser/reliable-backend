@@ -64,11 +64,15 @@
   <article>
   <h1>Claude Code + Jira: from ticket to a green PR, with a human on every outward step</h1>
   <p class="meta">Duong Quang Hung · 25 December 2026 · Example code: <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> (19 unit tests, Node 20+)</p>
-<p>AI coding agents are fast at the part you can check: writing code and running tests locally. The risky part is what happens outside your machine: pushing a branch, opening a pull request, commenting on it, merging it. Those steps are visible to other people and hard to take back. This post walks through a small example repo that sets up Claude Code to take a Jira ticket to a green PR, with a human approving every outward step. I have not run the full loop against a real Jira project and a real PR yet; the Limits section says what is and is not checked. The code is at <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a>. It is five files that matter: a skill, a settings file, a Jira script, its tests and a README.</p>
-<h2>The flow</h2>
+<p>AI coding agents are fast at the part you can check: writing code and running tests locally. The risky part is what happens outside your machine: pushing a branch, opening a pull request, commenting on it, merging it. Those steps are visible to other people and hard to take back.</p>
+<p><strong>In short:</strong> let the agent run the loop, make it ask before every push, pull request and comment, and keep the merge for yourself. The example repo <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> sets Claude Code up that way, in five files that matter: a skill, a settings file, a Jira script, its tests and a README. Those files guide the agent but cannot guarantee that it never merges. For that you need <a href="#merge">a rule in the repository itself</a>.</p>
+<p>I have not run the full loop against a real Jira project and a real PR yet. <a href="#limits">Limits</a> says what is and is not checked.</p>
+
+<h2>The flow: local until the first push</h2>
 <pre><code>ticket → branch → failing tests → implementation → PR → CI / review loop → human merges
 </code></pre>
-<p>Everything up to the push happens on your machine, apart from the read-only Jira request. After that, the agent works on the PR but never has the last word: it asks before each push and comment, and it is told never to merge. The next sections cover the skill, the script and the settings.</p>
+<p>Everything up to the push happens on your machine, apart from the read-only Jira request. After that, the agent works on the PR but never has the last word: it asks before each push and comment, and it is told never to merge.</p>
+
 <h2>The skill: one file, ten steps</h2>
 <p>The workflow lives in <code>.claude/skills/ticket-to-pr/SKILL.md</code>. It is plain instructions, and you start it with <code>/ticket-to-pr DEMO-123</code>. The rules sit at the top, before the steps (line breaks changed for width):</p>
 <pre><code class="language-markdown">- Never run `gh pr merge`. Merging is the human's job.
@@ -78,27 +82,35 @@
 - Never write tokens or credentials to a file or print them. Jira credentials
   live in environment variables only.
 </code></pre>
-<p>The steps then follow the flow above. Two of them are worth quoting because they shape the result. Step 2 makes the agent restate the acceptance criteria and ask instead of guessing when they are ambiguous. Step 4 reads (line breaks changed for width):</p>
+<p>The steps then follow the flow above. Two of them shape the result most. Step 2 makes the agent restate the acceptance criteria and ask instead of guessing when they are ambiguous. Step 4 reads (line breaks changed for width):</p>
 <pre><code class="language-markdown">4. **Write failing tests first.** One test per acceptance criterion at least.
    Run the test command and confirm the new tests fail for the right reason.
    Show the human the failure.
 </code></pre>
-<p>A test that has never failed proves nothing, and &quot;for the right reason&quot; is the part an agent tends to skip. Step 5 asks for the smallest change that makes the tests pass, without refactoring unrelated code, which keeps the diff reviewable.</p>
-<h3>Why <code>disable-model-invocation: true</code></h3>
-<p>The skill's front matter sets <code>disable-model-invocation: true</code>. Without it, Claude can decide on its own that a request like &quot;implement DEMO-123&quot; matches the skill and start it; with it, the skill runs only when you type the slash command.</p>
-<h2>Reading the ticket: why ADF becomes Markdown</h2>
+<p>A test that has never failed proves nothing, and "for the right reason" is the part an agent tends to skip. Step 5 asks for the smallest change that makes the tests pass, without refactoring unrelated code, which keeps the diff reviewable.</p>
+<h3>The skill starts only when you type it</h3>
+<p>The skill's front matter sets <code>disable-model-invocation: true</code>. Without it, Claude can decide on its own that a request like "implement DEMO-123" matches the skill and start it. With it, the skill runs only when you type the slash command.</p>
+
+<h2>The Jira script turns the ticket into Markdown</h2>
 <p>Step 1 runs <code>node scripts/jira-ticket.mjs &lt;KEY&gt;</code>. The script calls the Jira Cloud REST API v3 and prints the issue as Markdown: key, summary, type, status, priority, labels and description. It has no dependencies and needs Node 20 or later.</p>
-<p>The conversion is there because API v3 returns the description as Atlassian Document Format (ADF), a nested JSON tree of nodes and marks. Markdown is compact and readable for both the model and you, and much shorter than the ADF tree. The entry point is small; it delegates to a few mutually recursive helpers:</p>
+<p>API v3 returns the description as Atlassian Document Format (ADF), a nested JSON tree of nodes and marks. Markdown is much shorter than that tree, and readable for both the model and you. The entry point is small; it delegates to a few mutually recursive helpers:</p>
 <pre><code class="language-javascript">export function adfToMarkdown(doc) {
   if (!doc || !Array.isArray(doc.content)) return '';
   return blocks(doc.content);
 }
 </code></pre>
-<p>It handles paragraphs, headings, bullet and ordered lists (nested too), code blocks, bold, italic, code and link marks, and hard breaks. Mentions become their display text, emoji their text or short name, inline cards their URL, and media <code>[attachment]</code>. Panels and blockquotes keep their paragraphs (blockquotes with a <code>&gt; </code> prefix), tables become Markdown tables with the first row as header, and rules become <code>---</code>. Unknown nodes with children are converted as blocks; unknown leaf nodes become empty. Credentials come from <code>JIRA_BASE_URL</code>, <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code>. The script reads them at runtime and never prints them. If any is missing it exits with a message, and the skill says to stop and tell the human instead of improvising.</p>
+<p>What it converts:</p>
+<ul>
+<li><strong>Text:</strong> paragraphs, headings, bullet and ordered lists (nested too), code blocks, bold, italic, code and link marks, and hard breaks.</li>
+<li><strong>Inline items:</strong> mentions become their display text, emoji their text or short name, inline cards their URL, and media <code>[attachment]</code>.</li>
+<li><strong>Blocks:</strong> panels and blockquotes keep their paragraphs (blockquotes with a <code>&gt; </code> prefix), tables become Markdown tables with the first row as header, and rules become <code>---</code>.</li>
+<li><strong>Unknown nodes:</strong> those with children are converted as blocks; unknown leaf nodes become empty.</li>
+</ul>
+<p>Credentials come from <code>JIRA_BASE_URL</code>, <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code>. The script reads them at runtime and never prints them. If any is missing it exits with a message, and the skill says to stop and tell the human instead of improvising.</p>
+
 <h2>The permissions: allow, ask, deny</h2>
 <p>The skill's rules are instructions, and an instruction can be ignored or misread. <code>.claude/settings.json</code> adds a second layer that Claude Code enforces. It has three lists.</p>
-<p><strong>Allow</strong>, with no prompt: the commands that only read or only change the local working copy.</p>
-<p>(line breaks changed for width)</p>
+<p><strong>Allow</strong>, with no prompt: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.</p>
 <pre><code class="language-json">"allow": [
   "Bash(node scripts/jira-ticket.mjs *)",
   "Bash(node --test *)",
@@ -110,29 +122,49 @@
   "Bash(gh api repos/*/pulls/*/reviews)"
 ]
 </code></pre>
-<p><strong>Ask</strong>, a prompt every time: <code>git push</code>, <code>gh pr create</code> and <code>gh pr comment</code>. These are the outward steps.</p>
+<p><strong>Ask</strong>, a prompt every time: <code>git push</code>, <code>gh pr create</code> and <code>gh pr comment</code>. These are outward steps. A reply to a review thread has no rule of its own, so the skill's instruction to ask first covers it.</p>
 <p><strong>Deny</strong>, never: <code>gh pr merge</code> in two spellings, <code>gh api *merge*</code>, and force pushes in several forms (<code>-f</code>, <code>--force</code>). The pattern <code>git push *+*</code> denies any <code>+</code> in a push command, which also blocks branch names containing <code>+</code>.</p>
-<p>Now the caveat, which the README also states: pattern rules on Bash arguments are a guardrail, not a guarantee. They match on the text of the command. An unusual spelling, a wrapper script, an alias or a different tool that reaches the same API can slip past a pattern, and if one does, the deny list does not stop a merge. If merging must be impossible, that belongs in the repository itself, not in the token. A fine-grained token has no merge permission to leave out: merging a pull request needs <code>Contents: write</code>, the same permission as <code>git push</code> (<a href="https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens">GitHub's list</a>). And with plain <code>gh auth login</code> the agent acts as you, so a rule that lets you merge lets it merge. Two things together do work. First, give the agent its own GitHub account with the Write role (not Admin) on the repository, and put that account's fine-grained token (Contents and Pull requests: read and write) in <code>GH_TOKEN</code>. Second, protect the target branch with a ruleset or a branch protection rule: <strong>Require a pull request before merging</strong> with <strong>Required approvals</strong> set to 1 and <strong>Require approval of the most recent reviewable push</strong> ticked, and keep the agent's account off the ruleset's bypass list (in a classic branch protection rule, tick <strong>Do not allow bypassing the above settings</strong>). GitHub does not let an author approve their own pull request, so the agent's PR cannot be merged until you approve it from your account, and a push after your approval needs a new approval. What you approved can then be merged by either account. On a private repository, rulesets and protected branches need a paid GitHub plan. Prompting differs by permission mode; check the <a href="https://code.claude.com/docs/en/permissions">permissions docs</a> for yours.</p>
+<p>Prompting differs by permission mode; check the <a href="https://code.claude.com/docs/en/permissions">permissions docs</a> for yours.</p>
+<h3>These patterns are a guardrail, not a guarantee</h3>
+<p>Pattern rules on Bash arguments match on the text of the command, as the README also states. A <code>*</code> also matches spaces, so the allow rule that ends in <code>/comments</code> is meant for reading, but it can also match a longer command that posts, as long as that command ends the same way. An unusual spelling, a wrapper script, an alias or a different tool that reaches the same API can slip past a pattern, and if one does, the deny list does not stop a merge.</p>
+
+<h2 id="merge">To make an unapproved merge impossible, protect the branch</h2>
+<p>If merging must be impossible, that belongs in the repository itself, not in the token. A fine-grained token has no merge permission to leave out: merging a pull request needs <code>Contents: write</code>, the same permission as <code>git push</code> (<a href="https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens">GitHub's list</a>). And with plain <code>gh auth login</code> the agent acts as you, so a rule that lets you merge lets it merge.</p>
+<p>Use both of these. They come from GitHub's docs; I have not tried this setup with the workflow.</p>
+<ol>
+<li><strong>Give the agent its own GitHub account</strong> with the Write role (not Admin) on the repository. Put that account's token in <code>GH_TOKEN</code>, and make <code>git push</code> use the same account (an HTTPS remote and <code>gh auth setup-git</code>). If the push goes out as you, your own approval no longer counts for it. A fine-grained token (Contents and Pull requests: read and write) is the narrower choice, but <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">GitHub lists two gaps</a>: it cannot call the Checks API, so <code>gh pr checks</code> may fail with it, and it does not work for an outside or repository collaborator, so the account must be a member of the organization that owns the repository. Where that blocks you, a classic token with the <code>repo</code> scope is the fallback. It reaches every repository that account can, so give the account access to nothing else.</li>
+<li><strong>Protect the target branch</strong> with a ruleset or a branch protection rule. Tick <strong>Require a pull request before merging</strong> with <strong>Required approvals</strong> set to 1, and <strong>Require approval of the most recent reviewable push</strong>. Keep the agent's account off the ruleset's bypass list (in a classic branch protection rule, tick <strong>Do not allow bypassing the above settings</strong>).</li>
+</ol>
+<p>GitHub does not let an author approve their own pull request, so the agent's PR cannot be merged until you approve it from your account, and a push after your approval needs a new approval. What you approved can then be merged by either account.</p>
+<p>On a private repository, rulesets and protected branches need a paid GitHub plan.</p>
+
 <h2>The PR, and waiting for CI</h2>
 <p>At step 8 the agent asks for approval, pushes, and opens the PR with <code>gh pr create</code>. The title starts with the ticket key. The body links the ticket and lists each acceptance criterion with the test that covers it, so the reviewer starts from the same list the agent worked from.</p>
 <p>Step 9 is the loop. CI is watched with:</p>
 <pre><code class="language-bash">gh pr checks --watch --fail-fast
 </code></pre>
-<p><code>--watch</code> blocks and refreshes until the checks finish, and <code>--fail-fast</code> returns as soon as one fails, so the agent can read the failing log without waiting for the slow jobs. With <code>--watch</code> it waits and exits 0 only if all checks pass, non-zero if any fail. Without it, a pending run exits 8, a failure 1, and a PR whose CI hasn't started yet can exit 1 with &quot;no checks reported&quot;. If CI outlasts your shell tool's timeout, run it in the background or re-run it. For a failing check, the skill says: read the log, fix locally, run the tests, commit, then ask before pushing.</p>
-<h2>Review comments: two places to look</h2>
-<p>This is a detail that is easy to get wrong. <code>gh pr view --comments</code> shows the conversation and the review summaries. It does not show <em>inline</em> comments, the ones attached to a line of the diff. Those are a separate resource in the GitHub API, so the skill reads them explicitly:</p>
+<p><code>--watch</code> blocks and refreshes until the checks finish, then exits 0 only if all checks pass and non-zero if any fail. <code>--fail-fast</code> returns as soon as one fails, so the agent can read the failing log without waiting for the slow jobs. If CI outlasts your shell tool's timeout, run it in the background or re-run it.</p>
+<p>Right after the PR is opened, CI may not have started yet. Then the command can exit 1 with "no checks reported", also with <code>--watch</code>, because it looks up the checks once before it starts waiting. Wait a little and run it again. Without <code>--watch</code>, a pending run exits 8 and a failure 1.</p>
+<p>For a failing check, the skill says: read the log, fix locally, run the tests, commit, then ask before pushing. If the same failure survives three attempts, the agent stops and reports instead of looping.</p>
+
+<h2>Review comments sit in two places</h2>
+<p><code>gh pr view --comments</code> shows the conversation and the review summaries. It does not show <em>inline</em> comments, the ones attached to a line of the diff. An agent that looks only there can report "no comments" on a PR that has five line-level requests. Inline comments are a separate resource in the GitHub API, so the skill reads them explicitly:</p>
 <pre><code class="language-bash">gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/comments    # inline comments
 gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and states
 </code></pre>
-<p>Note that <code>gh api</code> returns 30 items per page unless you add <code>--paginate</code>, which the allow pattern won't match, so it prompts. Without these calls, an agent can report &quot;no comments&quot; on a PR that has five line-level requests. For each comment the skill has the agent propose the code change and a draft reply for the human. A reply is posted only after approval. If the same failure survives three attempts, the agent stops and reports instead of looping. When checks are green and every comment is addressed, step 10 summarises the change and tells you the PR is ready for you to merge. The REST calls list comments but don't say whether a thread is resolved, so the agent addresses every comment and you check the threads before merging.</p>
-<h2>Limits</h2>
+<p><code>gh api</code> returns 30 items per page unless you add <code>--paginate</code>, which the allow pattern won't match, so it prompts.</p>
+<p>For each comment the skill has the agent propose the code change and a draft reply for the human. A reply is posted only after approval. The REST calls list comments but don't say whether a thread is resolved, so the agent addresses every comment and you check the threads before merging.</p>
+<p>When checks are green and every comment is addressed, step 10 summarises the change and tells you the PR is ready for you to merge.</p>
+
+<h2 id="limits">Limits</h2>
 <ul>
-<li><strong>I have not run the full loop against a real Jira project and a real PR yet.</strong> The converter has 19 unit tests (<code>node --test</code>), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.</li>
+<li><strong>Only the converter is tested.</strong> It has 19 unit tests (<code>node --test</code>), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.</li>
 <li>Jira Cloud only: API v3 with Basic auth and an API token. Self-hosted Jira differs.</li>
 <li>Read-only: the script does not transition tickets or comment on them.</li>
 <li>Written for GitHub and <code>gh</code>. Another host needs a different PR step.</li>
 <li>The skill is a set of instructions. You still read the diff and the tests.</li>
 </ul>
+
 <h2>Try it</h2>
 <ol>
 <li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them.</li>

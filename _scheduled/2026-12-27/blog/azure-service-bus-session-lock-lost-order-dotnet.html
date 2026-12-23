@@ -64,10 +64,17 @@
   <article>
   <h1>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</h1>
   <p class="meta">Duong Quang Hung · 27 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">an Azure Service Bus emulator Testcontainers test</a></p>
-<p>You use sessions in Azure Service Bus because you want messages for one key, an order or a customer, handled in order. The session lock is what makes that promise work: one receiver holds the session, and nobody else gets its messages. So what happens when your handler is slower than the lock? I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">five tests</a>. The short version: with auto-renewal off, the session stalled for the 30 s I watched; with two processors, a message was applied twice and the stale copy landed after the newer ones. The double apply needs renewal turned off or failing. A guard in the handler fixes the second problem. All timings below (5.1 s, 8.5 s, 6.0 s) are from the emulator.</p>
+<p>You use sessions in Azure Service Bus because you want messages for one key, an order or a customer, handled in order. The session lock is what makes that promise work: one receiver holds the session, and nobody else gets its messages. So what happens when your handler is slower than the lock?</p>
+<p><strong>With the default lock renewal, nothing: all messages completed, in order.</strong> With auto-renewal off, two things went wrong:</p>
+<ul>
+<li><strong>One processor:</strong> the session stalled for the 30 s I watched. This is <a href="#stuck">a bug in SDK version 7.21.0</a>. On 7.20.2 the session came back by itself, but m1 was still applied twice.</li>
+<li><strong>Two processors:</strong> a message was applied twice, and the stale copy landed after the newer ones. <a href="#guard">A guard in the handler</a> fixes this one.</li>
+</ul>
+<p>So keep renewal on, for longer than you hold one session, not only one message. Renewal can also fail, so add the guard too. If you run 7.21.0 with session processors, read about the bug first: a lost connection can trigger it as well.</p>
+<p>I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">five tests</a>. I then ran the same scenarios three times on 7.20.2 to compare. Unless a section says otherwise, the results are from 7.21.0. All timings below (5.1 s, 8.5 s, 6.0 s) are from the emulator, not from the cloud service.</p>
 
-<h2>The setup</h2>
-<p>Every test uses a queue with <code>RequiresSession</code> true, a lock duration of 5 s and <code>MaxDeliveryCount</code> 10. One session, <code>s1</code>, holds three messages: m1, m2, m3, in that order. The handler of m1 works 8 s on its first delivery, which is longer than the lock. Every other delivery works 0.3 s. All five tests passed in 4 of 4 runs.</p>
+<h2>The setup: an 8 s handler and a 5 s lock</h2>
+<p>Every test uses a queue with <code>RequiresSession</code> true, a lock duration of 5 s and <code>MaxDeliveryCount</code> 10. One session, <code>s1</code>, holds three messages: m1, m2, m3, in that order. The handler of m1 works 8 s on its first delivery, which is longer than the lock. Every other delivery works 0.3 s.</p>
 <p>The processor is a <code>ServiceBusSessionProcessor</code> with one session and one call at a time, so order is the only thing in play:</p>
 <pre><code>var p = client.CreateSessionProcessor(queue, new ServiceBusSessionProcessorOptions
 {
@@ -79,7 +86,7 @@
 });</code></pre>
 <p>The handler subscribes to <code>SessionLockLostAsync</code>, does its work, applies a side effect, and then completes the message. The test records whether the complete worked.</p>
 
-<h2>Case 1: no auto-renewal, one processor</h2>
+<h2>Case 1: no auto-renewal, one processor: the session stalls</h2>
 <p>I set <code>MaxAutoLockRenewalDuration</code> to <code>TimeSpan.Zero</code>. Results:</p>
 <ul>
 <li><code>SessionLockLostAsync</code> fired at about 5.1 s.</li>
@@ -87,15 +94,23 @@
 <li>m1's side effect was applied once.</li>
 <li>For the 30 s I watched, m1 was <strong>not redelivered</strong> and m2 and m3 were <strong>never processed</strong>. <code>ProcessErrorAsync</code> kept getting <code>Receive: ObjectDisposedException</code>.</li>
 </ul>
-<p>That is a stuck session, for the 30 s we watched. I did not watch longer, so I cannot say whether it ever recovers on its own. What I can say is that nothing in the handler shows it: no handler exception, only <code>ProcessErrorAsync</code> noise with the same disposed-object message.</p>
+<p>The processor does not stop or say that it is stuck. The signs are the lock-lost event, the failed complete in the handler, and then only <code>ProcessErrorAsync</code> repeating the same disposed-object message. The tests' handler catches the failed complete, so nothing else shows it.</p>
 <pre><code>var rec = Assert.Single(s.Recs);
 Assert.Equal(("m1", 1, "applied", "ObjectDisposedException"), (rec.Body, rec.Dc, rec.SideEffect, rec.Complete));
 Assert.Single(s.LockLost);
 Assert.Equal(new[] { "m1" }, s.Commits);
 Assert.NotEmpty(s.Errors);
 Assert.All(s.Errors, e =&gt; Assert.StartsWith("A Receive: ObjectDisposedException", e));</code></pre>
+<h3 id="stuck">Why it stays stuck: a bug in 7.21.0</h3>
+<p>I did not watch longer than 30 s, but others did. <a href="https://github.com/Azure/azure-sdk-for-net/issues/63538">Azure SDK issue 63538</a> describes this same <code>ObjectDisposedException</code> loop as a regression from 7.20.2. People there report production processors that stayed stuck for days, until a restart. The cause does not have to be a slow handler: a dropped connection did it too.</p>
+<p>I ran the same case on 7.20.2, three times. The complete threw a <code>ServiceBusException</code> with <code>SessionLockLost</code>, <code>ProcessErrorAsync</code> was called once, and the processor took the session again. At about 9.8 s m1 was redelivered, and by 10.8 s all three messages were completed. The side effects were m1, m1, m2, m3: no stall, but m1 was still applied twice.</p>
+<p>On 23 December 2026, 7.21.0 is the newest release. The fix is in the SDK's <a href="https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md">changelog</a> under 7.22.0-beta.1, marked as unreleased. Until it is out, the issue gives two ways around it:</p>
+<ul>
+<li><strong>Stay on 7.20.2</strong> if you use session processors.</li>
+<li><strong>Replace the processor.</strong> When <code>ProcessErrorAsync</code> gets an <code>ObjectDisposedException</code> with <code>ErrorSource</code> equal to <code>Receive</code>, dispose the processor and create a new one, outside the error handler. According to the issue, stopping and starting the same processor does not help. I did not test this one.</li>
+</ul>
 
-<h2>Case 2: default renewal</h2>
+<h2>Case 2: default renewal: all in order</h2>
 <p>With the default <code>MaxAutoLockRenewalDuration</code> of 5 minutes (the test asserts that value on a fresh options object), the same 8 s handler is fine. m1 had <code>DeliveryCount</code> 1 and completed at about 8.5 s, then m2 and m3 followed in order. No lock-lost event and no errors.</p>
 <p>Excerpts from the test:</p>
 <pre><code>var options = new ServiceBusSessionProcessorOptions();
@@ -104,22 +119,22 @@ Assert.Equal(TimeSpan.FromMinutes(5), options.MaxAutoLockRenewalDuration);  // t
 Assert.Equal(Bodies, s.Commits);
 Assert.Empty(s.LockLost);
 Assert.Empty(s.Errors);</code></pre>
-<p>So the default protects you. The danger is in turning it off, or in setting it shorter than your slowest handler.</p>
+<p>So the default protected this 8 s handler. The danger is in turning it off, or in holding a session for longer than it allows.</p>
 
-<h2>Case 3: two processors, order breaks</h2>
+<h2>Case 3: no auto-renewal, two processors: order breaks</h2>
 <p>Now run two processors on the same queue, both with renewal off. Processor A starts and takes the session. B starts one second later. Timeline from the run:</p>
 <ul>
 <li>A loses the session lock at about 5.1 s.</li>
 <li>B acquires the session at about 5.1 s and processes m1 (<code>DeliveryCount</code> 2), m2 and m3, all done by about 6.0 s.</li>
 <li>A is still inside its first m1. It finishes at 8 s, and its complete throws <code>ObjectDisposedException</code>.</li>
 </ul>
-<p>Why case 1 stalls and case 3 does not: A's own receive loop is dead (<code>ObjectDisposedException</code>), while the broker hands the session to another receiver. In case 3 that receiver is B. What happens to A afterwards was not tested.</p>
 <p>The side effects, in the order they happened: <strong>m1, m2, m3, m1</strong>. m1 was applied twice, and the stale m1 landed after m3. If m1 was "set the address" and m3 was "change the address again", your data now holds the old address.</p>
 <pre><code>Assert.Equal(new[] { "m1", "m2", "m3", "m1" }, s.Commits);    // m1 twice, the second time after m3: order broken</code></pre>
-<p>Nothing was wrong with the broker here. It did what it promises: it gave the session to B once A's lock was gone. A was told: <code>SessionLockLostAsync</code> fired at about 5.1 s. But the handler ignored it and kept working. The tests' handler does not react to the event, so A went on to apply its side effect.</p>
+<p>Nothing was wrong with the broker here. It did what it promises: it gave the session to B once A's lock was gone. A was told: <code>SessionLockLostAsync</code> fired at about 5.1 s. But the tests' handler does not react to the event, so A kept working and went on to apply its side effect.</p>
+<p>Why case 1 stalls and case 3 does not: A's own receive loop is dead (<code>ObjectDisposedException</code>), while the broker hands the session to another receiver. In case 3 that receiver is B. What happens to A afterwards was not tested. On 7.20.2 the side effects came in the same wrong order, m1, m2, m3, m1, in all three runs. So the bug explains the stall, not the broken order.</p>
 
-<h2>Case 4: the fix in the handler</h2>
-<p>The broker cannot stop a slow handler from finishing its work, so the handler has to protect the side effect. The test keeps the last applied sequence number per session. <code>seq</code> is a per-session counter the sender stamps in <code>ApplicationProperties["seq"]</code>. Do not use the broker's <code>message.SequenceNumber</code> for this: it is not a gap-free per-session counter. In a real system the last applied number is stored with the side effect, in the same transaction.</p>
+<h2 id="guard">Case 4: a sequence guard in the handler drops the stale message</h2>
+<p>The broker cannot stop a slow handler from finishing its work, so the handler has to protect the side effect. The test keeps the last applied sequence number per session. <code>seq</code> is a per-session counter the sender stamps in <code>ApplicationProperties["seq"]</code>. Do not use the broker's <code>message.SequenceNumber</code> for this: it is not a gap-free per-session counter.</p>
 <pre><code>lock (gate)
 {
     // Check and write happen under one lock: in production, one conditional update.
@@ -127,21 +142,28 @@ Assert.Empty(s.Errors);</code></pre>
     else if (guard &amp;&amp; seq &gt; lastSeq + 1) throw new InvalidOperationException($"gap: seq {seq} after {lastSeq}; abandon, do not skip");
     else { lastSeq = seq; Commits.Enqueue(body); effect = "applied"; }
 }</code></pre>
+<p>The throw makes the processor abandon the message. That is enough for this test, but not for production; see the next section.</p>
 <p>With the guard on, the same two-processor run ended with m1, m2, m3 applied exactly once and in order. A's stale m1 was skipped, and its complete still threw <code>ObjectDisposedException</code>, which is fine: the message was already completed by B.</p>
 <pre><code>Assert.Equal(Bodies, s.Commits);                              // each message applied once, in order
 Assert.StartsWith("skipped", a1.SideEffect);                   // the stale first delivery of m1 was recognised and dropped
 Assert.Equal("ObjectDisposedException", a1.Complete);</code></pre>
-<p>The test uses an in-memory lock and a counter, so treat it as the shape of the fix, not as production code. Skip (and complete) only duplicates, where <code>seq</code> is at most the last applied. On a gap, where <code>seq</code> is more than last + 1, abandon or alert and never skip, or a message after a dead-lettered one is silently lost. The check and the write must be atomic, for example one conditional <code>UPDATE ... WHERE last_seq = @expected</code> in the same transaction as the side effect. Otherwise A's stale m1 and B's redelivered m1 can both pass.</p>
+<h3>What production code needs on top of this</h3>
+<p>The test uses an in-memory lock and a counter, so treat it as the shape of the fix, not as production code.</p>
+<ul>
+<li><strong>Store the last applied number with the side effect, in the same transaction.</strong> The check and the write must be atomic, for example one conditional <code>UPDATE ... WHERE last_seq = @expected</code>. Otherwise A's stale m1 and B's redelivered m1 can both pass. If no row was updated, read <code>last_seq</code> to see whether it was a duplicate or a gap. A new session needs its row first.</li>
+<li><strong>Skip (and complete) only duplicates</strong>, where <code>seq</code> is at most the last applied.</li>
+<li><strong>On a gap</strong>, where <code>seq</code> is more than last + 1, never skip, or a message is silently lost. Alert, and park the later messages of that session, for example by deferring them and storing their <code>SequenceNumber</code> (a deferred message can only be fetched by that number), until someone has dealt with the missing one. Only abandoning is not enough: <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-sessions">the same message is served again</a> until <code>MaxDeliveryCount</code> dead-letters it, and the next one meets the same gap. This is from the docs, not tested here.</li>
+</ul>
 
-<h2>Case 5: a plain session receiver</h2>
+<h2>Case 5: a plain session receiver cannot renew a lost lock</h2>
 <p>Without the processor, with a <code>ServiceBusSessionReceiver</code>, I received m1, waited 6 s (the 5 s lock plus one), and then tried to settle it. Both <code>CompleteMessageAsync</code> and <code>RenewSessionLockAsync</code> threw <code>ObjectDisposedException</code>. The receiver was closed (observed) once the lock expired, so you cannot renew a lock that is already gone. A new receiver got the session back with m1 first, <code>DeliveryCount</code> 2.</p>
 <pre><code>var ex = await Assert.ThrowsAnyAsync&lt;Exception&gt;(() =&gt; receiver.CompleteMessageAsync(m1));
 var renew = await Assert.ThrowsAnyAsync&lt;Exception&gt;(() =&gt; receiver.RenewSessionLockAsync());
 Assert.IsType&lt;ObjectDisposedException&gt;(ex);
 Assert.IsType&lt;ObjectDisposedException&gt;(renew);</code></pre>
 
-<h2>A caveat about the emulator</h2>
-<p>All of this ran on the emulator. The error was <code>ObjectDisposedException</code> every time. I did not test real Azure, where the same situation may surface as a <code>ServiceBusException</code> with <code>Reason</code> equal to <code>SessionLockLost</code>. Catch both. The test file does this in its complete call:</p>
+<h2>The exception depends on the SDK version</h2>
+<p>All of this ran on the emulator. On 7.21.0 the error was <code>ObjectDisposedException</code> every time. On 7.20.2 the same calls threw a <code>ServiceBusException</code> instead; on the complete its <code>Reason</code> was <code>SessionLockLost</code>. I did not test real Azure. Catch both. The test file does this in its complete call:</p>
 <pre><code>try { await args.CompleteMessageAsync(args.Message); complete = "ok"; }
 catch (ServiceBusException e) { complete = $"ServiceBusException Reason={e.Reason}"; }
 catch (Exception e) { complete = e.GetType().Name; }</code></pre>
@@ -149,34 +171,35 @@ catch (Exception e) { complete = e.GetType().Name; }</code></pre>
 
 <h2>What to do</h2>
 <ul>
-<li><strong>Keep <code>MaxAutoLockRenewalDuration</code> longer than your worst handler time.</strong> The default is 5 minutes; set it longer than the worst handler time (<code>Timeout.InfiniteTimeSpan</code> is allowed). Do not set it to zero.</li>
+<li><strong>Keep <code>MaxAutoLockRenewalDuration</code> longer than you hold one session.</strong> The default is 5 minutes. For a session processor that time starts when it accepts the session and does not start again for each message (<a href="https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/SessionReceiverManager.cs">source of 7.21.0</a>; not tested here). So a busy session with many short messages can outlast it. <code>Timeout.InfiniteTimeSpan</code> is allowed, but then a handler that hangs keeps its session locked, so give the handler its own timeout. Do not set it to zero.</li>
 <li><strong>Assume renewal can still fail.</strong> A network problem or a process pause can lose the lock even with renewal on (general knowledge, not tested here), and case 3 shows what follows.</li>
-<li><strong>Make the handler idempotent and order-aware.</strong> Store a per-session sequence or version in the same transaction as the side effect. Skip only duplicates; on a gap, abandon or alert.</li>
-<li><strong>Handle both exception types</strong> when you complete a message: <code>ServiceBusException</code> (check <code>Reason</code>) and <code>ObjectDisposedException</code>. A failed complete after the side effect means the message will come back, so the idempotent handler is what makes that safe.</li>
-<li><strong>Log <code>SessionLockLostAsync</code> and watch <code>ProcessErrorAsync</code>.</strong> In case 1 they were the only signs of a stalled session. The SDK's remarks on <code>MaxAutoLockRenewalDuration</code> say renewal can go on briefly after a message completes and cause a few false <code>SessionLockLost</code> exceptions, so a lock-lost error in <code>ProcessErrorAsync</code> is a reason to look, not proof of a duplicate.</li>
-<li><strong>Stop work when the lock is lost.</strong> Use the <code>SessionLockLostAsync</code> event (or <code>args.CancellationToken</code>) to stop before side effects. The tests' handler does not do this.</li>
+<li><strong>Make the handler idempotent and order-aware.</strong> Store a per-session sequence or version in the same transaction as the side effect. Skip only duplicates; on a gap, alert and park the session.</li>
+<li><strong>Stop work when the lock is lost.</strong> Use the <code>SessionLockLostAsync</code> event to stop before side effects. The tests' handler does not do this. Do not rely on <code>args.CancellationToken</code> alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in one extra run on 7.21.0.</li>
+<li><strong>Handle both exception types</strong> when you complete a message: <code>ServiceBusException</code> (check <code>Reason</code>) and <code>ObjectDisposedException</code>. A failed complete after the side effect means the message may come back, so the idempotent handler is what makes that safe.</li>
+<li><strong>Log <code>SessionLockLostAsync</code> and watch <code>ProcessErrorAsync</code>.</strong> In case 1 these two, and one failed complete, were the only signs of a stalled session. The SDK's remarks on <code>MaxAutoLockRenewalDuration</code> say renewal can go on briefly after a message completes and cause a few false <code>SessionLockLost</code> exceptions, so a lock-lost error in <code>ProcessErrorAsync</code> is a reason to look, not proof of a duplicate.</li>
 <li><strong>Alert on a session that stops moving.</strong> A queue with messages and nobody completing them is the outside view of case 1.</li>
 </ul>
 
 <h2>Checklist</h2>
 <ul class="contains-task-list">
-<li><input disabled="" type="checkbox"> <code>MaxAutoLockRenewalDuration</code> is longer than the slowest handler, and not zero.</li>
+<li><input disabled="" type="checkbox"> <code>MaxAutoLockRenewalDuration</code> is longer than one session is held, and not zero.</li>
 <li><input disabled="" type="checkbox"> Handlers store a per-session sequence or version with the side effect and skip stale or repeated messages.</li>
 <li><input disabled="" type="checkbox"> Complete handles both <code>ServiceBusException</code> and <code>ObjectDisposedException</code>.</li>
 <li><input disabled="" type="checkbox"> <code>SessionLockLostAsync</code> and <code>ProcessErrorAsync</code> are logged.</li>
+<li><input disabled="" type="checkbox"> Session processors do not run on SDK 7.21.0, or a stuck one is replaced.</li>
 <li><input disabled="" type="checkbox"> Something alerts when messages wait in a session queue and none are completed.</li>
 </ul>
 
 <h2>Test it yourself</h2>
-<p>The tests are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs"><code>ServiceBusSessionLockLostTests.cs</code></a>. You need the .NET 10 SDK and Docker. The file starts the emulator 2.0.1 through Testcontainers.ServiceBus (the emulator container also starts SQL Server) and uses Azure.Messaging.ServiceBus 7.21.0. Running it accepts the emulator license on your behalf. The five tests are:</p>
-<ul>
+<p style="overflow-wrap:anywhere">The tests are in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs"><code>ServiceBusSessionLockLostTests.cs</code></a>. You need the .NET 10 SDK and Docker. The file starts the emulator 2.0.1 through Testcontainers.ServiceBus (the emulator container also starts SQL Server) and uses Azure.Messaging.ServiceBus 7.21.0. Running it accepts the emulator license on your behalf. The five tests, in the order of the cases above:</p>
+<ul style="overflow-wrap:anywhere">
 <li><code>Handler_slower_than_session_lock_without_renewal</code></li>
 <li><code>Handler_slower_than_session_lock_with_default_renewal</code></li>
 <li><code>Two_processors_compete_for_the_session_after_lock_loss</code></li>
 <li><code>Ordered_idempotent_guard_under_lock_loss</code></li>
 <li><code>Plain_session_receiver_complete_after_lock_expiry</code></li>
 </ul>
-<p>Each test prints its timeline, but the output shows only with <code>dotnet test --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"</code>. I ran the suite four times and all five passed each time.</p>
+<p style="overflow-wrap:anywhere">Each test prints its timeline, but the output shows only with <code>dotnet test --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"</code>. I ran the suite four times on 7.21.0 and all five passed each time. On 7.20.2 the four tests that lose a lock fail, because they assert the 7.21.0 behaviour; the 7.20.2 results above come from the printed timelines.</p>
 <p>Related: <a href="azure-service-bus-peek-lock-slow-handler-dotnet.html">Azure Service Bus peek-lock with a slow handler</a>. All the checks in one place: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=sbsessionlock">the .NET message processing reliability checklist</a>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/azure-service-bus-session-lock-lost-order-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-azure-service-bus-session-lo#free" data-goatcounter-click="free/freelook-azure-service-bus-session-lo">How it works</a></aside>
