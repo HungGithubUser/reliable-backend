@@ -11,23 +11,59 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 Duong Quang Hung · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs)
 
-An outbox relay, or any code that publishes after a database commit, has to decide what a failed publish means. The [strategies I tested earlier](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) assumed two things: a failure shows up as an exception, and a failed publish was not delivered. With MassTransit on RabbitMQ, neither held when the broker went away.
+An outbox relay, or any code that publishes after a database commit, has to decide what a failed publish means. The [strategies I tested earlier](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) assumed two things: a failure shows up as an exception, and a failed publish was not delivered. With MassTransit on RabbitMQ, neither held when the broker went away:
 
-The test runs MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. Three outages:
+- **[Without a token, `Publish` waits and does not throw.](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#waits)** With a frozen broker it was still pending after 150 seconds.
+- **[A cancelled `Publish` may still be delivered.](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#unknown)** With a frozen broker and the default heartbeat, 4 of 4 were.
+- **[One successful `Publish` can deliver twice.](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#twice)** The two copies had different `MessageId`s, so an inbox does not drop the second one, unless you set the id yourself.
 
-- **Broker restart:** `rabbitmqctl stop_app`, then `start_app` 10 seconds later. This stops the RabbitMQ application while its Erlang node keeps running, and closes all connections.
-- **Broker frozen:** `docker pause`. The TCP connection stays open and nothing answers, as in a hung VM or some network partitions.
-- **Broker frozen, 10-second heartbeat:** the same freeze, with `h.Heartbeat(10)` on the host. The default heartbeat is 60 seconds.
+**So give every publish a deadline and your own `MessageId`, and treat a timeout as "maybe delivered".** [The details are below](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#todo).
 
-During each outage, two publishes start at the same moment: one without a cancellation token, and one with a 5-second token. A consumer records what arrives. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs) is in reliable-orders. Each scenario ran four times with the new test, and the plain frozen case five more times with an earlier version.
+I tested MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. v9 changed how a publish recovers from a lost connection; I did not test it.
 
 ## The results
+
+Two publishes start at the same moment during each outage: one without a cancellation token, and one with a 5-second token.
 
 |  | Publish, no token | Publish, 5 s token |
 |---|---|---|
 | Broker restart (10 s) | Waited, completed after the restart (13.0 to 20.7 s). Delivered once. | Cancelled at 5.0 s. Not delivered (0 of 4). |
 | Broker frozen | Still pending at 150 s, no exception. Completed the moment the broker resumed. Delivered once. | Cancelled at 5.0 s. **Delivered anyway** (4 of 4). |
 | Frozen, 10 s heartbeat | Still pending at 60 s, no exception. **Delivered twice** (4 of 4). | Cancelled at 5.0 s. Delivered in 1 of 4 runs. |
+
+- **Broker restart:** `rabbitmqctl stop_app`, then `start_app` 10 seconds later. This stops the RabbitMQ application while its Erlang node keeps running, and closes all connections.
+- **Broker frozen:** `docker pause`. The TCP connection stays open and nothing answers, as in a hung VM or some network partitions.
+- **Broker frozen, 10-second heartbeat:** the same freeze, with `h.Heartbeat(10)` on the host. The default heartbeat is 60 seconds.
+
+A consumer records what arrives. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs) is in reliable-orders. Each scenario ran four times with the new test, and the plain frozen case five more times with an earlier version.
+
+## What to do in a relay or publisher
+
+```csharp
+// row.MessageId was stored with the outbox row, so every attempt sends the same id
+using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+deadline.CancelAfter(TimeSpan.FromSeconds(10));
+try
+{
+    await bus.Publish(message, ctx => ctx.MessageId = row.MessageId, deadline.Token);
+    row.PublishedAt = DateTime.UtcNow;    // confirmed (also if no queue was bound); save this
+}
+catch (OperationCanceledException)
+{
+    // unknown, not failed: leave the row unpublished, do not count an attempt, send it again later
+}
+```
+
+This block compiles; I did not run it as a relay.
+
+- **Always pass a token with a deadline** to `Publish`, for example a `CancellationTokenSource` with a 10-second timeout linked to the host's stopping token. A cancellation at shutdown is just as "unknown" as one from the timeout.
+- **Set the `MessageId` yourself, on the first attempt too**: `Publish(message, ctx => ctx.MessageId = id, token)`. Store the id with the outbox row. A plain second `Publish` gets a new id, and so does each retry inside MassTransit.
+- **Treat cancellation and timeouts as "maybe delivered".** Retry the same message with the same `MessageId`, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). The test produced duplicates without any retry of mine.
+- **Do not count these as message failures.** They are usually broker-level failures. In a retry-then-park relay, counting them parks healthy messages, as [that post measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html). But a timeout can also hide a rejection by the broker, because MassTransit 8.5.13 retries a nack like a lost connection (from the source, not run): alert on a row that keeps timing out.
+- **Keep database transactions short.** If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease, longer than the publish deadline, avoids that. If one lease covers a batch, it has to cover the deadlines of the whole batch.
+- **Alert on the age of the oldest unpublished row.** A hung publish produces no error to alert on.
+
+MassTransit's own EF Core bus outbox already does the first two: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 5 seconds (`MessageDeliveryTimeout`).
 
 ## 1. Without a token, Publish waits for the broker
 
@@ -37,7 +73,9 @@ In no scenario did a publish without a token throw.
 - Against a frozen broker, it waited for at least 150 seconds, the longest window I ran.
 - With a 10-second heartbeat, it still had not failed after 60 seconds.
 
-MassTransit has no publish timeout of its own. Its RabbitMQ host settings cover the connection, not a publish. Its own tests bound a publish by passing a `CancellationToken`, and that is the tool to use. The underlying RabbitMQ client's heartbeat should eventually declare a silent connection dead. As the 10-second case shows, that did not make the publish fail; it went on waiting for a new connection.
+MassTransit has no publish timeout of its own. Its RabbitMQ host settings cover the connection, not a publish. Its own tests bound a publish by passing a `CancellationToken`, and that is the tool to use.
+
+The heartbeat does not replace it. The RabbitMQ client uses it to declare a silent connection dead, but MassTransit then retries the publish on a new connection, up to 1000 times in the source. So in the 10-second case the publish went on waiting.
 
 A relay that publishes inside a database transaction (as in the [EshopModularMonoliths review](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html)) holds its transaction, its row locks and a pooled connection for as long as that lasts.
 
@@ -55,36 +93,36 @@ So a cancelled or timed-out publish means *unknown*, not *failed*. A relay that 
 
 ## 3. A publish that "completed" once was delivered twice
 
-With the 10-second heartbeat, the publish without a token completed once, after the broker resumed. Its message reached the consumer twice in all four runs. In at least one run neither copy was flagged as a broker redelivery. So the message was published twice, most likely once on the old connection and again after MassTransit reconnected. The caller saw a single successful `Publish`.
+With the 10-second heartbeat, the publish without a token completed once, after the broker resumed. Its message reached the consumer twice in all four runs. In at least one run neither copy was flagged as a broker redelivery. So the message was published twice: once on the old connection and again after MassTransit reconnected. The caller saw a single successful `Publish`.
 
-This is ordinary at-least-once behaviour, but it is worth seeing once: duplicates do not need a crash or a retry in your code.
+### The two copies do not share a MessageId
 
-## What to do in a relay or publisher
+The test did not record the ids, so I ran the same 60-second freeze twice in a small check outside it. Each time, the two copies of a plain `Publish` had **different** `MessageId`s. With `ctx.MessageId = id`, both copies had that id.
 
-- **Always pass a token with a deadline** to `Publish`, for example a `CancellationTokenSource` with a 10-second timeout linked to the host's stopping token. A cancellation at shutdown is just as "unknown" as one from the timeout.
-- **Treat cancellation and timeouts as "maybe delivered".** Retry the same message with the same `MessageId`, which you have to set yourself (`Publish(message, ctx => ctx.MessageId = id, token)`; a plain second `Publish` gets a new id), and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). The test produced duplicates without any retry of mine.
-- **Do not count these as message failures.** They are broker-level failures. In a retry-then-park relay, counting them parks healthy messages, as [that post measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html).
-- **Keep database transactions short.** If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease, longer than the publish deadline, avoids that.
-- **Alert on the age of the oldest unpublished row.** A hung publish produces no error to alert on.
+The reason is in the source: MassTransit's retry [builds a new send context for each attempt](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Transports/SendTransport.cs), and a new context gets a new id. A consumer or [inbox](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html) that deduplicates by `MessageId` then sees two different messages.
+
+Two deliveries are ordinary at-least-once behaviour, but it is worth seeing once: duplicates do not need a crash or a retry in your code.
 
 ## What this test does not cover
 
 - One version pair (MassTransit 8.5.13, RabbitMQ 4.1). I did not run the default 60-second heartbeat past 150 seconds.
+- MassTransit v9. Its [release notes](https://masstransit.massient.com/support/upgrade/) list changes to RabbitMQ reconnecting and publisher-confirm recovery (9.1 to 9.2.5). Support for v8 [ends on 31 December 2026](https://massient.com/), and v9 needs a license.
 - `docker pause` keeps the TCP connection accepting bytes. A partition that drops packets behaves differently for writes; in that case, a cancelled publish is less likely to have reached the broker.
 - Publisher confirms are on by default in MassTransit's RabbitMQ transport. With them off, a publish can "complete" without the broker having the message. See [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html).
 - Delivery order is not measured. MassTransit consumers run concurrently by default, so the order the test's consumer recorded says nothing about queue order.
 
-The database side of the same problem, a COMMIT that times out and commits anyway, is in [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html). More: [the RabbitMQ .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
+## Related tests
 
-The Kafka version of this test: [Confluent.Kafka ProduceAsync when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html).
+- The database side of the same problem, a COMMIT that times out and commits anyway: [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html).
+- The Kafka version of this test: [Confluent.Kafka ProduceAsync when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html).
+- The consumer side: [a MassTransit consumer when RabbitMQ goes away mid-message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html) (measured: the handler runs twice if the connection closes before the ack).
+- The same broker outage with Wolverine instead of MassTransit: [durable outbox vs Inline vs Buffered](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html), measured.
 
-The consumer side: [a MassTransit consumer when RabbitMQ goes away mid-message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html) (measured: the handler runs twice if the connection closes before the ack).
-
-The same broker outage with Wolverine instead of MassTransit: [durable outbox vs Inline vs Buffered](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html), measured.
+More: [the RabbitMQ .NET reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
 
-Correction, 23 December 2026: the advice to retry with the same id now says that you have to set `MessageId` yourself, because a plain second `Publish` gets a new one. The description now gives the cancelled publish as delivered in 4 of 4 freezes with the default heartbeat and 1 of 4 with a 10 s heartbeat, as the table always did.
+Correction, 23 December 2026: the advice to retry with the same id now says that you have to set `MessageId` yourself, because a plain second `Publish` gets a new one, and to set it on the first attempt too, because MassTransit's own retry also gets a new one. The description now gives the cancelled publish as delivered in 4 of 4 freezes with the default heartbeat and 1 of 4 with a 10 s heartbeat, as the table always did.
 
 * * *
 

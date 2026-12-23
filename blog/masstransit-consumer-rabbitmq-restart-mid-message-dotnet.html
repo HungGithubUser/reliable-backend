@@ -39,7 +39,7 @@
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
   pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
   code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
-  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
   article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
   article h3 { font-size:1.1rem; margin-top:28px; }
   .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
@@ -56,7 +56,7 @@
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice","description":"Measured with MassTransit 8.5.13 on RabbitMQ 4.1: when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in this test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-17","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice","description":"Measured with MassTransit 8.5.13 on RabbitMQ 4.1: when the connection closed before the ack, from a broker restart or a 5-second heartbeat timing out during a freeze, the ack failed and both messages ran again (4 side effects for 2 messages). A 20-second freeze with the default heartbeat caused no duplicates in this test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -65,7 +65,49 @@
   <h1>MassTransit consumer, RabbitMQ outage mid-message: if the connection closes before the ack, the handler runs twice</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs">a RabbitMQ Testcontainers test</a></p>
 <p>A consumer is halfway through a message. It has charged a card, sent an email or written a row. Then the broker goes away. Does the handler run again, and does the side effect happen twice?</p>
-<p>The <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">previous test</a> looked at the publishing side. This one looks at the consuming side, with the same setup: MassTransit 8.5.13 against a real RabbitMQ 4.1 container, default settings unless stated. No retry, no redelivery policy and no outbox are configured.</p>
+<p><strong>Yes to both, if the connection closes before the message is acked.</strong> The first run finishes, its ack fails, and RabbitMQ delivers the message again:</p>
+<ul>
+<li><strong><a href="#restart">Broker restart</a>, or <a href="#heartbeat">a freeze longer than the heartbeat allows</a>:</strong> 2 messages, 4 handler runs, 4 side effects. No message was lost.</li>
+<li><strong><a href="#freeze">A 20-second freeze with the default heartbeat</a>:</strong> no duplicates in this test. The connection survived.</li>
+<li><strong>A side effect keyed by <code>MessageId</code>:</strong> recorded once per message in every scenario.</li>
+</ul>
+<p>No retry was configured, so this is not a retry you can switch off, and with two instances the two runs can overlap (by reasoning; I tested one instance). <a href="#todo">Make the side effect idempotent, and pass the cancellation token into your work</a>.</p>
+<p>I tested MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. No redelivery policy and no outbox are configured either. The <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">previous test</a> looked at the publishing side of the same outages.</p>
+
+<h2>The results</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th></th><th>Handler starts</th><th>Side effects (plain)</th><th>Side effects (by MessageId)</th><th>First ack</th><th>Queue after settling</th><th>Connection</th><th>Last handler done</th></tr></thead>
+<tbody>
+<tr><td>Broker restart (10 s)</td><td><strong>4</strong> (2 redelivered)</td><td><strong>4</strong></td><td>2</td><td>Failed at 8.0 s</td><td>0 ready, 0 unacked</td><td>Replaced</td><td>23.6 to 25.1 s</td></tr>
+<tr><td>Frozen 20 s, default heartbeat</td><td>2</td><td>2</td><td>2</td><td>No error, at 8.1 s</td><td>0 ready, 0 unacked</td><td>Same one</td><td>8.1 s</td></tr>
+<tr><td>Frozen 40 s, 5 s heartbeat</td><td><strong>4</strong> (2 redelivered)</td><td><strong>4</strong></td><td>2</td><td>Failed at 30.0 s</td><td>0 ready, 0 unacked</td><td>Replaced</td><td>71.2 to 71.8 s</td></tr>
+</tbody>
+</table></div>
+<p>Each scenario ran three times, and every run of a scenario gave the same counts. During the work, the queue showed 0 ready and 2 unacked in every run.</p>
+
+<h2>What it means</h2>
+<ul>
+<li><strong>A successful <code>Consume</code> does not mean the message is done.</strong> The ack comes after it, and it can fail. The side effect has already happened by then.</li>
+<li><strong>Duplicates came from the broker, not from a retry.</strong> RabbitMQ requeues unacked messages when a channel or connection closes, and MassTransit simply received them again.</li>
+<li><strong>The redelivered flag was there, but it does not tell you what happened.</strong> All second runs had <code>Redelivered = true</code>. It means "this was delivered before", not "the side effect happened". The first run may have stopped before or after its side effect.</li>
+<li><strong>Long handlers widen the window.</strong> Anything that closes the channel between the start and the ack (a broker restart, a missed-heartbeat close, a node failover, a <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">consumer crash</a>) gives you a second run. Here it was two messages; with the default prefetch it can be 16 or more at once.</li>
+</ul>
+
+<h2 id="todo">What to do</h2>
+<ul>
+<li><strong>Make the side effect idempotent.</strong> In the test, the set keyed by <code>MessageId</code> recorded 2 side effects in every scenario, while the plain list recorded 4 after the restart and after the heartbeat close. In a real system that means a unique constraint on a processed-message key, written in the same transaction as the side effect. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
+<li><strong>MassTransit's EF Core inbox handles this case for some side effects.</strong> Its <code>InboxState</code> records the message id and the consumer, and its duplicate detection window defaults to 30 minutes. But it only protects writes in that <code>DbContext</code> and the messages the consumer sends. A card charge or an email still runs twice. For those, send the message id as the downstream idempotency key, if the API supports one. Measured: <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">with the MassTransit EF Core inbox, a redelivery did not run the consumer again, until the duplicate detection window ran out</a>.</li>
+<li><strong>Pass <code>context.CancellationToken</code> into your work.</strong> In both duplicate cases it had been cancelled before the work finished. A handler that honours it stops early, instead of finishing work whose ack will fail. That is not a guarantee: if it stops after the side effect, the message still runs again. A handler that stops on the token sends no nack; the broker redelivers anyway.</li>
+<li><strong>Do not treat <code>Redelivered</code> as "skip this".</strong> It does not say whether the side effect happened. Claim it in your own record first, atomically (a unique key): with two instances, the second run can start while the first is still working.</li>
+<li><strong>Watch the signs.</strong> In this test, these were the signs that work would be repeated: an error-level "Consumer Channel Shutdown" (logged at ack time, after the side effect); a "Connection Failed" warning (restart); and a receive fault in an <code>IReceiveObserver</code>. None of them can undo the side effect. They tell you a duplicate is coming.</li>
+</ul>
+<h3>What <code>MessageId</code> covers</h3>
+<ul>
+<li><strong>The same</strong> across a broker redelivery like this one, and across resends from MassTransit's outbox.</li>
+<li><strong>Not the same</strong> across a new <code>Publish</code> of the same thing, for example when a client retries a request. For that, use a business key. It can also change when <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html#twice">MassTransit itself retries a publish</a>, unless the publisher sets the id.</li>
+<li><strong>Null</strong> unless the producer sets the AMQP message id, as a GUID; MassTransit producers do.</li>
+<li>With several consumers of one message, key by message id and consumer.</li>
+</ul>
 
 <h2>The setup</h2>
 <p>Two messages, A and B, are published. The consumer:</p>
@@ -81,18 +123,8 @@
 <li><strong>Broker frozen for 20 seconds:</strong> <code>docker pause</code>, then unpause. The TCP connection stays open and nothing answers. Default heartbeat (the connection's negotiated timeout was 60 seconds). The handler works for 8 seconds, so it finishes and acks during the freeze.</li>
 <li><strong>Broker frozen for 40 seconds, 5-second heartbeat:</strong> <code>h.Heartbeat(5)</code> on the host (negotiated timeout: 5 seconds). The handler works for 30 seconds, so the client has time to give up on the connection before the handler acks.</li>
 </ul>
-<p>Observers record whether <code>Consume</code> returned or threw, and whether the whole receive, including the ack, succeeded. <code>rabbitmqctl list_queues</code> shows the queue during the work, after things settle, and after the bus stops. <code>rabbitmqctl list_connections</code>, before and after, shows whether the connection was replaced. Each scenario ran three times with the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs">the test</a>. The restart and the 20-second freeze also ran three times with an earlier version, without the queue checks, with the same results.</p>
-
-<h2>The results</h2>
-<table>
-<thead><tr><th></th><th>Handler starts</th><th>Side effects (plain)</th><th>Side effects (by MessageId)</th><th>First ack</th><th>Queue after settling</th><th>Connection</th><th>Last handler done</th></tr></thead>
-<tbody>
-<tr><td>Broker restart (10 s)</td><td><strong>4</strong> (2 redelivered)</td><td><strong>4</strong></td><td>2</td><td>Failed at 8.0 s</td><td>0 ready, 0 unacked</td><td>Replaced</td><td>23.6 to 25.1 s</td></tr>
-<tr><td>Frozen 20 s, default heartbeat</td><td>2</td><td>2</td><td>2</td><td>No error, at 8.1 s</td><td>0 ready, 0 unacked</td><td>Same one</td><td>8.1 s</td></tr>
-<tr><td>Frozen 40 s, 5 s heartbeat</td><td><strong>4</strong> (2 redelivered)</td><td><strong>4</strong></td><td>2</td><td>Failed at 30.0 s</td><td>0 ready, 0 unacked</td><td>Replaced</td><td>71.2 to 71.8 s</td></tr>
-</tbody>
-</table>
-<p>Every run of a scenario gave the same counts. During the work, the queue showed 0 ready and 2 unacked in every run. One heartbeat run, as the test prints it (shortened):</p>
+<p>Observers record whether <code>Consume</code> returned or threw, and whether the whole receive, including the ack, succeeded. <code>rabbitmqctl list_queues</code> shows the queue during the work, after things settle, and after the bus stops. <code>rabbitmqctl list_connections</code>, before and after, shows whether the connection was replaced.</p>
+<p>The three runs per scenario are with the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs">the test</a>. The restart and the 20-second freeze also ran three times with an earlier version, without the queue checks, with the same results. One heartbeat run, as the test prints it (shortened):</p>
 <pre><code>BrokerFrozenFor40sWith5sHeartbeat (work 30 s):
   handler starts:        4 [A, B, B redelivered, A redelivered]
   side effects (plain):  4 [B, A, B, A]
@@ -110,21 +142,26 @@
                          Error Consumer Channel Shutdown: ... (OperationInterruptedException)@30.0s (x2)
                          Debug Connect: ...@31.0s; Debug Connected: ...@41.2s</code></pre>
 
-<h2>1. A restart: the handler finishes, the ack fails, the message runs again</h2>
-<p><code>stop_app</code> had returned by 1.7 to 2.5 seconds after the publish. MassTransit logged the channel shutdown at debug level at about the same moment (1.7 to 2.4 s, reply code 320, the broker closing the connection). The handler did not notice. It finished at 8.0 seconds and wrote its side effect. <code>Consume</code> returned normally.</p>
-<p>The <code>ConsumeContext</code>'s token had been cancelled by then. The handler was not checking it. From MassTransit's source, it is probably cancelled at the channel shutdown: the consumer's shutdown handler calls <code>TrySetConsumeCanceled()</code>. The test only shows it was cancelled by the time the work finished.</p>
-<p>Then MassTransit tried to ack. It acks only after the consumer has finished. The ack failed with <code>OperationInterruptedException</code>, code 491, "Channel is already closed". The exception says "initiated by Peer", but no frame came from the broker. It is MassTransit's own check, before it sends the ack, that the channel is already closed. At the same moment MassTransit logged "Consumer Channel Shutdown" at error level, once per message. That is after the side effect had happened. A second later it logged a "Connection Failed" warning while the broker was down.</p>
-<p>One more thing I observed, but did not test separately: MassTransit tried to reconnect only after the handlers in flight had returned, at 9.0 seconds after work that ended at 8.0, and in the heartbeat case at 31.0 seconds although the connection closed at 15.3. A long handler seems to hold up reconnecting that endpoint.</p>
-<p>The messages were not lost. MassTransit declares durable queues (<code>list_queues</code> showed <code>durable = true</code>) and publishes persistent messages by default. <code>stop_app</code> stops the RabbitMQ application, and the queue and its two unacked messages came back with <code>start_app</code> (done by 13.3 to 14.1 s). MassTransit reconnected on a new connection and received both messages again at 15.6 to 17.1 seconds, with the redelivered flag set. The handler ran a second time from the start.</p>
-<p>Four handler runs and four plain side effects, for two messages. Afterwards, the queue was empty: 0 ready, 0 unacked. The work itself was done in 8 seconds. It was done again, and the last copy finished 23.6 to 25.1 seconds after the publish.</p>
+<h2 id="restart">1. A restart: the handler finishes, the ack fails, the message runs again</h2>
+<ol>
+<li><strong>The channel closes.</strong> <code>stop_app</code> had returned by 1.7 to 2.5 seconds after the publish. MassTransit logged the channel shutdown at debug level at about the same moment (1.7 to 2.4 s, reply code 320, the broker closing the connection).</li>
+<li><strong>The handler does not notice.</strong> It finished at 8.0 seconds and wrote its side effect. <code>Consume</code> returned normally.</li>
+<li><strong>The ack fails.</strong> MassTransit acks only after the consumer has finished. The ack failed with <code>OperationInterruptedException</code>, code 491, "Channel is already closed". The exception says "initiated by Peer", but no frame came from the broker. It is MassTransit's own check, before it sends the ack, that the channel is already closed. At the same moment MassTransit logged "Consumer Channel Shutdown" at error level, once per message. That is after the side effect had happened. A second later it logged a "Connection Failed" warning while the broker was down.</li>
+<li><strong>The messages come back.</strong> MassTransit declares durable queues (<code>list_queues</code> showed <code>durable = true</code>) and publishes persistent messages by default. The queue and its two unacked messages came back with <code>start_app</code> (done by 13.3 to 14.1 s). MassTransit reconnected on a new connection and received both messages again at 15.6 to 17.1 seconds, with the redelivered flag set.</li>
+<li><strong>The handler runs a second time from the start.</strong> The work itself was done in 8 seconds. It was done again, and the last copy finished 23.6 to 25.1 seconds after the publish. Afterwards, the queue was empty: 0 ready, 0 unacked.</li>
+</ol>
 <p>With a non-durable queue or transient messages, a broker restart would most likely lose these messages rather than redeliver them. I did not test that.</p>
+<h3>The token is cancelled when the channel closes</h3>
+<p>The <code>ConsumeContext</code>'s token had been cancelled by the time the work finished. The handler was not checking it. In MassTransit's <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Transports/MassTransit.RabbitMqTransport/RabbitMqTransport/RabbitMqBasicConsumer.cs">source</a>, the channel shutdown handler cancels it (<code>TrySetConsumeCanceled()</code>). In a small check outside the test, a handler that passed the token to its work stopped before <code>stop_app</code> had even returned, and before its side effect. The message was redelivered, the side effect ran once, and nothing went to an <code>_error</code> queue.</p>
+<h3>A long handler holds up reconnecting</h3>
+<p>MassTransit tried to reconnect only after the handlers in flight had returned, at 9.0 seconds after work that ended at 8.0, and in the heartbeat case at 31.0 seconds although the connection closed at 15.3. <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Transports/ConsumerAgent.cs">The source</a> agrees: the old consumer waits for every running handler before it stops, with no time limit by default. So one handler that hangs can keep the whole endpoint from consuming after a broker restart. That is a second reason to pass the token.</p>
 
-<h2>2. Frozen for 20 seconds, default heartbeat: no duplicates in this test</h2>
+<h2 id="freeze">2. Frozen for 20 seconds, default heartbeat: no duplicates in this test</h2>
 <p>The broker was frozen 1.5 to 1.9 seconds after the publish. Both handlers finished at 8.1 seconds, and both acks completed without an error at the same moment, while the broker was still frozen. Nothing was logged. Nothing was redelivered after the unfreeze.</p>
 <p>A consumer ack in AMQP 0-9-1 has no reply from the broker. RabbitMQ.Client 7 puts the frame on an in-memory channel, and a write loop flushes it to the socket. So "ack OK" at 8.1 seconds only means the client queued the ack. It does not mean the broker had it.</p>
 <p>The queue check is what shows the broker processed it. After the unfreeze, the queue had 0 ready and 0 unacked. A lost ack would have left the message there, as unacked or back as ready. <code>list_connections</code> showed the same connection before and after: the 60-second heartbeat timeout did not expire during a 20-second freeze.</p>
 
-<h2>3. Frozen for 40 seconds, 5-second heartbeat: the same duplicates as a restart</h2>
+<h2 id="heartbeat">3. Frozen for 40 seconds, 5-second heartbeat: the same duplicates as a restart</h2>
 <p>This is the case where the heartbeat matters. RabbitMQ's docs say a peer is considered unreachable after two missed heartbeats. In RabbitMQ.Client 7.3.0 (the version MassTransit.RabbitMQ 8.5.13 brings in), the missed-heartbeat check runs once per heartbeat interval, and the client closes the connection when the missed count goes above 2. With a 5-second heartbeat that is 10 to 15 seconds after the broker stops answering.</p>
 <p>In the test, the broker was frozen at 1.2 to 1.8 seconds. MassTransit logged the channel shutdown at 15.3 seconds in all three runs, 13.5 to 14.1 seconds into the freeze, with reply code 0. That matches the client closing the connection itself: on missed heartbeats RabbitMQ.Client closes with initiator Library, code 0, "End of stream".</p>
 <p>From there it went like the restart:</p>
@@ -136,37 +173,18 @@
 </ul>
 <p>So in this test, a frozen broker gave duplicates when the client gave up on the connection before the handler acked. It gave none when the ack was queued while the connection was still alive.</p>
 
-<h2>What it means</h2>
-<ul>
-<li><strong>A successful <code>Consume</code> does not mean the message is done.</strong> The ack comes after it, and it can fail. The side effect has already happened by then.</li>
-<li><strong>Duplicates came from the broker, not from a retry.</strong> No retry or redelivery policy was configured. RabbitMQ requeues unacked messages when a channel or connection closes, and MassTransit simply received them again.</li>
-<li><strong>The redelivered flag was there, but it does not tell you what happened.</strong> All second runs had <code>Redelivered = true</code>. It means "this was delivered before", not "the side effect happened". The first run may have stopped before or after its side effect.</li>
-<li><strong>Long handlers widen the window.</strong> Anything that closes the channel between the start and the ack (a broker restart, a missed-heartbeat close, a node failover, a <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">consumer crash</a>) gives you a second run. Here it was two messages; with the default prefetch it can be 16 or more at once.</li>
-</ul>
-
-<h2>What to do</h2>
-<ul>
-<li><strong>Make the side effect idempotent.</strong> In the test, the set keyed by <code>MessageId</code> recorded 2 side effects in every scenario, while the plain list recorded 4 after the restart and after the heartbeat close. In a real system that means a unique constraint on a processed-message key, written in the same transaction as the side effect. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
-<li><strong>Know what <code>MessageId</code> covers.</strong> It is the same across a broker redelivery like this one, and across resends from MassTransit's outbox. It is not the same across a new <code>Publish</code> of the same thing, for example when a client retries a request. It is null unless the producer sets the AMQP message id, as a GUID; MassTransit producers do. With several consumers of one message, key by message id and consumer. For a client retry, use a business key.</li>
-<li><strong>MassTransit's EF Core inbox handles this case for some side effects.</strong> Its <code>InboxState</code> records the message id and the consumer, and its duplicate detection window defaults to 30 minutes. But it only protects writes in that <code>DbContext</code> and the messages the consumer sends. A card charge or an email still runs twice. For those, send the message id as the downstream idempotency key, if the API supports one.</li>
-<li><strong>Pass <code>context.CancellationToken</code> into your work.</strong> In both duplicate cases it had been cancelled before the work finished. A handler that honours it stops early, instead of finishing work whose ack will fail. That is not a guarantee: if it stops after the side effect, the message still runs again. A handler that stops on the token also cannot nack on the closed channel; the broker still redelivers.</li>
-<li><strong>Do not treat <code>Redelivered</code> as "skip this".</strong> It does not say whether the side effect happened. Check your own record of it.</li>
-<li><strong>Watch the signs.</strong> In this test, a handler's work was about to be repeated when there was: an error-level "Consumer Channel Shutdown" (logged at ack time, after the side effect); a "Connection Failed" warning (restart); and a receive fault in an <code>IReceiveObserver</code>. None of them can undo the side effect. They tell you a duplicate is coming.</li>
-</ul>
-
 <h2>What this test does not cover</h2>
 <ul>
-<li>One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, one consumer instance, two messages, three runs per scenario with the final test.</li>
+<li>One version pair (MassTransit 8.5.13 with RabbitMQ.Client 7.3, RabbitMQ 4.1), classic durable queues, one consumer instance, two messages.</li>
+<li>MassTransit v9. Its <a href="https://masstransit.massient.com/support/upgrade/">release notes</a> list several fixes to RabbitMQ reconnecting and shutdown (9.1 to 9.2.6). Support for v8 <a href="https://massient.com/">ends on 31 December 2026</a>, and v9 needs a license.</li>
 <li>A freeze long enough for the default 60-second heartbeat to expire. Going by the 5-second case, I would expect the same duplicates once the handler outlives the close, but I did not measure it.</li>
 <li>A network partition that drops packets. <code>docker pause</code> keeps the TCP connection accepting bytes.</li>
-<li>A handler that observes <code>context.CancellationToken</code>. Mine ignored it on purpose.</li>
 <li>Non-durable queues or transient messages across a restart.</li>
 <li>Retry, redelivery, the transactional outbox or the inbox. A failed ack is not a consumer exception, so I would not expect <code>UseMessageRetry</code> to change these numbers. I did not test it.</li>
-<li>RabbitMQ's <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a> (default 30 minutes). On RabbitMQ 4.1, as tested here, a delivery not acked in time makes the broker close the channel with PRECONDITION_FAILED, and every unacked delivery on that channel goes back to the queue, not only the late one. From 4.3 the timeout applies only to quorum queues and cancels the consumer instead. Either way, a handler that runs that long gets the same second run.</li>
+<li>RabbitMQ's <a href="rabbitmq-consumer-timeout-dotnet.html">consumer timeout</a> (default 30 minutes). On RabbitMQ 4.1, as tested here, a delivery not acked in time makes the broker close the channel with PRECONDITION_FAILED, and every unacked delivery on that channel goes back to the queue, not only the late one. From 4.3 the timeout applies only to quorum queues and cancels the consumer instead. Where the timeout applies, a handler that runs that long gets the same second run.</li>
 <li>Quorum queues. Since RabbitMQ 4.0 they have a default delivery limit of 20. A message redelivered more often than that is dropped, or dead-lettered if a dead-letter exchange is set. Connection loss counts towards it, so a message cut off again and again can reach it; I measured that in <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the quorum delivery-limit test</a> (21 deliveries, then dropped). Whether a broker restart counts, I did not measure.</li>
 </ul>
-<p>The publishing side of the same outages is in <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>. More: <a href="rabbitmq-dotnet-reliability-guide.html">the RabbitMQ .NET reliability guide</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rcoutage">the .NET message processing reliability checklist</a>.</p>
-<p>A consumer that runs twice after a restart is what an inbox prevents. Measured: <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">with the MassTransit EF Core inbox, a redelivery did not run the consumer again, until the duplicate detection window ran out</a>.</p>
+<p>More: <a href="rabbitmq-dotnet-reliability-guide.html">the RabbitMQ .NET reliability guide</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=rcoutage">the .NET message processing reliability checklist</a>.</p>
 <p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/masstransit-consumer-rabbitmq-restart-mid-message-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-masstransit-consumer-rabbitm#free" data-goatcounter-click="free/freelook-masstransit-consumer-rabbitm">How it works</a></aside>
