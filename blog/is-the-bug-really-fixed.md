@@ -57,7 +57,7 @@ Sometimes a bug can't be reproduced. Then an honest answer is "I couldn't make i
 
 * * *
 
-My own [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) works this way: a test that fails first, then the fix, and a short note on the cause. For the technical version of the example, read [Fixing reliability findings in a .NET Kafka service](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
+My own [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) works this way: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. For the technical version of the example, read [Fixing reliability findings in a .NET Kafka service](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
 
 * * *
 

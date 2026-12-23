@@ -17,7 +17,7 @@ Not ready to talk? [Send me one piece of message-handling code (one consumer) fo
 
 ## What I can do for you
 
-**One bug fixed**Send me the bug and how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note on the cause. If I cannot reproduce it, I tell you what I tried and you don't pay for a fix.
+**One bug fixed**Send me the bug and how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce it, I tell you what I tried and you don't pay for a fix.
 
 from $60 fixed · [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
 

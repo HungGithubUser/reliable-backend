@@ -69,7 +69,7 @@ Such a test belongs on a separate copy of the app, with a simulated payment serv
 
 * * *
 
-Or send that message to me. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note on the cause. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
+Or send that message to me. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
 
 * * *
 

@@ -70,7 +70,7 @@ From my own test service, not a client's system.
 
 * * *
 
-Or send that message to me. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note on the cause. The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
+Or send that message to me. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
 
 * * *
 
