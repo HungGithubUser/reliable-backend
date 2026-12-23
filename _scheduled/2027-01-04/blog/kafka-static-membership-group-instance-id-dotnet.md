@@ -114,10 +114,10 @@ The zero to three seconds on top of the session timeout fit the heartbeat cycle:
 
 ### What this means for scaling down and slow deploys
 
-- **Scaling a group down,** or deleting a pod that will not be replaced, leaves that pod's partitions unread for the session timeout even though the consumer shut down cleanly. Kafka's Java admin client can remove a member at once ([`removeMembersFromConsumerGroup`](https://kafka.apache.org/37/javadoc/org/apache/kafka/clients/admin/Admin.html)); I found no such call in Confluent.Kafka 2.16.0 and did not test it.
+- **Scaling a group down,** or deleting a pod that will not be replaced, leaves that pod's partitions unread for the session timeout even though the consumer shut down cleanly. Kafka's Java admin client can remove a member at once ([`removeMembersFromConsumerGroup`](https://kafka.apache.org/37/javadoc/org/apache/kafka/clients/admin/Admin.html)); I found no such call in Confluent.Kafka 2.16.0 (the 4.x prerelease has one) and did not test it.
 - **A deploy where the new version takes longer to start than `session.timeout.ms`** does the same: the member expires, the group rebalances, and the returning consumer causes a second rebalance when it joins.
 
-The configuration reference recommends a larger `session.timeout.ms` with static membership to avoid rebalances during restarts. A larger timeout is also a longer wait when a consumer really is dead.
+The configuration reference recommends a larger `session.timeout.ms` with static membership to avoid rebalances during restarts. A larger timeout is also a longer wait when a consumer really is dead. It is added to the wait for a stuck handler too: past `max.poll.interval.ms` a dynamic member leaves the group at once, while a static member [only stops its heartbeats](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_cgrp.c#L5787-L5796), so the others get its partitions after the session timeout on top. That is from the source, not measured.
 
 ## The second catch: two consumers with the same id
 

@@ -185,6 +185,7 @@
 <pre><code>using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrap }).Build();
 
 // 1. the topic: the broker checks each record batch against this
+//    (in production, set it a little above the producer limit)
 await admin.IncrementalAlterConfigsAsync(new Dictionary&lt;ConfigResource, List&lt;ConfigEntry&gt;&gt;
 {
     [new ConfigResource { Type = ResourceType.Topic, Name = "orders" }] =
@@ -205,7 +206,7 @@ using var producer = new ProducerBuilder&lt;string, byte[]&gt;(new ProducerConfi
 <li><strong>The consumer needed no change.</strong> A consumer with every size setting at its default read the 3,000,000-byte message. That matches librdkafka's description of <code>fetch.message.max.bytes</code> (default 1048576): "If the client encounters a message larger than this value it will gradually try to increase it until the entire message can be fetched." I tested this with one 3 MB message, not with much larger ones.</li>
 <li><strong>Leave room for the overhead.</strong> A 5,000,000-byte value still failed against a client limit of 5,000,000.</li>
 </ul>
-<p>You can set <code>max.message.bytes</code> with any tool that changes topic configs; the admin client is just what the test uses. The setting is per topic, so a retry or dead-letter topic that gets the same messages needs it too, and so does the producer that writes to it. The broker also has a cluster-wide <a href="https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_message.max.bytes"><code>message.max.bytes</code></a>, which the Kafka documentation lists as the server default for the topic setting. I changed the topic only.</p>
+<p>You can set <code>max.message.bytes</code> with any tool that changes topic configs; the admin client is just what the test uses. The setting is per topic, so a retry or dead-letter topic that gets the same messages needs it too, and so does the producer that writes to it. If you add headers to the dead letter, give both some extra room, because headers count. The broker also has a cluster-wide <a href="https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_message.max.bytes"><code>message.max.bytes</code></a>, which the Kafka documentation lists as the server default for the topic setting. I changed the topic only.</p>
 <h3 id="gap">The same number in both places leaves a gap of 38 bytes</h3>
 <p>The broker counts more overhead than the client does. Scenario 14 measures it with both limits at 5,000,000 and the same 7-byte key: the client let through values up to 4,999,957 bytes, and the broker accepted values up to 4,999,919, a gap of 38 bytes.</p>
 <p>A 4,999,957-byte value passed the client and was rejected by the broker. With <code>Produce</code> and a handler the delivery report said <code>MsgSizeTooLarge</code>. Without a handler it was silent again: no exception, <code>Flush</code> returned 0 and the topic was empty.</p>

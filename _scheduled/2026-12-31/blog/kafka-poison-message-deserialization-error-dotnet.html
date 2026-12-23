@@ -204,7 +204,7 @@ while (!stoppingToken.IsCancellationRequested)
 <h3>Before you use it in production</h3>
 <ul>
 <li><strong>Speed.</strong> The test waits for the produce synchronously and commits with <code>Commit</code>, as above. <code>Commit</code> per message is slow; <a href="kafka-consumer-offset-commit-dotnet.html">the offset post</a> measures that and shows the <code>StoreOffset</code> alternative. I did not run the dead-letter step with <code>StoreOffset</code>, so test it if you combine them.</li>
-<li><strong>An owner.</strong> A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Without that it is scenario 1 with an extra topic.</li>
+<li><strong>An owner.</strong> A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Do it before the record expires: a topic's default <code>retention.ms</code> is 7 days, so set it longer on the dead-letter topic if you need more time. Without that it is scenario 1 with an extra topic.</li>
 </ul>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>

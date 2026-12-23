@@ -207,7 +207,7 @@ The open failed at 2,814 ms, not at 2.0 seconds, and about the same in all three
 ### Loading
 
 - **Look for `SaveChanges` and lazy or explicit loads inside loops.** Those are the 20 and the 11 in the table. At 100 ms that was 2 seconds and 1.1 seconds; the count is the same at any latency.
-- **Choose split queries knowing the cost.** They avoid the cartesian explosion, and they add a round trip per collection. The queries can also see different data if something is saved in between, unless you run them in a snapshot (in PostgreSQL, repeatable read) transaction.
+- **Choose split queries knowing the cost.** They avoid the cartesian explosion, and they add a round trip per collection. The queries can also see different data if something is saved in between, unless you run them in a snapshot (in PostgreSQL, repeatable read) transaction. [EF Core 11 throws a `DbQueryConcurrencyException`](https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes#split-query-concurrency-exception) when it cannot match the rows because of that; earlier versions could silently return an empty collection.
 
 ### Connections
 

@@ -208,7 +208,7 @@ catch (Exception e) { complete = e.GetType().Name; }</code></pre>
 <li><strong>Stop work when the lock is lost.</strong> Use the <code>SessionLockLostAsync</code> event to stop before side effects. The tests' handler does not do this. Do not rely on <code>args.CancellationToken</code> alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in one extra run on 7.21.0.</li>
 <li><strong>Handle both exception types</strong> when you complete a message: <code>ServiceBusException</code> (check <code>Reason</code>) and <code>ObjectDisposedException</code>. A failed complete after the side effect means the message may come back, so the idempotent handler is what makes that safe.</li>
 <li><strong>Log <code>SessionLockLostAsync</code> and watch <code>ProcessErrorAsync</code>.</strong> In case 1 these two, and one failed complete, were the only signs of a stalled session. The SDK's remarks on <code>MaxAutoLockRenewalDuration</code> say renewal can go on briefly after a message completes and cause a few false <code>SessionLockLost</code> exceptions, so a lock-lost error in <code>ProcessErrorAsync</code> is a reason to look, not proof of a duplicate.</li>
-<li><strong>Alert on a session that stops moving.</strong> A queue with messages and nobody completing them is the outside view of case 1.</li>
+<li><strong>Alert on a session that stops moving.</strong> A queue with messages and nobody completing them is the outside view of case 1. That test handles one session at a time. With more (the default of <code>MaxConcurrentSessions</code> is 8), users in the SDK issue saw only some of the slots get stuck while the others kept working. So on 7.21.0, also alert on repeated <code>ObjectDisposedException</code> with <code>ErrorSource</code> <code>Receive</code>.</li>
 </ul>
 
 <h2 id="checklist">Checklist</h2>
@@ -218,7 +218,7 @@ catch (Exception e) { complete = e.GetType().Name; }</code></pre>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Complete handles both <code>ServiceBusException</code> and <code>ObjectDisposedException</code>.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> <code>SessionLockLostAsync</code> and <code>ProcessErrorAsync</code> are logged.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Session processors do not run on SDK 7.21.0, or a stuck one is replaced.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Something alerts when messages wait in a session queue and none are completed.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Something alerts when messages wait in a session queue and none are completed, and when <code>ProcessErrorAsync</code> keeps getting <code>ObjectDisposedException</code>.</li>
 </ul>
 
 <h2 id="test-it-yourself">Test it yourself</h2>

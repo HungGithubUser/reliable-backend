@@ -117,6 +117,7 @@ Scenario 10 is the fix that worked. Pick the real maximum for the topic, then se
 using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrap }).Build();
 
 // 1. the topic: the broker checks each record batch against this
+//    (in production, set it a little above the producer limit)
 await admin.IncrementalAlterConfigsAsync(new Dictionary<ConfigResource, List<ConfigEntry>>
 {
     [new ConfigResource { Type = ResourceType.Topic, Name = "orders" }] =
@@ -140,7 +141,7 @@ What the test showed about this:
 - **The consumer needed no change.** A consumer with every size setting at its default read the 3,000,000-byte message. That matches librdkafka's description of `fetch.message.max.bytes` (default 1048576): "If the client encounters a message larger than this value it will gradually try to increase it until the entire message can be fetched." I tested this with one 3 MB message, not with much larger ones.
 - **Leave room for the overhead.** A 5,000,000-byte value still failed against a client limit of 5,000,000.
 
-You can set `max.message.bytes` with any tool that changes topic configs; the admin client is just what the test uses. The setting is per topic, so a retry or dead-letter topic that gets the same messages needs it too, and so does the producer that writes to it. The broker also has a cluster-wide [`message.max.bytes`](https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_message.max.bytes), which the Kafka documentation lists as the server default for the topic setting. I changed the topic only.
+You can set `max.message.bytes` with any tool that changes topic configs; the admin client is just what the test uses. The setting is per topic, so a retry or dead-letter topic that gets the same messages needs it too, and so does the producer that writes to it. If you add headers to the dead letter, give both some extra room, because headers count. The broker also has a cluster-wide [`message.max.bytes`](https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_message.max.bytes), which the Kafka documentation lists as the server default for the topic setting. I changed the topic only.
 
 ### The same number in both places leaves a gap of 38 bytes
 

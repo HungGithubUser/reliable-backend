@@ -150,7 +150,7 @@ In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 9
 ### Before you use it in production
 
 - **Speed.** The test waits for the produce synchronously and commits with `Commit`, as above. `Commit` per message is slow; [the offset post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) measures that and shows the `StoreOffset` alternative. I did not run the dead-letter step with `StoreOffset`, so test it if you combine them.
-- **An owner.** A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Without that it is scenario 1 with an extra topic.
+- **An owner.** A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Do it before the record expires: a topic's default `retention.ms` is 7 days, so set it longer on the dead-letter topic if you need more time. Without that it is scenario 1 with an extra topic.
 
 ## What this test does not cover
 

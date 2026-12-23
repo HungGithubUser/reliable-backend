@@ -169,7 +169,7 @@ Microsoft says [the emulator is for local development and testing only](https://
 - **Stop work when the lock is lost.** Use the `SessionLockLostAsync` event to stop before side effects. The tests' handler does not do this. Do not rely on `args.CancellationToken` alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in one extra run on 7.21.0.
 - **Handle both exception types** when you complete a message: `ServiceBusException` (check `Reason`) and `ObjectDisposedException`. A failed complete after the side effect means the message may come back, so the idempotent handler is what makes that safe.
 - **Log `SessionLockLostAsync` and watch `ProcessErrorAsync`.** In case 1 these two, and one failed complete, were the only signs of a stalled session. The SDK's remarks on `MaxAutoLockRenewalDuration` say renewal can go on briefly after a message completes and cause a few false `SessionLockLost` exceptions, so a lock-lost error in `ProcessErrorAsync` is a reason to look, not proof of a duplicate.
-- **Alert on a session that stops moving.** A queue with messages and nobody completing them is the outside view of case 1.
+- **Alert on a session that stops moving.** A queue with messages and nobody completing them is the outside view of case 1. That test handles one session at a time. With more (the default of `MaxConcurrentSessions` is 8), users in the SDK issue saw only some of the slots get stuck while the others kept working. So on 7.21.0, also alert on repeated `ObjectDisposedException` with `ErrorSource` `Receive`.
 
 ## Checklist
 
@@ -178,7 +178,7 @@ Microsoft says [the emulator is for local development and testing only](https://
 - [ ]  Complete handles both `ServiceBusException` and `ObjectDisposedException`.
 - [ ]  `SessionLockLostAsync` and `ProcessErrorAsync` are logged.
 - [ ]  Session processors do not run on SDK 7.21.0, or a stuck one is replaced.
-- [ ]  Something alerts when messages wait in a session queue and none are completed.
+- [ ]  Something alerts when messages wait in a session queue and none are completed, and when `ProcessErrorAsync` keeps getting `ObjectDisposedException`.
 
 ## Test it yourself
 
