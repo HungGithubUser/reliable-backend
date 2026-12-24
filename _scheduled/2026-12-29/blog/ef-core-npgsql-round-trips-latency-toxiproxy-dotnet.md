@@ -10,7 +10,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 Duong Quang Hung · 29 December 2026 · Measured with [a Toxiproxy and PostgreSQL Testcontainers test project](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/NetworkLatency.Tests)
 
-On localhost a database round trip costs a fraction of a millisecond, so nobody counts them. With the database in another zone or region, each one costs real time, and the number of round trips per request decides how slow the request is. So I counted them: PostgreSQL behind [Toxiproxy](https://github.com/Shopify/toxiproxy) with a fixed 100 ms delay, and the extra time of each operation divided by 100.
+**Saving an order and its outbox row took 203 ms with one `SaveChanges`, and 710 ms with two in my own transaction.** Both ways are atomic. The difference is 2 round trips to the database against 7, on a link with 100 ms of delay.
+
+On localhost you do not notice this. With the database in another zone or region, you pay for every round trip. So I counted them for the common EF Core and Npgsql operations, with PostgreSQL behind [Toxiproxy](https://github.com/Shopify/toxiproxy) and a fixed 100 ms delay.
 
 Most counts were what you would guess. Three results surprised me:
 
@@ -18,7 +20,7 @@ Most counts were what you would guess. Three results surprised me:
 - **A new connection** is [4 round trips](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html#connection), and 5 for the first one of a pool.
 - **A slow link with a short `Timeout`:** queries [kept working while no new connection could be opened](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html#timeout).
 
-The cheapest fix needs no setting: put all rows that belong together in one `SaveChanges`. An order and its outbox row then cost 2 round trips instead of 7.
+The cheapest fix needs no setting: put all rows that belong together in one `SaveChanges`.
 
 Measured with Npgsql's EF Core provider 10.0.1, .NET 10 and PostgreSQL 17.
 
@@ -96,7 +98,9 @@ Each `SaveChanges` became three round trips: create a savepoint, insert, release
 
 The savepoint is documented behaviour. The EF Core [transactions page](https://learn.microsoft.com/en-us/ef/core/saving/transactions#savepoints) says: "When `SaveChanges` is invoked and a transaction is already in progress on the context, EF automatically creates a *savepoint* before saving any data." If `SaveChanges` fails, EF rolls back to the savepoint, so the transaction is as it was before the call and you can correct and retry. What the page does not say is that the savepoint and its release are each a round trip of their own. On this provider and version they were.
 
-`BEGIN` itself cost nothing. `BeginTransaction` alone measured 0.0 round trips with raw Npgsql, and in the EF Core traces the `BEGIN` still showed up in the server log, so it travelled with the next command. That is a measurement, not a documented guarantee; Npgsql's [performance page](https://www.npgsql.org/doc/performance.html) only says that you can batch several statements in one round trip.
+`BEGIN` itself cost nothing. `BeginTransaction` alone measured 0.0 round trips with raw Npgsql, and in the EF Core traces the `BEGIN` still showed up in the server log, so it travelled with the next command. Npgsql does this on purpose: it [keeps `BEGIN` in its buffer](https://github.com/npgsql/npgsql/issues/2892) until the next command, to save a round trip.
+
+**Why is the savepoint not free too?** Npgsql can do the same for savepoints: its own [`SaveAsync`](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlTransaction.cs) sends nothing until the next command. But EF Core does not call it. It [runs `SAVEPOINT` as a command of its own](https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore.Relational/Storage/RelationalTransaction.cs) and waits for the answer. An [open EF Core issue](https://github.com/dotnet/efcore/issues/21120) proposes to use the provider's method instead.
 
 ## 2. The same two rows cost 2, 3, 4 or 7
 
@@ -138,7 +142,13 @@ Opening a connection from a warm pool cost 0 round trips. Opening a new physical
 
 The difference of 1 is most likely the SSL request. Npgsql's default is `SSL Mode=Prefer` ([security page](https://www.npgsql.org/doc/security.html): "The default mode is `Prefer`, which allows SSL but does not require it"). In the PostgreSQL protocol the client first sends an SSLRequest, and "the server then responds with a single byte containing `S` or `N`" ([message flow](https://www.postgresql.org/docs/17/protocol-flow.html)). The test server has no TLS, so it answered no, and that question was one round trip.
 
-The other 3 are the startup and the authentication (SCRAM-SHA-256 is the default of the PostgreSQL 17 image; no test checks it). The test did not capture those messages one by one.
+The other 3 are the startup and the authentication. SCRAM-SHA-256 is the default of the PostgreSQL 17 image (no test checks it). With it, the [Npgsql source](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/Internal/NpgsqlConnector.Auth.cs) shows three waits for the server:
+
+1. Send the startup message, get the request to log in.
+2. Send the first SCRAM message, get the server's challenge.
+3. Send the proof of the password, get the final answer.
+
+That matches the count. The test did not capture those messages one by one.
 
 The first connection of a new pool cost 5. The server log shows what the extra one is: a multi-statement query that starts with `SELECT version();`, which is Npgsql loading the type catalog. It appeared once in the trace of a new pool.
 
@@ -183,7 +193,7 @@ Both need more than 2 seconds.
 
 ### `Timeout=2` took 2.8 seconds to fail
 
-The open failed at 2,814 ms, not at 2.0 seconds, and about the same in all three runs. That is just when it would have finished. I did not investigate why; the test only measures the time. Do not assume `Timeout` is an exact upper bound. [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html) measured the same kind of gap for `Command Timeout`.
+The open failed at 2,814 ms, not at 2.0 seconds, and about the same in all three runs. That is just when it would have finished. The [source of Npgsql 10.0.2](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/Internal/NpgsqlConnector.Auth.cs) suggests why. Npgsql checks the total time between steps, and the password exchange is one step with three answers from the server. Each wait has its own limit, and no single wait of 0.7 seconds was too long. Only after the third answer does Npgsql check the total again, and by then 2.8 seconds had passed. I read this in the source and did not trace it. Do not assume `Timeout` is an exact upper bound. [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html) measured the same kind of gap for `Command Timeout`.
 
 ## 5. Batches, split queries and N+1 cost what you would expect
 
@@ -243,8 +253,8 @@ All 4 tests in [the test project](https://github.com/HungGithubUser/reliable-ord
 - **Other authentication methods and GSS.** SCRAM-SHA-256 only. Another method changes the open count, and Npgsql 10 defaults to `GSS Encryption Mode=Prefer`, which may cost another round trip where Kerberos credentials are present. Not measured.
 - **Large results and bandwidth.** A large result arrives in several chunks, and Toxiproxy delays each from its own arrival, so they do not add up. Limited bandwidth was not tested.
 - **Durable commits.** PostgreSQL ran with the Testcontainers defaults, which turn off fsync and synchronous_commit. The baseline times are without the disk flush of a durable commit; the round-trip counts are differences, so they do not change.
-- **Other providers and versions.** The savepoint and `BEGIN` behaviour is as measured with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (which depends on EF Core 10.0.4 and Npgsql 10.0.2) on PostgreSQL 17. Version 11.0.0 is out and was not tested. SQL Server and others may differ.
-- **A failing `SaveChanges` with `AutoSavepointsEnabled = false`,** and why the `Timeout=2` open failed at 2.8 seconds.
+- **Other providers and versions.** The savepoint and `BEGIN` behaviour is as measured with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (which depends on EF Core 10.0.4 and Npgsql 10.0.2) on PostgreSQL 17. Version 11.0.0 is out and was not tested; in its [source](https://github.com/dotnet/efcore/blob/v11.0.0/src/EFCore.Relational/Storage/RelationalTransaction.cs), EF Core still sends each savepoint as a command of its own. SQL Server and others may differ.
+- **A failing `SaveChanges` with `AutoSavepointsEnabled = false`,** and a trace of the `Timeout=2` open that failed at 2.8 seconds.
 - **Other machines.** One laptop, Docker in WSL 2, three runs. The counts are stable; the millisecond figures belong to this machine.
 
 More: [EF Core EnableRetryOnFailure with an outbox transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html), [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html) and [Npgsql pool exhaustion with parallel handlers](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).

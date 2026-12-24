@@ -14,7 +14,7 @@ You use sessions in Azure Service Bus because you want messages for one key, an 
 
 **With the default lock renewal, nothing: all messages completed, in order.** With auto-renewal off, two things went wrong:
 
-- **One processor:** the session stalled for the 30 s I watched. This is [a bug in SDK version 7.21.0](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#stuck). On 7.20.2 the session came back by itself, but m1 was still applied twice.
+- **One processor:** the session stalled for the 30 s I watched. This is [a bug in SDK version 7.21.0](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#stuck). On 7.20.2 the session came back by itself, but the slow message was still applied twice.
 - **Two processors:** a message was applied twice, and the stale copy landed after the newer ones. [A guard in the handler](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#guard) fixes this one.
 
 So keep renewal on, for longer than you hold one session, not only one message. Renewal can also fail, so add the guard too. If you run 7.21.0 with session processors, read about the bug first: a lost connection can trigger it as well.
@@ -62,14 +62,21 @@ Assert.All(s.Errors, e => Assert.StartsWith("A Receive: ObjectDisposedException"
 
 ### Why it stays stuck: a bug in 7.21.0
 
-I did not watch longer than 30 s, but others did. [Azure SDK issue 63538](https://github.com/Azure/azure-sdk-for-net/issues/63538) describes this same `ObjectDisposedException` loop as a regression from 7.20.2. People there report production processors that stayed stuck for days, until a restart. The cause does not have to be a slow handler: a dropped connection did it too.
+If your log repeats this error with `ErrorSource` `Receive`, you probably have this bug:
+
+```
+System.ObjectDisposedException: ServiceBusReceiver has already been closed
+and cannot perform the requested operation.
+```
+
+The text is from [Azure SDK issue 63538](https://github.com/Azure/azure-sdk-for-net/issues/63538) (line break added), which describes the same loop as a regression from 7.20.2. I did not watch longer than 30 s, but others did. People there report production processors that stayed stuck for days, until a restart. The cause does not have to be a slow handler: a dropped connection did it too.
 
 I ran the same case on 7.20.2, three times. The complete threw a `ServiceBusException` with `SessionLockLost`, `ProcessErrorAsync` was called once, and the processor took the session again. At about 9.8 s m1 was redelivered, and by 10.8 s all three messages were completed. The side effects were m1, m1, m2, m3: no stall, but m1 was still applied twice.
 
-On 23 December 2026, 7.21.0 is the newest release. The fix is in the SDK's [changelog](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md) under 7.22.0-beta.1, marked as unreleased. Until it is out, the issue gives two ways around it:
+**The issue is closed, but the fix is not on NuGet yet.** It was [merged on 19 November 2026](https://github.com/Azure/azure-sdk-for-net/pull/63611). On 24 December 2026, 7.21.0 is still the newest release, and the [changelog](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md) lists the fix under 7.22.0-beta.1, marked as unreleased. Until it is out, the issue gives two ways around it:
 
-- **Stay on 7.20.2** if you use session processors.
-- **Replace the processor.** When `ProcessErrorAsync` gets an `ObjectDisposedException` with `ErrorSource` equal to `Receive`, dispose the processor and create a new one, outside the error handler. According to the issue, stopping and starting the same processor does not help. I did not test this one.
+- **Stay on 7.20.2** if you use session processors. Another package can bring in 7.21.0 for you: [MassTransit 9.3.1](https://www.nuget.org/packages/MassTransit.Azure.ServiceBus.Core/9.3.1), for example, needs 7.21.0 or newer; 9.2.0 still accepts 7.20.2. `dotnet list package --include-transitive` shows the version you really use.
+- **Replace the processor.** When `ProcessErrorAsync` gets an `ObjectDisposedException` with `ErrorSource` equal to `Receive`, dispose the processor and create a new one, outside the error handler. The error keeps coming, so make sure that you replace the processor only once. This also interrupts the sessions that still work. According to the issue, stopping and starting the same processor does not help. One user there [confirms that replacing it works](https://github.com/Azure/azure-sdk-for-net/issues/63538#issuecomment-6607095172). I did not test this one.
 
 ## Case 2: default renewal: all in order
 
@@ -164,9 +171,9 @@ Microsoft says [the emulator is for local development and testing only](https://
 ## What to do
 
 - **Keep `MaxAutoLockRenewalDuration` longer than you hold one session.** The default is 5 minutes. For a session processor that time starts when it accepts the session and does not start again for each message ([source of 7.21.0](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/SessionReceiverManager.cs); not tested here). So a busy session with many short messages can outlast it. `Timeout.InfiniteTimeSpan` is allowed, but then a handler that hangs keeps its session locked, so give the handler its own timeout. Do not set it to zero.
-- **Assume renewal can still fail.** A network problem or a process pause can lose the lock even with renewal on (general knowledge, not tested here), and case 3 shows what follows.
+- **Assume you can lose the lock even with renewal on.** Microsoft's [troubleshooting guide](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-troubleshooting-guide#message-or-session-lock-is-lost-before-lock-expiration-time) says a short network failure or the 10-minute idle timeout can detach the link, and then the lock is lost before its time is up. I did not test that. Case 3 shows what can follow.
 - **Make the handler idempotent and order-aware.** Store a per-session sequence or version in the same transaction as the side effect. Skip only duplicates; on a gap, alert and park the session.
-- **Stop work when the lock is lost.** Use the `SessionLockLostAsync` event to stop before side effects. The tests' handler does not do this. Do not rely on `args.CancellationToken` alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in one extra run on 7.21.0.
+- **Stop work when the lock is lost, but do not count on hearing it in time.** Use the `SessionLockLostAsync` event to stop before side effects. The tests' handler does not do this. After a dropped connection the event can come late: an SDK maintainer says the processor [does not know that the lock is gone](https://github.com/Azure/azure-sdk-for-net/issues/49057#issuecomment-2749222682) until its next network operation, such as a renewal. Meanwhile another receiver can already have the message. So the event saves work, and the guard protects the data. Do not rely on `args.CancellationToken` alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in one extra run on 7.21.0.
 - **Handle both exception types** when you complete a message: `ServiceBusException` (check `Reason`) and `ObjectDisposedException`. A failed complete after the side effect means the message may come back, so the idempotent handler is what makes that safe.
 - **Log `SessionLockLostAsync` and watch `ProcessErrorAsync`.** In case 1 these two, and one failed complete, were the only signs of a stalled session. The SDK's remarks on `MaxAutoLockRenewalDuration` say renewal can go on briefly after a message completes and cause a few false `SessionLockLost` exceptions, so a lock-lost error in `ProcessErrorAsync` is a reason to look, not proof of a duplicate.
 - **Alert on a session that stops moving.** A queue with messages and nobody completing them is the outside view of case 1. That test handles one session at a time. With more (the default of `MaxConcurrentSessions` is 8), users in the SDK issue saw only some of the slots get stuck while the others kept working. So on 7.21.0, also alert on repeated `ObjectDisposedException` with `ErrorSource` `Receive`.
