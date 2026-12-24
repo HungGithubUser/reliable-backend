@@ -43,7 +43,7 @@ dotnet tool install -g dotnet-counters
 dotnet counters monitor --counters Npgsql -p <PID>
 ```
 
-Npgsql 10 splits [`db.client.connection.count`](https://www.npgsql.org/doc/diagnostics/metrics.html) into `state=used` and `state=idle`. **If `used` stays up after the traffic has stopped, look for a leak.**
+Npgsql 10 splits [`db.client.connection.count`](https://www.npgsql.org/doc/diagnostics/metrics.html) into `state=used` and `state=idle`. **If `used` stays up after the traffic has stopped, look for a leak.** In a separate test (not in the linked file), I leaked 5 connections from a pool of 5. Npgsql still counted all 5 as `used` after a healthy pool beside it had closed its idle connections, and the next open failed with the pool error.
 
 **PostgreSQL itself does not show every leak.** In [`pg_stat_activity`](https://www.postgresql.org/docs/17/monitoring-stats.html) a leaked connection with no open transaction is `idle`, just like a healthy pooled one. With a transaction left open, it is `idle in transaction`. Many sessions in that state under load are handlers doing something else while they hold a transaction.
 

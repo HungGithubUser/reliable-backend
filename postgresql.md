@@ -27,7 +27,9 @@ These are my own tests, not client results. More of them are in the [EF Core and
 
 ### One bug · from $60
 
-You can describe what goes wrong. If you know how to trigger it, tell me. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+You can describe what goes wrong. If you know how to trigger it, tell me. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
+
+$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing. [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
 
 ### One code path · €180
 

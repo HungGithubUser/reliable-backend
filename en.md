@@ -50,7 +50,7 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · 
 ## What happens after you write
 
 1. [Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) what goes wrong and what you expected instead. You do not need to know the cause or the technical words for it.
-2. To look at your code I need read-only access, with passwords and keys removed. I never need production data or credentials, and I will sign an NDA.
+2. To look at your code I need read-only access, with passwords and keys removed. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to give me that access.
 3. You pay for a review after delivery: I invoice it once you have the report.
 
 ## Writing

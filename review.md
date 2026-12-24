@@ -11,7 +11,7 @@ A fixed-price review of one service that uses Kafka, RabbitMQ, Azure Service Bus
 
 Or write to hungduong150698@gmail.com. I reply to every email within one working day.
 
-Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450. Not ready to buy? [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free) at one consumer or handler.
+Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450. Do you want one known bug fixed, not a report? That is a separate offer on Upwork: [one bug fixed, with a test that fails before the fix, from $60](https://www.upwork.com/services/product/2135322254013032113). Not ready to buy? [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free) at one consumer or handler.
 
 ## See one: Microsoft's eShop
 
@@ -40,19 +40,19 @@ One week. Publishing, consuming, ordering, retries, concurrency and operations. 
 
 Two weeks. Every publisher, the outbox, the broker setup and every consumer on the way. Includes a kickoff and a walkthrough call.
 
-**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery.
+**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery. Ask me for the first possible start date.
 
 Want the fixes done too? €40/hour, scoped from the report.
 
 Does someone else decide? Copy this:
 
-> I would like an outside check of how one of our services handles messages. It takes one week and costs €450 (or three days and €180 for a single handler), invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. The review needs read-only access to the code and configuration and no production data. The reviewer will sign an NDA. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
+> I would like an outside check of how one of our services handles messages. It takes one week and costs €450 (or three days and €180 for a single handler), invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. We get a written report: each finding with its severity, the code involved and the smallest fix. Serious findings come with a failing test or a step-by-step scenario, and the fix list is estimated in days. From us it needs a 30-minute call to start and read-only access to the code and configuration. It needs no production data. The reviewer will sign an NDA. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
 
 [Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
 ## What you get
 
-- **A written report:** each finding with its severity, the scenario that triggers it, the code involved and the smallest fix.
+- **A written report:** a one-table summary for whoever decides, then each finding with its severity, the scenario that triggers it, the code involved and the smallest fix.
 - **Reproductions** of the serious findings: a failing test where your setup allows it, otherwise a step-by-step scenario.
 - **A prioritised fix list**, estimated in days, that your team can pick up directly.
 
@@ -96,7 +96,7 @@ Security, load testing and infrastructure as code.
 
 **Which stacks do you cover?**
 
-.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer.
+.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer. No message broker? For duplicates and lost updates from retries, background jobs or concurrent requests in a .NET app on PostgreSQL, see [PostgreSQL help for .NET teams](https://hunggithubuser.github.io/reliable-backend/postgresql.html).
 
 **Can I speak to a reference?**
 
