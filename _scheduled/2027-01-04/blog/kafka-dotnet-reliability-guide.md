@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html
 - Summary: Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.
 
@@ -85,7 +85,7 @@ Names are those of Confluent.Kafka and the .NET host. They do not replace an ide
 | `Close()` (not called by `Dispose`) | Call it in a `finally`. With `StoreOffset`, [call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do), in its own `try`/`catch`. Without the `Commit()`, the last message ran again in a rolling deploy | The partitions wait for the session timeout, 45 s by default |
 | `ShutdownTimeout` (30 s) | Longer than your slowest handler, with a Kubernetes grace period longer than that | A deploy cuts the handler off |
 | `EnableIdempotence` (false) | `true` | The client's own retries can duplicate and reorder |
-| `MessageTimeoutMs` (5 minutes) | What the caller can wait, for example 10 to 30 s in a relay | A frozen broker holds the relay, and its transaction, that long |
+| `MessageTimeoutMs` (5 minutes) | What the caller can wait, for example 10 to 30 s in a relay | A frozen or stopped broker holds the relay, and its transaction, that long |
 | `LingerMs` (5 ms) | `0`, only on a producer that awaits each message | Each message waits 5 ms |
 | `Partitioner` (CRC32) | `Murmur2Random` if Java also produces to the topic. A change on an existing topic moves keys | One key lands on two partitions |
 | `MessageMaxBytes` (1,000,000) and the topic's `max.message.bytes` (1,048,588) | Your real maximum, with the topic a little higher. Raise the topic first | Large messages are rejected |

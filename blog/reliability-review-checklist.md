@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
 - Summary: A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.
 
-Duong Quang Hung · 15 December 2026 (updated 16, 23 and 24 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+Duong Quang Hung · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.
 
@@ -80,7 +80,7 @@ These were the answers for my own service, at the time of the review:
 |---|---|
 | **Crash:** the consumer dies after its database commit, before the offset commit | Fine. The message comes again and is skipped, because its id was saved in the same transaction. |
 | **Retry:** the relay publishes a message twice | Fine, for the same reason. |
-| **Slow:** the broker hangs while the relay publishes | **Finding F3.** A database transaction stays open for up to 5 minutes. |
+| **Slow:** the broker hangs while the relay publishes | **Finding F3.** A database transaction stays open for 5 minutes at a time. A stopped broker does the same. |
 | **Down:** the database is away for 15 seconds | **Finding F1, serious.** The consumer gives up and writes a dead letter to the same database. That fails too, and the whole service stops. |
 | **Two:** two instances each run a relay | **Finding F2, serious.** The second can publish a later event of an order before the first has published the earlier one. |
 
@@ -98,7 +98,7 @@ Tracing goes deep in one flow. Searching covers the rest of the code quickly, an
 | `rg -n "Task\.Delay" -B 5` | **Hand-written retry loops** | Check for a bound on attempts and total time, error classification, and jitter. |
 | `rg -n "AddStandardResilienceHandler\|AddPolicyHandler\|AddResilienceHandler"` | HTTP retries, especially on `POST` | The standard handler retries unsafe methods by default; on a payment call that can charge twice. See the [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). |
 | `rg -n "new Message<" -A 6` and check for `Key =` | Messages produced **without a key** | No key, no per-entity order. |
-| `rg -n "ProducerConfig" -A 10` and check `EnableIdempotence`, `MessageTimeoutMs` | Producer settings | Without idempotence, producer retries can duplicate or reorder; without a message timeout, a hanging broker blocks for five minutes. |
+| `rg -n "ProducerConfig" -A 10` and check `EnableIdempotence`, `MessageTimeoutMs` | Producer settings | Without idempotence, producer retries can duplicate or reorder; without a message timeout, a hanging or stopped broker blocks for five minutes. |
 | `rg -n "Parallel\.ForEach\|Task\.WhenAll\|Task\.Run" -g "*Consumer*.cs"` | Parallel processing inside a consumer | Breaks per-key order and offset tracking unless parallelism is strictly across keys, offsets are committed only up to the oldest unfinished message, and in-flight work is drained on rebalance. See [per-key parallel consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html). |
 | `rg -n "AddHostedService<"` | Background workers that run in **every** replica | Relays, schedulers and pollers that must run once, but run once per instance. |
 | `rg -n "select .* from .*processed\|Exists(Async)?\(" -i` | Deduplication by "check, then insert" | Two instances can both see "not processed". The insert must be the check. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). |
@@ -165,13 +165,13 @@ The report also lists **what is already good**. That tells the team which patter
 
 ## What the review found: seven findings, two of them serious
 
-This is the summary from the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) on my own service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders):
+This is the summary from the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) on my own service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders). F1 was reproduced for the report; I tested F2 to F7 afterwards and corrected details on 25 December 2026:
 
 | # | Finding | Severity | Effort |
 |---|---|---|---|
-| F1 | A 15-second database outage stops the whole service (reproduced) | High | 4 h |
+| F1 | A 15-second database outage stops the whole service | High | 4 h |
 | F2 | With two or more replicas, events of one order can be published out of order | High | 4 h |
-| F3 | A hanging broker keeps a database transaction open for up to 5 minutes | Medium | 4 h |
+| F3 | A Kafka outage keeps a database transaction open for 5 minutes at a time | Medium | 4 h |
 | F4 | Outages are invisible: no health checks, lag or backlog metrics | Medium | 1 day |
 | F5 | Dead letters cannot be replayed | Medium | 4–8 h |
 | F6 | Outbox and processed-message tables grow without limit | Low | 2 h |

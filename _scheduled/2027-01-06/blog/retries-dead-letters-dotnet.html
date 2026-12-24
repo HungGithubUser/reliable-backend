@@ -498,7 +498,7 @@ async Task PublishToRetryAsync(ConsumeResult&lt;string, string&gt; r, int failed
 <li><input aria-hidden="true" disabled="" type="checkbox"> When per-entity ordering matters, later messages for a parked entity are parked behind it.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Attempt and total timeouts come from measured latency and the caller&#39;s deadline, not the defaults.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Retries are capped by a budget, and the circuit breaker&#39;s minimum throughput fits the client&#39;s real traffic.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> There is a tested replay path, safe because consumers are idempotent.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> There is a tested replay path. Idempotent consumers make a second replay harmless; parking the entity's later messages keeps a late replay in order.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> A non-empty dead-letter store pages someone who owns it.</li>
 </ul>
 <p>The code for the relay, the consumer and the dead-letter handling is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>

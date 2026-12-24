@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/sample-review.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/sample-review.md">
 <meta property="og:title" content="Sample report: message-processing reliability review">
-<meta property="og:description" content="7 prioritised findings in a .NET 10 Kafka + PostgreSQL service, one reproduced by a test that stops the service in 15 seconds.">
+<meta property="og:description" content="7 prioritised findings in a .NET 10 Kafka + PostgreSQL service. One was reproduced for the report, the other six were tested afterwards.">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/sample-review.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
@@ -73,28 +73,29 @@
   <h1>Sample report: message-processing reliability review</h1>
   <p class="lead">This is what the one-week, €450 review delivers. To show it with real code, I reviewed my own open-source service exactly as I would review yours. You are invoiced after delivery, and you do not pay if nothing in the report is worth acting on.</p>
 
-  <div class="note"><b>About this sample.</b> The system reviewed is <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the open-source example behind my <a href="blog/">blog series</a>, at commit <code>2e1b411</code>. It was written to demonstrate good practice, and it still has the findings below. A report on your code stays confidential; this one is public because the code is mine. Section 1 is for whoever decides what to fix; section 4 is for whoever fixes it.</div>
-  <div class="note" style="margin-top:12px;border-left-color:#1a7f37"><b>Update:</b> all seven findings have since been fixed. <a href="#update">What was done for each</a> is at the end of this page. The report below is as it was delivered.</div>
+  <div class="note"><b>About this sample.</b> The system reviewed is <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, the open-source example behind my <a href="blog/">blog series</a>, at commit <code>2e1b411</code>. A report on your code stays confidential. Section 1 is for whoever decides what to fix; section 4 is for whoever fixes it.</div>
 
   <h2>1. Summary</h2>
   <p><b>System:</b> .NET 10 order service. ASP.NET Core API, event-sourced orders in PostgreSQL, transactional outbox, Kafka, and a read model built by an idempotent consumer.</p>
   <p><b>Overall:</b> the foundations are sound. State and messages are written atomically, consumers are idempotent, concurrent writes are rejected by the database, and offsets are committed after processing. The risks are in <b>how the service behaves when a dependency misbehaves</b>, and in what happens <b>once it runs as more than one instance</b>.</p>
   <table>
     <tr><th>#</th><th>Finding</th><th>Severity</th><th>Effort</th></tr>
-    <tr><td>F1</td><td>A 15-second database outage stops the whole service (reproduced)</td><td><span class="sev High">High</span></td><td>4 h</td></tr>
+    <tr><td>F1</td><td>A 15-second database outage stops the whole service</td><td><span class="sev High">High</span></td><td>4 h</td></tr>
     <tr><td>F2</td><td>With two or more replicas, events of one order can be published out of order</td><td><span class="sev High">High</span></td><td>4 h</td></tr>
-    <tr><td>F3</td><td>A hanging broker keeps a database transaction open for up to 5 minutes</td><td><span class="sev Medium">Medium</span></td><td>4 h</td></tr>
+    <tr><td>F3</td><td>A Kafka outage keeps a database transaction open for 5 minutes at a time</td><td><span class="sev Medium">Medium</span></td><td>4 h</td></tr>
     <tr><td>F4</td><td>Outages are invisible: no health checks, lag or backlog metrics</td><td><span class="sev Medium">Medium</span></td><td>1 day</td></tr>
     <tr><td>F5</td><td>Dead letters cannot be replayed</td><td><span class="sev Medium">Medium</span></td><td>4–8 h</td></tr>
     <tr><td>F6</td><td>Outbox and processed-message tables grow without limit</td><td><span class="sev Low">Low</span></td><td>2 h</td></tr>
     <tr><td>F7</td><td>Synchronous offset commit per message limits throughput</td><td><span class="sev Low">Low</span></td><td>2 h</td></tr>
   </table>
-  <p><b>Recommendation:</b> fix F1 and F2 before running more than one instance in production; F3 and F4 in the same sprint. Estimated total for F1–F7: 4–5 days.</p>
+  <p><b>Recommendation:</b> fix F1 first, F2 before running more than one instance (a rolling deploy already does), and F3 and F4 in the same sprint. Estimated total for F1–F7: 4–5 days.</p>
+  <div class="note" style="margin-top:12px;border-left-color:#1a7f37"><b>Update:</b> all seven findings have since been <a href="#update">fixed</a>. <b>Corrected on 25 December 2026:</b> I tested F2 to F7 after writing the report. All six problems are real and no severity changed, but details in each were wrong, including <a href="#corrections">the replay advice in F5</a>.</div>
 
   <h2>2. Scope and method</h2>
   <ul>
     <li><b>In scope:</b> the write path (API → event store → outbox), the relay, the Kafka producer and consumer, the read-model projector, error handling, tests and configuration.</li>
-    <li><b>Method:</b> code reading against the failure modes that cause lost, duplicated, reordered or stuck messages; running the existing test suite (15 tests, green); and writing a reproduction test for the highest-risk finding.</li>
+    <li><b>Method:</b> code reading against the failure modes that cause lost, duplicated, reordered or stuck messages; running the existing test suite (15 tests, green); and writing a reproduction test for the highest-risk finding, F1.</li>
+    <li><b>Tested afterwards</b> (an extra beyond the review; tests not on the main branch): F2 to F7, at least five runs each. Every run showed the problem, and none did with its own fix.</li>
     <li><b>Out of scope:</b> security, infrastructure as code, load testing.</li>
   </ul>
 
@@ -115,11 +116,11 @@
     <h3>F1. A 15-second database outage stops the whole service <span class="sev High">High</span></h3>
     <dl>
       <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs#L75-L86"><code>OrderEventsConsumer.cs</code> lines 75–86</a></dd>
-      <dt>What</dt><dd>The consumer treats every exception the same way: four retries over about 3 seconds, then the message is dead-lettered. A database outage is not a bad message, but it is handled as one. Writing the dead letter needs the same database, so that write throws too, inside the <code>catch</code> block. The exception escapes the <code>BackgroundService</code>, and .NET stops the host.</dd>
+      <dt>What</dt><dd>The consumer treats every exception, a database outage included, as a bad message: four retries over about 3 seconds, then a dead letter. Writing that needs the same database, so it throws too, inside the <code>catch</code> block. The exception escapes the <code>BackgroundService</code>, and .NET stops the host.</dd>
       <dt>Impact</dt><dd>A routine database failover or restart takes the API down with it, not just the read model. If the database is only partly unavailable (timeouts, deadlocks under load), healthy messages are parked as dead letters instead, and the read model silently misses them.</dd>
-      <dt>Evidence</dt><dd>Reproduced with the test below: stop PostgreSQL, publish one valid message, wait 15 seconds. The test fails with <i>"The service stopped because the database was unavailable for 15 seconds."</i></dd>
+      <dt>Evidence</dt><dd>Reproduced: the test below fails on the reviewed code.</dd>
       <dt>Fix</dt><dd>Separate transient failures from poison messages. Retry transient ones (<code>NpgsqlException { IsTransient: true }</code>, timeouts) indefinitely with capped backoff; blocking the partition is correct while the database is down. Dead-letter only deserialization and domain errors. Make sure no exception can leave the consume loop, and alert on consumer lag.</dd>
-      <dt>Effort</dt><dd>4 hours, including turning the reproduction into a regression test.</dd>
+      <dt>Effort</dt><dd>4 hours, including a regression test.</dd>
     </dl>
 <pre><code>[Fact]
 public async Task A_short_database_outage_does_not_stop_the_service()
@@ -141,19 +142,21 @@ public async Task A_short_database_outage_does_not_stop_the_service()
     <dl>
       <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Program.cs#L19"><code>Program.cs</code> line 19</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OutboxRelay.cs#L44-L50"><code>OutboxRelay.cs</code> lines 44–50</a></dd>
       <dt>What</dt><dd>Every API instance runs its own outbox relay. The relays share the outbox with <code>FOR UPDATE SKIP LOCKED</code>: while instance A holds a batch containing <code>OrderPlaced</code> for order 42, instance B skips it and can publish the later <code>OrderPaid</code> for the same order first.</dd>
-      <dt>Impact</dt><dd>Consumers can receive events of one order out of order. The read model tolerates some of this, but any consumer that does not check versions (billing, e-mail, warehouse) will act on a payment for an order it has not seen yet. The risk appears the day the deployment is scaled to two replicas, and it grows with load.</dd>
-      <dt>Fix</dt><dd>Run one active relay: take a PostgreSQL advisory lock (<code>pg_try_advisory_lock</code>) at the start of each batch and skip the batch if another instance holds it. If one relay is not enough, partition the outbox by key (<code>(hashtext(stream_id::text) &amp; 1) = n</code>), one relay per partition.</dd>
+      <dt>Impact</dt><dd>The read model shows a paid order as "Placed". Any other consumer that does not check versions (billing, e-mail, warehouse) can act on a payment for an order it has not seen yet.</dd>
+      <dt>Evidence</dt><dd>Tested with two replicas, with <code>OrderPlaced</code> held back. How often it happens otherwise was not measured.</dd>
+      <dt>Fix</dt><dd>Run one active relay: take a PostgreSQL advisory lock (<code>pg_try_advisory_xact_lock</code>) at the start of each batch and skip the batch if another instance holds it. If one relay is not enough, partition the outbox by key (<code>(hashtext(stream_id::text) &amp; 1) = n</code>), one relay per partition.</dd>
       <dt>Effort</dt><dd>4 hours, including a test with two relays.</dd>
     </dl>
   </div>
 
   <div class="finding">
-    <h3>F3. A hanging broker keeps a database transaction open for up to 5 minutes <span class="sev Medium">Medium</span></h3>
+    <h3>F3. A Kafka outage keeps a database transaction open for 5 minutes at a time <span class="sev Medium">Medium</span></h3>
     <dl>
       <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OutboxRelay.cs#L64-L75"><code>OutboxRelay.cs</code> lines 64–75</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/Kafka.cs#L38-L44"><code>Kafka.cs</code> lines 38–44</a></dd>
-      <dt>What</dt><dd>The relay awaits each Kafka produce while its transaction and row locks are open. The producer does not set <code>MessageTimeoutMs</code>, so the librdkafka default of 300,000 ms applies: if the broker hangs rather than refuses connections, the transaction stays open for up to 5 minutes.</dd>
-      <dt>Impact</dt><dd>One pooled connection is held "idle in transaction", vacuum cannot clean the outbox behind it, and recovery after the broker returns is slower. One broker round trip per message also caps relay throughput.</dd>
-      <dt>Fix</dt><dd>Set <code>MessageTimeoutMs</code> (for example 30 s). Produce the whole batch without awaiting each message, then <code>Flush</code> and check delivery reports before marking rows.</dd>
+      <dt>What</dt><dd>The relay awaits each Kafka produce while its transaction and row locks are open. The producer does not set <code>MessageTimeoutMs</code>, so the librdkafka default of 300,000 ms applies: whether the broker hangs or is down, the transaction stays open for 5 minutes, and the next attempt opens another.</dd>
+      <dt>Impact</dt><dd>One pooled connection is held "idle in transaction", and vacuum cannot clean the outbox behind it. One broker round trip per message also caps relay throughput.</dd>
+      <dt>Evidence</dt><dd>Tested, Kafka frozen and stopped: 300 seconds, or 30 to 31 with a 30-second timeout.</dd>
+      <dt>Fix</dt><dd>Set <code>MessageTimeoutMs</code> (for example 30 s). Sending a whole batch at once is faster, but after a failed send <a href="blog/kafka-outbox-relay-linger-ms-dotnet.html#pipelining-is-another-3-to-13-times-faster-but-can">a later event can overtake an earlier one</a>.</dd>
       <dt>Effort</dt><dd>4 hours.</dd>
     </dl>
   </div>
@@ -162,8 +165,9 @@ public async Task A_short_database_outage_does_not_stop_the_service()
     <h3>F4. Outages are invisible <span class="sev Medium">Medium</span></h3>
     <dl>
       <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Program.cs"><code>Program.cs</code></a> (no health checks or metrics registered)</dd>
-      <dt>What</dt><dd>Nothing reports the age of the oldest unpublished outbox row, consumer lag, or the number of dead letters. The relay logs warnings while the broker is down; nobody is told.</dd>
-      <dt>Impact</dt><dd>A stopped relay or consumer is discovered when a customer asks why their order still shows the old status.</dd>
+      <dt>What</dt><dd>Nothing reports the age of the oldest unpublished outbox row, consumer lag, or the number of dead letters. The relay logs its first warning after 5 minutes (see F3); nobody is told.</dd>
+      <dt>Impact</dt><dd>A stopped relay or consumer is probably discovered when a customer asks why their order still shows the old status.</dd>
+      <dt>Evidence</dt><dd>Tested: only an added health check reported a stuck outbox. The rest is from reading the code.</dd>
       <dt>Fix</dt><dd>Add <code>MapHealthChecks</code> for PostgreSQL and Kafka, three metrics (oldest unpublished outbox age, consumer lag, dead-letter count), and alerts: outbox age over 2 minutes, lag growing for 5 minutes, any new dead letter.</dd>
       <dt>Effort</dt><dd>1 day, depending on the monitoring stack.</dd>
     </dl>
@@ -175,7 +179,8 @@ public async Task A_short_database_outage_does_not_stop_the_service()
       <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Infrastructure/Schema.cs#L35-L41"><code>Schema.cs</code> lines 35–41</a></dd>
       <dt>What</dt><dd>Parked messages keep their payload and error, but not their key, topic, partition or offset, and there is no way to send them back after a fix.</dd>
       <dt>Impact</dt><dd>Every incident ends with someone hand-writing SQL or a script under pressure.</dd>
-      <dt>Fix</dt><dd>Store key and position; add a small replay command that republishes selected dead letters to the topic and marks them replayed. The idempotent consumer makes replaying safe.</dd>
+      <dt>Evidence</dt><dd>Tested: replayed after its <code>OrderPaid</code>, a parked order showed "Placed".</dd>
+      <dt>Fix</dt><dd>Store key and position; add a small replay command that republishes selected dead letters and marks them replayed. Hold back the order's later events until then: the idempotent consumer makes a second replay harmless, not a late one.</dd>
       <dt>Effort</dt><dd>4–8 hours.</dd>
     </dl>
   </div>
@@ -184,8 +189,9 @@ public async Task A_short_database_outage_does_not_stop_the_service()
     <h3>F6. Outbox and processed-message tables grow without limit <span class="sev Low">Low</span></h3>
     <dl>
       <dt>What</dt><dd>Published outbox rows and processed message ids are never deleted.</dd>
-      <dt>Impact</dt><dd>Slowly growing tables and indexes; the relay's query and the projector's insert get slower over months.</dd>
-      <dt>Fix</dt><dd>A scheduled delete: published outbox rows older than 7 days; processed ids older than the longest possible redelivery window plus a margin (for example 14 days).</dd>
+      <dt>Impact</dt><dd>Slowly growing tables and indexes. The relay's query reads more between vacuums.</dd>
+      <dt>Evidence</dt><dd>Tested: 400-day-old rows stayed. That query read 30 pages at 10,000 rows and 762 at a million, in under 0.1 seconds.</dd>
+      <dt>Fix</dt><dd>A scheduled delete: published outbox rows older than 7 days; processed ids older than 21 days, because by default Kafka can keep a message for up to 14 days on a quiet topic.</dd>
       <dt>Effort</dt><dd>2 hours.</dd>
     </dl>
   </div>
@@ -195,23 +201,25 @@ public async Task A_short_database_outage_does_not_stop_the_service()
     <dl>
       <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs#L42"><code>OrderEventsConsumer.cs</code> line 42</a></dd>
       <dt>What</dt><dd><code>consumer.Commit(result)</code> makes a broker round trip for every message.</dd>
-      <dt>Impact</dt><dd>Fine at today's volume; becomes the bottleneck at a few hundred messages per second per partition.</dd>
+      <dt>Impact</dt><dd>Fine at today's volume; becomes a main limit at a few hundred messages per second per instance.</dd>
+      <dt>Evidence</dt><dd>Tested: 2,000 commits for 2,000 messages, 1 to 3 with the fix. Median: 410 messages per second, then 855 (one partition).</dd>
       <dt>Fix</dt><dd>Set <code>EnableAutoOffsetStore = false</code>, call <code>StoreOffset(result)</code> after the transaction commits, and let the client commit stored offsets in the background. The commit-after-processing guarantee is kept.</dd>
       <dt>Effort</dt><dd>2 hours.</dd>
     </dl>
   </div>
 
   <h2>5. Next steps</h2>
-  <p>In a client engagement, this report is followed by a 30-minute walkthrough call. If you want the fixes done, I implement them at €40/hour; for this system the estimate is 4–5 days for F1–F7, or 1 day for F1 and F2 alone.</p>
+  <p>A client also gets a 30-minute walkthrough call. If you want the fixes done, I implement them at €40/hour: for this system, 1 day for F1 and F2, or 4–5 days for all seven.</p>
 
   <div class="note" id="update" style="margin-top:12px;border-left-color:#1a7f37"><b>Since this report: all seven findings are fixed.</b>
     <ul style="margin:8px 0 0;padding-left:20px">
-      <li><b>F1, F2:</b> fixed, each with a test that failed before the fix. <b>F3:</b> fixed with one setting, without a new test. How, and why those fixes: <a href="blog/fixing-reliability-review-findings.html">Fixing the findings</a>. On 23 December the F1 fix was extended: a database outage longer than five minutes still stopped the service, and no longer does.</li>
+      <li><b>F1, F2:</b> fixed, each with a test that failed before the fix. <b>F3:</b> fixed with one setting, the timeout tested above. <a href="blog/fixing-reliability-review-findings.html">How, and why those fixes</a>. The F1 fix was later extended to outages longer than five minutes.</li>
       <li><b>F3, the throughput part</b> (16 December): fixed by <code>linger.ms=0</code>, with an opt-in pipelined relay (<a href="blog/kafka-outbox-relay-linger-ms-dotnet.html">measured</a>).</li>
-      <li><b>F4:</b> a monitor exports outbox age and open dead letters as metrics and drives <code>/health/ready</code> (<a href="https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics">README</a>). It does not measure consumer lag: take that from Kafka or your monitoring.</li>
+      <li><b>F4:</b> a monitor exports outbox age and open dead letters as metrics and drives <code>/health/ready</code> (<a href="https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics">README</a>). It does not measure consumer lag.</li>
       <li><b>F5</b> (16 December): replay and skip endpoints and per-order parking (<a href="blog/retries-dead-letters-dotnet.html">details</a>).</li>
-      <li><b>F6:</b> a cleanup job handles the outbox half (16 December). Processed-message ids are deleted after 21 days, not after the 14 days that the report gives as an example: with default settings, Kafka can keep a message for up to 14 days on a quiet topic.</li>
-      <li><b>F7:</b> the offset is stored after processing and the client commits in the background.</li>
+      <li><b>F6:</b> a cleanup job deletes old outbox rows (16 December) and processed-message ids.</li>
+      <li><b>F7:</b> fixed as recommended.</li>
+      <li id="corrections"><b>Corrected on 25 December 2026.</b> No longer claimed: the read model tolerates wrong order, the risk grows with load (F2); only a hanging broker matters, recovery is slower, sending batches has no risk (F3); warnings come at once (F4); replaying is safe (F5); inserts slow down, 14 days is enough (F6); the limit is per partition (F7).</li>
     </ul>
   </div>
 

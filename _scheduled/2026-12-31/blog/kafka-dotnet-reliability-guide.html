@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -177,7 +177,7 @@
 <tr><td><code>Close()</code> (not called by <code>Dispose</code>)</td><td>Call it in a <code>finally</code>. With <code>StoreOffset</code>, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">call <code>Commit()</code> just before it</a>, in its own <code>try</code>/<code>catch</code>. Without the <code>Commit()</code>, the last message ran again in a rolling deploy</td><td>The partitions wait for the session timeout, 45 s by default</td></tr>
 <tr><td><code>ShutdownTimeout</code> (30 s)</td><td>Longer than your slowest handler, with a Kubernetes grace period longer than that</td><td>A deploy cuts the handler off</td></tr>
 <tr><td><code>EnableIdempotence</code> (false)</td><td><code>true</code></td><td>The client's own retries can duplicate and reorder</td></tr>
-<tr><td><code>MessageTimeoutMs</code> (5 minutes)</td><td>What the caller can wait, for example 10 to 30 s in a relay</td><td>A frozen broker holds the relay, and its transaction, that long</td></tr>
+<tr><td><code>MessageTimeoutMs</code> (5 minutes)</td><td>What the caller can wait, for example 10 to 30 s in a relay</td><td>A frozen or stopped broker holds the relay, and its transaction, that long</td></tr>
 <tr><td><code>LingerMs</code> (5 ms)</td><td><code>0</code>, only on a producer that awaits each message</td><td>Each message waits 5 ms</td></tr>
 <tr><td><code>Partitioner</code> (CRC32)</td><td><code>Murmur2Random</code> if Java also produces to the topic. A change on an existing topic moves keys</td><td>One key lands on two partitions</td></tr>
 </table></div>

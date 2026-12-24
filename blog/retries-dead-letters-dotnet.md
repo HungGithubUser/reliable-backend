@@ -466,7 +466,7 @@ Running these against real PostgreSQL and Kafka in containers catches the bugs t
 - [ ]  When per-entity ordering matters, later messages for a parked entity are parked behind it.
 - [ ]  Attempt and total timeouts come from measured latency and the caller's deadline, not the defaults.
 - [ ]  Retries are capped by a budget, and the circuit breaker's minimum throughput fits the client's real traffic.
-- [ ]  There is a tested replay path, safe because consumers are idempotent.
+- [ ]  There is a tested replay path. Idempotent consumers make a second replay harmless; parking the entity's later messages keeps a late replay in order.
 - [ ]  A non-empty dead-letter store pages someone who owns it.
 
 The code for the relay, the consumer and the dead-letter handling is at **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.

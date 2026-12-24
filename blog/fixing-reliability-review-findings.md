@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/fixin
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html
 - Summary: A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.
 
@@ -14,7 +14,7 @@ A fifteen-second database outage stopped this .NET Kafka service, and two replic
 
 - **[F1, the outage](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f1):** retry for as long as the database is away, and dead-letter only bad messages. After an unexpected error, `Seek` back, so no message is skipped.
 - **[F2, the order of events](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f2):** let one relay publish at a time, with a PostgreSQL advisory lock.
-- **[F3, a hanging broker](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f3):** give up on a send after 30 seconds instead of five minutes.
+- **[F3, a hanging or stopped broker](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f3):** give up on a send after 30 seconds instead of five minutes.
 
 The fixes for F1 and F2 follow the same rhythm:
 
@@ -264,9 +264,9 @@ The lock only works between relays that ask for it: PostgreSQL [does not enforce
 
 `FOR UPDATE SKIP LOCKED` stays in the query. With the advisory lock it never skips anything, but it costs nothing and still guarantees that two relays can never publish the same row at the same time if the lock is ever removed by mistake.
 
-## F3: a hanging broker held a transaction for five minutes
+## F3: a hanging or stopped broker held a transaction for five minutes
 
-The relay holds its transaction open while it waits for Kafka, and the producer did not set `MessageTimeoutMs`, so librdkafka's default applied: five minutes. The fix is one setting, so it got no new test:
+The relay holds its transaction open while it waits for Kafka, and the producer did not set `MessageTimeoutMs`, so librdkafka's default applied: five minutes. The fix is one setting, so it got no new test at the time:
 
 ```csharp
 EnableIdempotence = true,   // broker drops producer retries, and keeps per-partition order
@@ -275,6 +275,8 @@ MessageTimeoutMs = 30_000,  // give up on a hanging broker after 30 s instead of
 ```
 
 The existing frozen-broker test from the [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) covers the behaviour around it: requests are still accepted while the broker hangs, and messages are delivered once it recovers. The structural part of the finding, publishing one message at a time inside the transaction, was left for later. It limits throughput, not correctness.
+
+**Tested later (25 December 2026):** in the reviewed code the transaction stayed open for 300 seconds, with Kafka frozen and with Kafka stopped. With the 30-second setting it was 30 to 31 seconds (five runs each on GitHub's machines).
 
 ## What was deliberately not fixed
 

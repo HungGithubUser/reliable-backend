@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/testi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html
 - Summary: Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.
 
@@ -222,7 +222,7 @@ The `before` order at the top matters too. Without it, a broken pipeline would p
 
 ### Pausing and stopping are different failures
 
-A **stopped** broker refuses connections. Clients notice immediately, log an error and retry, and most code handles that reasonably.
+A **stopped** broker refuses connections. Clients notice immediately, log an error and retry, and most code handles that reasonably. An awaited produce call is the exception: it waits as long as with a frozen broker, 300 seconds by default in my test.
 
 A **paused** container is frozen by the kernel: its sockets stay open, but nothing answers. To the client this looks like a broker under extreme load, or a network that silently drops packets, and it is the nastier case in production. Requests do not fail; they **hang** until a timeout fires, and the default timeouts are long: `librdkafka` waits up to five minutes (`message.timeout.ms`) before it gives up on a produced message. Code that awaits a produce call inside an HTTP request will hang with it.
 

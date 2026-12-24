@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16, 23 and 24 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.</p>
 <p>The review still produced <a href="#findings">seven findings</a>, and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.</p>
 <p>Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived <strong>between</strong> the components: in what one does when another misbehaves, and in what changes when there are two of something.</p>
@@ -169,7 +169,7 @@
 <tbody>
 <tr><td><strong>Crash:</strong> the consumer dies after its database commit, before the offset commit</td><td>Fine. The message comes again and is skipped, because its id was saved in the same transaction.</td></tr>
 <tr><td><strong>Retry:</strong> the relay publishes a message twice</td><td>Fine, for the same reason.</td></tr>
-<tr><td><strong>Slow:</strong> the broker hangs while the relay publishes</td><td><strong>Finding F3.</strong> A database transaction stays open for up to 5 minutes.</td></tr>
+<tr><td><strong>Slow:</strong> the broker hangs while the relay publishes</td><td><strong>Finding F3.</strong> A database transaction stays open for 5 minutes at a time. A stopped broker does the same.</td></tr>
 <tr><td><strong>Down:</strong> the database is away for 15 seconds</td><td><strong>Finding F1, serious.</strong> The consumer gives up and writes a dead letter to the same database. That fails too, and the whole service stops.</td></tr>
 <tr><td><strong>Two:</strong> two instances each run a relay</td><td><strong>Finding F2, serious.</strong> The second can publish a later event of an order before the first has published the earlier one.</td></tr>
 </tbody>
@@ -219,7 +219,7 @@
 <tr>
 <td><code>rg -n &quot;ProducerConfig&quot; -A 10</code> and check <code>EnableIdempotence</code>, <code>MessageTimeoutMs</code></td>
 <td>Producer settings</td>
-<td>Without idempotence, producer retries can duplicate or reorder; without a message timeout, a hanging broker blocks for five minutes.</td>
+<td>Without idempotence, producer retries can duplicate or reorder; without a message timeout, a hanging or stopped broker blocks for five minutes.</td>
 </tr>
 <tr>
 <td><code>rg -n &quot;Parallel\.ForEach|Task\.WhenAll|Task\.Run&quot; -g &quot;*Consumer*.cs&quot;</code></td>
@@ -350,7 +350,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 <p>The report also lists <strong>what is already good</strong>. That tells the team which patterns to keep when they fix the rest, and it stops a fix for one finding from undoing a guarantee somewhere else.</p>
 
 <h2 id="findings">What the review found: seven findings, two of them serious</h2>
-<p>This is the summary from the <a href="../sample-review.html" data-goatcounter-click="sample/reliability-review-checklist">sample report</a> on my own service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>:</p>
+<p>This is the summary from the <a href="../sample-review.html" data-goatcounter-click="sample/reliability-review-checklist">sample report</a> on my own service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. F1 was reproduced for the report; I tested F2 to F7 afterwards and corrected details on 25 December 2026:</p>
 <div style="overflow-x:auto"><table>
 <thead>
 <tr>
@@ -362,7 +362,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 </thead>
 <tbody><tr>
 <td>F1</td>
-<td>A 15-second database outage stops the whole service (reproduced)</td>
+<td>A 15-second database outage stops the whole service</td>
 <td>High</td>
 <td>4 h</td>
 </tr>
@@ -374,7 +374,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 </tr>
 <tr>
 <td>F3</td>
-<td>A hanging broker keeps a database transaction open for up to 5 minutes</td>
+<td>A Kafka outage keeps a database transaction open for 5 minutes at a time</td>
 <td>Medium</td>
 <td>4 h</td>
 </tr>
