@@ -22,7 +22,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html</loc><lastmod>2026-12-24</lastmod></url>
@@ -38,7 +38,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html</loc><lastmod>2026-12-23</lastmod></url>

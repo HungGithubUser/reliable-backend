@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/azure
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with an Azure Service Bus emulator Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html
 - Summary: With lock renewal off, an 8 s handler on a 5 s lock ran 10 times and was dead-lettered. With the default renewal, a 12 s handler ran once. Emulator test.
@@ -20,7 +20,7 @@ So keep renewal on, **set `MaxAutoLockRenewalDuration` above your slowest handle
 
 I measured this with `ServiceBusProcessor` from Azure.Messaging.ServiceBus 7.21.0, against the Service Bus emulator 2.0.1 in Testcontainers, not against Azure itself. The queues had a lock duration of 5 seconds and a max delivery count of 10. The emulator shows how the SDK and the lock rules behave. It does not prove the timing on Azure.
 
-**Do you use sessions on 7.21.0?** That version has [a bug that can stop a `ServiceBusSessionProcessor`](https://github.com/Azure/azure-sdk-for-net/issues/63538) after it loses its session link. The report and [the changelog](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md) name only the session processor. The plain `ServiceBusProcessor` on this page kept receiving after every expired lock.
+**Do you use sessions?** Version 7.21.0 has [a bug that can stop a `ServiceBusSessionProcessor`](https://github.com/Azure/azure-sdk-for-net/issues/63538). On 24 December 2026 [the fix](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md) was not in a stable release yet. This page is about the plain `ServiceBusProcessor`.
 
 ## The results
 
@@ -145,11 +145,12 @@ From the dead-letter queue, the two failures look the same. A handler that threw
 ## What to do
 
 - **Leave auto lock renewal on.** With the default 5 minutes, the 12-second handler on a 5-second lock ran once and completed. Turning it off with `TimeSpan.Zero` is what gave 10 runs and no completion.
-- **Set `MaxAutoLockRenewalDuration` above your slowest handler.** The default is 5 minutes. If a handler can run longer, raise it, or use `Timeout.InfiniteTimeSpan` and put your own timeout in the handler.
+- **Set `MaxAutoLockRenewalDuration` above your slowest handler.** The default is 5 minutes. If a handler can run longer, raise it, or use `Timeout.InfiniteTimeSpan` and put your own timeout in the handler. In Azure Functions the setting is [`maxAutoLockRenewalDuration` in `host.json`](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-service-bus#hostjson-settings), also 5 minutes by default. It does not apply to functions that receive a batch: there the lock duration of the queue or subscription is the limit (from the docs, not tested).
 - **Be careful with `PrefetchCount`** (default 0, not tested here). The lock [starts when a message enters the prefetch buffer](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-prefetch), but in the source the processor renews only messages it has handed to a handler. So a message can lose its lock while it waits.
 - **Set the lock duration above your normal processing time anyway.** The docs recommend this (the maximum is 5 minutes), so renewal is a safety net, not the plan. The lock can still be lost for other reasons: the docs list service updates, entity changes and a lost connection.
 - **Subscribe to `args.MessageLockLostAsync`** and stop the work when it fires, before the side effect if you can. In this test it fired within 0.1 s of the next handler starting. It is a client-side timer, so the SDK notes it can be subject to clock drift.
-- **Treat `MessageLockLost` from `CompleteMessageAsync` as "someone else has this message now".** Do not retry the complete. The [dead-letter docs](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues) say: "receive the message again and process it, rather than retrying the settlement on the original message." (The locks page says the client retries after a lock lost in a service update or a dropped connection; that is a different case from an expired lock.) Log it as a warning: it means your work may have run twice.
+- **Treat `MessageLockLost` from `CompleteMessageAsync` as "I no longer hold this message".** Do not retry the complete. Another handler may have the message already, it may still come back, or it may be in the dead-letter queue. The [dead-letter docs](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues) say: "receive the message again and process it, rather than retrying the settlement on the original message." Log it as a warning: it means your work may run twice.
+- **If you get `MessageLockLost` before the lock time is up, look at the connection.** When the link drops, or is closed after 10 idle minutes, completing a message you received on it [can fail with this error](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/TROUBLESHOOTING.md#message-or-session-lock-is-lost-before-lock-expiration-time), although the lock has not expired (from the docs, not tested). More renewal does not stop a link from dropping, so the handler still has to be idempotent.
 - **Make the side effect idempotent.** Set the `MessageId` when you send, and use it as the key. In this test one message ran its side effect 10 times. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 - **Look at the logs before you replay the dead-letter queue.** `MaxDeliveryCountExceeded` came from both a throwing handler and a slow one. Replaying a "failed" message whose side effect already ran 10 times makes it 11.
 - **Wait a moment before you rethrow a transient error.** 10 deliveries took 0.2 seconds. A short outage of a dependency is enough to dead-letter a message.

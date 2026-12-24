@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/backg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html
 - Summary: On .NET 10, one unhandled exception in a BackgroundService stops the whole host, still with exit code 0. Also tested: blocked startup and slow shutdown.
@@ -15,7 +15,7 @@ Your message consumer is a `BackgroundService`: a loop in `ExecuteAsync` that re
 
 On .NET 10, with the default settings:
 
-- **The loop throws:** the whole host stops, healthy services included, and the process still exits with code 0. Set `Environment.ExitCode = 1` yourself, and do not end `Program.cs` with `return 0;`.
+- **The loop throws:** the whole host stops, healthy services included, and the process still exits with code 0. Set `Environment.ExitCode = 1` yourself, and do not end `Program.cs` with `return 0;`. In a Windows Service that is not enough: see the section on exceptions.
 - **The loop blocks before its first `await`:** startup is no longer held up. On .NET 8 and 9 it is.
 - **The host stops while a message is being handled:** it waits up to `ShutdownTimeout`, 30 seconds by default. If the handler needs longer (tested with a 3-second timeout), the message is left uncommitted and the consumer is still in its group. Make the timeout longer than your slowest handler.
 
@@ -51,6 +51,8 @@ One consumer's bug stops the whole host. The healthy heartbeat stops too: not be
 
 If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in `ExecuteAsync` (building the consumer and `Subscribe` can fail too), set `Environment.ExitCode = 1`, and rethrow. This only works if your `Program.cs` returns nothing. If it ends in `return 0;`, .NET [ignores `Environment.ExitCode`](https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode): write `return Environment.ExitCode;` there instead. I tested both on .NET 10.0.16: with `return 0;` the process exited with 0, with `return Environment.ExitCode;` it exited with 1.
 
+**In a Windows Service this is not enough.** The host tells Windows that the service stopped normally, [with its own exit code](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/System.ServiceProcess.ServiceController/src/System/ServiceProcess/ServiceBase.cs#L503-L535), not `Environment.ExitCode`. Microsoft's [Windows Service guide](https://learn.microsoft.com/en-us/dotnet/core/extensions/windows-service) calls `Environment.Exit(1)` in the catch instead, so that the configured recovery options restart it. That skips the graceful stop of your other services (from the docs and the 10.0.16 source, not tested).
+
 Skip the `catch` when `stoppingToken` is cancelled, or a normal stop looks like a failure.
 
 ```csharp
@@ -68,6 +70,12 @@ From .NET 11, `RunAsync` fails with the service's exception and the process typi
 With `Ignore` the exception is logged once, and that is all. Nothing restarts the consumer, the process keeps running, and its health checks will presumably stay green unless one of them looks at the consumer. After the one log line, the only sign is a growing consumer lag.
 
 Before .NET 6 this was the default, and back then the exception was not even logged (see Microsoft's [.NET 6 breaking change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling)).
+
+### The loop ends without an exception: no log line at all
+
+If `ExecuteAsync` simply returns, `StopHost` does nothing. The host [acts only on an exception](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L174-L205), so the process keeps running without its consumer and logs nothing (from the 10.0.16 source, not tested).
+
+An easy way to get there is a `catch (OperationCanceledException)` around the loop, meant for shutdown. An `HttpClient` timeout [throws that type too](https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient), so one slow call ends the consumer. Add `when (stoppingToken.IsCancellationRequested)` to that catch.
 
 ### What to do
 
@@ -87,7 +95,7 @@ host.StartAsync took 0.00 s; the service registered after it started at 0.00 s
 
 On .NET 10 startup is not held up. This is a deliberate change, documented as ["BackgroundService runs all of ExecuteAsync as a Task"](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task): all of `ExecuteAsync` now runs on a background thread. I did not rerun the test on an older runtime.
 
-**The same change hides startup failures.** In a separate check, a service that threw before its first `await`, as with a bad consumer setting, crashed the process on .NET 9 but let it exit with code 0 on .NET 10.
+**The same change hides startup failures.** In a separate check, a service that threw before its first `await`, as with a bad consumer setting, crashed the process on .NET 9 but let it exit with code 0 on .NET 10. To fail at startup again, override `StartAsync` and check the settings there, before you call `base.StartAsync`. An exception at that point [aborts the host's startup](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L120-L133) (from the [change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task) and the source, not tested).
 
 If your service still targets .NET 8 or 9, make `await Task.Yield()` the very first line of `ExecuteAsync`, before building the consumer or calling `Subscribe`, which can block too. Alternatively, wrap the loop in `Task.Run`.
 
@@ -129,7 +137,11 @@ With enough time, the host waits for the service's `ExecuteAsync` task to comple
 
 Work that is not awaited inside that task is not waited for: fire-and-forget handlers, or messages handed to a `Channel` with its own workers.
 
-The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy.
+The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in `Program.cs`, here to 60 seconds (the test uses the same line with 3 and 15):
+
+```csharp
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(60));
+```
 
 **With several consumers, the timeout is shared.** By default the host stops services one after another, and the next one keeps consuming until its turn; `HostOptions.ServicesStopConcurrently = true` (.NET 8 and later) stops them together.
 
