@@ -27,7 +27,7 @@ This is what the one-week, €450 review delivers. To show it with real code, I 
 
 **Recommendation:** fix F1 first, F2 before running more than one instance (a rolling deploy already does), and F3 and F4 in the same sprint. Estimated total for F1–F7: 4–5 days.
 
-**Update:** all seven findings have since been [fixed](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update). **Corrected on 25 December 2026:** I tested F2 to F7 after writing the report. All six problems are real and no severity changed, but details in each were wrong, including [the replay advice in F5](https://hunggithubuser.github.io/reliable-backend/sample-review.html#corrections).
+**Update:** F1, F2, F3, F6 and F7 have since been fixed, F4 and F5 partly. [What was done, and what is still open](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update). **Corrected on 25 December 2026:** I tested F2 to F7 after writing the report. All six problems are real and no severity changed, but details in each were wrong, including [the replay advice in F5](https://hunggithubuser.github.io/reliable-backend/sample-review.html#corrections).
 
 ## 2. Scope and method
 
@@ -246,12 +246,12 @@ Set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the transa
 
 A client also gets a 30-minute walkthrough call. If you want the fixes done, I implement them at €40/hour: for this system, 1 day for F1 and F2, or 4–5 days for all seven.
 
-**Since this report: all seven findings are fixed.**
+**Since this report: five findings are fixed, F4 and F5 partly.**
 
 - **F1, F2:** fixed, each with a test that failed before the fix. **F3:** fixed with one setting, the timeout tested above. [How, and why those fixes](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). The F1 fix was later extended to outages longer than five minutes.
 - **F3, the throughput part** (16 December): fixed by `linger.ms=0`, with an opt-in pipelined relay ([measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
-- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). It does not measure consumer lag.
-- **F5** (16 December): replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)).
+- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). Still open: consumer lag is not measured, so a stuck consumer goes unnoticed, and Kafka has no check of its own.
+- **F5** (16 December): replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)). A dead letter now keeps its key. Still open: it does not keep its topic, partition and offset. The replay does not need them.
 - **F6:** a cleanup job deletes old outbox rows (16 December) and processed-message ids.
 - **F7:** fixed as recommended.
 - **Corrected on 25 December 2026.** No longer claimed: the read model tolerates wrong order, the risk grows with load (F2); only a hanging broker matters, recovery is slower, sending batches has no risk (F3); warnings come at once (F4); replaying is safe (F5); inserts slow down, 14 days is enough (F6); the limit is per partition (F7).
