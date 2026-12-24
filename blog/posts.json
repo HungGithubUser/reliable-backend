@@ -26,7 +26,7 @@
   {
     "slug": "rabbitmq-dead-letter-queue-dotnet",
     "date": "16 December 2026",
-    "title": "RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+",
+    "title": "RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping",
     "description": "How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit."
   },
   {

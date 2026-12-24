@@ -84,6 +84,7 @@
   <p class="meta">Duong Quang Hung · 8 January 2027 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests">KafkaConsumerMemory.Tests</a></p>
 <p>A .NET service with a Confluent.Kafka consumer runs for weeks at a steady memory level. Then it has a backlog to work off: it was down for an hour, or it starts with a new group at the beginning of a large topic. The pod's memory climbs, sometimes until Kubernetes kills it with <code>OOMKilled</code>, and after the restart the same backlog is waiting. The managed heap, in the meantime, looks small. Where is the memory?</p>
 <p><strong>It is in librdkafka, the native client under Confluent.Kafka.</strong> It fetches messages ahead of the handler and keeps them in a queue outside the managed heap until <code>Consume</code> returns them. While the consumer keeps up, that queue is nearly empty. When the handler is slower than the fetching, it fills to its limit. With the default settings and messages of 1 KB or more, count on about 100 MB for each consumer instance that is behind.</p>
+<p>It looks like a memory leak, but a full queue stops growing at its limit. <a href="#leak">How to tell the two apart</a> is below.</p>
 <p>To use less, lower <code>queued.max.messages.kbytes</code>, and with a fast handler lower <code>fetch.queue.backoff.ms</code> too; <a href="#settings">the settings are below</a>. What I measured:</p>
 <ul>
 <li><strong>Defaults, 1,000-byte messages, a handler that takes 5 ms:</strong> the queue held 65.0 to 65.2 MB and the process grew by 96 to 97 MB. The managed heap peaked at 3.1 to 3.3 MB.</li>
@@ -141,11 +142,20 @@
 <p>For <code>queued.min.messages</code> the reference says "per topic+partition", and that is not what I measured. With 100-byte messages the queue stopped at 105,000 to 109,000 messages with one partition and about 118,000 with three, not at 300,000. In this version, both limits acted on the consumer's one queue. It matches the source, where <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_fetcher.c#L3763-L3778">the two checks</a> sit next to each other and read the same queue.</p>
 
 <h3 id="overhead">Each queued message costs about 400 to 500 bytes on top of its size</h3>
-<p><code>fetchq_size</code> counts the bytes of the messages: 68,323 messages of 1,000 bytes are the 65.2 MB in the first row. The process grew by about one and a half times that. Dividing the difference by the number of queued messages gives 463 to 518 bytes per message for the 1,000-byte rows and 387 to 401 bytes for the two 100-byte rows.</p>
+<p><code>fetchq_size</code> counts the bytes of the message values, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_op.c#L1005-L1007">not the keys or headers</a>. The test messages had neither: 68,323 messages of 1,000 bytes are the 65.2 MB in the first row. The process grew by about one and a half times that. Dividing the difference by the number of queued messages gives 463 to 518 bytes per message for the 1,000-byte rows and 387 to 401 bytes for the two 100-byte rows.</p>
 <p>So a 100-byte message occupied close to 500 bytes while it waited, and 100,000 of them cost about 50 MB although they carry 10 MB. That figure is derived from the growth of the whole process, so it includes anything else that grew in those seconds; I did not measure librdkafka's allocations directly.</p>
 
 <h3>A heap dump does not show this memory</h3>
 <p>The managed heap is the smallest column. Confluent.Kafka copies a message into a .NET object when <code>Consume</code> returns it, not when it is fetched, so the heap only ever saw the few messages the handler was working on. A GC metric will not show the queue either.</p>
+
+<h3 id="leak">Is it a full queue or a leak?</h3>
+<p>Put three lines in one graph: process memory, the managed heap, and <a href="#settings"><code>fetchq_size</code></a> for each consumer.</p>
+<ul>
+<li><strong>Process memory rises with <code>fetchq_size</code> and levels off when the queue is full:</strong> it is the queue. Lower the limits.</li>
+<li><strong>The managed heap rises too:</strong> look in your own code first, for example at messages kept in a list or a channel. A heap dump helps here.</li>
+<li><strong>Process memory keeps rising while the other two are flat:</strong> it is not this queue, and lower limits will not stop it. Check that the service does not keep creating consumers or producers without disposing them. If it settles at a higher level instead of rising without end, it may be memory fragmentation: that is <a href="https://github.com/confluentinc/librdkafka/issues/5218#issuecomment-4325647876">how a librdkafka contributor tells it from a leak</a>. They suggest trying another allocator, jemalloc.</li>
+</ul>
+<p>I measured only the first case. Check the client version as well: before librdkafka 1.5.0 the default of <code>queued.max.messages.kbytes</code> was <a href="https://github.com/confluentinc/librdkafka/blob/v1.4.4/CONFIGURATION.md">1048576</a>, about 1 GB, not 65536. With messages larger than about 10 KB the queue could grow that far; smaller ones stopped at 100,000 messages first (from the source, not measured).</p>
 
 <h3>The queue goes over its limit by one fetch response</h3>
 <p>librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka.c#L2766-L2767">multiplies the setting by 1,000</a>, not 1,024, so the default limit is 65,536,000 bytes, 62.5 MB as counted here. The queue ended above it (63.2 to 63.3 MB with one partition, 65.0 to 65.2 with three) because the limit is checked before a fetch is sent, not while its response is added.</p>
@@ -215,19 +225,26 @@
 </tbody>
 </table></div>
 <p>Pausing emptied the queue, and the memory went back to the operating system: the process shrank by 68 or 69 MB. In the source, the pause handler ends with the comment <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_partition.c#L2122-L2126">"Flush partition's fetch queue"</a>. After the resume the consumer continued at the next offset, with no message skipped or repeated, and fetched the discarded 65 MB again.</p>
-<p>Two consequences:</p>
+<p>Three consequences:</p>
 <ul>
-<li><strong><code>Pause</code> is a way to give the memory back</strong> while a consumer waits for something, for example a dependency that is down.</li>
-<li><strong>It is not free to use per message.</strong> Every pause throws away what was fetched for that partition and every resume starts with a new fetch. In <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on slow handlers and max.poll.interval.ms</a> a loop that paused and resumed around every message delivered each message about 0.5 s late. I had measured that delay there without its cause; a queue that is emptied on every pause fits it.</li>
+<li><strong><code>Pause</code> is a way to give the memory back</strong> while a consumer waits for something, for example a dependency that is down. Do it as the test did: pause every assigned partition and keep calling <code>Consume</code>. All partitions share one queue, and the flush <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_queue.c#L246-L290">stops at the first message of another partition</a>. What is left is dropped only when <code>Consume</code> gets to it. So pausing one partition of several may free little at first (from the source, not measured).</li>
+<li><strong>Do not pause and resume all the time.</strong> There is <a href="https://github.com/confluentinc/librdkafka/issues/5218">an open report</a> of memory that keeps growing with hundreds of pauses a second. The cause is not confirmed, and I did not test it.</li>
+<li><strong><code>Pause</code> is not free to use per message.</strong> Every pause throws away what was fetched for that partition and every resume starts with a new fetch. In <a href="kafka-max-poll-interval-slow-handler-dotnet.html">the post on slow handlers and max.poll.interval.ms</a> a loop that paused and resumed around every message delivered each message about 0.5 s late. I had measured that delay there without its cause; a queue that is emptied on every pause fits it.</li>
 </ul>
 
 <h2 id="settings">What to set</h2>
-<p>Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response. That was measured without compression. On a compressed topic the response can take several times more: the fetch settings limit compressed bytes, while the queue counts messages after decompression (from the librdkafka source, not measured).</p>
+<p>Start from a budget. For each consumer instance in the process, the queue can hold the lower of the two limits plus one fetch response. That was measured with one broker, without compression, keys or headers. Three things can add to it; I took them from librdkafka's source and documentation and did not measure them:</p>
 <ul>
-<li><strong>At the default limits</strong> the process grew by roughly 500 bytes per queued message on top of the payload. With messages of 1 KB or more, that is about 100 MB per consumer instance that is behind; more if the fetch sizes were raised.</li>
+<li><strong>Several brokers:</strong> each broker connection can have <a href="https://github.com/confluentinc/librdkafka/wiki/FAQ#how-are-partitions-fetched">one fetch request outstanding</a>, so count one response per broker.</li>
+<li><strong>Compression:</strong> the fetch settings limit <a href="https://github.com/confluentinc/librdkafka/issues/2076#issuecomment-433687339">compressed bytes</a>, while the queue counts messages after decompression. One response can take several times more.</li>
+<li><strong>Keys and headers:</strong> <code>queued.max.messages.kbytes</code> counts <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_op.c#L1005-L1007">only the message value</a>. If your headers are large, add them yourself.</li>
+</ul>
+<p>What the process needed on top of the queued bytes:</p>
+<ul>
+<li><strong>At the default limits</strong> the process grew by roughly 500 bytes per queued message on top of the payload. With messages of 1 KB or more, that is about 100 MB per consumer instance that is behind; more if the fetch sizes were raised, or with many partitions, several brokers or compressed messages.</li>
 <li><strong>At lowered limits</strong> a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, two to three times the queue itself. Take the growth for a lowered limit from the tables.</li>
 </ul>
-<p>The managed heap needs its own room: in a container with a memory limit, the .NET GC by default <a href="https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector#heap-hard-limit-percent">lets the heap grow to 75% of that limit</a>, and this queue comes on top.</p>
+<p>The managed heap needs its own room: in a container with a memory limit, the .NET GC by default <a href="https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector#heap-hard-limit-percent">lets the heap grow to 75% of that limit</a>, and this queue comes on top. If the two do not fit together, lower the percentage with <code>System.GC.HeapHardLimitPercent</code> in <code>runtimeconfig.json</code>, or with the environment variable <code>DOTNET_GCHeapHardLimitPercent</code>. The variable takes a hexadecimal value: <code>32</code> means 50%. I did not test this setting here.</p>
 <pre><code>var config = new ConsumerConfig
 {
     // ...
@@ -258,7 +275,7 @@
 
 <h2 id="what-this-does-not-cover">What this does not cover</h2>
 <ul>
-<li><strong>One broker, three partitions.</strong> With several brokers the client fetches from each of them; I did not measure whether the overshoot is then one response per broker.</li>
+<li><strong>One broker, three partitions.</strong> With several brokers the client can have <a href="https://github.com/confluentinc/librdkafka/wiki/FAQ#how-are-partitions-fetched">one fetch outstanding for each of them</a>, so the overshoot can be one response per broker. I did not measure that.</li>
 <li><strong>Uncompressed messages.</strong> The payloads were random bytes without compression. A compressed topic was not measured.</li>
 <li><strong><code>Assign</code>, not <code>Subscribe</code>.</strong> The probe assigns partitions directly so that no rebalance interferes. A consumer in a group uses the same <code>Consume</code> call and the same settings, but I did not repeat the measurements with a group.</li>
 <li><strong>glibc on x64.</strong> How much memory returns to the operating system after a pause, and the bytes per queued message, depend on the allocator. An Alpine image (musl) may behave differently.</li>
@@ -267,7 +284,7 @@
 
 <h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
-<li><input aria-hidden="true" disabled="" type="checkbox"> The container's memory limit covers the runtime, the handler and, for every consumer instance in the process, the queue limit plus one fetch response.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The container's memory limit covers the runtime, the handler and, for every consumer instance in the process, the queue limit plus one fetch response per broker, with room for the cost per message, keys and headers.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> You compared process memory with the managed heap before looking for a leak in your own code.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> <code>queued.max.messages.kbytes</code> and, for small messages, <code>queued.min.messages</code> are set on purpose, not left at 65536 and 100,000 by default.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> If the limits are low and the handler is fast, <code>fetch.queue.backoff.ms</code> is lowered too, and the read rate was measured.</li>
