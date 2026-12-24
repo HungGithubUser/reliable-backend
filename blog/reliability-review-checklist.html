@@ -249,7 +249,7 @@
 <tr>
 <td><code>rg -n &quot;await .*ProduceAsync&quot; -B 4</code> inside a <code>foreach</code>, then check <code>LingerMs</code></td>
 <td>A producer that <strong>awaits every message</strong></td>
-<td>Each message then waits out librdkafka&#39;s default <code>linger.ms</code> of 5 ms: I measured 170 messages a second instead of 4,000 (about 2,000 when PostgreSQL commits wait for the disk). See <a href="kafka-outbox-relay-linger-ms-dotnet.html">the linger.ms post</a>.</td>
+<td>Each message then waits out librdkafka&#39;s default <code>linger.ms</code> of 5 ms: I measured under 200 messages a second instead of 2,400 to 5,400, depending on the machine. See <a href="kafka-outbox-relay-linger-ms-dotnet.html">the linger.ms post</a>.</td>
 </tr>
 <tr>
 <td><code>rg -n &quot;(id|position|sequence) &gt; @?last|LastProcessed|HighWaterMark&quot; -i</code></td>

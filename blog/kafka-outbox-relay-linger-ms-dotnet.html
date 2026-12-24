@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slow Kafka ProduceAsync in .NET: the linger.ms default</title>
-<meta name="description" content="If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.">
+<meta name="description" content="If you await each ProduceAsync, the default linger.ms of 5 ms caps you under 200 msg/s. linger.ms=0 made my outbox relay 14 to 29 times faster.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Slow Kafka ProduceAsync in .NET: the linger.ms default">
-<meta property="og:description" content="If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.">
+<meta property="og:description" content="If you await each ProduceAsync, the default linger.ms of 5 ms caps you under 200 msg/s. linger.ms=0 made my outbox relay 14 to 29 times faster.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -82,16 +82,16 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second","description":"If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"One line made my .NET Kafka outbox relay over 10 times faster","description":"If you await each ProduceAsync, the default linger.ms of 5 ms caps you under 200 msg/s. linger.ms=0 made my outbox relay 14 to 29 times faster.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second</h1>
+  <h1>One line made my .NET Kafka outbox relay over 10 times faster</h1>
   <p class="meta">Duong Quang Hung · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>Your outbox relay is correct: it reads unpublished rows in order, publishes each one, waits for Kafka to confirm, then marks them. But it is stuck at under 200 messages a second. Why?</p>
-<p><strong>Because Confluent.Kafka waits up to 5 ms to fill each batch.</strong> That is the default <code>linger.ms</code>. My relay was capped at about <strong>170 messages a second</strong>, with the broker less than a millisecond away. If your relay awaits every <code>ProduceAsync</code>, set this on its producer:</p>
+<p><strong>Because Confluent.Kafka waits up to 5 ms to fill each batch.</strong> That is the default <code>linger.ms</code>. My relay was capped at about <strong>180 messages a second</strong>, with the broker less than a millisecond away. If your relay awaits every <code>ProduceAsync</code>, set this on its producer:</p>
 <pre><code class="language-csharp">new ProducerConfig
 {
     BootstrapServers = options.BootstrapServers,
@@ -101,29 +101,32 @@
     LingerMs = 0,   // this producer awaits every message: there is never a second one to batch
 }
 </code></pre>
-<p>Changing only <code>LingerMs</code> made the relay about 20 times faster in these runs, and about 13 times with durable database settings. The ordering and the delivery guarantees are the same. The test suite stayed green, including a test that freezes the broker mid-run and checks that nothing is lost.</p>
+<p>Changing only <code>LingerMs</code> made the relay 14 to 29 times faster, depending on the machine. The ordering and the delivery guarantees are the same. The test suite stayed green, including a test that freezes the broker mid-run and checks that nothing is lost.</p>
 <p>Only do this for a producer that really awaits each message. A producer shared with code that fires many messages at once loses the batching that <code>linger.ms</code> exists for. Give the relay its own producer instance, as reliable-orders does.</p>
-<h2 id="the-numbers-170-4-000-or-up-to-46-000-messages">The numbers: 170, 4,000 or up to 46,000 messages a second</h2>
-<p>I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a single Kafka broker with <code>acks=all</code> and the idempotent producer. Two runs per setting:</p>
+<h2 id="the-numbers-170-4-000-or-up-to-46-000-messages">The numbers: under 200 messages a second, or 2,400 to 5,400</h2>
+<p>I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a single Kafka broker with <code>acks=all</code> and the idempotent producer. Kafka, PostgreSQL (with durable settings) and the relay shared one machine. These are six runs on GitHub's machines with 4 virtual processors, each setting twice per run:</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Relay</th><th>linger.ms</th><th>10,000 messages took</th><th>Throughput</th></tr></thead>
 <tbody>
-<tr><td>Await every message</td><td>5 (default)</td><td>57–59 s</td><td>169–176 msg/s</td></tr>
-<tr><td>Await every message</td><td>0</td><td>2.2–2.7 s</td><td>3,700–4,500 msg/s</td></tr>
-<tr><td>Pipelined, batch of 100</td><td>5</td><td>0.77–0.82 s</td><td>12,200–13,100 msg/s</td></tr>
-<tr><td>Pipelined, batch of 500</td><td>5</td><td>0.22–0.24 s</td><td>41,200–46,100 msg/s</td></tr>
+<tr><td>Await every message</td><td>5 (default)</td><td>53–57 s</td><td>176–189 msg/s</td></tr>
+<tr><td>Await every message</td><td>0</td><td>1.9–4.2 s</td><td>2,400–5,400 msg/s</td></tr>
+<tr><td>Pipelined, batch of 100</td><td>5</td><td>0.78–0.98 s</td><td>10,200–12,800 msg/s</td></tr>
+<tr><td>Pipelined, batch of 500</td><td>5</td><td>0.24–0.35 s</td><td>28,500–42,000 msg/s</td></tr>
 </tbody>
 </table></div>
-<p>PostgreSQL ran with <code>fsync</code> off in these runs, the default of Testcontainers for .NET. I measured again with durable settings on a busier machine, six runs each, in messages a second:</p>
+<p>With the default, every machine gave nearly the same rate, because the wait is fixed. Without the wait, the rate depended on the machine.</p>
+<h3>What sets the rate once the wait is gone</h3>
+<p>I took the relay with <code>linger.ms=0</code> and batches of 100 rows, and changed one thing at a time. That was six more runs on the same kind of machine, with each case three times per run. I compared the middle times:</p>
 <ul>
-<li>Default linger: 156–163</li>
-<li><code>linger.ms=0</code>: 1,800–2,300</li>
-<li>Pipelined, batches of 100: 5,900–8,700</li>
-<li>Pipelined, batches of 500: 20,000–29,000</li>
+<li><strong>Other programs kept all processors busy:</strong> it took 10 to 13 times as long. So expect less on a busy machine.</li>
+<li><strong>Only the producer, no database:</strong> it still took 80 to 92% of the time. So most of the time goes to sending each message and waiting for the broker's answer.</li>
+<li><strong>Only the database, no broker:</strong> it took 8 to 10% of the time, with commits that wait for the disk. So on these machines, PostgreSQL and its disk are not what holds this relay back.</li>
+<li><strong>Batches of 10 rows:</strong> 1.4 to 1.8 times as long, because there are more transactions. Batches of 500 made almost no difference.</li>
+<li><strong>Kafka told to write every message to disk before it answers</strong> (<code>flush.messages=1</code>, not the default): two to three times as long.</li>
 </ul>
-<p>In the same session with <code>fsync</code> off, only the batches of 100 were clearly faster.</p>
-<p>Kafka and PostgreSQL ran in local Docker containers on a 16-core Windows machine (WSL 2), so the network round trip was well under a millisecond. The ratios matter more than my absolute numbers, so run it on your own hardware.</p>
-<p>The benchmark is a test in the repo, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>, behind an environment variable because it takes two minutes: <code>ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark</code>. The repo now starts PostgreSQL with durable settings, so compare your result with the durable numbers above, not with the table.</p>
+<p>One check failed. With a database that does not wait for the disk, the relay should be a little faster, but in five of the six runs it took about three times as long. I do not know why, so I conclude nothing from it.</p>
+<p>The ratios matter more than my absolute numbers, so run it on your own hardware.</p>
+<p>The benchmark is a test in the repo, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>, behind an environment variable because it takes two minutes: <code>ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark</code>.</p>
 <h2 id="why-awaiting-each-message-costs-5-ms">Why awaiting each message costs 5 ms</h2>
 <p>Confluent.Kafka is a wrapper around librdkafka, and librdkafka does not send a message the moment you produce it. It waits up to <code>linger.ms</code> for more messages to arrive, so it can send them together in one request. Since librdkafka 1.5.0 that wait is <strong>5 ms</strong> by default. It was 0.5 ms before; the <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CHANGELOG.md">changelog</a> says the change was made to improve batch sizes and throughput.</p>
 <p>For a producer that fires many messages without waiting, 5 ms is a good trade. For a relay that awaits each message, it is not:</p>
@@ -131,9 +134,9 @@
     await producer.ProduceAsync(topic, ToKafka(message), ct);  // waits for the delivery report
 </code></pre>
 <p><code>ProduceAsync</code> completes when the broker has acknowledged the message. While the relay awaits it, nothing else is queued, so librdkafka has nothing to batch. It waits out the full 5 ms, sends one message, and only then can the relay produce the next one.</p>
-<p>That is 5 ms of linger plus the round trip for every message: about 5.8 ms in this test.</p>
+<p>That is 5 ms of linger plus the round trip for every message: 5.3 to 5.7 ms in these runs.</p>
 <p><strong>To check your own relay before you change it</strong>, set <code>StatisticsIntervalMs</code> on the producer and log what <code>SetStatisticsHandler</code> receives. In that JSON, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md"><code>int_latency</code> is the time in the producer's own queue and <code>rtt</code> the round trip to the broker</a>, both in microseconds and listed per broker. Compare their <code>avg</code> values: if the first is around 5,000 and the second much lower, it is the linger (from the docs, not tested).</p>
-<h2 id="pipelining-is-another-3-to-13-times-faster-but-can">Pipelining is another 3 to 13 times faster, but can reorder after an outage</h2>
+<h2 id="pipelining-is-another-3-to-13-times-faster-but-can">Pipelining is another 2 to 15 times faster, but can reorder after an outage</h2>
 <p>The bottom two rows of the table come from a different relay. It queues the whole batch with <code>ProduceAsync</code> and then awaits all the delivery reports together, so librdkafka can pack many messages into each request:</p>
 <pre><code class="language-csharp">var deliveries = new Task[batch.Count];
 for (var i = 0; i &lt; batch.Count; i++)
@@ -154,8 +157,8 @@ foreach (var delivery in deliveries) await delivery; // first failure wins; the 
 <h2 id="on-a-real-network-expect-well-under-1-000-a-second">On a real network, expect well under 1,000 a second without pipelining</h2>
 <p>My broker was less than a millisecond away. In production, with brokers in another availability zone and <code>acks=all</code> waiting for replicas, a few milliseconds per acknowledged request is common. I did not measure that.</p>
 <p>The sequential relay pays that once per message, so expect well under 1,000 messages a second even with <code>linger.ms=0</code>. The pipelined relay pays it once per request and barely notices. That is usually the point where pipelining starts to be worth its caveat.</p>
-<h2 id="when-170-a-second-is-a-problem-the-backlog-after">When 170 a second is a problem: the backlog after an outage</h2>
-<p>Whether 170 messages a second is enough depends on your traffic. The real problem is catching up. If the relay was stopped for ten minutes at 100 events a second, 60,000 rows are waiting, and 100 new ones still arrive every second. At 170 a second the relay needs about 14 minutes to catch up; at 2,000 it needs about half a minute.</p>
+<h2 id="when-170-a-second-is-a-problem-the-backlog-after">When 180 a second is a problem: the backlog after an outage</h2>
+<p>Whether 180 messages a second is enough depends on your traffic. The real problem is catching up. If the relay was stopped for ten minutes at 100 events a second, 60,000 rows are waiting, and 100 new ones still arrive every second. At 180 a second the relay needs about 13 minutes to catch up; at 2,400 it needs about half a minute.</p>
 <h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> If your relay awaits each <code>ProduceAsync</code>, its producer sets <code>LingerMs = 0</code> and is not shared.</li>
@@ -165,7 +168,7 @@ foreach (var delivery in deliveries) await delivery; // first failure wins; the 
 </ul>
 <p>The full pattern, with the table design, the relay and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>. If you already use MassTransit, Wolverine or NServiceBus, their outboxes publish for you. Still check how they produce to Kafka, and how fast they are with your settings.</p>
 <p>Related: <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">what ProduceAsync does when the broker freezes</a>, measured.</p>
-<p>Correction, 23 December 2026: the first version did not say that PostgreSQL ran with <code>fsync</code> off. The durable measurement is now below the table; the conclusions are the same.</p>
+<p>Correction, 25 December 2026: the first title said "from 170 to 4,000 messages a second". That was from two runs on my own machine, with PostgreSQL not waiting for the disk. Six runs on GitHub's machines show that the second number depends on the machine, so the title now gives the gain, and the speeds above are from those runs. Other pages on this site said that a database that waits for its disk halves the rate. The runs above do not support that.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-outbox-relay-linger-ms#free" data-goatcounter-click="free/freelook-kafka-outbox-relay-linger-ms">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-kafka-outbox-relay-linger-ms-dotnet"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-kafka-outbox-relay-linger-ms-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

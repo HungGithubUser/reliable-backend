@@ -1,19 +1,19 @@
-# One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second
+# One line made my .NET Kafka outbox relay over 10 times faster
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html (cite that URL).
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html
-- Summary: If you await each ProduceAsync, the default linger.ms of 5 ms caps you near 170 msg/s. linger.ms=0 made my outbox relay about 13 to 20 times faster.
+- Summary: If you await each ProduceAsync, the default linger.ms of 5 ms caps you under 200 msg/s. linger.ms=0 made my outbox relay 14 to 29 times faster.
 
 Duong Quang Hung · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 Your outbox relay is correct: it reads unpublished rows in order, publishes each one, waits for Kafka to confirm, then marks them. But it is stuck at under 200 messages a second. Why?
 
-**Because Confluent.Kafka waits up to 5 ms to fill each batch.** That is the default `linger.ms`. My relay was capped at about **170 messages a second**, with the broker less than a millisecond away. If your relay awaits every `ProduceAsync`, set this on its producer:
+**Because Confluent.Kafka waits up to 5 ms to fill each batch.** That is the default `linger.ms`. My relay was capped at about **180 messages a second**, with the broker less than a millisecond away. If your relay awaits every `ProduceAsync`, set this on its producer:
 
 ```csharp
 new ProducerConfig
@@ -26,33 +26,38 @@ new ProducerConfig
 }
 ```
 
-Changing only `LingerMs` made the relay about 20 times faster in these runs, and about 13 times with durable database settings. The ordering and the delivery guarantees are the same. The test suite stayed green, including a test that freezes the broker mid-run and checks that nothing is lost.
+Changing only `LingerMs` made the relay 14 to 29 times faster, depending on the machine. The ordering and the delivery guarantees are the same. The test suite stayed green, including a test that freezes the broker mid-run and checks that nothing is lost.
 
 Only do this for a producer that really awaits each message. A producer shared with code that fires many messages at once loses the batching that `linger.ms` exists for. Give the relay its own producer instance, as reliable-orders does.
 
-## The numbers: 170, 4,000 or up to 46,000 messages a second
+## The numbers: under 200 messages a second, or 2,400 to 5,400
 
-I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a single Kafka broker with `acks=all` and the idempotent producer. Two runs per setting:
+I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a single Kafka broker with `acks=all` and the idempotent producer. Kafka, PostgreSQL (with durable settings) and the relay shared one machine. These are six runs on GitHub's machines with 4 virtual processors, each setting twice per run:
 
 | Relay | linger.ms | 10,000 messages took | Throughput |
 |---|---|---|---|
-| Await every message | 5 (default) | 57–59 s | 169–176 msg/s |
-| Await every message | 0 | 2.2–2.7 s | 3,700–4,500 msg/s |
-| Pipelined, batch of 100 | 5 | 0.77–0.82 s | 12,200–13,100 msg/s |
-| Pipelined, batch of 500 | 5 | 0.22–0.24 s | 41,200–46,100 msg/s |
+| Await every message | 5 (default) | 53–57 s | 176–189 msg/s |
+| Await every message | 0 | 1.9–4.2 s | 2,400–5,400 msg/s |
+| Pipelined, batch of 100 | 5 | 0.78–0.98 s | 10,200–12,800 msg/s |
+| Pipelined, batch of 500 | 5 | 0.24–0.35 s | 28,500–42,000 msg/s |
 
-PostgreSQL ran with `fsync` off in these runs, the default of Testcontainers for .NET. I measured again with durable settings on a busier machine, six runs each, in messages a second:
+With the default, every machine gave nearly the same rate, because the wait is fixed. Without the wait, the rate depended on the machine.
 
-- Default linger: 156–163
-- `linger.ms=0`: 1,800–2,300
-- Pipelined, batches of 100: 5,900–8,700
-- Pipelined, batches of 500: 20,000–29,000
+### What sets the rate once the wait is gone
 
-In the same session with `fsync` off, only the batches of 100 were clearly faster.
+I took the relay with `linger.ms=0` and batches of 100 rows, and changed one thing at a time. That was six more runs on the same kind of machine, with each case three times per run. I compared the middle times:
 
-Kafka and PostgreSQL ran in local Docker containers on a 16-core Windows machine (WSL 2), so the network round trip was well under a millisecond. The ratios matter more than my absolute numbers, so run it on your own hardware.
+- **Other programs kept all processors busy:** it took 10 to 13 times as long. So expect less on a busy machine.
+- **Only the producer, no database:** it still took 80 to 92% of the time. So most of the time goes to sending each message and waiting for the broker's answer.
+- **Only the database, no broker:** it took 8 to 10% of the time, with commits that wait for the disk. So on these machines, PostgreSQL and its disk are not what holds this relay back.
+- **Batches of 10 rows:** 1.4 to 1.8 times as long, because there are more transactions. Batches of 500 made almost no difference.
+- **Kafka told to write every message to disk before it answers** (`flush.messages=1`, not the default): two to three times as long.
 
-The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs), behind an environment variable because it takes two minutes: `ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark`. The repo now starts PostgreSQL with durable settings, so compare your result with the durable numbers above, not with the table.
+One check failed. With a database that does not wait for the disk, the relay should be a little faster, but in five of the six runs it took about three times as long. I do not know why, so I conclude nothing from it.
+
+The ratios matter more than my absolute numbers, so run it on your own hardware.
+
+The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs), behind an environment variable because it takes two minutes: `ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark`.
 
 ## Why awaiting each message costs 5 ms
 
@@ -67,11 +72,11 @@ foreach (var message in batch)
 
 `ProduceAsync` completes when the broker has acknowledged the message. While the relay awaits it, nothing else is queued, so librdkafka has nothing to batch. It waits out the full 5 ms, sends one message, and only then can the relay produce the next one.
 
-That is 5 ms of linger plus the round trip for every message: about 5.8 ms in this test.
+That is 5 ms of linger plus the round trip for every message: 5.3 to 5.7 ms in these runs.
 
 **To check your own relay before you change it**, set `StatisticsIntervalMs` on the producer and log what `SetStatisticsHandler` receives. In that JSON, [`int_latency` is the time in the producer's own queue and `rtt` the round trip to the broker](https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md), both in microseconds and listed per broker. Compare their `avg` values: if the first is around 5,000 and the second much lower, it is the linger (from the docs, not tested).
 
-## Pipelining is another 3 to 13 times faster, but can reorder after an outage
+## Pipelining is another 2 to 15 times faster, but can reorder after an outage
 
 The bottom two rows of the table come from a different relay. It queues the whole batch with `ProduceAsync` and then awaits all the delivery reports together, so librdkafka can pack many messages into each request:
 
@@ -105,9 +110,9 @@ My broker was less than a millisecond away. In production, with brokers in anoth
 
 The sequential relay pays that once per message, so expect well under 1,000 messages a second even with `linger.ms=0`. The pipelined relay pays it once per request and barely notices. That is usually the point where pipelining starts to be worth its caveat.
 
-## When 170 a second is a problem: the backlog after an outage
+## When 180 a second is a problem: the backlog after an outage
 
-Whether 170 messages a second is enough depends on your traffic. The real problem is catching up. If the relay was stopped for ten minutes at 100 events a second, 60,000 rows are waiting, and 100 new ones still arrive every second. At 170 a second the relay needs about 14 minutes to catch up; at 2,000 it needs about half a minute.
+Whether 180 messages a second is enough depends on your traffic. The real problem is catching up. If the relay was stopped for ten minutes at 100 events a second, 60,000 rows are waiting, and 100 new ones still arrive every second. At 180 a second the relay needs about 13 minutes to catch up; at 2,400 it needs about half a minute.
 
 ## Checklist
 
@@ -120,7 +125,7 @@ The full pattern, with the table design, the relay and the idempotent consumer, 
 
 Related: [what ProduceAsync does when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html), measured.
 
-Correction, 23 December 2026: the first version did not say that PostgreSQL ran with `fsync` off. The durable measurement is now below the table; the conclusions are the same.
+Correction, 25 December 2026: the first title said "from 170 to 4,000 messages a second". That was from two runs on my own machine, with PostgreSQL not waiting for the disk. Six runs on GitHub's machines show that the second number depends on the machine, so the title now gives the gain, and the speeds above are from those runs. Other pages on this site said that a database that waits for its disk halves the rate. The runs above do not support that.
 
 * * *
 

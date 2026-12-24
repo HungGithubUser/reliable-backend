@@ -4,10 +4,10 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html
-- Summary: Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.1 s on a local broker.
+- Summary: Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.2 s on a local broker.
 
 Duong Quang Hung · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs)
 
@@ -18,7 +18,7 @@ What I measured with [four tests](https://github.com/HungGithubUser/reliable-ord
 - **Without confirms**, 20 publishes to a full queue all succeeded, and 10 messages were gone.
 - **With confirms**, exactly the 10 rejected publishes threw.
 - **Confirms do not catch an unroutable message.** You also need `mandatory: true`.
-- **The cost** of 5,000 confirmed messages: about 2 s when awaiting each publish, under 0.1 s in batches of 100.
+- **The cost** of 5,000 confirmed messages: 1.2 to 2.5 s when awaiting each publish, under 0.2 s in batches of 100.
 
 ## A full queue: 20 publishes succeed, 10 messages are gone
 
@@ -70,15 +70,15 @@ Watch out for the short call `BasicPublishAsync(exchange, routingKey, body)`. It
 
 ## What confirms cost: almost nothing in batches
 
-The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs), run with `ORDERS_BENCH=1`) publishes 5,000 persistent messages to a durable queue on a broker on the same machine. It stops the clock when the queue holds all of them, so the no-confirms case is not credited for messages still in flight. Two runs each:
+The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs), run with `ORDERS_BENCH=1`) publishes 5,000 persistent messages to a durable queue on a broker on the same machine. It stops the clock when the queue holds all of them, so the no-confirms case is not credited for messages still in flight. Six runs on GitHub's machines (4 virtual processors), each setting twice per run:
 
 | 5,000 persistent messages | Time | Throughput |
 |---|---|---|
-| No confirms | 0.03–0.04 s | not comparable: failures are invisible |
-| Confirms, await each publish | 1.98–2.06 s | about 2,400–2,500 msg/s |
-| Confirms, batches of 100 | 0.07–0.09 s | about 55,000–70,000 msg/s |
+| No confirms | 0.05–0.13 s | not comparable: failures are invisible |
+| Confirms, await each publish | 1.2–2.5 s | about 2,000–4,100 msg/s |
+| Confirms, batches of 100 | 0.08–0.17 s | about 29,000–62,000 msg/s |
 
-Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took two to six times as long in later runs of the same benchmark, on a busy machine. On a real network the round trip alone is often a few milliseconds.
+The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network the round trip alone is often a few milliseconds.
 
 Publishes that are outstanding together share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
 

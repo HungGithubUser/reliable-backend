@@ -4,7 +4,6 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claud
 
 - Author: Duong Quang Hung
 - Published: 2026-12-25
-- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html
 - Summary: A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.
 

@@ -110,7 +110,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html</guid>
       <pubDate>Thu, 17 Dec 2026 03:40:00 GMT</pubDate>
-      <description>Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 5.1 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 59 to 70 s and all 200 after 69 to 79 s.</description>
+      <description>Measured with WolverineFx 7.1.1, PostgreSQL and RabbitMQ: during a 20 s broker outage the durable outbox committed 200 orders and delivered all 200 within 8.6 s. Buffered sending dropped the oldest 100 without an error. Inline lost a lone message after 3 background retries. After a crash, another node sent the first 100 after 67 to 70 s and all 200 after 75 to 80 s.</description>
     </item>
     <item>
       <title>HttpClient AddStandardResilienceHandler and POST: an order per attempt, and a timeout for orders that were created</title>
@@ -271,7 +271,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 19:15:00 GMT</pubDate>
-      <description>Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (13 to 15 s with a 10 s transaction timeout).</description>
+      <description>Tested with Confluent.Kafka 2.16 on a real broker: aborted messages are hidden by the default read_committed but returned by read_uncommitted, and one hung transaction held back all later messages on its partition, even non-transactional ones, until the broker timed it out (17 s with a 10 s transaction timeout).</description>
     </item>
     <item>
       <title>&quot;The connection pool has been exhausted&quot;: Npgsql and parallel .NET message handlers, measured</title>
@@ -334,7 +334,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 16:00:00 GMT</pubDate>
-      <description>Tested on a real broker with RabbitMQ.Client 7: without confirms, 20 publishes to a full queue all succeed and 10 messages vanish; confirms don't catch unroutable messages; awaiting each confirm caps at about 2,500 msg/s, batches of 100 bring it back to 55,000+.</description>
+      <description>Tested on a real broker with RabbitMQ.Client 7: without confirms, 20 publishes to a full queue all succeed and 10 messages vanish; confirms don't catch unroutable messages; awaiting each confirm caps at 2,000 to 4,100 msg/s, batches of 100 are 14 to 17 times faster.</description>
     </item>
     <item>
       <title>A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example</title>
@@ -355,7 +355,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 13:00:00 GMT</pubDate>
-      <description>Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 2,400–3,000 msg/s.</description>
+      <description>Confluent.Kafka's default stores the offset when Consume returns, so a crash can commit a message you never processed. Tested on a real broker: what EnableAutoOffsetStore=false and StoreOffset fix, the Seek trap, and Commit per message measured at 1,600–3,500 msg/s.</description>
     </item>
     <item>
       <title>Outbox relay in .NET: polling vs Debezium, and when each is worth it</title>
@@ -379,18 +379,18 @@
       <description>A relay or projection that reads &quot;id &gt; last seen id&quot; loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17.</description>
     </item>
     <item>
-      <title>Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets</title>
+      <title>Per-key parallel Kafka consumers in .NET: over 20x throughput without breaking order or losing offsets</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 07:30:00 GMT</pubDate>
       <description>A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker.</description>
     </item>
     <item>
-      <title>One line took my .NET outbox relay from 170 to 4,000 Kafka messages a second</title>
+      <title>One line made my .NET Kafka outbox relay over 10 times faster</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 07:15:00 GMT</pubDate>
-      <description>An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.</description>
+      <description>An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: under 200 msg/s with the default, 2,400 to 5,400 with linger.ms=0, 10,000 to 42,000 pipelined, and the ordering catch that comes with pipelining.</description>
     </item>
     <item>
       <title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping</title>

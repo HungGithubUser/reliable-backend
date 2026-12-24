@@ -190,14 +190,14 @@ With idempotence on, a rare error can be fatal (`Error.IsFatal`), and that produ
 
 ## How fast is this relay? Measured
 
-I drained a backlog of 10,000 outbox rows into a real Kafka broker with `acks=all`, six times per setting. Kafka and PostgreSQL ran in local Docker containers, so the network round trip was well under a millisecond ([RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs)):
+I drained a backlog of 10,000 outbox rows into a real Kafka broker with `acks=all`, in six runs on GitHub's machines (4 virtual processors), each setting twice per run. Kafka and PostgreSQL ran in containers on the same machine, so the network round trip was well under a millisecond ([RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs)):
 
 | Relay | linger.ms | Throughput |
 |---|---|---|
-| Await every message | 5 (librdkafka default) | 156–163 msg/s |
-| Await every message | 0 | 1,800–2,300 msg/s |
-| Pipelined, batch of 100 | 5 | 5,900–8,700 msg/s |
-| Pipelined, batch of 500 | 5 | 20,000–29,000 msg/s |
+| Await every message | 5 (librdkafka default) | 176–189 msg/s |
+| Await every message | 0 | 2,400–5,400 msg/s |
+| Pipelined, batch of 100 | 5 | 10,200–12,800 msg/s |
+| Pipelined, batch of 500 | 5 | 28,500–42,000 msg/s |
 
 - **Set `LingerMs = 0` if your relay awaits each message.** Otherwise librdkafka waits 5 ms for a second message that never comes. That one line was more than 10 times faster and changes nothing about ordering ([the details](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
 - **Pipelining is faster again, but it can reorder after an outage.** It queues the whole batch and then awaits all delivery reports. If Kafka is unreachable for longer than `message.timeout.ms`, message N of an order can time out while N+1 still gets through. So it is off by default in the repo (`Kafka:PipelinedPublish`). Turn it on when one relay is too slow and your consumers check a per-order version.

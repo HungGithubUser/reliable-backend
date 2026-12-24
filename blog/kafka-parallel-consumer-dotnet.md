@@ -1,4 +1,4 @@
-# Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets
+# Per-key parallel Kafka consumers in .NET: over 20x throughput without breaking order or losing offsets
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html (cite that URL).
 
@@ -7,25 +7,25 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html
-- Summary: Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.
+- Summary: Running different keys in parallel was over 20 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.
 
 Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 · Code: [KeyedParallelConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs)
 
 Your Kafka handler spends 5 ms on a database write, so one partition tops out around 200 messages a second, no matter how many different orders, customers or devices share it. Can you go faster without adding partitions, and without losing order or messages?
 
-**Yes: run different keys at the same time, and keep each key in order.** On one partition that was about 25 times faster in my test:
+**Yes: run different keys at the same time, and keep each key in order.** On one partition that was 21 to 22 times faster in six runs:
 
 | Messages in flight | Time | Every key in order? | Same key twice at once? |
 |---|---|---|---|
-| 1 (a normal consumer) | 7.8 s | yes | never |
-| 64 | 0.31 s | yes | never |
+| 1 (a normal consumer) | 5.3–5.5 s | yes | never |
+| 64 | 0.25 s | yes | never |
 
 The hard part is not the concurrency. Two rules keep it safe:
 
 - **[Commit the lowest offset still in flight](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#offsets)**, never the offset of the message that just finished. Otherwise a crash loses messages without an error.
 - **[On a rebalance, wait for the running messages](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#rebalance)** and commit before you give the partitions away.
 
-The numbers are for 1,000 messages over 100 keys, all in **one** partition, with a handler that takes 5 ms (`Task.Delay(5)` standing in for a database call). The consumer is about 200 lines of C# without comments. [KeyedParallelConsumerTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs) tests both rules on a real broker, in the repo's normal test suite with Kafka in Testcontainers.
+The numbers in this table are from GitHub's machines (4 virtual processors), for 1,000 messages over 100 keys, all in **one** partition, with a handler that takes 5 ms (`Task.Delay(5)` standing in for a database call). The consumer is about 200 lines of C# without comments. [KeyedParallelConsumerTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs) tests both rules on a real broker, in the repo's normal test suite with Kafka in Testcontainers.
 
 Do you need this?
 
@@ -160,7 +160,7 @@ void DrainAndRelease(IConsumer<string, string> c, List<TopicPartition> parts, bo
 
 ### The test: a second instance joins in the middle of the work
 
-Over three runs, no key ever ran on both instances at once, every key's messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 764 of the messages.
+In six runs, no key ever ran on both instances at once, every key's messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 716 of the messages.
 
 The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. Every handler checks a shared dictionary to see whether the same key is already running anywhere.
 
@@ -228,6 +228,8 @@ Checked on 24 December 2026. I tested only KafkaFlow.
 - All Kafka articles on this site, grouped by where the problem happens: [Kafka in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).
 
 Correction, 24 December 2026: the first version did not call `Consume` while all slots were busy, so slow handlers could cost it its partitions. It also called `Commit`, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. And it did not call `Consume` during a stop, so a rolling deploy repeated more messages than needed. The class and the snippets are fixed.
+
+Correction, 25 December 2026: the title said 25x, measured on my own machine. Six runs on GitHub's machines gave 21 to 22 times.
 
 * * *
 

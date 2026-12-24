@@ -4,7 +4,6 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-29
-- Updated: 2026-12-25
 - Tested: Measured with a Toxiproxy and PostgreSQL Testcontainers test project
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html
 - Summary: An EF Core SaveChanges of one row is 1 round trip, but 4 in your own transaction and 7 with two SaveChanges. A new connection takes 4 to 5 without TLS.

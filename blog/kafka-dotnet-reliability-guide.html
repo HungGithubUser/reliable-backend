@@ -150,8 +150,8 @@
 
 <h2 id="slow">It is too slow</h2>
 <ul>
-<li><a href="kafka-outbox-relay-linger-ms-dotnet.html">The outbox relay stays near 170 messages a second</a>: awaiting each <code>ProduceAsync</code> pays the 5 ms default <code>linger.ms</code> per message. <code>LingerMs = 0</code> gave about 4,000, and about 2,000 when PostgreSQL commits waited for the disk.</li>
-<li><a href="kafka-consumer-offset-commit-dotnet.html">The consumer stays below 3,000 messages a second</a>: a <code>Commit</code> per message capped it at 2,400–3,000. <code>StoreOffset</code> with a background commit does not wait for the broker.</li>
+<li><a href="kafka-outbox-relay-linger-ms-dotnet.html">The outbox relay stays under 200 messages a second</a>: awaiting each <code>ProduceAsync</code> pays the 5 ms default <code>linger.ms</code> per message. <code>LingerMs = 0</code> gave 2,400 to 5,400, depending on the machine.</li>
+<li><a href="kafka-consumer-offset-commit-dotnet.html">The consumer stays at a few thousand messages a second</a>: a <code>Commit</code> per message capped it at 1,600–3,500. <code>StoreOffset</code> with a background commit does not wait for the broker.</li>
 <li><a href="kafka-parallel-consumer-dotnet.html">One partition cannot keep up</a>: run different keys in parallel, keep each key in order, and commit only up to the lowest message still running.</li>
 <li><a href="outbox-listen-notify-dotnet.html">Events leave the outbox late</a>: the median wait was 106–110 ms with a poll every 200 ms, and about 1 ms with LISTEN/NOTIFY. But commits that notify run one at a time: about 1,000 a second on the test SSD, where 32 writers without the trigger reached 4,600 to 8,900.</li>
 <li><a href="outbox-polling-vs-debezium-dotnet.html">Should Debezium replace the relay?</a> Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation, not from a test.</li>

@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix","description":"By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka consumer offsets in .NET: the default can lose messages, Commit per message is slow, here is the fix","description":"By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -101,7 +101,7 @@
 <tbody>
 <tr><td>No offset settings, or only <code>EnableAutoCommit = true</code></td><td><strong>Can skip the message</strong>, without an error</td></tr>
 <tr><td>Only <code>Commit(result)</code> after each message</td><td><strong>Can skip the message</strong>: lost in 5 of 5 runs, because auto-commit is still on</td></tr>
-<tr><td><code>EnableAutoCommit = false</code> and <code>Commit(result)</code></td><td>Reads it again (lost in 0 of 5 runs). But each message costs a broker round trip: 2,400–3,000 msg/s on a local broker</td></tr>
+<tr><td><code>EnableAutoCommit = false</code> and <code>Commit(result)</code></td><td>Reads it again (lost in 0 of 5 runs). But each message costs a broker round trip: 1,600–3,500 msg/s on a local broker</td></tr>
 <tr><td><strong>The fix:</strong> <code>EnableAutoOffsetStore = false</code> and <code>StoreOffset(result)</code></td><td>Reads it again, with up to one commit interval of finished messages (5 seconds by default)</td></tr>
 </tbody>
 </table></div>
@@ -170,11 +170,11 @@ finally
 <div style="overflow-x:auto"><table>
 <thead><tr><th>5,000 messages, no-op handler, broker on the same machine</th><th>Time</th><th>Throughput</th></tr></thead>
 <tbody>
-<tr><td><code>Commit(result)</code> after every message</td><td>1.7–2.1 s</td><td>2,400–3,000 msg/s</td></tr>
-<tr><td><code>StoreOffset(result)</code> + background commit</td><td>under 0.01 s</td><td>limited only by <code>Consume</code></td></tr>
+<tr><td><code>Commit(result)</code> after every message</td><td>1.4–3.0 s</td><td>1,600–3,500 msg/s</td></tr>
+<tr><td><code>StoreOffset(result)</code> + background commit</td><td>0.01–0.03 s</td><td>limited only by <code>Consume</code></td></tr>
 </tbody>
 </table></div>
-<p>That is 0.33–0.42 ms per commit on one broker less than a millisecond away, two runs each (<code>ORDERS_BENCH=1</code> runs the benchmark). In a cluster, each commit also waits for the replicas.</p>
+<p>That is 0.3 to 0.6 ms per commit on one broker less than a millisecond away: six runs on GitHub's machines with 4 virtual processors, each setting twice per run (<code>ORDERS_BENCH=1</code> runs the benchmark). In a cluster, each commit also waits for the replicas.</p>
 <p>With a real handler doing a database transaction, the commit is a smaller share of the time. But across availability zones a commit often takes a few milliseconds, and you pay that for every message.</p>
 
 <h2 id="the-fix-store-the-offset-after-processing-commit">The fix: store the offset after processing, commit in the background</h2>

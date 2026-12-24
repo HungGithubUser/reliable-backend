@@ -4,23 +4,23 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16.0 on Confluent Platform 7.7.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html
-- Summary: One unfinished transaction held back every later message on its partition until it timed out: 13 to 15 s with a 10 s timeout. The default is 60 s.
+- Summary: One unfinished transaction held back every later message on its partition until it timed out: 17 s with a 10 s timeout. The default is 60 s.
 
 Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on Confluent Platform 7.7.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaTransactionTests.cs)
 
 Kafka transactions let a producer write several messages atomically: consumers see all of them or none. But what does a consumer see of a transaction that was aborted, or of one that never ends?
 
-- **Unfinished transaction: `read_committed` consumers of that partition stop.** One hung transaction held back every later message on its partition, also from producers that use no transactions, until it timed out. With a 10-second timeout that took 13 to 15 seconds. With the default of 60 seconds, expect a minute or more.
+- **Unfinished transaction: `read_committed` consumers of that partition stop.** One hung transaction held back every later message on its partition, also from producers that use no transactions, until it timed out. With a 10-second timeout that took about 17 seconds. With the default of 60 seconds, expect a minute or more.
 - **Aborted transaction: hidden by default in .NET, visible to others.** `read_committed` is the default in Confluent.Kafka and hides aborted messages. A `read_uncommitted` consumer, the default in Java, gets them and acts on events that were rolled back.
 
 Transactions cover Kafka only: messages written to Kafka and consumer offsets. If you want a database write and a message to succeed together, you need an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) and [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) instead.
 
 The stall and the visible aborted messages can affect you if any producer of your topics sets a `TransactionalId`, even if your own service does not. [What helps](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html#help): a stable `TransactionalId`, short transactions, a deliberate `transaction.timeout.ms`, and an alert on offsets that stop moving.
 
-I tested both cases on a real broker. The hung-transaction test ran three times, the abort test twice after a fix described below.
+I tested both cases on a real broker. The hung-transaction test ran six times on GitHub's machines, the abort test twice after a fix described below.
 
 ## An unfinished transaction holds back the whole partition
 
@@ -30,18 +30,18 @@ A transactional producer calls `InitTransactions` and `BeginTransaction`, writes
   1.6s transactional producer wrote 1 message and hangs
   1.7s plain producer wrote 5 messages
   2.3s read_uncommitted got in-open-transaction, plain-1 ... plain-5
- 15.8s read_committed got plain-1 ... plain-5
+ 18.6s read_committed got plain-1 ... plain-5
 ```
 
-The read_uncommitted consumer got everything at once. The read_committed consumer got **nothing until the transaction timed out**, about 14 seconds after the hung write in this run. That includes the five messages that had nothing to do with any transaction.
+The read_uncommitted consumer got everything at once. The read_committed consumer got **nothing until the transaction timed out**, about 17 seconds after the hung write in this run. That includes the five messages that had nothing to do with any transaction.
 
-Across three runs, the plain messages reached the read_committed consumer 15.0, 15.8 and 16.1 seconds into the test, with the hung write at about 1.6 seconds. The transactional message was not delivered within the test window. The explanation is that the broker gave up on the hung transaction and aborted it (the test does not observe the abort itself).
+Across six runs, the plain messages reached the read_committed consumer 16.9 to 17.4 seconds after the hung write. The transactional message was not delivered within the test window. The explanation is that the broker gave up on the hung transaction and aborted it (the test does not observe the abort itself).
 
 ### Why: read_committed stops at the oldest open transaction
 
 The broker serves read_committed consumers only up to the last stable offset: the first offset of the oldest transaction on the partition that is still open. The consumer delivers in offset order, so it cannot skip past the undecided message to the ones behind it, whoever wrote them.
 
-The few seconds beyond the 10-second timeout fit the broker's periodic check for timed-out transactions (`transaction.abort.timed.out.transaction.cleanup.interval.ms`, 10 seconds by default). I measured the delay, not the cause.
+The seconds beyond the 10-second timeout fit the broker's periodic check for timed-out transactions (`transaction.abort.timed.out.transaction.cleanup.interval.ms`, 10 seconds by default). If that is the cause, the delay depends on when the next check comes: 10 to 20 seconds with this timeout. I measured the delay, not the cause.
 
 ### What it looks like in production
 

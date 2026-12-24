@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kafka parallel consumer in .NET: per-key order, safe offsets</title>
-<meta name="description" content="Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.">
+<meta name="description" content="Running different keys in parallel was over 20 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Kafka parallel consumer in .NET: per-key order, safe offsets">
-<meta property="og:description" content="Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.">
+<meta property="og:description" content="Running different keys in parallel was over 20 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -82,21 +82,21 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets","description":"Running different keys in parallel was about 25 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Per-key parallel Kafka consumers in .NET: over 20x throughput without breaking order or losing offsets","description":"Running different keys in parallel was over 20 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Per-key parallel Kafka consumers in .NET: 25x throughput without breaking order or losing offsets</h1>
+  <h1>Per-key parallel Kafka consumers in .NET: over 20x throughput without breaking order or losing offsets</h1>
   <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs">KeyedParallelConsumer.cs</a></p>
 <p>Your Kafka handler spends 5 ms on a database write, so one partition tops out around 200 messages a second, no matter how many different orders, customers or devices share it. Can you go faster without adding partitions, and without losing order or messages?</p>
-<p><strong>Yes: run different keys at the same time, and keep each key in order.</strong> On one partition that was about 25 times faster in my test:</p>
+<p><strong>Yes: run different keys at the same time, and keep each key in order.</strong> On one partition that was 21 to 22 times faster in six runs:</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Messages in flight</th><th>Time</th><th>Every key in order?</th><th>Same key twice at once?</th></tr></thead>
 <tbody>
-<tr><td>1 (a normal consumer)</td><td>7.8 s</td><td>yes</td><td>never</td></tr>
-<tr><td>64</td><td>0.31 s</td><td>yes</td><td>never</td></tr>
+<tr><td>1 (a normal consumer)</td><td>5.3–5.5 s</td><td>yes</td><td>never</td></tr>
+<tr><td>64</td><td>0.25 s</td><td>yes</td><td>never</td></tr>
 </tbody>
 </table></div>
 <p>The hard part is not the concurrency. Two rules keep it safe:</p>
@@ -104,7 +104,7 @@
 <li><strong><a href="#offsets">Commit the lowest offset still in flight</a></strong>, never the offset of the message that just finished. Otherwise a crash loses messages without an error.</li>
 <li><strong><a href="#rebalance">On a rebalance, wait for the running messages</a></strong> and commit before you give the partitions away.</li>
 </ul>
-<p>The numbers are for 1,000 messages over 100 keys, all in <strong>one</strong> partition, with a handler that takes 5 ms (<code>Task.Delay(5)</code> standing in for a database call). The consumer is about 200 lines of C# without comments. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs">KeyedParallelConsumerTests.cs</a> tests both rules on a real broker, in the repo&#39;s normal test suite with Kafka in Testcontainers.</p>
+<p>The numbers in this table are from GitHub's machines (4 virtual processors), for 1,000 messages over 100 keys, all in <strong>one</strong> partition, with a handler that takes 5 ms (<code>Task.Delay(5)</code> standing in for a database call). The consumer is about 200 lines of C# without comments. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs">KeyedParallelConsumerTests.cs</a> tests both rules on a real broker, in the repo&#39;s normal test suite with Kafka in Testcontainers.</p>
 <p>Do you need this?</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Your situation</th><th>Use</th></tr></thead>
@@ -208,7 +208,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 </code></pre>
 <p>&quot;Lost&quot; is different from &quot;revoked&quot;: this instance is already out of the group, because it missed its session timeout. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.</p>
 <h3>The test: a second instance joins in the middle of the work</h3>
-<p>Over three runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 764 of the messages.</p>
+<p>In six runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 716 of the messages.</p>
 <p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
 
 <h3 id="rolling-deploy">In a rolling deploy, keep calling Consume while you stop</h3>
@@ -264,6 +264,7 @@ consumer.Close();
 <li>All Kafka articles on this site, grouped by where the problem happens: <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested</a>.</li>
 </ul>
 <p>Correction, 24 December 2026: the first version did not call <code>Consume</code> while all slots were busy, so slow handlers could cost it its partitions. It also called <code>Commit</code>, which can block while the broker does not answer. In both cases, queued messages of lost partitions could still start. And it did not call <code>Consume</code> during a stop, so a rolling deploy repeated more messages than needed. The class and the snippets are fixed.</p>
+<p>Correction, 25 December 2026: the title said 25x, measured on my own machine. Six runs on GitHub's machines gave 21 to 22 times.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-parallel-consumer-dotn#free" data-goatcounter-click="free/freelook-kafka-parallel-consumer-dotn">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-kafka-parallel-consumer-dotnet"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-kafka-parallel-consumer-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

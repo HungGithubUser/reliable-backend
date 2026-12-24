@@ -19,7 +19,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## A message was lost
 
-- Kafka[The default offset settings can commit a message you never processed; `Commit` per message managed 2,400–3,000 msg/s](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) 16 Dec 2026
+- Kafka[The default offset settings can commit a message you never processed; `Commit` per message managed 1,600–3,500 msg/s](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) 16 Dec 2026
 - Kafka[SIGKILL mid-handler under auto-commit: the message was already committed, and lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html) 17 Dec 2026
 - Kafka[A new consumer group skipped all 10 existing messages (default `auto.offset.reset`)](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html) 17 Dec 2026
 - RabbitMQ[Without publisher confirms, 20 publishes succeed and 10 messages vanish](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) 16 Dec 2026
@@ -62,7 +62,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - RabbitMQ[Consumer timeout: RabbitMQ 4.1 acted after 60 s and closed the whole channel](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) 17 Dec 2026
 - RabbitMQ[Dead-letter queues: setup, delayed retries, and the nack that keeps looping](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) 16 Dec 2026
 - MassTransit[Poison messages: `Interval(3, 1 s)` delayed every message behind it by at least 3 s](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html) 17 Dec 2026
-- Kafka[One hung transaction held back all later messages on its partition for 13 to 15 s](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html) 17 Dec 2026
+- Kafka[One hung transaction held back all later messages on its partition for 17 s, with a 10 s timeout](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html) 17 Dec 2026
 - Npgsql["The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html) 17 Dec 2026
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
 - Kafka[MsgSizeTooLarge: the client rejects at 999,958 bytes, the broker at 1,048,510](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html) 2 Jan 2027
@@ -96,14 +96,14 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - MassTransit[Bus outbox: Publish after SaveChanges drops the event, on MassTransit 8.3.2 and 8.5.13](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html) 16 Dec 2026
 - PostgreSQL[Relay latency: 106–110 ms median with 200 ms polling, about 1 ms with LISTEN/NOTIFY, which caps commits](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
 - PostgreSQL[Relay: polling vs Debezium, and when each is worth it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) 16 Dec 2026
-- Kafka[`linger.ms` took the relay from 170 to about 4,000 messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) 16 Dec 2026
+- Kafka[`linger.ms = 0` made the outbox relay over 10 times faster](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) 16 Dec 2026
 
 ## Ordering and throughput
 
 - Kafka[Partitions, keys and what "in order" really means](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) 15 Dec 2026
 - Kafka[Going from 3 to 6 partitions moved 508 of 1,000 keys](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html) 16 Dec 2026
 - Kafka[Producer retries without idempotence reordered messages in 2 of 3 runs](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html) 17 Dec 2026
-- Kafka[Per-key parallel consumers: 25x throughput without breaking order or losing offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) 16 Dec 2026
+- Kafka[Per-key parallel consumers: over 20x throughput without breaking order or losing offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) 16 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
 - Kafka[One message fails four times: blocking retry, paused partition or retry topic, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html) 6 Jan 2027
 

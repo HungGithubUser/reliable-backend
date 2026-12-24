@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html
 - Summary: By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.
@@ -17,7 +17,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 |---|---|
 | No offset settings, or only `EnableAutoCommit = true` | **Can skip the message**, without an error |
 | Only `Commit(result)` after each message | **Can skip the message**: lost in 5 of 5 runs, because auto-commit is still on |
-| `EnableAutoCommit = false` and `Commit(result)` | Reads it again (lost in 0 of 5 runs). But each message costs a broker round trip: 2,400–3,000 msg/s on a local broker |
+| `EnableAutoCommit = false` and `Commit(result)` | Reads it again (lost in 0 of 5 runs). But each message costs a broker round trip: 1,600–3,500 msg/s on a local broker |
 | **The fix:** `EnableAutoOffsetStore = false` and `StoreOffset(result)` | Reads it again, with up to one commit interval of finished messages (5 seconds by default) |
 
 An *offset* is the position of a message in a partition. To *commit* an offset is to tell the broker how far your consumer group has read, so the committed offset is the next message the group will get.
@@ -80,10 +80,10 @@ The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` afte
 
 | 5,000 messages, no-op handler, broker on the same machine | Time | Throughput |
 |---|---|---|
-| `Commit(result)` after every message | 1.7–2.1 s | 2,400–3,000 msg/s |
-| `StoreOffset(result)` + background commit | under 0.01 s | limited only by `Consume` |
+| `Commit(result)` after every message | 1.4–3.0 s | 1,600–3,500 msg/s |
+| `StoreOffset(result)` + background commit | 0.01–0.03 s | limited only by `Consume` |
 
-That is 0.33–0.42 ms per commit on one broker less than a millisecond away, two runs each (`ORDERS_BENCH=1` runs the benchmark). In a cluster, each commit also waits for the replicas.
+That is 0.3 to 0.6 ms per commit on one broker less than a millisecond away: six runs on GitHub's machines with 4 virtual processors, each setting twice per run (`ORDERS_BENCH=1` runs the benchmark). In a cluster, each commit also waits for the replicas.
 
 With a real handler doing a database transaction, the commit is a smaller share of the time. But across availability zones a commit often takes a few milliseconds, and you pay that for every message.
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html
 - Summary: Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.
@@ -63,18 +63,18 @@ The topic has one partition and three messages. Each message takes 10 seconds. T
 2. **Grace 5 s.** SIGTERM, then SIGKILL 5 seconds later, like `terminationGracePeriodSeconds: 5`. Then a restart.
 3. **Close or not.** A second consumer in the same group (in the test process, client id `b-standby`) waits with no partition. SIGTERM with a 40-second grace period. How long until it gets the partition, and where does it start? Store mode with `Close`, store mode without it, and commit mode without it.
 
-The scenarios run in parallel, each with its own broker, and the whole test class took 1.2 minutes. The child prints a line for every event, and the test times the lines as they arrive. I ran the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/KafkaConsumerShutdownTests.cs) twice; the child is in [`Program.cs`](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/Program.cs).
+The scenarios run in parallel, each with its own broker, and the whole test class took about 1.5 minutes. The child prints a line for every event, and the test times the lines as they arrive. I ran the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/KafkaConsumerShutdownTests.cs) six times, each on its own GitHub machine; the child is in [`Program.cs`](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/Program.cs).
 
 ## The results
 
 | Scenario | Mode | Process exit | Committed after exit | Next consumer starts at | Message 0 handled |
 |---|---|---|---|---|---|
-| SIGTERM, grace 40 s, `Close` | auto, store, commit | by itself, +7.0 s, code 0 | 1 | offset 1 | once |
+| SIGTERM, grace 40 s, `Close` | auto, store, commit | by itself, +6.4 to 7.0 s, code 0 | 1 | offset 1 | once |
 | SIGTERM, SIGKILL after 5 s | auto | SIGKILL, +5.0 s, code 137 | **1** | offset 1 | **never finished** |
 | SIGTERM, SIGKILL after 5 s | store, commit | SIGKILL, +5.0 s, code 137 | none | offset 0 | **started twice**, finished once |
-| SIGTERM, grace 40 s, `Close` | store | by itself, +6.9 s, code 0 | 1 | offset 1, 1.9 to 2.0 s after exit | once |
-| SIGTERM, grace 40 s, no `Close` | store | by itself, +6.9 s, code 0 | **none** | offset 0, **44.0 s** after exit | **twice** |
-| SIGTERM, grace 40 s, no `Close` | commit | by itself, +6.9 s, code 0 | 1 | offset 1, **47.0 s** after exit | once |
+| SIGTERM, grace 40 s, `Close` | store | by itself, +6.9 s, code 0 | 1 | offset 1, 1.4 to 2.0 s after exit | once |
+| SIGTERM, grace 40 s, no `Close` | store | by itself, +6.9 to 7.0 s, code 0 | **none** | offset 0, **43.8 to 44.0 s** after exit | **twice** |
+| SIGTERM, grace 40 s, no `Close` | commit | by itself, +6.9 to 7.0 s, code 0 | 1 | offset 1, **46.4 to 47.0 s** after exit | once |
 
 "+" times are from SIGTERM. In the first three rows, "Message 0 handled" counts handler starts across both processes. In the last three rows the next consumer is the standby in the test process, which only receives messages; there it counts how often message 0 was delivered to a consumer.
 
@@ -98,11 +98,11 @@ Grace40 store A: t+7.0 s main-exit
 Grace40 store A: t+7.0 s (test) process exited, code 0
 ```
 
-The stopping token was cancelled within the same 0.1 s as the signal, in every run. The handler ignored it and finished 7 seconds later, as planned. The host waited, because 7 seconds is less than the 30-second `ShutdownTimeout`. The child printed `shutdown-timeout 30`, read from `IOptions<HostOptions>`.
+The stopping token was cancelled within the same 0.1 s as the signal, in every run. The handler ignored it and finished about 7 seconds later, as planned. The host waited, because 7 seconds is less than the 30-second `ShutdownTimeout`. The child printed `shutdown-timeout 30`, read from `IOptions<HostOptions>`.
 
 The next `Consume(stoppingToken)` threw `OperationCanceledException` right away, before returning another message: it checks the token first. The `finally` block closed the consumer, and the process exited with code 0, all within 0.1 s.
 
-All three modes ended with committed offset 1, and the restarted child started at offset 1, 0.2 s after it was spawned. Message 0 ran once. If the handler finishes its message inside `ShutdownTimeout` and the grace period, and `Close` runs, the commit mode does not matter.
+All three modes ended with committed offset 1, and the restarted child started at offset 1, 0.2 to 0.3 s after it was spawned. Message 0 ran once. If the handler finishes its message inside `ShutdownTimeout` and the grace period, and `Close` runs, the commit mode does not matter.
 
 **It does matter if the handler stops halfway when the token is cancelled.** Let it throw then: a handler that returns early looks finished, and its offset is stored. In auto mode the offset is already stored, so `Close` commits a message that never finished. I checked this in one extra run, outside the test: auto mode committed offset 1 and lost message 0, store mode committed nothing.
 
@@ -113,32 +113,32 @@ With SIGKILL 5 seconds after SIGTERM, the handler died 8 seconds into its 10. No
 - **auto**: the committed offset after the kill was already **1**. The offset of message 0 was stored the moment `Consume` returned it, and the 5-second auto-commit sent it while the handler was still running. The restarted consumer started at offset 1. **Message 0 never finished, and nothing will ever retry it.** No exception, no error callback.
 - **store** and **commit**: nothing had been committed. The restart started at offset 0 and ran message 0 again, to the end. **Message 0 started twice.** Whatever the handler did in its first 8 seconds, it did again.
 
-### The restart waited 43 seconds for its partition
+### The restart waited 42 to 43 seconds for its partition
 
 ```
 Grace5 store: restart spawned 0.2 s after the SIGKILL, assigned [0] 42.6 s after spawn (42.8 s after the SIGKILL)
 ```
 
-It took 42.8 to 42.9 seconds after the SIGKILL, in all modes and both runs. In that time nobody read the partition. The killed member never left the group, so the coordinator waited for it before it could hand out the partition.
+It took 42.0 to 42.9 seconds after the SIGKILL, in all modes and all six runs. In that time nobody read the partition. The killed member never left the group, so the coordinator waited for it before it could hand out the partition.
 
-That fits `session.timeout.ms` 45 s counted from its last heartbeat. The consumer got its partition at t-3.2 s and was killed at t+5.0 s. If heartbeats go every 3 s from the assignment, the last one was at t+2.8 s, 2.2 s before the kill, and 45 − 2.2 = 42.8. This is an inference: I did not log heartbeats or read the broker log.
+That fits `session.timeout.ms` 45 s counted from its last heartbeat. In this run the consumer got its partition at t-3.1 s and was killed at t+5.0 s. If heartbeats go every 3 s from the assignment, the last one was at t+2.9 s, 2.1 s before the kill, and 45 − 2.1 = 42.9. The same sum was right to 0.1 s in 17 of the 18 restarts. It is still an inference: I did not log heartbeats or read the broker log.
 
 ## 3. Without `Close`, a clean exit still stalls the partition for 44 to 47 seconds, and in store mode replays a message
 
-All three variants shut down cleanly: SIGTERM, handler finished at +6.9 s, exit code 0. The only difference is the `finally` block. The 7 seconds the handler needed also fit in the default 30 s grace period and the default 30 s `ShutdownTimeout`, so this is what happens at default settings. Run 1, shortened:
+All three variants shut down cleanly: SIGTERM, handler finished at +6.9 to 7.0 s, exit code 0. The only difference is the `finally` block. The 7 seconds the handler needed also fit in the default 30 s grace period and the default 30 s `ShutdownTimeout`, so this is what happens at default settings. Run 1, shortened:
 
 ```
 Standby store Close:    B assigned [0] 2.0 s after A exited; B's first message offset 1
 Standby store no-Close: B assigned [0] 44.0 s after A exited; B's first message offset 0
-Standby commit no-Close: B assigned [0] 47.0 s after A exited; B's first message offset 1
+Standby commit no-Close: B assigned [0] 46.9 s after A exited; B's first message offset 1
 ```
 
-- **With `Close`**, the second consumer had the partition 1.9 to 2.0 seconds after the child exited. `Close` sent the leave, the group rebalanced, and the other member rejoined. I expect it learned of the rebalance from a heartbeat response (every 3 seconds by default), but I did not log that.
-- **Without `Close`**, it took 44.0 seconds in store mode and 47.0 in commit mode, the same in both runs. For the broker, a disposed consumer is the same as a dead one, until the session times out.
+- **With `Close`**, the second consumer had the partition 1.4 to 2.0 seconds after the child exited. `Close` sent the leave, the group rebalanced, and the other member rejoined. I expect it learned of the rebalance from a heartbeat response (every 3 seconds by default), but I did not log that.
+- **Without `Close`**, it took 43.8 to 44.0 seconds in store mode and 46.4 to 47.0 in commit mode, over six runs. For the broker, a disposed consumer is the same as a dead one, until the session times out.
 - **Store mode without `Close` delivered message 0 again**, even though the handler finished and stored its offset. `StoreOffset` only puts the offset in memory. The auto-commit timer did not fire between `StoreOffset` and the exit (under 0.1 s apart in the log), and `Dispose` does not commit.
-- **Commit mode without `Close`** had no duplicate, because `Commit` had already returned. It still waited 47.0 seconds.
+- **Commit mode without `Close`** had no duplicate, because `Commit` had already returned. It still waited 46.4 to 47.0 seconds.
 
-The 3-second gap between 44.0 and 47.0 is one heartbeat interval. By the same inference as in section 2, A got its partition at t-3.1 to t-3.2 s and exited at t+6.9 s, so its last heartbeat was about 1.0 s before the exit, and 45 − 1.0 = 44.0, which matches store mode. I don't know why commit mode took one interval longer; nothing in the mode should change the session timeout, so I do not take the mode as the cause.
+The gap of about 3 seconds between the two modes is one heartbeat interval. By the same inference as in section 2, A got its partition at t-3.1 to t-3.2 s and exited at t+6.9 s, so its last heartbeat was about 1.0 s before the exit, and 45 − 1.0 = 44, which matches store mode. I don't know why commit mode took one interval longer; nothing in the mode should change the session timeout, so I do not take the mode as the cause.
 
 So `StoreOffset` after the handler depends on `Close` on the way out. Without it, a deploy replays every message handled since the last auto-commit (up to 5 seconds of work by default), and leaves the partitions unread for about the session timeout.
 

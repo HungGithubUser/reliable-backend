@@ -57,8 +57,8 @@ The posts use Confluent.Kafka. Every post that makes a measured claim links its 
 
 ## It is too slow
 
-- [The outbox relay stays near 170 messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html): awaiting each `ProduceAsync` pays the 5 ms default `linger.ms` per message. `LingerMs = 0` gave about 4,000, and about 2,000 when PostgreSQL commits waited for the disk.
-- [The consumer stays below 3,000 messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html): a `Commit` per message capped it at 2,400–3,000. `StoreOffset` with a background commit does not wait for the broker.
+- [The outbox relay stays under 200 messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html): awaiting each `ProduceAsync` pays the 5 ms default `linger.ms` per message. `LingerMs = 0` gave 2,400 to 5,400, depending on the machine.
+- [The consumer stays at a few thousand messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html): a `Commit` per message capped it at 1,600–3,500. `StoreOffset` with a background commit does not wait for the broker.
 - [One partition cannot keep up](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html): run different keys in parallel, keep each key in order, and commit only up to the lowest message still running.
 - [Events leave the outbox late](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html): the median wait was 106–110 ms with a poll every 200 ms, and about 1 ms with LISTEN/NOTIFY. But commits that notify run one at a time: about 1,000 a second on the test SSD, where 32 writers without the trigger reached 4,600 to 8,900.
 - [Should Debezium replace the relay?](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation, not from a test.
