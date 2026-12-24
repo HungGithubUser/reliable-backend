@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/fixin
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html
 - Summary: A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.
 
-Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders), reviewed at [2e1b411](https://github.com/HungGithubUser/reliable-orders/tree/2e1b41102d9a2c3b64c98c071bfb2b315b9e6f44), first fixed in [a0305a6](https://github.com/HungGithubUser/reliable-orders/commit/a0305a69fb3a52e2177eb4f03a9471334006bd07)
 
 A fifteen-second database outage stopped this .NET Kafka service, and two replicas could publish one order's events out of order. Those were the two High findings in the [report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) from the [previous article](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), which reviewed my own example service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders). This article fixes them, and the most urgent Medium one:
 
@@ -22,7 +22,7 @@ The fixes for F1 and F2 follow the same rhythm:
 2. **The smallest change that makes it pass.** Reliability fixes that rewrite a component bring new failure modes of their own.
 3. **The whole suite, twice.** A change to failure handling can easily break other failure handling, and timing-dependent tests should be stable before anyone trusts them.
 
-The suite went from fifteen tests to eighteen, all green, on two consecutive runs.
+The suite went from fifteen tests to eighteen, all green, on two consecutive runs. That was not enough: on 23 December I found that one new test could not fail, and that an outage longer than five minutes still stopped the service. Both are corrected below.
 
 ## F1: a database outage stopped the service
 
@@ -258,6 +258,8 @@ await using (var lockCmd = new NpgsqlCommand("select pg_try_advisory_xact_lock($
 
 `pg_try_advisory_xact_lock` does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later in this version. If the process holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll. That is leader election in five lines, with the database as the referee.
 
+The lock only works between relays that ask for it: PostgreSQL [does not enforce advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS). In the rolling deploy that brings this fix, an old replica can still publish next to a new one, so if order matters, stop all old instances before you start the new ones, for this one deploy. The relay runs inside the API, so that means a short downtime (from the docs, not tested).
+
 If the whole machine vanishes without closing its connection, PostgreSQL keeps the lock until TCP keepalive notices, [about two hours with Linux defaults](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html). Set `tcp_keepalives_idle` on the server to shorten that.
 
 `FOR UPDATE SKIP LOCKED` stays in the query. With the advisory lock it never skips anything, but it costs nothing and still guarantees that two relays can never publish the same row at the same time if the lock is ever removed by mistake.
@@ -289,7 +291,7 @@ A fix sprint has a budget, and spending it on low-severity findings while High o
 - [ ]  After the fixes, the whole suite runs green twice in a row.
 - [ ]  Findings that were not fixed stay visible in the backlog, with their severity.
 
-The fixes and all eighteen tests are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
+The first version of the fixes, with the eighteen tests, is [commit a0305a6](https://github.com/HungGithubUser/reliable-orders/tree/a0305a69fb3a52e2177eb4f03a9471334006bd07). The corrected code, with more tests, is on the main branch of **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 
 *After a review, I can implement the fixes too, at €40/hour, starting with the High findings. [See the sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), or [email me](mailto:hungduong150698@gmail.com?subject=Reliability%20review).*
 

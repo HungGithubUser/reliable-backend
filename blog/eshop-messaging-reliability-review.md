@@ -4,22 +4,24 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html
 - Summary: eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.
 
 Duong Quang Hung · 16 December 2026 · Code and tests: [eshop-reliability-review](https://github.com/HungGithubUser/eshop-reliability-review)
 
-When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test.
+When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test. For finding 3, the test shows the missing setting, not a lost message.
 
 eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.
 
-1. **A handler fails:** the message is acknowledged anyway, and lost.
-2. **A publish fails:** the event stays in the outbox, and nothing sends it again.
-3. **An event is marked "published"** before the broker confirms it has it.
-4. **"Order paid" arrives twice:** stock is reduced twice.
+1. **High. A handler fails:** the message is acknowledged anyway, and lost. **Fix:** acknowledge only on success, and keep failed messages in a retry or parking queue.
+2. **High. A publish fails:** the event stays in the outbox, and nothing sends it again. **Fix:** a background relay that sends what is left.
+3. **Medium. An event is marked "published"** before the broker confirms it has it. **Fix:** turn on publisher confirms.
+4. **Medium. "Order paid" arrives twice:** stock is reduced twice. **Fix:** remember which events were handled.
 
-I checked commit `f75cb1d` (30 November 2026), which was still the newest on the main branch on 23 December. All quotes are from eShop, MIT licensed, with log lines left out.
+Fix 4 goes before 1 and 2, or together with them, because retries and a relay deliver some events twice. My estimate in the report is about three days for all four, tests included.
+
+I checked commit [`f75cb1d`](https://github.com/dotnet/eShop/tree/f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd) (30 November 2026). It was still the newest on the main branch on 24 December, so all four findings still applied then. All quotes are from eShop, MIT licensed, with log lines left out.
 
 The foundations are good. Business changes and their outgoing events are saved in one database transaction (an outbox). Messages are published as persistent, queues are durable, the consumer uses manual acknowledgement, and almost all order status changes ignore late or repeated events. The gaps are in what happens **after** something fails.
 
@@ -119,6 +121,7 @@ RabbitMQ delivers at least once. If Catalog saves and then crashes before the ac
 ## What was checked and was fine
 
 - Order status transitions are guarded, so a late or repeated status event is ignored. The exception is a repeated "payment failed": it cancels the order again and sends a second "cancelled" event, which is harmless today.
+- One case of this is not fine in a real shop, and I had missed it (from reading the code, not tested). If a customer cancels while the payment is running, the late "payment succeeded" is ignored too. The log shows that the event arrived, but not that it was ignored. In a real shop that is a paid, cancelled order that needs a refund. Someone else has proposed a change in [pull request #1077](https://github.com/dotnet/eShop/pull/1077).
 - OrderProcessor's grace-period loop sends its event again every cycle while the order is still waiting, so a lost event is replaced. From reading the code: a publish that throws stops the whole process, so something has to restart it.
 - The Catalog stock check is safe to repeat. The Basket delete is safe to repeat at once, but a late one empties a basket the customer has filled again.
 - I suspected a message without trace headers would crash the consumer before the ack. A test showed OpenTelemetry handles it, so I dropped that finding.

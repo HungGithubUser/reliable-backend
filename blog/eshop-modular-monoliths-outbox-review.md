@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html
 - Summary: One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.
 
@@ -13,10 +13,10 @@ Duong Quang Hung · 17 December 2026 · A reliability review of a public sample 
 Did you copy the outbox from [EshopModularMonoliths](https://github.com/mehmetozkaya/EshopModularMonoliths) into a real service? Its write side is correct. Three things after that turn one checkout into two:
 
 - **[One failed publish resends the earlier messages.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-1)** The fourth of five publishes failed, and the next pass delivered the first three again: 8 deliveries for 5 checkouts.
-- **[Two replicas can publish the same rows.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-2)** There is no row lock, so two overlapping processors delivered 20 checkouts 40 times.
+- **[Two replicas can publish the same rows.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-2)** There is no row lock. In a test that forced two processors to overlap, each of the 20 checkouts was delivered twice. The project's own docker-compose runs one instance, so this starts when you scale out.
 - **[The consumer creates a new order for every delivery.](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-3)** The event carries no id that stays the same when the outbox publishes it again. This one is from reading the code.
 
-A [tested fix for the processor](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#fix) is below: row locks, a batch limit, and a stop at the first failure. The consumer needs its own fix.
+A [tested fix for the processor](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#fix) is below: row locks, a batch limit, and a stop at the first failure. The consumer needs [its own fix](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html#finding-3), which I did not test: send a fixed id with the event and use it as the order id. Do that one too, because no outbox can rule out duplicates completely.
 
 ## What I reviewed, and how
 
@@ -24,7 +24,7 @@ EshopModularMonoliths is the companion repository of a popular course on modular
 
 Its Basket module has a hand-written transactional outbox. The checkout handler writes a `BasketCheckoutIntegrationEvent` to an outbox table in the same transaction that deletes the basket. A background service publishes it to RabbitMQ through MassTransit. That is the right shape.
 
-I reviewed commit [a6994d9](https://github.com/mehmetozkaya/EshopModularMonoliths/tree/a6994d96cb2e06aaef600184a93a0faaad88b29b). The [tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs) run the processing pass of the repository's [`OutboxProcessor`](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs), copied verbatim under its MIT license, with only these changes:
+I reviewed commit [a6994d9](https://github.com/mehmetozkaya/EshopModularMonoliths/tree/a6994d96cb2e06aaef600184a93a0faaad88b29b), still the newest on the main branch on 24 December 2026. I shared findings 1 and 2 with the project in [issue #7](https://github.com/mehmetozkaya/EshopModularMonoliths/issues/7). The [tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs) run the processing pass of the repository's [`OutboxProcessor`](https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs), copied verbatim under its MIT license, with only these changes:
 
 - The 10-second loop is replaced by a method that runs one pass at a time.
 - The `DbContext` is passed in instead of resolved from a DI scope.

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/evolu
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested on 8.3.2 and 8.5.13
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html
 - Summary: With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.
@@ -16,9 +16,15 @@ You use MassTransit's Entity Framework outbox with `UseBusOutbox()`, and an even
 - **The bug:** `SaveChangesAsync` first, `Publish` after it. The message is dropped without an error.
 - **The fix:** `Publish` first, then `SaveChangesAsync`. The message is then saved in the same transaction. [Both versions in code](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#fix).
 
-I found it in [evolutionary-architecture-by-example](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example), a well-loved .NET reference (over 3,500 stars). It takes one fitness-club application from a simple monolith to modules, an extracted microservice and tactical DDD, one chapter at a time. I am thankful for it: the consumer side is a good example to copy, and the code is clear enough to review from the outside.
+The same review gave three more points to check in your own code:
 
-**What I tested and what I only read:** the bug above is reproduced in a test on PostgreSQL, and the retry order in point 4 was run in a small program of my own. Points 2 and 3 come from reading Chapter 4, the latest, at commit [`441a7cd`](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47). I read it the way I would in a paid [reliability review](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), and did not run the whole application. On 23 December 2026 that was still the newest commit, so nothing below has changed. I reported the bug to the project in [issue 258](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/issues/258).
+- **[A consumer that only its test registers](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#the-offers-consumer-is-only-registered-in-its-test):** in the running application, nothing would handle the event.
+- **[A service that commits and then publishes without an outbox](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#the-contracts-service-publishes-without-an-outbox):** a crash in between loses the event.
+- **[Slow redeliveries without a scheduler](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#redelivery):** only the quick retries run, so a longer outage sends messages to the error queue.
+
+I found all four in [evolutionary-architecture-by-example](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example), a well-loved .NET reference (over 3,500 stars). It takes one fitness-club application from a simple monolith to modules, an extracted microservice and tactical DDD, one chapter at a time. I am thankful for it: the consumer side is a good example to copy, and the code is clear enough to review from the outside.
+
+**What I tested and what I only read:** the first point, `Publish` after `SaveChangesAsync`, is reproduced in a test on PostgreSQL, and the retry order in point 4 was run in a small program of my own. Points 2 and 3 come from reading Chapter 4, the latest, at commit [`441a7cd`](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47). I read it the way I would in a paid [reliability review](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), and did not run the whole application. On 24 December 2026 that was still the newest commit, so the links below show the current code. I reported the bug to the project in [issue 258](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/issues/258).
 
 ## 1. Published after SaveChanges, the event is dropped (reproduced)
 
@@ -62,6 +68,8 @@ The integration tests replace the application's whole MassTransit setup with [`A
 ## 2. The Offers consumer is only registered in its test
 
 Read, not run. `PassExpiredEvent` is meant to reach [PassExpiredEventConsumer](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L8) in the Offers module, which prepares an offer for the customer. But the monolith has one MassTransit registration, in the Passes module, and it [adds consumers from the Passes assembly only](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/Common/EventBus/EventBusModule.cs#L20). `AddOffers` registers data access and the mediator, no consumers. The [Offers test registers the consumer itself](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Tests/Fitnet.Offers.IntegrationTests/Prepare/PrepareOfferTests.cs#L19), so it passes. So even with point 1 fixed, I would expect no queue for this consumer and no offers in the running application. A test that boots the host's real bus registration and asserts which consumers it has would catch this class of bug.
+
+**The fix** (not tested): add the Offers consumer to the one existing registration, for example by letting each module hand its consumers to the host. A second `AddMassTransit` call in the Offers module does not work: MassTransit [allows one per container and throws](https://github.com/MassTransit/MassTransit/blob/v8.3.2/src/MassTransit/Configuration/DependencyInjection/DependencyInjectionRegistrationExtensions.cs#L30-L34).
 
 The consumer also [saves the offer and then publishes directly](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L18-L21), without the outbox the Passes consumer uses. If the publish fails, the offer is stored without its event, and running the consumer again stores a second offer. The `UseEntityFrameworkOutbox` setup of the Passes consumer fixes both the lost event and the duplicate. Offers has its own DbContext, so it needs its own `AddEntityFrameworkOutbox` registration and its own inbox and outbox tables.
 

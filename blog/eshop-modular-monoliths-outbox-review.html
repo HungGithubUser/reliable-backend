@@ -74,7 +74,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice","description":"One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice","description":"One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -85,10 +85,10 @@
 <p>Did you copy the outbox from <a href="https://github.com/mehmetozkaya/EshopModularMonoliths">EshopModularMonoliths</a> into a real service? Its write side is correct. Three things after that turn one checkout into two:</p>
 <ul>
 <li><strong><a href="#finding-1">One failed publish resends the earlier messages.</a></strong> The fourth of five publishes failed, and the next pass delivered the first three again: 8 deliveries for 5 checkouts.</li>
-<li><strong><a href="#finding-2">Two replicas can publish the same rows.</a></strong> There is no row lock, so two overlapping processors delivered 20 checkouts 40 times.</li>
+<li><strong><a href="#finding-2">Two replicas can publish the same rows.</a></strong> There is no row lock. In a test that forced two processors to overlap, each of the 20 checkouts was delivered twice. The project's own docker-compose runs one instance, so this starts when you scale out.</li>
 <li><strong><a href="#finding-3">The consumer creates a new order for every delivery.</a></strong> The event carries no id that stays the same when the outbox publishes it again. This one is from reading the code.</li>
 </ul>
-<p>A <a href="#fix">tested fix for the processor</a> is below: row locks, a batch limit, and a stop at the first failure. The consumer needs its own fix.</p>
+<p>A <a href="#fix">tested fix for the processor</a> is below: row locks, a batch limit, and a stop at the first failure. The consumer needs <a href="#finding-3">its own fix</a>, which I did not test: send a fixed id with the event and use it as the order id. Do that one too, because no outbox can rule out duplicates completely.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#what-i-reviewed-and-how">What I reviewed, and how</a></li>
@@ -104,7 +104,7 @@
 <h2 id="what-i-reviewed-and-how">What I reviewed, and how</h2>
 <p>EshopModularMonoliths is the companion repository of a popular course on modular monoliths in .NET. It is MIT-licensed, has around 70 forks, and is a clear, readable sample.</p>
 <p>Its Basket module has a hand-written transactional outbox. The checkout handler writes a <code>BasketCheckoutIntegrationEvent</code> to an outbox table in the same transaction that deletes the basket. A background service publishes it to RabbitMQ through MassTransit. That is the right shape.</p>
-<p>I reviewed commit <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/tree/a6994d96cb2e06aaef600184a93a0faaad88b29b">a6994d9</a>. The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">tests</a> run the processing pass of the repository's <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs"><code>OutboxProcessor</code></a>, copied verbatim under its MIT license, with only these changes:</p>
+<p>I reviewed commit <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/tree/a6994d96cb2e06aaef600184a93a0faaad88b29b">a6994d9</a>, still the newest on the main branch on 24 December 2026. I shared findings 1 and 2 with the project in <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/issues/7">issue #7</a>. The <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs">tests</a> run the processing pass of the repository's <a href="https://github.com/mehmetozkaya/EshopModularMonoliths/blob/a6994d96cb2e06aaef600184a93a0faaad88b29b/src/Modules/Basket/Basket/Data/Processors/OutboxProcessor.cs"><code>OutboxProcessor</code></a>, copied verbatim under its MIT license, with only these changes:</p>
 <ul>
 <li>The 10-second loop is replaced by a method that runs one pass at a time.</li>
 <li>The <code>DbContext</code> is passed in instead of resolved from a DI scope.</li>
