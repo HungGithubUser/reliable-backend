@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/consu
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html
 - Summary: Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.
 

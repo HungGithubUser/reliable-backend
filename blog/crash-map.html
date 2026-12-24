@@ -188,7 +188,7 @@
   <ul id="limits">
     <li><b>Exceptions.</b> The map covers one crash, then a normal run. It does not cover a second crash, a database or broker failure, or an exception in the handler.</li>
     <li><b>Half-finished steps.</b> If the process stops during the charge, you may not know if it worked. Treat it like a stop just after the charge.</li>
-    <li><b>Lost publishes.</b> A publish or an ack counts as finished when the broker has confirmed it. Without <a href="https://www.rabbitmq.com/docs/confirms">publisher confirms</a> (RabbitMQ) or an awaited <a href="https://docs.confluent.io/kafka-clients/dotnet/current/overview.html">ProduceAsync</a> (Kafka), the new message can be lost.</li>
+    <li><b>Lost publishes.</b> A publish or an ack counts as finished when the broker has confirmed it. Without <a href="https://www.rabbitmq.com/docs/confirms">publisher confirms</a> (RabbitMQ) or an awaited <a href="https://docs.confluent.io/kafka-clients/dotnet/current/overview.html">ProduceAsync</a> (Kafka), the new message can be lost. For RabbitMQ I tested this with a full queue: <a href="rabbitmq-publisher-confirms-dotnet.html">RabbitMQ publisher confirms</a>. To see step by step why a crash loses a publish, try the <a href="outbox-explainer.html">outbox simulator</a>.</li>
     <li><b>Two copies at the same moment</b>, and messages in the wrong order. For wrong order, try the <a href="consumer-simulator.html">consumer simulator</a>.</li>
     <li><b>Kafka details.</b> The group already has a saved position, and no later message is committed in between. The repeat comes when the group notices the crash, not at once.</li>
     <li><b>Things that expire.</b> Stripe can remove idempotency keys after 24 hours, and IDs in Redis often have an end time. A repeat after that is new work.</li>
@@ -489,6 +489,15 @@ const Engine = (() => {
     const fix = Engine.smallestFix(design), list = changeList(design, fix), after = Engine.analyse(fix.design);
     box.append(el('p', {}, el('b', { textContent: plural(list.length, 'change takes', 'changes take') + ' this from ' + a.bad + ' problem ' + (a.bad === 1 ? 'situation' : 'situations') + ' to 0:' })));
     box.append(el('ol', {}, ...list.map(t => el('li', { textContent: t }))));
+    const ackEarly = a.steps.includes('ack') && a.steps.slice(a.steps.indexOf('ack') + 1).some(s => s !== 'mark'); // work after the ack
+    const to = fix.design, read = [
+      to.outbox !== design.outbox && ['outbox-pattern-dotnet.html', 'The outbox pattern'],
+      (to.key !== design.key || to.dedup !== design.dedup || (fix.moved > 0 && !ackEarly)) && ['idempotent-consumers-dotnet.html', 'Idempotent consumers'],
+      (to.mode !== design.mode || ackEarly) && (design.mode.startsWith('kafka')
+        ? ['kafka-consumer-offset-commit-dotnet.html', 'When to commit a Kafka offset']
+        : ['rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html', 'RabbitMQ acks and crashes']),
+    ].filter(Boolean);
+    if (read.length) box.append(el('p', {}, 'How to do it in .NET: ', ...read.flatMap(([href, textContent], i) => [i ? ' · ' : '', el('a', { href, textContent })])));
     if (fix.design.key && !design.key) say('Does the other system not accept such a key, for example for email? Then no order of steps removes every risk. You choose: sometimes twice, or sometimes not at all.');
     if (after.warn) say('Other services may still get a message twice, so they must skip messages they know.');
     const b = el('button', { type: 'button', className: 'primary', id: 'apply', textContent: 'Apply and see the new map' });
@@ -522,6 +531,7 @@ const Engine = (() => {
     }
     L.push('', 'Calculated from the steps entered, not from the code. One crash, one message at a time. ' + EXCEPTIONS);
     if (design.publish) L.push('A publish counts as finished when the broker has confirmed it.');
+    if (design.publish && (a.bad ? Engine.smallestFix(design).design : design).outbox) L.push('The program that empties the outbox can publish a message twice. Services that read it must skip messages they know.');
     if (location.protocol.startsWith('http')) L.push('Map: ' + link());
     return L.join('\n');
   }

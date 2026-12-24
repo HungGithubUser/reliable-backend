@@ -81,7 +81,7 @@
   table.matrix th:first-child, table.matrix td:first-child { text-align:left; }
   .y { color:var(--ok); font-weight:700; } .n { color:var(--bad); font-weight:700; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: duplicate and out-of-order messages, interactive","description":"Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.","url":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: duplicate and out-of-order messages, interactive","description":"Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email.","url":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -192,8 +192,8 @@
 <script>
 (function(){
   var MODES = [
-    { id:'naive', name:'Naive', desc:'Placed inserts or overwrites the row. Paid and Shipped run UPDATE ... SET status. Paid sends the email. No duplicate or order checks.' },
-    { id:'dedupe', name:'Processed-ids table', desc:'Before handling, INSERT the message id into processed_messages in the same transaction; a duplicate id means skip everything, including the email. Updates are still plain UPDATEs.' },
+    { id:'naive', name:'Naive', desc:'Placed inserts or overwrites the row. Paid and Shipped run UPDATE ... SET status. Paid sends the email only if its UPDATE changed a row. No duplicate or order checks. (Code that ignores the row count sends the email anyway, and never notices that the update was lost.)' },
+    { id:'dedupe', name:'Processed-ids table', desc:'Before handling, INSERT the message id into processed_messages in the same transaction; a duplicate id means skip everything, including the email. Updates are still plain UPDATEs, and the email goes out only if the UPDATE changed a row.' },
     { id:'version', name:'Version check (update)', desc:'UPDATE ... WHERE version < the event version. Duplicates and stale events change nothing. Placed inserts the row if it does not exist.' },
     { id:'upsert', name:'Versioned upsert', desc:'INSERT ... ON CONFLICT DO UPDATE without a WHERE: status changes only when the event is newer (CASE), and customer and amount are filled in if still empty (COALESCE). Email only when the event was actually applied.' }
   ];
@@ -270,7 +270,7 @@
     $('rm').innerHTML = row ? cell('status', row.status) + cell('version', row.version) + cell('customer', row.customer) + cell('amount', row.amount) : '<span class="muted">no row</span>';
     $('fx').innerHTML = '<div><b>emails</b><span class="' + (done && emails !== 1 ? 'wrong' : '') + '">' + emails + ' payment email' + (emails === 1 ? '' : 's') + '</span></div><div class="muted">expected: exactly 1</div>';
     var v = $('verdict');
-    if (!done) { v.className = 'verdict'; v.textContent = pos ? 'Keep delivering: ' + (queue.length - pos) + ' message(s) left.' : 'Deliver the messages to see the result.'; }
+    if (!done) { v.className = 'verdict'; v.textContent = pos ? log[log.length - 1].replace(/→\s+\S+ \(.*?\) /, '→ ') + ' Messages left: ' + (queue.length - pos) + '.' : 'Deliver the messages to see the result.'; }
     else {
       var p = [];
       if (!row) p.push('the order is missing from the read model');
@@ -281,17 +281,34 @@
       if (emails === 0) p.push('Paid was dropped (its update found no row), so the customer never got the payment email'); else if (emails !== 1) p.push('the customer got ' + emails + ' payment emails');
       v.className = 'verdict ' + (p.length ? 'bad' : 'ok');
       v.textContent = p.length ? '✖ Wrong: ' + p.join('; ') + '.' : '✔ Correct: the read model shows Shipped with all its data, and exactly one payment email was sent.';
+      var a = document.createElement('a'), order = $('fReorder').checked;
+      a.href = order ? 'kafka-ordering-dotnet.html' : 'idempotent-consumers-dotnet.html';
+      a.textContent = order ? 'How to handle order, with .NET code' : 'How to handle duplicates, with .NET code';
+      v.append(' ', a);
     }
     $('log').innerHTML = log.length ? log.join('<br>') : 'Delivery log.';
     $('next').disabled = $('all').disabled = done;
   }
 
   $('modes').addEventListener('click', function(e){ var m = e.target.getAttribute('data-m'); if (m) { mode = m; reset(); document.querySelector('#modes .on').focus(); } });
-  function show(){ $('verdict').scrollIntoView({ block:'nearest' }); }
+  function show(){
+    var v = $('verdict'); v.tabIndex = -1;
+    if ($('next').disabled) v.focus({ preventScroll:true });
+    v.scrollIntoView({ block:'nearest' });
+  }
   $('next').onclick = function(){ next(); show(); };
   $('all').onclick = function(){ while (pos < queue.length) next(); show(); };
   $('reset').onclick = reset;
-  ['fDup','fReorder','fReplay'].forEach(function(id){ $(id).onchange = reset; });
+  var FAULTS = ['fDup','fReorder','fReplay'];
+  // The address holds the design and the faults, for example #naive,fDup
+  function saveLink(){ history.replaceState(null, '', '#' + [mode].concat(FAULTS.filter(function(id){ return $(id).checked; })).join(',')); }
+  FAULTS.forEach(function(id){ $(id).onchange = function(){ reset(); saveLink(); }; });
+  $('modes').addEventListener('click', saveLink);
+  var fromLink = location.hash.slice(1).split(',');
+  if (MODES.some(function(m){ return m.id === fromLink[0]; })) {
+    mode = fromLink[0];
+    FAULTS.forEach(function(id){ $(id).checked = fromLink.indexOf(id) > 0; });
+  }
   reset();
 })();
 </script>

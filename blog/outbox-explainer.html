@@ -65,13 +65,23 @@
   main p, main li { max-width:68ch !important; }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: an interactive outbox pattern simulator","description":"Crash the service, take Kafka down, redeliver messages. See how \"save, then publish\" loses orders, and how an outbox with an idempotent consumer copes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Break it yourself: an interactive outbox pattern simulator","description":"Crash the service, take Kafka down, redeliver messages. See how \"save, then publish\" loses orders, and how an outbox with an idempotent consumer copes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <h1>Break it yourself: the outbox pattern, interactive</h1>
-  <p class="lead">An order service saves an order and tells billing about it through Kafka. A crash between the two leaves them disagreeing. Of the strategies below, only the outbox with an idempotent consumer survives such a crash. Try to break it: step through a strategy, press <b>Crash now</b> at the worst possible moment, take Kafka down, and restart the service. The full explanation is in the article <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
+  <p class="lead">An order service saves an order and tells billing about it through Kafka. A crash between the two leaves them disagreeing. See it happen, then see how an outbox prevents it.</p>
+
+  <div class="try" style="margin:0 0 22px">
+    <b>Start here</b>
+    <ol>
+      <li>Press <b>Next step</b> once. The order is saved.</li>
+      <li>Press <b>Crash now</b>, then <b>Restart service</b>. Billing never hears about the order.</li>
+      <li>Click <b>Transactional outbox</b> and do the same. After the restart, billing gets its message.</li>
+    </ol>
+  </div>
+  <p class="muted">The full explanation, with code: <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</p>
 
   <div class="modes" id="modes"></div>
   <div class="controls">
@@ -104,7 +114,8 @@
     </ul>
   </div>
 
-  <p class="muted" style="margin-top:24px">Next: the <a href="consumer-simulator.html">consumer simulator</a>. Redeliver, reorder and replay messages, and see which consumer design survives.</p>
+  <p class="muted" style="margin-top:24px">Next: the <a href="consumer-simulator.html">consumer simulator</a>. Redeliver, reorder and replay messages, and see which consumer design survives. For your own handler, make a <a href="crash-map.html">crash map</a>.</p>
+  <p class="muted">What this page leaves out: <a href="outbox-publish-failure-strategies-dotnet.html">what the relay does when a publish fails</a>, and <a href="outbox-commit-order-postgresql.html">why outbox rows can be skipped or published out of order</a>.</p>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
     <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
@@ -169,7 +180,7 @@ let mode = "naive", s;
 
 function reset() {
   s = { step: 0, crashed: false, crashedAt: -1, orders: [], outbox: [], kafka: [], charges: [], processed: new Set(),
-        pending: [], log: [], fresh: new Set(), relayRead: [] };
+        pending: [], log: [], fresh: new Set(), relayRead: [], did: new Set() };
   log(`Mode: ${MODES[mode].label}. Order #42 for €99 is coming in.`);
   render();
 }
@@ -209,7 +220,7 @@ function runStep() {
       if (i === 3) { for (const id of s.relayRead) { const r = s.outbox.find(x => x.id === id); publish({ order: r.order, id: r.id }); } }
       if (i === 4) { for (const id of s.relayRead) s.outbox.find(x => x.id === id).published = true; log("Relay: rows marked published."); }
     }
-    s.step++;
+    s.did.add(i); s.step++;
   } catch (e) {
     log(`✖ Step failed: ${e.message}.` + (m === "outbox" ? " Relay backs off and retries later; the row stays unpublished." : m === "flipped" ? " The request fails before anything was saved." : " The service logs an error and gives up."));
     if (m === "outbox") { s.step = 2; }
@@ -235,7 +246,7 @@ function restart() {
     try {
       for (const r of rows) publish({ order: r.order, id: r.id });
       for (const r of rows) r.published = true;
-      if (rows.length) log("Relay: rows marked published.");
+      if (rows.length) { log("Relay: rows marked published."); [2, 3, 4].forEach(n => s.did.add(n)); }
       s.step = MODES.outbox.steps.length;
     } catch (e) { log(`✖ Relay: ${e.message}. Rows stay in the outbox; it will retry.`); s.step = 2; }
   } else {
@@ -254,7 +265,8 @@ function verdict() {
   if (order && !delivered && pendingOutbox) return ["warn", "Not delivered yet, but safe: the message is waiting in the outbox and will be published when the relay runs."];
   if (order && !delivered && (s.crashed || s.step >= MODES[mode].steps.length || s.failedStep !== undefined)) return ["bad", "Lost event: the order is saved, but billing will never hear about it."];
   if (order && charges === 1 && s.kafka.length > 1) return ["ok", "Delivered twice, applied once. At-least-once delivery plus an idempotent consumer: correct."];
-  if (order && charges === 1) return ["ok", "Consistent: one order, one event, one charge."];
+  const noAnswer = s.crashedAt >= 0 && !s.did.has(mode === "outbox" ? 1 : 2);
+  if (order && charges === 1) return ["ok", "Consistent: one order, one event, one charge." + (noAnswer ? " But the client never got its 200 OK. If it sends the order again, you get a second order, unless the request carries an idempotency key that you check." : "")];
   if (!order && !delivered && s.failedStep === undefined && (s.crashed || s.step >= MODES[mode].steps.length)) return ["ok", "Consistent: the crash happened before anything was committed, so nothing exists anywhere. The client got an error and can retry."];
   if (!order && !delivered && s.failedStep !== undefined) return ["ok", "Consistent here: the publish failed first and nothing was saved. In a real system a failed publish can still have reached Kafka, and then this is a ghost event."];
   return ["", "In progress. Step through, or crash it."];
@@ -277,16 +289,22 @@ function render() {
     `<div class="muted" style="margin-top:8px">processed ids: ${[...s.processed].join(", ") || "none"}</div>`;
   $("stepsTitle").textContent = `Steps: ${MODES[mode].label}`;
   $("steps").innerHTML = steps.map((t, i) => {
-    const c = s.crashed && i >= s.crashedAt ? "crashed" : i < s.step ? "done" : i === s.step ? "cur" : "";
-    return `<li class="${c}">${t}</li>`; }).join("");
+    const c = s.crashed && i >= s.crashedAt ? "crashed" : i < s.step ? (s.did.has(i) ? "done" : "crashed") : i === s.step ? "cur" : "";
+    return `<li class="${c}"${c === "cur" ? ' aria-current="step"' : ""}>${t}${c === "crashed" ? " (not done)" : ""}</li>`; }).join("");
   const [cls, text] = verdict(); $("verdict").className = "verdict " + cls; $("verdict").textContent = text;
   $("log").innerHTML = s.log.map(l => `<div>${l}</div>`).join("");
-  $("next").disabled = s.crashed || done; $("crash").disabled = s.crashed || done;
+  $("next").disabled = s.crashed || done; $("crash").disabled = s.crashed || done; $("restart").disabled = !s.crashed;
   $("idemWrap").style.display = "flex";
   s.fresh = new Set();
 }
 
-const then = f => () => { f(); $('verdict').scrollIntoView({ block:'nearest' }); };
+const then = f => e => {
+  const button = e.currentTarget, v = $("verdict");
+  f();
+  v.tabIndex = -1;
+  if (button.disabled) v.focus({ preventScroll: true });
+  v.scrollIntoView({ block: "nearest" });
+};
 $("next").onclick = then(runStep); $("crash").onclick = then(crash); $("restart").onclick = then(restart); $("reset").onclick = reset;
 $("brokerDown").onchange = render; $("idem").onchange = render;
 reset();
