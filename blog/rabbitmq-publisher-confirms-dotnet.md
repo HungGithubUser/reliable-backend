@@ -52,15 +52,13 @@ catch (PublishException e) when (!e.IsReturn)
 }
 ```
 
-With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131).
-
-**You only get this nack with `reject-publish`** (or `reject-publish-dlx`, on classic queues). The default for a queue with a maximum length is `drop-head`: the broker [drops or dead-letters the oldest messages](https://www.rabbitmq.com/docs/maxlength#overflow-behaviour) to make room. Your publish does not fail, and an older message that was already confirmed can be gone (from the docs, not in my tests).
-
-For a persistent message on a durable queue, the broker confirms after writing it to a file. A classic queue in RabbitMQ 4.1 does not wait for an fsync ([4.1.8 source](https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473), although the [confirms page](https://www.rabbitmq.com/docs/confirms) still describes one); a quorum queue does. The confirm is the point where you can mark an outbox row as sent, or ack the message you are handling. If a power loss must not lose a confirmed message, use a quorum queue.
+With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131). The client sets no time limit on that wait: pass a `CancellationToken` with a timeout, and treat a timeout as "maybe stored".
 
 Set both options. With only `publisherConfirmationsEnabled`, the broker sends confirms, but `BasicPublishAsync` [does not wait for them](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Impl/Channel.PublisherConfirms.cs) and a nack does not throw. You then have to handle the channel's ack and nack events (`BasicAcksAsync` and `BasicNacksAsync`) yourself (from the client source, not tested).
 
-With both on, `BasicPublishAsync` waits for the confirm, and the client sets no time limit on that wait. Pass a `CancellationToken` with a timeout, and treat a timeout as "maybe stored".
+**A full queue only gives you a nack with `reject-publish`** (or `reject-publish-dlx`, on classic queues). The default for a queue with a maximum length is `drop-head`: the broker [drops or dead-letters the oldest messages](https://www.rabbitmq.com/docs/maxlength#overflow-behaviour) to make room. Your publish does not fail, and an older message that was already confirmed can be gone (from the docs, not in my tests).
+
+For a persistent message on a durable queue, the broker confirms after writing it to a file. A classic queue in RabbitMQ 4.1 does not wait for an fsync ([4.1.8 source](https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473), although the [confirms page](https://www.rabbitmq.com/docs/confirms) still describes one); a quorum queue does. The confirm is the point where you can mark an outbox row as sent, or ack the message you are handling. If a power loss must not lose a confirmed message, use a quorum queue.
 
 ## Confirms do not catch an unroutable message
 
@@ -80,9 +78,9 @@ The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blo
 | Confirms, await each publish | 1.98–2.06 s | about 2,400–2,500 msg/s |
 | Confirms, batches of 100 | 0.07–0.09 s | about 55,000–70,000 msg/s |
 
-Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took two to six times as long in later runs of [the same benchmark](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs), on a busy machine. On a real network the round trip alone is often a few milliseconds.
+Awaiting each publish costs about 0.4 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took two to six times as long in later runs of the same benchmark, on a busy machine. On a real network the round trip alone is often a few milliseconds.
 
-Confirms are not what is slow. When several publishes are outstanding, they share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
+Publishes that are outstanding together share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
 
 ## Publish in batches, and check every publish
 

@@ -29,7 +29,7 @@ You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. Wha
 | `SET statement_timeout` | Another instance inherited it; its 2-second query was cancelled after 1.2 s | Silent, then an error somewhere else |
 | Npgsql default reset on close | One instance's reset wiped another instance's setting and released its advisory lock | Silent |
 | Explicit `Prepare()`, `max_prepared_statements=0` | 42P05 "already exists"; with a pool of 2, an instance got another instance's query result | Loud, and silent |
-| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05 (plus one more error in one run); in one run a 4th returned another instance's result for all its 150 commands | Both |
+| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05; in one run a 4th got another instance's result every time | Both |
 | Prepared statements, `max_prepared_statements=200` | All correct; after a migration, some [can fail until `RECONNECT`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do) | Works |
 | `LISTEN` | The notification never arrived | Silent |
 | `pg_advisory_xact_lock` | Worked: the second instance waited, then got it | Works |
@@ -86,7 +86,7 @@ The `search_path` leak depends on the version. PgBouncer 1.26.0 and later track 
 
 **`SET LOCAL` worked.** Inside A's transaction `statement_timeout` was `1234ms`; after A committed, B saw `0` on the same server connection.
 
-**Passing this setting at connect time did not.** `Options=-c statement_timeout=1234` in the Npgsql connection string failed to connect: `08P01: unsupported startup parameter in options: statement_timeout`.
+**Passing `statement_timeout` at connect time failed.** With `Options=-c statement_timeout=1234` in the Npgsql connection string, the connection was refused: `08P01: unsupported startup parameter in options: statement_timeout`.
 
 What to do about that error (from the [PgBouncer 1.26.1 docs](https://github.com/pgbouncer/pgbouncer/blob/pgbouncer_1_26_1/doc/config.md), not tested):
 
@@ -113,7 +113,7 @@ Neither value is safe while clients create session state. The [Npgsql compatibil
 
 ## 5. Prepared statements: errors, and another client's result
 
-Npgsql tracks prepared statements per physical connection, and as the error showed, an explicit `Prepare()` is named `_p1` on each. Two instances both start at `_p1`. With `max_prepared_statements=0`, PgBouncer passes those names straight to PostgreSQL, where they collide.
+Npgsql names prepared statements per physical connection, so two instances both call their first explicit `Prepare()` `_p1`. With `max_prepared_statements=0`, PgBouncer passes those names straight to PostgreSQL, where they collide.
 
 ### One server connection: an error
 
@@ -187,7 +187,7 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
 - **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. To see the value your PgBouncer runs with, run [`SHOW CONFIG`](https://www.pgbouncer.org/usage.html) on its admin console.
 
-- **If you use prepared statements, run `RECONNECT` after a migration that changes columns**, on the PgBouncer admin console. After a migration that adds a column, prepared `select *` queries need it. Without it, about half of those queries kept failing with `cached plan must not change result type` in my test, and restarting the app did not help. Queries that name their columns were not affected. After a changed column type, naming the columns does not help: after changing an `int` column to `bigint`, about half of the prepared queries that return that column failed in the same way until `RECONNECT`, in 3 of 3 runs. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice.
+- **If you use prepared statements, run `RECONNECT` after a migration that changes columns**, on the PgBouncer admin console. Without it, about half of the affected prepared queries kept failing with `cached plan must not change result type` in my tests. After an added column, only `select *` queries were affected, and restarting the app did not help. After changing an `int` column to `bigint`, queries that return that column were affected even if they name their columns, in 3 of 3 runs. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice.
 
 - **Upgrade to PgBouncer 1.26.2 or later.** Its [changelog](https://www.pgbouncer.org/changelog.html) (released 15 December 2026) lists ten security fixes. Two matter most here:
 

@@ -28,13 +28,9 @@ Time from commit until the relay hands the row to the publisher, 50 rows per run
 
 The publisher in this test is an in-memory stub, so these figures are the wait before the relay picks a row up. The Kafka produce (`acks=all`) comes on top, the same in both modes.
 
-The polling numbers are what the arithmetic predicts: a median of about half the interval, a worst case of about the whole interval.
-
 ## The cost: NOTIFY serializes commits
 
 This is the part that is easy to miss. In PostgreSQL 17's `async.c`, `PreCommit_Notify` takes an exclusive lock and holds it until after the commit, so that notifications enter the queue in commit order. The lock is on "database 0", shared by the whole server, so **commits of transactions that sent a notification happen one at a time**. With an outbox trigger, that is every business transaction.
-
-**Upgrading to PostgreSQL 19 does not remove this ceiling.** You may read that it was fixed there. [That change](https://github.com/postgres/postgres/commit/282b1cde9dedf456ecf02eb27caf086023a7bb71) stops waking sessions that do not listen on the channel, which helps a lot when many sessions listen on different channels. Outbox relays all listen on the same one. And the [source of 19](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c) still takes the same lock at commit. (From the source; I measured only 17.)
 
 I ran 8,000 single-row insert transactions on a table with and without the trigger, alternating which runs first, four runs each. The table and the flush counts below are from a separate check that also read `pg_stat_wal`. The benchmark in the repo does three runs and prints commits a second.
 
@@ -52,10 +48,12 @@ Normally one flush of the write-ahead log commits many waiting transactions toge
 
 So the ceiling depends on your disk, and more writers do not raise it. My flushes took 0.6 to 1.6 ms on average. In an earlier run, while other work kept the disk busy, a flush took 6 ms and 32 writers with the trigger reached only 160 commits a second. To find your own ceiling, run `pg_test_fsync` on the database's disk: it is at most one second divided by the time of one `fdatasync`.
 
+**Upgrading to PostgreSQL 19 does not remove this ceiling**, although you may read that it does. [The change in 19](https://github.com/postgres/postgres/commit/282b1cde9dedf456ecf02eb27caf086023a7bb71) stops waking sessions that do not listen on the channel, which helps when many sessions listen on different channels. Outbox relays all listen on the same one, and the [source of 19](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c) still takes the same lock at commit. (From the source; I measured only 17.)
+
 ## Which one to use
 
 - **Your peak of transactions that write to the outbox is well below the ceiling:** LISTEN/NOTIFY. A wait of about 1 ms, no busy polling, a fallback for safety. It is the default in reliable-orders.
-- **Your peak is near the ceiling, or you do not know it**: drop the trigger and poll (`Outbox:ListenForNotifications=false`). Turning off the option alone is not enough: the trigger is what costs. A 50 ms poll on a partial index of unpublished rows is cheap, and by the same arithmetic as the 200 ms row it should give a median of about 25 ms.
+- **Your peak is near the ceiling, or you do not know it**: drop the trigger and poll (`Outbox:ListenForNotifications=false`). Turning off the option alone is not enough: the trigger is what costs. A 50 ms poll on a partial index of unpublished rows is cheap, and it should give a median of about 25 ms, half the interval, as in the 200 ms row.
 - **You need both, and can change the writers**: drop the trigger, and let each app instance send one `NOTIFY` for many commits, in its own transaction after they have committed. Only that transaction takes the lock. If the app crashes first, the notification is lost and the fallback poll finds the row. [DBOS describes this](https://dbos.dev/blog/postgres-listen-notify-scalability) for its own streams; I have not tested it.
 - **You need both, and cannot change the writers**: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate. The trade-offs in detail: [polling vs Debezium](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html).
 

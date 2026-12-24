@@ -30,9 +30,7 @@ A consumer can choose between two delivery guarantees:
 - **At most once.** Commit the offset first, then process. A crash after the commit loses the message.
 - **At least once.** Process first, then commit the offset. A crash after processing but before the commit delivers the message again.
 
-Confluent.Kafka's default is neither: it can commit an offset before you processed the message ([tested here](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html)).
-
-There is no third option, because the acknowledgement and the processing happen in two different places, and the two cannot commit together. The [transactional outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), the previous article in this series, meets the same limit on the publishing side and also chooses at-least-once.
+There is no third option, because the acknowledgement and the processing happen in two different places, and the two cannot commit together. (Confluent.Kafka's default gives neither guarantee: it can commit an offset before you processed the message, [tested here](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).) The [transactional outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) meets the same limit on the publishing side and also chooses at-least-once.
 
 "But Kafka has exactly-once semantics." It does, for one case. Kafka transactions make a *read from Kafka, write to Kafka* step atomic: the consumed offsets and the produced messages commit together. When your consumer writes to PostgreSQL, calls a payment API or sends an email, that side effect is outside the Kafka transaction, and you are back to at-least-once.
 
@@ -225,9 +223,9 @@ finally
 }
 ```
 
-The consumer in reliable-orders gets the same safety with fewer round trips: it keeps `EnableAutoCommit = true`, sets `EnableAutoOffsetStore = false`, and calls `consumer.StoreOffset(result)` only after the handler returned. Only handled messages are then committed.
+Committing after every message costs throughput, because a synchronous commit is a round trip to the broker. For higher volumes, commit every N messages or every few hundred milliseconds. Because the handler is idempotent, committing *less* often is always safe: it only means more redelivery after a crash.
 
-Committing after every message costs throughput, because a synchronous commit is a round trip to the broker. For higher volumes, commit every N messages or every few hundred milliseconds instead. Because the handler is idempotent, committing *less* often is always safe: it only means more redelivery after a crash. Committing *before* processing is never safe.
+The consumer in reliable-orders leaves the commits to the client: it keeps `EnableAutoCommit = true`, sets `EnableAutoOffsetStore = false`, and calls `consumer.StoreOffset(result)` only after the handler returned, so only handled messages are committed.
 
 ## Poison messages: when retrying forever is the bug
 
@@ -294,19 +292,23 @@ static bool IsTransient(Exception ex) => ex switch
 };
 ```
 
-I ran this code and the commit loop above against a real Kafka broker and PostgreSQL, 3 runs per case. (The parking lines are newer. [A test in reliable-orders](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs) covers them.) Every message took effect once: after a SIGKILL between the database commit and the offset commit, with two copies handling the same message at once, and with the database stopped for 25 seconds. Without the processed-messages insert, some messages were applied twice in every run. If one copy freezes inside its transaction, the other waits until it wakes up: the claim row is locked. `idle_in_transaction_session_timeout` on the server should limit that wait (not tested here). Set it longer than your slowest handler.
+I ran this code and the commit loop above against a real Kafka broker and PostgreSQL, 3 runs per case. (The parking lines are newer. [A test in reliable-orders](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs) covers them.) Every message took effect once: after a SIGKILL between the database commit and the offset commit, with two copies handling the same message at once, and with the database stopped for 25 seconds. Without the processed-messages insert, some messages were applied twice in every run.
+
+If one copy freezes inside its transaction, the other waits until it wakes up: the claim row is locked. `idle_in_transaction_session_timeout` on the server should limit that wait (not tested here). Set it longer than your slowest handler.
 
 One message can also look like an outage: a query that is always too slow for it ends in a timeout, and this loop would repeat it forever. Before you wait without a limit, [check that the database is really down](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
 
 This loop does not poll Kafka while it waits. An outage longer than `max.poll.interval.ms` (5 minutes by default) costs the consumer its partitions. The next commit then throws, which ends the consume loop above, so something has to start the consumer again. The message comes again, and the processed-messages table skips it if it was applied. See [what happens when a handler is too slow](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
-If the dead-letter table is in PostgreSQL, replace NUL characters in every text you send to it: payload, key, type and error, and also the key in a lookup. Store an empty text for a missing payload. A `text not null` column accepts neither, and a statement that always fails blocks the partition. Replacing characters damages a binary payload, so read that as `byte[]` and keep it in a `bytea` column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.
-
 `messageId` and `type` come from the Kafka headers. Dead-letter a message whose headers are missing or invalid: if reading them throws outside this loop, the consumer stops at that message after every restart.
 
-### Dead-lettering gives up order
+If the dead-letter table is in PostgreSQL, two things make a statement fail every time, which blocks the partition: a NUL character in any text you send (payload, key, type, error, and the key in a lookup), and a missing payload in a `text not null` column. Replace the NUL characters in all those texts, and store an empty text for a missing payload. Replacing characters damages a binary payload, so read that as `byte[]` and keep it in a `bytea` column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.
 
-Dead-lettering keeps the partition moving, but later events for the same order may depend on the parked one. If they fail, they land next to it. If they do not fail, they are applied out of order. The parking lines at the top of the loop avoid that: while an order has an open dead letter, its later messages are parked too, so they can be replayed in order. A check followed by a plain insert is not enough. If a replay finishes between the two, the message stays parked and nobody replays it. So `ParkBehindOpenAsync` does both in one statement, with a row lock ([its SQL](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs), and [the table it needs](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters)). If the parked message was itself waiting for a later one, replay that one first. Store the message key with each dead letter, and insert it with `on conflict do nothing`, because a crash before the offset commit repeats the insert.
+### Park later messages behind a dead letter
+
+Dead-lettering keeps the partition moving, but later events for the same order may depend on the parked one. If they do not fail too, they are applied out of order. So while an order has an open dead letter, the parking lines at the top of the loop park its later messages as well, and you can replay them in order. If the parked message was itself waiting for a later one, replay that one first.
+
+A check followed by a plain insert is not enough: if a replay finishes between the two, the message stays parked and nobody replays it. `ParkBehindOpenAsync` does both in one statement, with a row lock ([its SQL](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs), and [the table it needs](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters)). Store the message key with each dead letter, and insert it with `on conflict do nothing`, because a crash before the offset commit repeats the insert.
 
 A dead-letter table needs an owner, an alert when it is not empty, and a way to replay its rows once the cause is fixed. Because the handler is idempotent, replaying a message that was already applied does no harm. The next article in this series goes deeper into [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
 

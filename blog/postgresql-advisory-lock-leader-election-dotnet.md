@@ -21,7 +21,7 @@ You want one active instance, for example of a polling [outbox relay](https://hu
 
 So: open one connection for the lock, keep it open while you lead, and do the leader's database work on it. A publish to a broker is not covered, so consumers must still tolerate duplicates.
 
-The two tests are in [one test class](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/AdvisoryLockLeaderTests.cs). The final version ran three times with the same outcome each time. Row counts differ slightly between runs, and the figures below are from those runs.
+The final version of the two tests ran three times with the same outcome each time. Row counts differ slightly between runs, and the figures below are from those runs.
 
 ## A lock taken inside a using block outlives it
 
@@ -115,7 +115,7 @@ while (!stop.IsCancellationRequested)
 
 The test's data source is a normal pool. In a relay, open `lockConn` with `Pooling=false`, as above. When that connection breaks, you are no longer the leader: dispose it, open a new one and start again at the first loop.
 
-The 0.19 seconds is not how long the session lived after the kill. The test reads its clock before it sends `pg_terminate_backend`, and in this variant it first had to open a connection for that command. A wrote 3 to 4 more rows in that time, all before B took over. In a separate test, measured on the server, such a session was gone about 2 milliseconds after the signal, and at most 13 in 60 kills. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.
+The 0.19 seconds is not how long the session lived after the kill: the clock starts before the test sends `pg_terminate_backend`, and in this variant it first had to open a connection for that. A wrote 3 to 4 more rows in that time, all before B took over. In a separate test, measured on the server, such a session was gone about 2 milliseconds after the signal, and at most 13 in 60 kills.
 
 ## When the connection dies silently, each side finds out at its own time
 
@@ -137,6 +137,13 @@ I checked this once on 23 December 2026, by cutting a client container off the n
 Working through the lock connection fences writes to *this database*, and only those. A real relay does two things per message: it publishes to Kafka or RabbitMQ, then marks the row as sent.
 
 The publish does not go through the database connection. A deposed leader in the middle of a batch can still publish after B has taken over, until its next database call fails. An advisory lock narrows that window but cannot close it. What makes the outbox safe in the end is [consumers that tolerate duplicates](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and also old messages that arrive late: a deposed leader can publish an older message after the new one has published newer ones.
+
+### Failover and PgBouncer
+
+Two more failures that my tests on this page do not cover:
+
+- **A database failover** kills all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well.
+- **PgBouncer in transaction mode** hands a client a different server connection for every transaction. A session-level advisory lock is meaningless behind it.
 
 ### If the leader must write through other connections: a term number
 
@@ -164,14 +171,12 @@ It has limits, also tested:
 - **A setting on the role reaches only new connections.** The old leader's open connections stayed without a limit, and the takeover failed. So restart the instances after you set it.
 - **None of these timeouts helps in one case:** a client that freezes while the server is sending it a large result. The takeover then failed on PostgreSQL 16 and 17.
 
-If raising the term fails, do not write. If the server closed the session (25P04 or 25P03), the advisory lock is gone too: open a new connection and take the lock again before anything else. Otherwise roll back first: without that, the next try on the same connection fails with 25P02. Then try again, or close the lock connection so that another instance can lead. While a writer still hangs, the next try has to wait for it too. End that writer's session with `pg_terminate_backend`: in the test the next try then worked at once. Closing helps only if that connection has `Pooling=false`: another instance then got the lock at once. With a pooled connection it did not get it in the 20 seconds that I waited (3 runs each).
+If raising the term fails, do not write. The next step depends on the session:
 
-### For every leader: failover and PgBouncer
+- **The server closed it (25P04 or 25P03):** the advisory lock is gone too. Open a new connection and take the lock again before anything else.
+- **It is still open:** roll back first, or the next try fails with 25P02. Then try again, or close the lock connection so that another instance can lead. Closing helps only with `Pooling=false`: another instance then got the lock at once, but with a pooled connection not in the 20 seconds that I waited (3 runs each).
 
-Two more failures that my tests on this page do not cover:
-
-- **A database failover** kills all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well.
-- **PgBouncer in transaction mode** hands a client a different server connection for every transaction. A session-level advisory lock is meaningless behind it.
+While a writer still hangs, the next try has to wait for it too. End that writer's session with `pg_terminate_backend`: in the test the next try then worked at once.
 
 ## Alternatives
 
