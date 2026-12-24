@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html
 - Summary: On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.
@@ -17,7 +17,7 @@ What does Npgsql do when PostgreSQL does not crash, but stops *answering*? That 
 - **[A COMMIT that timed out can still commit.](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html#commit)** The client got an error, and the row was there when the server came back. The error is marked transient, so retry policies run the transaction again.
 - **[The pool hands out connections to the frozen server.](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html#pool)** `OpenAsync` succeeds, and the first query fails.
 
-What to change is under [What to set](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html#set).
+**What to change:** lower `Timeout` together with `Command Timeout`, treat a failed COMMIT as unknown, and let health checks run a query. [Details and keepalives](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html#set).
 
 ## The results
 
@@ -50,6 +50,13 @@ The documentation does not explain this, but [the Npgsql source](https://github.
 With `GSS Encryption Mode=Prefer`, the default, Npgsql then tries once more without GSS encryption, with a new full `Timeout`. Only after that does it give up and break the connection. This second attempt came with Npgsql 10: the 9.0.4 source has one attempt, and 11.0.0 still has two. I measured only Npgsql 10.
 
 The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15).
+
+### Slow query or frozen server? Look at the time
+
+Both give the same error: `Exception while reading from stream`, with `Timeout during reading attempt` inside. The time usually tells them apart (the slow case is [from the source](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs#L1809-L1820), I did not time it). Look at one command that had not returned any rows yet, not at a whole request with its retries:
+
+- **About `Command Timeout`, 30 seconds by default:** most likely the query was slow or waited for a lock. The server cancelled it, and the connection stays usable. If the query does not stop within `Cancellation Timeout` (2 seconds by default), Npgsql closes the connection. One exception: a host that refuses new connections also fails this fast.
+- **Much longer, 60 seconds by default:** the cancel request got no answer either. Suspect the server or the network.
 
 ### What does not shorten the wait
 
@@ -92,6 +99,7 @@ A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, als
 ## What to set
 
 - **Choose `Command Timeout` and `Timeout` together.** On a frozen server, expect `Command Timeout + 2 × Timeout` with default encryption settings. If you do not use GSS encryption (Kerberos), `GSS Encryption Mode=Disable` removed one `Timeout` in the test. Leave SSL on. `Timeout` also limits the wait for a free connection [when the pool is exhausted](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html), so do not set it too low. Test your own values with `docker pause`.
+- **Do not use `Command Timeout=0` to get rid of timeout errors.** It means [no limit](https://www.npgsql.org/doc/connection-string-parameters.html), so on a frozen server the query can wait until the server comes back (from the docs, not tested). Give a long query its own high `CommandTimeout` instead.
 - **Treat a failed COMMIT as *unknown***, not *failed*, and make retried transactions idempotent.
 - **Health checks should run a query**, not just open a connection. Give them a low `Command Timeout` and a low `Timeout`, or the check itself hangs for the extra time in section 1.
 - **Know what each keepalive can do.** I tested both separately, also with a firewall rule that drops all packets.

@@ -69,7 +69,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -83,7 +83,7 @@
 <li><strong><a href="#commit">A COMMIT that timed out can still commit.</a></strong> The client got an error, and the row was there when the server came back. The error is marked transient, so retry policies run the transaction again.</li>
 <li><strong><a href="#pool">The pool hands out connections to the frozen server.</a></strong> <code>OpenAsync</code> succeeds, and the first query fails.</li>
 </ul>
-<p>What to change is under <a href="#set">What to set</a>.</p>
+<p><strong>What to change:</strong> lower <code>Timeout</code> together with <code>Command Timeout</code>, treat a failed COMMIT as unknown, and let health checks run a query. <a href="#set">Details and keepalives</a>.</p>
 
 <h2 id="the-results">The results</h2>
 <pre><code>Open, Timeout=5                       failed after  5.0 s   NpgsqlException, IsTransient=True
@@ -108,6 +108,12 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <p>The documentation does not explain this, but <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs">the Npgsql source</a> does. When the command timeout expires, Npgsql tries to cancel the query the PostgreSQL way: it opens a <em>second</em> connection and sends a cancel request on it. Opening that connection is bounded by <code>Timeout</code>. Against a frozen server, the TCP connect succeeds and the encryption handshake hangs.</p>
 <p>With <code>GSS Encryption Mode=Prefer</code>, the default, Npgsql then tries once more without GSS encryption, with a new full <code>Timeout</code>. Only after that does it give up and break the connection. This second attempt came with Npgsql 10: the 9.0.4 source has one attempt, and 11.0.0 still has two. I measured only Npgsql 10.</p>
 <p>The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15).</p>
+<h3>Slow query or frozen server? Look at the time</h3>
+<p>Both give the same error: <code>Exception while reading from stream</code>, with <code>Timeout during reading attempt</code> inside. The time usually tells them apart (the slow case is <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs#L1809-L1820">from the source</a>, I did not time it). Look at one command that had not returned any rows yet, not at a whole request with its retries:</p>
+<ul>
+<li><strong>About <code>Command Timeout</code>, 30 seconds by default:</strong> most likely the query was slow or waited for a lock. The server cancelled it, and the connection stays usable. If the query does not stop within <code>Cancellation Timeout</code> (2 seconds by default), Npgsql closes the connection. One exception: a host that refuses new connections also fails this fast.</li>
+<li><strong>Much longer, 60 seconds by default:</strong> the cancel request got no answer either. Suspect the server or the network.</li>
+</ul>
 <h3>What does not shorten the wait</h3>
 <ul>
 <li><strong><code>Cancellation Timeout=-1</code></strong> made no difference. The <a href="https://www.npgsql.org/doc/connection-string-parameters.html">documentation</a> describes it as skipping the wait for a cancellation response, and that wait only starts <em>after</em> a cancel request has been delivered.</li>
@@ -139,6 +145,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <h2 id="set">What to set</h2>
 <ul>
 <li><strong>Choose <code>Command Timeout</code> and <code>Timeout</code> together.</strong> On a frozen server, expect <code>Command Timeout + 2 × Timeout</code> with default encryption settings. If you do not use GSS encryption (Kerberos), <code>GSS Encryption Mode=Disable</code> removed one <code>Timeout</code> in the test. Leave SSL on. <code>Timeout</code> also limits the wait for a free connection <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">when the pool is exhausted</a>, so do not set it too low. Test your own values with <code>docker pause</code>.</li>
+<li><strong>Do not use <code>Command Timeout=0</code> to get rid of timeout errors.</strong> It means <a href="https://www.npgsql.org/doc/connection-string-parameters.html">no limit</a>, so on a frozen server the query can wait until the server comes back (from the docs, not tested). Give a long query its own high <code>CommandTimeout</code> instead.</li>
 <li><strong>Treat a failed COMMIT as <em>unknown</em></strong>, not <em>failed</em>, and make retried transactions idempotent.</li>
 <li><strong>Health checks should run a query</strong>, not just open a connection. Give them a low <code>Command Timeout</code> and a low <code>Timeout</code>, or the check itself hangs for the extra time in section 1.</li>
 <li><strong>Know what each keepalive can do.</strong> I tested both separately, also with a firewall rule that drops all packets.

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html
 - Summary: Deadlocks, serialization failures and killed connections are transient; statement_timeout is not. Retry the whole transaction, or you get 25P02.
@@ -33,13 +33,15 @@ I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://githu
 
 The rules are short enough to read in the source:
 
-- A `PostgresException` is transient for a [fixed list of SQLSTATE codes](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238): mainly deadlocks, serialization failures, lock timeouts, resource limits, shutdowns and connection errors.
+- A `PostgresException` is transient for a [fixed list of SQLSTATE codes](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238): mainly deadlocks, serialization failures, lock timeouts, shutdowns and connection errors. A full disk (53100) and too many connections (53300) are on it too. A write on a read-only standby after a failover (25006) is not, so [it needs its own fix](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html#what-to-do).
 - Any other `NpgsqlException` is transient when it [wraps an `IOException`, `SocketException` or `TimeoutException`](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46).
 - EF Core's Npgsql provider retries on exactly that, [plus a bare `TimeoutException`](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs).
 
 ### The two timeouts disagree
 
-The same slow query is retried when the client gives up (`CommandTimeout`) and not retried when the server gives up (`statement_timeout`, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. But if you set `statement_timeout` to protect the database, know that it also switches retries off for those queries.
+The same slow query is retried when the client gives up (`CommandTimeout`) and not retried when the server gives up (`statement_timeout`, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. So will a query that is always slower than `CommandTimeout`, but that one is retried. With the defaults of `EnableRetryOnFailure()` it runs seven times, 30 seconds each, plus [the delays](https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore/Storage/ExecutionStrategy.cs#L427-L443): about four and a half minutes before the caller sees an error (calculated, not run). Fix such a query or give it a higher timeout; a retry only adds load.
+
+If you set `statement_timeout` to protect the database, know that it also switches retries off for the queries that hit it. If you do want them retried, pass `57014` in the `errorCodesToAdd` parameter of `EnableRetryOnFailure` ([from the source](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), not tested). PostgreSQL uses the same code when somebody cancels the query by hand, so that is then retried as well.
 
 ## Trap 1: retry the transaction, not the statement
 
@@ -119,7 +121,7 @@ The last of the six linked tests runs the same keyed insert twice, as a retry af
 - [ ]  Retries decide on `IsTransient` (or EF Core's strategy), not on a hand-made list of messages.
 - [ ]  The retried unit is the whole transaction, never a statement inside one.
 - [ ]  Writes that can be retried are keyed by the caller, so a second attempt after an unknown commit is a no-op.
-- [ ]  Retries are bounded, with backoff, and the last failure is logged with the original error.
+- [ ]  Retries are bounded, with backoff, and the last failure is logged with the original error. EF Core logs each retry as `ExecutionStrategyRetrying`, at Information level: a log filter set to Warning hides it.
 - [ ]  Someone has decided whether `statement_timeout` failures should be retried.
 
 What the service does when the database is down for longer than a retry covers is tested in [DatabaseOutageTests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DatabaseOutageTests.cs); why the outbox makes that safe is in [the outbox pattern in .NET](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). All 40 checks on one page: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
