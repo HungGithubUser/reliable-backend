@@ -74,7 +74,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved","description":"When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved","description":"When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -83,6 +83,7 @@
   <h1>EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
 <p>Is <code>EnableRetryOnFailure</code> safe for an insert? Not by itself. EF Core retries when Npgsql reports a transient error, and a client-side timeout counts as one. But a timeout only tells you the client stopped waiting. If the server had the statement and ran it later, the retry runs it a second time.</p>
+<p>This differs from SQL Server. EF Core's SQL Server provider leaves the command timeout (error -2) out of its retry list, because it "can be thrown even if the operation completed successfully" (<a href="https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs#L696-L699">source</a>). With Npgsql, <a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlException.cs#L45-L46">a timeout is transient</a>, so it is retried.</p>
 <p>I froze PostgreSQL while <code>SaveChanges</code> inserted one row, unfroze it while EF was retrying, and counted the rows:</p>
 <ul>
 <li><strong><a href="#db-key">Database-generated key</a>:</strong> two rows, and EF reported success.</li>
@@ -123,6 +124,13 @@ open@13.0s; INSERT@13.0s   -&gt; success after 13.1 s, 2 rows</code></pre>
 <li>The next one, at 13 seconds, found the server running again, and the second INSERT succeeded.</li>
 </ol>
 <p>The first INSERT was not lost either. I did not watch it on the server, but the row count says it ran, and case 2 below shows when: by 12 seconds, when the server resumed, it had committed. With a serial or identity key, the two rows got different ids, and nothing stopped the second one.</p>
+<h3>How to find it in your logs</h3>
+<p>The caller gets no error, but EF Core does log the failed attempt. Look for these lines around the time of the duplicate (texts from the EF Core 10 and Npgsql 10 source):</p>
+<ul>
+<li><code>Failed executing DbCommand</code>, at level Error, with your <code>INSERT</code>. This line does not say why it failed.</li>
+<li><code>A transient exception occurred during execution. The operation will be retried after ...ms.</code> This is the retry, and it is only at level Information. The reason is in the same entry: <code>Exception while reading from stream</code>, with <code>Timeout during reading attempt</code> inside it, is Npgsql's timeout.</li>
+</ul>
+<p>An <code>INSERT</code> that timed out and was then retried is a row to check. If your logs leave out level Information for <code>Microsoft.EntityFrameworkCore</code>, you only have the first line. Then check every failed <code>INSERT</code> for which the caller got no error.</p>
 <h3>The insert committed without a COMMIT</h3>
 <p>EF sent no BEGIN. Since EF Core 7, a <code>SaveChanges</code> that needs only one statement runs without an explicit transaction, so that statement commits by itself. The attempt log shows no transaction.</p>
 <p>With a <code>SaveChanges</code> of several statements, or <code>AutoTransactionBehavior.Always</code>, EF wraps them in a transaction, and a first attempt that times out before COMMIT is rolled back. Then the duplicate needs the freeze to hit the COMMIT itself, which is case 4.</p>

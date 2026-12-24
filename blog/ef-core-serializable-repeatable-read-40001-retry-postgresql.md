@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-18
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html
 - Summary: Retrying the whole transaction gave the right total for 20 concurrent handlers. Retrying only the write lost 19 updates, even at SERIALIZABLE.
@@ -77,9 +77,15 @@ Without `EnableRetryOnFailure`, version 10 of the provider uses its default `Npg
 
 Version 11 changed this ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html); tested on 11.0.0): the wrapper is gone, and a 40001 or 40P01 during `SaveChanges` arrives as a `DbUpdateConcurrencyException` with the `PostgresException` inside. A 40001 from your own `CommitAsync` is a plain `PostgresException` in both versions. Checking the SQLSTATE works in all these cases.
 
+So in version 11, a `catch (DbUpdateConcurrencyException)` that you wrote for a version token also catches these errors from `SaveChanges`. Reloading the entity in the same transaction is not enough for a 40001: roll back and start again from the first read. By the source, `EnableRetryOnFailure` still retries them, because it [looks at the inner exception](https://github.com/dotnet/efcore/blob/v11.0.0/src/EFCore/Storage/ExecutionStrategy.cs#L486-L500).
+
 ### Serializable reported the same error here
 
-In the serializable runs, the message was also "concurrent update". All twenty handlers wrote the same row, so PostgreSQL caught the conflict at the `UPDATE`. The other serializable error, "read/write dependencies among transactions", typically at commit, never appeared. That one needs two transactions that each read a row the other changes, which this test does not do.
+In the serializable runs, the message was also "concurrent update". All twenty handlers wrote the same row, so PostgreSQL caught the conflict at the `UPDATE`. The other serializable error, "read/write dependencies among transactions", typically at commit, never appeared. That one is for transactions that read data the others change or add to, without updating the same row. In this test they all update the same row.
+
+### Repeatable read or serializable?
+
+If the handler only decides on the row it updates, as here, repeatable read is enough. If the decision depends on rows it reads but does not update, such as "at most ten open orders per customer", use serializable. Two handlers can both count nine and both add one. Neither updates a row the other updates, so repeatable read lets both commit. The [PostgreSQL docs](https://www.postgresql.org/docs/17/transaction-iso.html) say that such rules are "not likely to work correctly" at repeatable read without explicit locks. At serializable, one of the two fails with 40001, and the retry counts again. All handlers that touch the rule have to run at serializable.
 
 ## 2. With the retrying strategy, an explicit transaction is refused at the first query
 
@@ -224,7 +230,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 ### PostgreSQL
 
 - **Read committed:** a second `UPDATE` waits for the first writer, and if it commits, "the second updater proceeds with its operation using the updated version of the row" ([PostgreSQL 17, transaction isolation](https://www.postgresql.org/docs/17/transaction-iso.html)). EF Core's `UPDATE` sets the value it calculated, so that does not save you.
-- **Repeatable read:** if the first updater commits, the transaction "will be rolled back with the message `ERROR: could not serialize access due to concurrent update`", and the application "should abort the current transaction and retry the whole transaction from the beginning" (same page).
+- **Repeatable read:** if the first updater commits, the transaction "will be rolled back with the message `ERROR: could not serialize access due to concurrent update`", and the application "should abort the current transaction and retry the whole transaction from the beginning" (same page). At this level a transaction that only reads never fails this way.
 - **What to retry:** serialization failures "will always have the SQLSTATE code `40001`". "It may also be advisable to retry deadlock failures", SQLSTATE `40P01`. And: "It is important to retry the complete transaction, including all logic that decides which SQL to issue and/or which values to use." PostgreSQL itself "does not offer an automatic retry facility" ([13.5, Serialization Failure Handling](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html)).
 
 ### Npgsql and EF Core

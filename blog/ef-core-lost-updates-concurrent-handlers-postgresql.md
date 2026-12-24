@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html
 - Summary: Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.
@@ -52,7 +52,7 @@ PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_p
 
 The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it grows faster than the number of handlers. The loop below, which waits between attempts, had 29 to 35 conflicts with 20 handlers, 119 to 133 with 50, and 371 to 388 with 100.
 
-As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order edited by its own customer. It gets costly for hot rows such as a popular product's stock, a counter or a balance.
+As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order that only receives messages about itself. It gets costly for hot rows such as a popular product's stock, a counter or a balance.
 
 ### Retry the read and the decision, with a limit
 
@@ -84,6 +84,16 @@ Keep the random wait. With it, all 20 handlers succeeded in 3 of 3 runs with dur
 
 A limit of 10 is not always enough: with 50 handlers and a slower network (5 ms added in each direction), up to 3 of 50 reached it. They threw `DbUpdateConcurrencyException` and changed nothing, so the message can be delivered again.
 
+### If a person edits the row, do not retry
+
+This loop is for a handler that can decide again by itself. When a user saves a form, a retry would write their values over a change they never saw. Send `Version` along with the form, and put it back before you save, [as Microsoft's tutorial does](https://learn.microsoft.com/en-us/aspnet/core/data/ef-rp/concurrency):
+
+```csharp
+db.Entry(stock).Property(s => s.Version).OriginalValue = request.Version;
+```
+
+On `DbUpdateConcurrencyException`, show the user the current values, or return a 409 from an API.
+
 ## With an atomic update: correct, no conflicts, no retries
 
 ```csharp
@@ -96,6 +106,8 @@ if (updated == 0)
 ```
 
 This sends one statement, roughly `UPDATE stock SET quantity = quantity - 1 WHERE id = @id AND quantity > 0`. Final quantity **80**, zero conflicts, zero retries, one round trip per handler. The rule "never below zero" moves into the `WHERE` clause, and the affected row count tells the handler whether it won. A count of 0 can also mean that the product does not exist. To take more than one unit, the rule is `s.Quantity >= amount`.
+
+`ExecuteUpdateAsync` [does not check a concurrency token](https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete#concurrency-control-and-rows-affected), so the rule has to be in the `WHERE` clause. It also does not change an entity you have already loaded. Do not load the same row, call `ExecuteUpdateAsync` and then `SaveChangesAsync` on one `DbContext`: the entity still has the old quantity, so if you change it, the save can overwrite the atomic update.
 
 ### Why handlers do not overwrite each other
 
@@ -132,7 +144,9 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 
 ### When one statement is not enough
 
-An atomic update only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity, several rows or domain logic, the concurrency token with a retry is the right tool.
+An atomic update only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity or domain logic, the concurrency token with a retry is the right tool.
+
+The token only guards the rows you update. If the decision also depends on rows you only read, such as the total of a customer's open orders, another handler can change those and you get no conflict. For that, use a `SERIALIZABLE` transaction in every handler that reads or changes those rows, and [retry the whole transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#whole-unit). The sample there uses `IsolationLevel.RepeatableRead`, which is not enough for this case: pass `IsolationLevel.Serializable`.
 
 Two other options also ended at the right stock of 80 in a separate test, 3 of 3 runs each:
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html
 - Summary: When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.
@@ -12,6 +12,8 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs)
 
 Is `EnableRetryOnFailure` safe for an insert? Not by itself. EF Core retries when Npgsql reports a transient error, and a client-side timeout counts as one. But a timeout only tells you the client stopped waiting. If the server had the statement and ran it later, the retry runs it a second time.
+
+This differs from SQL Server. EF Core's SQL Server provider leaves the command timeout (error -2) out of its retry list, because it "can be thrown even if the operation completed successfully" ([source](https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs#L696-L699)). With Npgsql, [a timeout is transient](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlException.cs#L45-L46), so it is retried.
 
 I froze PostgreSQL while `SaveChanges` inserted one row, unfroze it while EF was retrying, and counted the rows:
 
@@ -49,6 +51,15 @@ open@13.0s; INSERT@13.0s   -> success after 13.1 s, 2 rows
 3. The next one, at 13 seconds, found the server running again, and the second INSERT succeeded.
 
 The first INSERT was not lost either. I did not watch it on the server, but the row count says it ran, and case 2 below shows when: by 12 seconds, when the server resumed, it had committed. With a serial or identity key, the two rows got different ids, and nothing stopped the second one.
+
+### How to find it in your logs
+
+The caller gets no error, but EF Core does log the failed attempt. Look for these lines around the time of the duplicate (texts from the EF Core 10 and Npgsql 10 source):
+
+- `Failed executing DbCommand`, at level Error, with your `INSERT`. This line does not say why it failed.
+- `A transient exception occurred during execution. The operation will be retried after ...ms.` This is the retry, and it is only at level Information. The reason is in the same entry: `Exception while reading from stream`, with `Timeout during reading attempt` inside it, is Npgsql's timeout.
+
+An `INSERT` that timed out and was then retried is a row to check. If your logs leave out level Information for `Microsoft.EntityFrameworkCore`, you only have the first line. Then check every failed `INSERT` for which the caller got no error.
 
 ### The insert committed without a COMMIT
 
