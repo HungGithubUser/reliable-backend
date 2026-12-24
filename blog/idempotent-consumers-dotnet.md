@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/idemp
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html
 - Summary: Insert the message id under a unique key in the same transaction as the change; if it exists, skip. Why a separate Redis "seen" store is not enough.
 
@@ -306,7 +306,7 @@ If the dead-letter table is in PostgreSQL, two things make a statement fail ever
 
 ### Park later messages behind a dead letter
 
-Dead-lettering keeps the partition moving, but later events for the same order may depend on the parked one. If they do not fail too, they are applied out of order. So while an order has an open dead letter, the parking lines at the top of the loop park its later messages as well, and you can replay them in order. If the parked message was itself waiting for a later one, replay that one first.
+Dead-lettering keeps the partition moving, but later events for the same order may depend on the parked one. If they do not fail too, they are applied out of order. So while an order has an open dead letter, the parking lines at the top of the loop park its later messages as well, and you can replay them in order. If the parked message was itself waiting for a later one, replay that one first. The replay in reliable-orders does this for an `OrderPaid` or `OrderCancelled` that arrived before its `OrderPlaced` ([tested](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs)).
 
 A check followed by a plain insert is not enough: if a replay finishes between the two, the message stays parked and nobody replays it. `ParkBehindOpenAsync` does both in one statement, with a row lock ([its SQL](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs), and [the table it needs](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters)). Store the message key with each dead letter, and insert it with `on conflict do nothing`, because a crash before the offset commit repeats the insert.
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/retri
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html
 - Summary: Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.
 
@@ -380,7 +380,7 @@ POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the
 
 Replay calls the handler directly for each parked message in `parked_seq` order and marks it resolved. Skip also records the message id as processed. Otherwise a redelivery after the bug is fixed would apply the skipped message.
 
-- **It keeps the order.** It stops at the first message that still fails and returns 409, so nothing behind it is applied.
+- **It keeps the order.** It stops at the first message that still fails and returns 409, so nothing behind it is applied. There is one exception: if an event was parked because it arrived before its `OrderPlaced`, and `OrderPlaced` is parked behind it, the replay applies `OrderPlaced` first. Otherwise every replay would stop at that event.
 - **It re-reads the list after every message**, because the consumer may park more for the same order while the replay runs. The consumer locks the open row when it parks, so no message can end up behind an order that the replay just reported as done.
 - **It is safe to run twice.** Marking a row resolved happens after the handler commits. If the process dies in between, the handler's `processed_messages` check turns the second attempt into a no-op.
 

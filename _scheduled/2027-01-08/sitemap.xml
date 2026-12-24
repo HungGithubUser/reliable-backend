@@ -71,8 +71,8 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/checklist.html</loc><lastmod>2026-12-15</lastmod></url>
