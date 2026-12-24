@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crash map: where can your message handler lose an order or charge twice?</title>
+<meta name="description" content="Put your handler's steps in your order. See what the customer gets if the process stops after each step, and the smallest change that fixes it. For Kafka and RabbitMQ.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/crash-map.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Crash map: where can your message handler lose an order or charge twice?">
+<meta property="og:description" content="Put your handler's steps in your order. See what the customer gets if the process stops after each step, and the smallest change that fixes it. For Kafka and RabbitMQ.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, senior .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --bad:#b42318; --badbg:#fef3f2; --warn:#8a5300; --warnbg:#fff8eb; --ok:#176b3a; --okbg:#f0f9f3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.4rem; line-height:1.3; margin:44px 0 12px; }
+  h3 { font-size:1.1rem; margin:0 0 6px; }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a { text-decoration:none; } .brand a + a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  .meta, .small { color:var(--muted); font-size:.95rem; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid #8a94a0; background:#fff; color:var(--ink); padding:7px 14px; min-height:44px; }
+  button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  button:disabled { color:#8a94a0; border-color:var(--line); cursor:default; }
+  button.primary, .cta { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.primary:hover:not(:disabled) { color:#fff; background:#0957a5; }
+  .cta { display:inline-block; padding:10px 18px; border-radius:8px; text-decoration:none; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .card { border:1px solid var(--line); border-radius:10px; background:#fff; padding:16px 18px; margin:14px 0; }
+  fieldset { border:0; padding:0; margin:0 0 14px; min-width:0; } legend { font-weight:600; padding:0; }
+  label.opt { display:flex; gap:10px; align-items:flex-start; padding:7px 0; }
+  label.opt input { width:20px; height:20px; margin:3px 0 0; flex:none; accent-color:var(--accent); }
+  label.opt small { display:block; color:var(--muted); font-size:.88rem; line-height:1.45; }
+  label.opt.off { color:var(--muted); }
+  select { font:inherit; width:100%; min-height:44px; padding:7px 8px; border:1px solid #8a94a0; border-radius:8px; background:#fff; color:var(--ink); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; background:#eef1f4; padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  #verdict { border-left:6px solid var(--ok); }
+  #verdict.bad { border-left-color:var(--bad); } #verdict.warn { border-left-color:#c77700; }
+  #verdict p { margin:0; } #verdict .big { font-size:1.25rem; font-weight:700; line-height:1.35; }
+  #map { list-style:none; margin:14px 0; padding:0; position:relative; }
+  #map::before { content:""; position:absolute; left:19px; top:20px; bottom:20px; width:2px; background:#cfd5dc; }
+  #map > li { position:relative; padding-left:48px; margin:0; }
+  .dot { position:absolute; left:6px; top:12px; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:.85rem; font-weight:700; background:var(--ink); color:#fff; }
+  .step { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; min-height:52px; font-weight:600; line-height:1.35; }
+  .step small { display:block; font-weight:400; color:var(--muted); font-size:.88rem; }
+  .move { display:flex; gap:6px; flex:none; } .move button { width:44px; padding:0; font-size:1.1rem; }
+  .crash { border:1px solid var(--line); border-left:4px solid var(--ok); background:var(--okbg); border-radius:8px; padding:8px 12px; margin:2px 0 8px; font-size:.95rem; line-height:1.5; }
+  .crash.bad { border-left-color:var(--bad); background:var(--badbg); } .crash.warn { border-left-color:#c77700; background:var(--warnbg); }
+  .crash p { margin:0; } .crash .what { font-weight:700; color:var(--ok); }
+  .crash.bad .what { color:var(--bad); } .crash.warn .what { color:var(--warn); }
+  .crash .when { color:var(--muted); font-size:.88rem; }
+  .crash .case + .case { margin-top:8px; padding-top:8px; border-top:1px dashed #c4cad1; }
+  .dot.x { background:var(--ok); } .dot.x.bad { background:var(--bad); } .dot.x.warn { background:#a86500; }
+  details summary { cursor:pointer; color:var(--accent); padding:4px 0; }
+  .crash details ol { margin:4px 0 6px; padding-left:22px; font-size:.92rem; }
+  #fix ul, #fix ol { padding-left:22px; margin:8px 0; } #fix p { margin:6px 0; }
+  .tablewrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:.92rem; margin:12px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; overflow-wrap:anywhere; } td:first-child { min-width:190px; } th { background:#f1f3f5; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  textarea { width:100%; font:14px/1.5 ui-monospace,Consolas,monospace; border:1px solid #8a94a0; border-radius:8px; padding:10px; margin-top:8px; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .example { border:1px solid var(--line); border-left:6px solid var(--bad); border-radius:10px; background:#fff; padding:10px 14px; margin:0 0 14px; font-size:.95rem; line-height:1.4; }
+  .example p { margin:0; } .example ol { list-style:none; display:flex; align-items:center; margin:8px 0; padding:0; }
+  .example li { background:#eef1f4; border-radius:6px; padding:5px 7px; font-size:.92rem; } .example li + li { margin-left:20px; position:relative; } .example li + li::before { content:"→" / ""; position:absolute; left:-18px; color:var(--muted); }
+  .example li.stop { background:var(--bad); color:#fff; font-weight:600; } .example .end { color:var(--bad); font-weight:700; }
+  #bar { position:sticky; bottom:0; z-index:2; display:flex; justify-content:space-between; align-items:center; gap:10px; background:#fff; border:1px solid #8a94a0; border-left:6px solid var(--ok); border-radius:8px; padding:6px 10px; line-height:1.3; }
+  #bar.bad { border-left-color:var(--bad); } #bar.warn { border-left-color:#c77700; } #bar button { flex:none; }
+  html { scroll-padding-bottom:96px; } #verdict #vnote { margin-top:8px; font-weight:600; }
+  button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); color:var(--accent); font-weight:600; }
+  #frameworks ul { margin:4px 0; padding-left:20px; } #frameworks p { margin:4px 0; } #limits { padding-left:20px; } #limits li { margin-bottom:6px; }
+  @media (max-width:480px) { main { padding:32px 16px 60px; } h1 { font-size:1.7rem; } .card { padding:14px; } #map > li { padding-left:42px; } #map::before { left:15px; } .dot { left:2px; } }
+  @media (max-width:560px) { .tablewrap table, .tablewrap tbody, .tablewrap tr, .tablewrap td { display:block; } .tablewrap thead { position:absolute; clip-path:inset(50%); } .tablewrap td { border-bottom:0; } .tablewrap td:first-child { background:#f1f3f5; font-weight:600; } .tablewrap table { border-bottom:1px solid var(--line); } }
+  @media (prefers-reduced-motion: no-preference) { .crash, .dot { transition:background-color .25s; } }
+  @media (max-width:640px) { .example ol { display:block; } .example li { padding:3px 9px; } .example li + li { margin:3px 0 0; } .example li + li::before { content:none; } p.lead { font-size:1.08rem; margin-bottom:14px; } h2 { margin-top:32px; } .crash details summary { padding:0; } .step { min-height:46px; } #presets button { padding:5px 10px; font-size:.95rem; } }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Crash map: where can your message handler lose an order or charge twice?","description":"Put your handler's steps in your order. See what the customer gets if the process stops after each step, and the smallest change that fixes it. For Kafka and RabbitMQ.","url":"https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html","datePublished":"2026-12-24","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html">RELIABLE BACKEND</a><a href="index.html">Blog</a></div>
+  <h1>Crash map: where can your message handler lose an order or charge twice?</h1>
+  <p class="lead">Enter the steps of your handler. See what the customer gets if the process stops after each one, and the smallest fix.</p>
+  <div class="example" id="example">
+    <p><b>Example: the process stops after the charge</b></p>
+    <ol>
+      <li>Charge the card</li>
+      <li class="stop">✕ Process stops</li>
+      <li>Broker sends the message again</li>
+      <li>Charge the card</li>
+    </ol>
+    <p class="end">Customer charged twice</p>
+  </div>
+  <p class="meta">By Duong Quang Hung · For Kafka and RabbitMQ · Runs in your browser. Your settings are not sent</p>
+
+  <noscript><style>#tool { display:none; }</style><div class="card"><p style="margin-top:0"><b>This page needs JavaScript to calculate a map for your own handler.</b> Here is the most common case as text. A handler charges the card, saves the payment, publishes a message and then tells the broker it is done. If the process stops:</p><ul><li><b>after the charge:</b> the customer is charged twice</li><li><b>after the save:</b> charged twice, and saved twice</li><li><b>after the publish:</b> charged twice, saved twice, and the other services are told twice</li></ul><p style="margin-bottom:0"><b>The change:</b> send an idempotency key with the charge, save the message ID in the same transaction as the payment, and use an outbox for the new message. More in <a href="idempotent-consumers-dotnet.html">Idempotent consumers</a>.</p></div></noscript>
+  <p class="card" id="notice" role="status" hidden></p>
+
+  <!-- twin-skip --><div id="tool">
+  <h2 id="h-design">1. Your handler</h2>
+  <div id="design">
+  <p style="margin:0">Start from an example, then change it to match your code:</p>
+  <div class="row" id="presets"></div>
+  <div class="card" id="settings">
+    <fieldset>
+      <legend><label for="mode">When does the broker hear that the message is done?</label></legend>
+      <select id="mode">
+        <optgroup label="Kafka (Confluent.Kafka for .NET)">
+          <option value="kafka-default">Kafka: default settings</option>
+          <option value="kafka-store">Kafka: EnableAutoOffsetStore = false, I call StoreOffset</option>
+          <option value="kafka-commit">Kafka: EnableAutoCommit = false, I call Commit</option>
+        </optgroup>
+        <optgroup label="RabbitMQ">
+          <option value="rabbit-auto">RabbitMQ: autoAck = true</option>
+          <option value="rabbit-manual">RabbitMQ: autoAck = false, I call BasicAck</option>
+        </optgroup>
+      </select>
+      <p class="small" id="modehelp" style="margin:6px 0 0"></p>
+      <details class="small" id="frameworks"><summary>You use MassTransit or CAP?</summary>
+        <p>Choose the setting that the framework uses underneath, and keep “Tell the broker: done” as the last step. These are the defaults:</p>
+        <ul>
+          <li><b>MassTransit with RabbitMQ:</b> “I call BasicAck”. MassTransit does it <a href="https://masstransit.massient.com/concepts/consumers">once your consumer completes</a>.</li>
+          <li><b>MassTransit with Kafka:</b> “I call StoreOffset” is the closest. MassTransit saves the position of finished messages later: <a href="https://masstransit.massient.com/configuration/transports/kafka#configure-checkpoint-settings">every minute or every 5,000 messages</a>.</li>
+          <li><b>CAP:</b> “I call BasicAck” or “I call Commit”. CAP stores the message in its own table, runs your handler, and <a href="https://github.com/dotnetcore/CAP/blob/master/src/DotNetCore.CAP/Internal/IConsumerRegister.Default.cs">then tells the broker</a>. After a crash the message can come back two times: from the broker, and from that table, because CAP <a href="https://cap.dotnetcore.xyz/user-guide/en/cap/configuration/#fallbackwindowlookbackseconds">picks up unfinished messages older than 4 minutes</a>. The map shows only one repeat. So with CAP, even a stop right after “Receive the message” can do the work twice, unless your handler remembers message IDs. With <code>EnableSubscriberParallelExecute = true</code>, CAP can tell the broker before your handler has run, and then only the table brings the message back.</li>
+        </ul>
+      </details>
+    </fieldset>
+    <fieldset>
+      <legend>What does your handler do?</legend>
+      <label class="opt"><input type="checkbox" id="charge"><span>It charges a card<small>Or anything else outside your database that must happen once: a refund, an email, a delivery order.</small></span></label>
+      <label class="opt"><input type="checkbox" id="save"><span>It saves to your database<small>A payment, an order, new stock. Done twice, you get two rows, or stock is removed twice.</small></span></label>
+      <label class="opt"><input type="checkbox" id="publish"><span>It publishes a new message for other services</span></label>
+      <p class="small" id="onlyone" style="margin:0" hidden>To untick the last one, tick another one first.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Does it remember which messages it has handled?</legend>
+      <label class="opt"><input type="radio" name="dedup" id="dedup-no" value="no"><span>No</span></label>
+      <label class="opt"><input type="radio" name="dedup" id="dedup-tx" value="tx"><span>Yes, in the same transaction as the save<small id="txhelp"></small></span></label>
+      <label class="opt"><input type="radio" name="dedup" id="dedup-sep" value="sep"><span>Yes, separately<small>In Redis, or in the database with its own commit.</small></span></label>
+      <div id="place" hidden>
+        <p class="small" style="margin:4px 0 0" id="placelabel">When does your code record the message ID? For a place in between, move the step in the map.</p>
+        <div class="row" role="group" aria-labelledby="placelabel"><button type="button" id="mark-before">Before the work</button><button type="button" id="mark-after">After the work</button></div>
+      </div>
+    </fieldset>
+    <fieldset style="margin:0">
+      <legend>Which other protections does it have?</legend>
+      <label class="opt"><input type="checkbox" id="key"><span>It sends an idempotency key with the charge<small>The same key every time for the same message, so the provider refuses a second charge.</small></span></label>
+      <label class="opt"><input type="checkbox" id="outbox"><span>It uses an outbox for the new message<small id="outboxhelp"></small></span></label>
+    </fieldset>
+  </div>
+  <div id="bar"><b id="bartext"></b><button type="button" id="see">See the map</button></div>
+  </div>
+
+  <h2 id="h-map">2. Your crash map</h2>
+  <div class="card" id="verdict"><p class="big" id="vbig"></p><p id="vsmall"></p><p id="vnote"></p></div>
+  <p class="small">Each coloured box: the process stops here (a crash, or a kill during a deploy), starts again and runs normally. What is the result? Move a step with the arrows.</p>
+  <ol id="map" aria-labelledby="h-map"></ol>
+  <div class="sr" role="status" aria-live="polite" id="live"></div>
+
+  <h2>3. The smallest change</h2>
+  <div class="card" id="fix"></div>
+
+  <h2>4. Take it with you</h2>
+  <p>For your ticket or pull request: the map, the change, and the tests to write. The link opens this page with your settings.</p>
+  <div class="row"><button type="button" class="primary" id="copy">Copy result as text</button><button type="button" id="copylink">Copy link to this map</button></div>
+  <p class="small" id="copied" role="status"></p>
+  <textarea id="manual" rows="8" readonly hidden aria-label="Result text to copy"></textarea>
+  </div><!-- /twin-skip -->
+
+  <div class="card">
+    <h3>Is your real code like this map?</h3>
+    <p style="margin:0 0 12px">The map cannot see your code. Send me one consumer, handler or outbox relay. Within 3 working days you get a short written reply with the failure cases I see in it. Free, up to 4 a month, no call. Send only code you are allowed to share, without names and secrets.</p>
+    <a class="cta" href="../review.html#free" data-goatcounter-click="review/crash-map">Get a free first look</a>
+  </div>
+
+  <h2>What the map leaves out</h2>
+  <ul id="limits">
+    <li><b>Exceptions.</b> The map covers one crash, then a normal run. It does not cover a second crash, a database or broker failure, or an exception in the handler.</li>
+    <li><b>Half-finished steps.</b> If the process stops during the charge, you may not know if it worked. Treat it like a stop just after the charge.</li>
+    <li><b>Lost publishes.</b> A publish or an ack counts as finished when the broker has confirmed it. Without <a href="https://www.rabbitmq.com/docs/confirms">publisher confirms</a> (RabbitMQ) or an awaited <a href="https://docs.confluent.io/kafka-clients/dotnet/current/overview.html">ProduceAsync</a> (Kafka), the new message can be lost.</li>
+    <li><b>Two copies at the same moment</b>, and messages in the wrong order. For wrong order, try the <a href="consumer-simulator.html">consumer simulator</a>.</li>
+    <li><b>Kafka details.</b> The group already has a saved position, and no later message is committed in between. The repeat comes when the group notices the crash, not at once.</li>
+    <li><b>Things that expire.</b> Stripe can remove idempotency keys after 24 hours, and IDs in Redis often have an end time. A repeat after that is new work.</li>
+    <li><b>Unique keys.</b> The map assumes that a second save works. If your table has a unique key for the order, it fails instead.</li>
+  </ul>
+
+  <h2>Where the rules come from</h2>
+  <p>The map is a calculation from the rules below. I did not run every combination against a broker.</p>
+  <details id="rules"><summary>Show the rules with their tests and documentation</summary>
+  <div class="tablewrap"><table>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>Kafka default: the position can be saved before your handler has finished</td><td>Test <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs">With_default_settings_the_offset_of_an_unfinished_message_is_committed</a> · <a href="https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md">client settings</a></td></tr>
+      <tr><td>StoreOffset after the work: only finished messages are saved, but a crash can repeat them</td><td>Test <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs">With_manual_offset_store_only_finished_messages_are_committed</a> · <a href="kafka-consumer-offset-commit-dotnet.html">article, also on Commit</a></td></tr>
+      <tr><td>RabbitMQ: a message without an ack comes back; with autoAck it is gone</td><td>Two tests in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs">ConsumerRedeliveryTests</a> · <a href="https://www.rabbitmq.com/docs/confirms">RabbitMQ documentation</a></td></tr>
+      <tr><td>A message ID saved with the work stops the second run</td><td>Test <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ReliabilityTests.cs">Projector_applies_a_redelivered_message_only_once</a></td></tr>
+      <tr><td>The same idempotency key gives one charge</td><td><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/HttpResilience.Tests/StandardResilienceDuplicatePostTests.cs">Test with my own order service</a> (orders, not cards) · <a href="https://docs.stripe.com/api/idempotent_requests">Stripe documentation</a></td></tr>
+      <tr><td>Outbox: the message waits in the database until it is published, and may be published twice</td><td>Tests in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FaultInjectionTests.cs">FaultInjectionTests</a> and <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ReliabilityTests.cs">ReliabilityTests</a></td></tr>
+      <tr><td>A message ID saved separately can be out of step with the work</td><td>Not tested with a broker. It follows from two separate writes: a crash can come between them. Explained in <a href="idempotent-consumers-dotnet.html">Idempotent consumers</a></td></tr>
+    </tbody>
+  </table></div>
+  </details>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · <a href="../en.html">Services</a> · <a href="index.html">Blog</a></footer>
+</main>
+
+<script id="engine">
+// Pure logic, no page access. Tested by test-logic.js.
+const Engine = (() => {
+  const STEPS = ['charge', 'save', 'publish', 'mark', 'ack'];              // mark = record the message ID on its own
+  const MODES = ['kafka-default', 'kafka-store', 'kafka-commit', 'rabbit-auto', 'rabbit-manual'];
+  const DEDUP = ['no', 'tx', 'sep'];                                      // tx = in the transaction of the save, sep = a separate write
+  const autoAck = m => m === 'kafka-default' || m === 'rabbit-auto';      // no "ack" step in the handler's code
+  const on = d => ({ charge: d.charge, save: d.save, publish: d.publish && !d.outbox, mark: d.dedup === 'sep', ack: !autoAck(d.mode) });
+  const active = d => { const o = on(d); return d.order.filter(s => o[s]); };
+  // A handler must do something. "In the same transaction as the save" and an outbox both need a save.
+  const valid = d => (d.charge || d.save || d.publish) && (d.save || (d.dedup !== 'tx' && !d.outbox));
+
+  // Is the message marked as done at the broker, when the process stops after `done` steps? true, false or 'maybe'.
+  function acked(d, done) {
+    if (d.mode === 'rabbit-auto') return true;             // done as soon as it is delivered
+    if (d.mode === 'kafka-default') return 'maybe';        // stored at Consume, committed by a background timer
+    if (!done.includes('ack')) return false;
+    return d.mode === 'kafka-store' ? 'maybe' : true;      // StoreOffset is local; the timer commits it later
+  }
+
+  function run(d, world, stopAfter) {                      // stopAfter: number of steps that finish; undefined = all
+    const steps = active(d), log = ['The handler receives the message.'], done = [];
+    if (d.dedup !== 'no' && world.seen) { log.push('It knows the message ID, so it skips all the work.'); return { log, done: steps, skipped: true }; }
+    for (const s of steps) {
+      if (done.length === stopAfter) break;
+      if (s === 'charge') {
+        if (d.key && world.charges) log.push('It asks for the charge again with the same key. The provider does not charge again.');
+        else { world.charges++; log.push(world.charges > 1 ? 'It charges the card again.' : 'It charges the card.'); }
+      }
+      if (s === 'save') {
+        world.saves++; if (d.dedup === 'tx') world.seen = true;
+        const outbox = d.publish && d.outbox; if (outbox) world.events++;
+        const extra = [d.dedup === 'tx' && 'the message ID', outbox && 'the new message'].filter(Boolean).join(' and ');
+        log.push('It saves to the database' + (world.saves > 1 ? ' again' : '') + (extra ? ', together with ' + extra : '') + '.');
+      }
+      if (s === 'publish') { world.events++; log.push('It publishes the new message' + (world.events > 1 ? ' again.' : '.')); }
+      if (s === 'mark') { world.seen = true; log.push('It records the message ID.'); }
+      if (s === 'ack') log.push(d.mode === 'kafka-store' ? 'It stores the position. The client sends it to Kafka later.' : 'It tells the broker that the message is done.');
+      done.push(s);
+    }
+    return { log, done };
+  }
+
+  function judge(d, w) {
+    const bad = [], warn = [];
+    if (!w.saves && !w.charges && !w.events) bad.push('Message lost: nothing happens');
+    else {
+      if (d.charge && w.charges > 1) bad.push('Customer charged twice');
+      if (d.charge && !w.charges) bad.push('Card never charged');
+      if (d.save && !w.saves) bad.push('Never saved');
+      if (d.save && w.saves > 1) bad.push('Saved twice');
+      if (d.publish && !w.events) bad.push('Other services are never told');
+      if (d.publish && w.events > 1) warn.push('Other services get the message twice');
+    }
+    return { bad, warn, level: bad.length ? 'bad' : warn.length ? 'warn' : 'ok' };
+  }
+
+  const fresh = () => ({ charges: 0, saves: 0, events: 0, seen: false });
+  function crashCase(d, k, isAcked) {
+    const w = fresh(), first = run(d, w, k), log = [...first.log, 'The process stops.'];
+    if (isAcked) log.push('The broker counts the message as done. It does not send it to this service again.');
+    else log.push('The broker sends the message again.', ...run(d, w).log);
+    return { acked: isAcked, world: w, log, ...judge(d, w) };
+  }
+
+  const rank = { ok: 0, warn: 1, bad: 2 };
+  const worst = cases => cases.reduce((a, c) => rank[c.level] > rank[a] ? c.level : a, 'ok');
+
+  function analyse(d) {
+    const steps = active(d), rows = [];
+    for (let k = 0; k <= steps.length; k++) {
+      const a = acked(d, steps.slice(0, k));
+      const cases = a === 'maybe' ? [crashCase(d, k, true), crashCase(d, k, false)] : [crashCase(d, k, a)];
+      rows.push({ kind: 'crash', after: k ? steps[k - 1] : 'receive', cases, level: worst(cases) });
+    }
+    const w = fresh(), one = run(d, w), two = run(d, w);
+    const c = { acked: true, world: w, log: [...one.log, 'A second copy of the same message arrives.', ...two.log], ...judge(d, w) };
+    rows.push({ kind: 'twice', after: null, cases: [c], level: c.level });
+    return { steps, rows, bad: rows.filter(r => r.level === 'bad').length, warn: rows.filter(r => r.level === 'warn').length };
+  }
+
+  const permutations = a => a.length < 2 ? [a] : a.flatMap((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+  function moves(from, to) {                               // steps to move = length minus the longest part already in order
+    const pos = to.map(s => from.indexOf(s)); let best = 0;
+    for (let m = 0; m < 1 << pos.length; m++) {
+      const part = pos.filter((_, i) => m >> i & 1);
+      if (part.every((p, i) => !i || p > part[i - 1])) best = Math.max(best, part.length);
+    }
+    return pos.length - best;
+  }
+
+  // Tries every order, broker setting and extra protection that this handler can have. It keeps the protections you have; IDs recorded
+  // separately may move into the transaction of the save. Fewest changes with no bad row wins; publishing before the save counts as one extra.
+  function smallestFix(d) {
+    const family = d.mode.split('-')[0], results = [], had = active(d);
+    const add = (has, useful) => has || !useful ? [has] : [false, true];
+    const isEarly = steps => steps.includes('publish') && steps.includes('save') && steps.indexOf('publish') < steps.indexOf('save');
+    for (const mode of MODES.filter(m => m.startsWith(family)))
+      for (const dedup of d.save && d.dedup !== 'tx' ? [d.dedup, 'tx'] : [d.dedup])
+        for (const key of add(d.key, d.charge)) for (const outbox of add(d.outbox, d.publish && d.save)) {
+          const n = { ...d, mode, dedup, key, outbox }, uses = on(n);
+          for (const now of permutations(STEPS.filter(s => uses[s]))) {
+            const both = now.filter(s => had.includes(s)), moved = moves(had.filter(s => now.includes(s)), both);
+            const changes = moved + (mode !== d.mode) + (dedup !== d.dedup) + (key !== d.key) + (outbox !== d.outbox);
+            const cost = changes + (isEarly(now) && !isEarly(had) ? 1.1 : 0) + (mode !== d.mode ? MODES.indexOf(mode) * .01 : 0);
+            const rest = d.order.filter(s => !uses[s]), order = now.at(-1) === 'ack' ? [...now.slice(0, -1), ...rest, 'ack'] : [...now, ...rest];
+            results.push({ design: { ...n, order }, moved, changes, cost });
+          }
+        }
+    results.sort((a, b) => a.cost - b.cost);
+    return results.find(r => analyse(r.design).bad === 0) || null;
+  }
+
+  // Where is the message ID recorded, compared with the work? And: put it there.
+  const isWork = s => s !== 'mark' && s !== 'ack';
+  function markPlace(d) {
+    const steps = active(d), i = steps.indexOf('mark');
+    return i < 0 ? null : !steps.slice(0, i).some(isWork) ? 'before' : !steps.slice(i).some(isWork) ? 'after' : 'between';
+  }
+  function placeMark(d, place) {
+    const order = d.order.filter(s => s !== 'mark'), work = active(d).filter(isWork);
+    // With an outbox the publish is not a step, so there can be one work step or more, never none.
+    order.splice(place === 'before' ? order.indexOf(work[0]) : order.indexOf(work.at(-1)) + 1, 0, 'mark');
+    return { ...d, order };
+  }
+
+  // Links. Version 2 has five steps and six digits. Links from before that had four steps, always a save, and IDs only in its transaction.
+  const encode = d => 'v=2&m=' + d.mode + '&o=' + d.order.join('-') + '&f=' + [+d.charge, +d.save, +d.publish, DEDUP.indexOf(d.dedup), +d.key, +d.outbox].join('');
+  function decode(text) {
+    const p = new URLSearchParams(text), v = p.get('v'), mode = p.get('m'), order = (p.get('o') || '').split('-'), f = p.get('f') || '';
+    const has = steps => [...order].sort().join() === [...steps].sort().join();
+    if (!MODES.includes(mode)) return null;
+    if (v === null) {
+      if (!has(STEPS.filter(s => s !== 'mark')) || !/^[01]{5}$/.test(f)) return null;
+      const [charge, publish, dedup, key, outbox] = [...f].map(x => x === '1');
+      order.splice(order.indexOf('ack'), 0, 'mark');
+      return { mode, order, charge, save: true, publish, dedup: dedup ? 'tx' : 'no', key, outbox };
+    }
+    if (v !== '2' || !has(STEPS) || !/^[01]{3}[012][01]{2}$/.test(f)) return null;
+    const d = { mode, order, charge: f[0] === '1', save: f[1] === '1', publish: f[2] === '1', dedup: DEDUP[f[3]], key: f[4] === '1', outbox: f[5] === '1' };
+    return valid(d) ? d : null;
+  }
+  return { STEPS, MODES, DEDUP, active, autoAck, valid, analyse, smallestFix, markPlace, placeMark, encode, decode };
+})();
+</script>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const base = { charge: true, save: true, publish: true, dedup: 'no', key: false, outbox: false };
+  const PRESETS = [
+    ['Customers are charged twice', { ...base, mode: 'kafka-commit', order: ['charge', 'save', 'publish', 'mark', 'ack'] }],
+    ['Orders disappear', { ...base, mode: 'rabbit-auto', order: ['save', 'charge', 'publish', 'mark', 'ack'] }],
+    ['Other services are not told', { ...base, mode: 'rabbit-manual', dedup: 'tx', key: true, order: ['charge', 'save', 'publish', 'mark', 'ack'] }],
+  ];
+  const NAME = { charge: 'Charge the card', save: 'Save to the database', publish: 'Publish the new message', mark: 'Record the message ID', ack: 'Tell the broker: done' };
+  const ACK = { 'kafka-store': 'StoreOffset(result)', 'kafka-commit': 'Commit(result)', 'rabbit-manual': 'BasicAckAsync(…)' };
+  const HELP = {
+    'kafka-default': 'The client marks the message as read when it gives it to your code, and saves that position in the background, every 5 seconds by default.',
+    'kafka-store': 'You mark the message as done. The client saves that position in the background, every 5 seconds by default.',
+    'kafka-commit': 'You save the position yourself, and wait until Kafka has it. You call Commit but did not set EnableAutoCommit = false? Then choose “default settings”: the message can still be lost.',
+    'rabbit-auto': 'RabbitMQ forgets the message as soon as it is delivered, before your code has done anything.',
+    'rabbit-manual': 'RabbitMQ keeps the message until you confirm it. If the connection closes first, it delivers the message again.',
+  };
+  const EXCEPTIONS = 'This covers crashes only. If your code catches an exception and goes on, the message can be lost: in RabbitMQ if you still ack it, in Kafka as soon as a later message is committed.';
+  const MARK = { ok: '✓', warn: '!', bad: '✕' };
+  let design = Engine.decode(location.hash.slice(1)), badLink = !design && location.hash.includes('=');
+  design ||= structuredClone(PRESETS[0][1]);
+  let open = null, last = '', kept = null;
+
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const okText = d => 'All good: ' + [d.charge && 'one charge', d.save && 'saved once', d.publish && 'other services told'].filter(Boolean).join(', ');
+  const outcome = c => [...c.bad, ...c.warn].join('. ') || okText(design);
+  const where = r => r.kind === 'twice' ? 'No crash, but the message was sent twice' : r.after === 'receive' ? 'Stops right after receiving the message' : 'Stops after “' + NAME[r.after] + '”';
+  const sameCases = r => r.cases.length === 2 && outcome(r.cases[0]) === outcome(r.cases[1]);
+  function condition(row, c) {
+    if (row.cases.length < 2) return '';
+    return c.acked ? 'If the position was already saved in Kafka:' : 'If the position was not saved yet:';
+  }
+  const verdictText = a => a.bad
+    ? a.bad + ' of ' + a.rows.length + ' situations go wrong'
+    : a.warn ? 'Nothing is lost, but messages can go out twice' : 'This order of steps survives all ' + a.rows.length + ' situations';
+  function verdictMore(a) {
+    if (!a.bad && !a.warn) return 'Next question: does your real code do exactly this? Write one test for each box.';
+    if (!a.bad) return 'In ' + plural(a.warn, 'situation', 'situations') + ' other services get the same message twice. That is safe only if they skip messages they know.';
+    const kinds = [...new Set(a.rows.flatMap(r => r.cases.flatMap(c => [...c.bad, ...c.warn])))];
+    return 'What can happen: ' + kinds.map(k => k[0].toLowerCase() + k.slice(1)).join('; ') + '.';
+  }
+
+  function changeList(from, fix) {
+    const to = fix.design, out = [], steps = Engine.active(to);
+    if (to.mode !== from.mode) out.push({
+      'kafka-store': 'Set EnableAutoOffsetStore = false, and call StoreOffset(result) after the work',
+      'kafka-commit': 'Set EnableAutoCommit = false, and call Commit(result) after the work',
+      'rabbit-manual': 'Set autoAck = false, and call BasicAckAsync after the work' }[to.mode] || 'Change the broker setting');
+    if (to.key !== from.key) out.push('Send an idempotency key with the charge: the same key every time for the same message, for example made from the message ID');
+    if (to.dedup !== from.dedup) out.push((from.dedup === 'sep' ? 'Move the message ID into the same database transaction as the save' : 'Save the message ID in the same transaction as your own save') + ', and skip messages you know');
+    if (to.outbox !== from.outbox) out.push('Save the new message in an outbox table, in the same transaction as your own save. A separate program publishes it');
+    if (fix.moved) out.push('Use this order: ' + steps.map(s => NAME[s]).join(' → '));
+    return out;
+  }
+  // Kafka's background commits decide which of two results you get, so a test must force the position first.
+  const FORCE = { true: '[position saved] ',
+    false: '[position not saved] ' };
+  function testsFor(a) {
+    const want = [design.charge && '1 charge', design.save && 'saved once', design.publish && 'the new message is published'].filter(Boolean).join(', ');
+    return a.rows.flatMap(r => (sameCases(r) ? r.cases.slice(0, 1) : r.cases).filter(c => c.level === 'bad').map(c =>
+      (r.cases.length === 2 && !sameCases(r) ? FORCE[c.acked] : '') +
+      (r.kind === 'twice' ? 'Send the same message twice, with the same ID.' : r.after === 'receive' ? 'Stop the process after it receives the message, before any work. Start it again.' : 'Stop the process right after “' + NAME[r.after] + '”. Start it again.') + ' Expect: ' + want + '.'));
+  }
+
+  function drawMap(a) {
+    const ol = $('map'); ol.replaceChildren();
+    const crashItem = (r, i) => {
+      const box = el('div', { className: 'crash ' + r.level });
+      box.append(el('p', { className: 'when', textContent: where(r) }));
+      const same = sameCases(r), cases = same ? r.cases.slice(0, 1) : r.cases;
+      cases.forEach(c => {
+        const div = el('div', { className: 'case' }), cond = same ? '' : condition(r, c);
+        if (cond) div.append(el('p', { textContent: cond }));
+        const p = el('p', { className: 'what', textContent: MARK[c.level] + ' ' + outcome(c) });
+        if (c.level !== r.level) p.style.color = 'var(--' + c.level + ')';
+        div.append(p); box.append(div);
+      });
+      const det = el('details', { open: open === i }), sum = el('summary', { textContent: 'Show what happens' });
+      sum.append(el('span', { className: 'sr', textContent: ': ' + where(r) }));
+      det.append(sum);
+      cases.forEach(c => {
+        if (!same && condition(r, c)) det.append(el('p', { textContent: condition(r, c) }));
+        det.append(el('ol', {}, ...c.log.map(t => el('li', { textContent: t }))));
+      });
+      box.append(det);
+      const dot = el('span', { className: 'dot x ' + r.level, textContent: MARK[r.level] }); dot.setAttribute('aria-hidden', 'true');
+      return el('li', {}, dot, box);
+    };
+    const stepItem = (n, title, note, s, idx) => {
+      const dot = el('span', { className: 'dot', textContent: n }); dot.setAttribute('aria-hidden', 'true');
+      const text = el('span', {}, title); if (note) text.append(el('small', { textContent: note }));
+      const row = el('div', { className: 'step' }, text);
+      if (s) {
+        const mv = el('span', { className: 'move' });
+        [[-1, '↑', 'up'], [1, '↓', 'down']].forEach(([by, icon, word]) => {
+          const b = el('button', { type: 'button', textContent: icon, id: word + '-' + s, disabled: !a.steps[idx + by] });
+          b.setAttribute('aria-label', 'Move “' + NAME[s] + '” ' + word);
+          b.onclick = () => move(s, a.steps[idx + by], word);
+          mv.append(b);
+        });
+        row.append(mv);
+      }
+      return el('li', {}, dot, row);
+    };
+    const early = { 'kafka-default': 'Kafka may count it as done from now on', 'rabbit-auto': 'RabbitMQ already counts it as done' }[design.mode];
+    ol.append(stepItem(1, 'Receive the message', early), crashItem(a.rows[0], 0));
+    a.steps.forEach((s, i) => {
+      const note = s === 'ack' ? ACK[design.mode] : s === 'charge' && design.key ? 'with an idempotency key' : s === 'mark' ? 'in Redis, or with its own commit'
+        : s === 'save' ? [design.dedup === 'tx' && 'message ID', design.publish && design.outbox && 'new message (outbox)'].filter(Boolean).map((x, j) => (j ? '+ ' : 'one transaction with: ') + x).join(' ') : '';
+      ol.append(stepItem(i + 2, NAME[s], note, s, i), crashItem(a.rows[i + 1], i + 1));
+    });
+    ol.append(crashItem(a.rows.at(-1), a.rows.length - 1));
+  }
+
+  function drawFix(a) {
+    const box = $('fix'), say = t => box.append(el('p', { textContent: t })); box.replaceChildren();
+    if (!a.bad) {
+      box.append(el('p', {}, el('b', { textContent: 'No change needed in the order of the steps.' })));
+      if (a.warn) say('Make sure that every service that reads the new message skips messages it already knows.');
+      if (design.publish && design.outbox) say('The program that empties the outbox can also publish a message twice. Services that read it must skip messages they know.');
+      if (design.save && a.steps.includes('publish') && a.steps.indexOf('publish') < a.steps.indexOf('save')) say('One risk stays: other services hear the news before it is saved. If the save keeps failing, they act on something that does not exist. An outbox removes this risk.');
+      return;
+    }
+    const fix = Engine.smallestFix(design), list = changeList(design, fix), after = Engine.analyse(fix.design);
+    box.append(el('p', {}, el('b', { textContent: plural(list.length, 'change takes', 'changes take') + ' this from ' + a.bad + ' problem ' + (a.bad === 1 ? 'situation' : 'situations') + ' to 0:' })));
+    box.append(el('ol', {}, ...list.map(t => el('li', { textContent: t }))));
+    if (fix.design.key && !design.key) say('Does the other system not accept such a key, for example for email? Then no order of steps removes every risk. You choose: sometimes twice, or sometimes not at all.');
+    if (after.warn) say('Other services may still get a message twice, so they must skip messages they know.');
+    const b = el('button', { type: 'button', className: 'primary', id: 'apply', textContent: 'Apply and see the new map' });
+    b.onclick = () => { set(fix.design); toMap(); };
+    box.append(el('div', { className: 'row' }, b));
+    box.append(el('p', { className: 'small', textContent: 'Found by trying every order of your steps with every setting on this page. There can be other good solutions.' }));
+  }
+
+  function toMap() { $('h-map').tabIndex = -1; $('h-map').focus({ preventScroll: true }); $('h-map').scrollIntoView(); }
+  function set(d) { design = structuredClone(d); open = null; kept = null; draw(); }
+  function change(part) { Object.assign(design, part); open = null; draw(); }
+
+  function move(s, other, word) {
+    const o = design.order, i = o.indexOf(s), j = o.indexOf(other);
+    // Only visible steps count, so swap with the visible neighbour.
+    [o[i], o[j]] = [o[j], o[i]];
+    open = null; draw();
+    const b = $(word + '-' + s); (b.disabled ? $((word === 'up' ? 'down' : 'up') + '-' + s) : b).focus();
+  }
+
+  function resultText() {
+    const a = Engine.analyse(design), L = ['CRASH MAP: ' + verdictText(a), '', 'Broker setting: ' + $('mode').selectedOptions[0].textContent,
+      'Steps: Receive → ' + a.steps.map(s => NAME[s]).join(' → '),
+      'Protections: ' + ([{ tx: 'message IDs in the same transaction as the save', sep: 'message IDs recorded separately' }[design.dedup], design.charge && design.key && 'idempotency key', design.publish && design.outbox && 'outbox'].filter(Boolean).join(', ') || 'none'), ''];
+    a.rows.forEach(r => r.cases.forEach(c => L.push('[' + { ok: 'ok', warn: 'check', bad: 'PROBLEM' }[c.level] + '] ' + where(r) + (condition(r, c) ? ' (' + condition(r, c).replace(':', '').toLowerCase().replace('kafka', 'Kafka') + ')' : '') + ': ' + outcome(c))));
+    if (a.bad) {
+      const background = design.mode === 'kafka-default' || design.mode === 'kafka-store';
+      L.push('', 'Smallest change:', ...changeList(design, Engine.smallestFix(design)).map((t, i) => (i + 1) + '. ' + t));
+      L.push('', background ? 'Tests to write. They should pass after the change. Before it, they may pass by luck, because the client saves its position in the background. So force the position first, where the test says so.\n[position saved]: set AutoCommitIntervalMs = 100, and wait one second before the stop, so the client can save its position.\n[position not saved]: set AutoCommitIntervalMs to one hour, and kill the process without Close().'
+        : 'Tests to write (they should fail now and pass after the change):', ...testsFor(a).map((t, i) => (i + 1) + '. ' + t));
+    }
+    L.push('', 'Calculated from the steps entered, not from the code. One crash, one message at a time. ' + EXCEPTIONS);
+    if (design.publish) L.push('A publish counts as finished when the broker has confirmed it.');
+    if (location.protocol.startsWith('http')) L.push('Map: ' + link());
+    return L.join('\n');
+  }
+  const link = () => location.href.split('#')[0] + '#' + Engine.encode(design);
+  async function copy(text, message) {
+    try { await navigator.clipboard.writeText(text); $('manual').hidden = true; $('copied').textContent = message; }
+    catch { $('manual').hidden = false; $('manual').value = text; $('manual').focus(); $('manual').select(); $('copied').textContent = 'Your browser did not allow copying. The text is selected below: copy it from there.'; }
+  }
+
+  function draw() {
+    const a = Engine.analyse(design), level = a.bad ? 'bad' : a.warn ? 'warn' : 'ok', work = ['charge', 'save', 'publish'];
+    $('mode').value = design.mode; $('modehelp').textContent = HELP[design.mode];
+    for (const f of [...work, 'key', 'outbox']) $(f).checked = design[f];
+    const single = work.filter(f => design[f]).length === 1;
+    for (const f of work) $(f).disabled = single && design[f];
+    $('onlyone').hidden = !single;
+    $('dedup-' + design.dedup).checked = true; $('dedup-tx').disabled = !design.save;
+    $('txhelp').textContent = design.save ? 'Both are saved, or neither.' : 'Only possible if your handler saves to your database.';
+    $('key').disabled = !design.charge; $('outbox').disabled = !design.publish || !design.save;
+    $('outboxhelp').textContent = design.publish && !design.save ? 'Only possible if your handler saves to your database.' : 'It is saved in the same transaction as your own save. A separate program publishes it later.';
+    for (const f of [...work, 'dedup-tx', 'key', 'outbox']) $(f).closest('label').classList.toggle('off', $(f).disabled && !$(f).checked);
+    $('place').hidden = design.dedup !== 'sep';
+    for (const p of ['before', 'after']) $('mark-' + p).setAttribute('aria-pressed', Engine.markPlace(design) === p);
+    $('verdict').className = 'card ' + level; $('bar').className = level;
+    $('vbig').textContent = verdictText(a); $('vsmall').textContent = verdictMore(a);
+    $('vnote').textContent = a.bad ? '' : EXCEPTIONS; $('vnote').hidden = !!a.bad;
+    $('bartext').textContent = MARK[level] + ' ' + verdictText(a) + (a.bad ? '' : ' (crashes only)');
+    drawMap(a); drawFix(a);
+    $('copied').textContent = ''; $('manual').hidden = true;
+    // The only live region for the result: the bar and the verdict card stay silent, so a change is read once.
+    const say = verdictText(a) + '. ' + verdictMore(a) + (a.bad ? '' : ' ' + EXCEPTIONS); if (last) $('live').textContent = say === last ? say + ' (no change)' : say; last = say;
+    if (location.hash || draw.used) try { history.replaceState(null, '', '#' + Engine.encode(design)); } catch {}
+    draw.used = true;
+  }
+  function warnLink(text) { $('notice').hidden = !text; $('notice').textContent = text; }
+
+  PRESETS.forEach(([name, d]) => { const b = el('button', { type: 'button', textContent: name }); b.onclick = () => set(d); $('presets').append(b); });
+  $('mode').onchange = e => change({ mode: e.target.value });
+  for (const f of ['charge', 'publish', 'key', 'outbox']) $(f).onchange = e => change({ [f]: e.target.checked });
+  $('save').onchange = e => {                               // without a save there is no transaction to join; ticking it again brings the choices back
+    if (!e.target.checked) { kept = { dedup: design.dedup, outbox: design.outbox }; change({ save: false, outbox: false, dedup: design.dedup === 'tx' ? 'no' : design.dedup }); }
+    else { const k = kept; kept = null; change({ save: true, ...(k && { outbox: k.outbox, dedup: k.dedup === 'tx' && design.dedup === 'no' ? 'tx' : design.dedup }) }); }
+  };
+  for (const v of Engine.DEDUP) $('dedup-' + v).onchange = () => { design.dedup = v; change(v === 'sep' ? Engine.placeMark(design, 'after') : {}); };
+  for (const p of ['before', 'after']) $('mark-' + p).onclick = () => change(Engine.placeMark(design, p));
+  $('see').onclick = toMap;
+  $('copy').onclick = () => copy(resultText(), 'Copied. Paste it into your ticket.');
+  $('copylink').onclick = () => copy(link(), 'Link copied.');
+  addEventListener('hashchange', () => {
+    const d = Engine.decode(location.hash.slice(1));
+    if (d) { warnLink(''); set(d); } else if (location.hash.includes('=')) { draw(); warnLink('This link could not be read. You still see the map from before.'); }
+  });
+  open = Engine.analyse(design).rows.findIndex(r => r.level === 'bad');
+  draw();
+  if (badLink) warnLink('This link could not be read. You see the first example instead.');
+})();
+</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

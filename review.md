@@ -74,6 +74,8 @@ Up to 4 a month, first come first served. No call, no contract. Send only code y
 
 hungduong150698@gmail.com
 
+Want to check a handler yourself first? The [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) shows what your customer gets if it stops after each step.
+
 ## Questions
 
 **Do you need access to production?**

@@ -11,11 +11,11 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Newest posts
 
+- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 - RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 - MassTransit[EF Core inbox: concurrent duplicates ran the consumer once, and each losing copy went to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html) 21 Dec 2026
 - MassTransit[EF Core inbox: a duplicate after the detection window (30 min by default) ran the consumer twice](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html) 19 Dec 2026
 - EF Core[SERIALIZABLE gives 40001 instead of lost updates; retrying only the write still lost 19](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html) 18 Dec 2026
-- Hangfire[A job longer than the invisibility timeout (30 min by default) was started a second time](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html) 17 Dec 2026
 
 ## A message was lost
 
@@ -29,6 +29,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - MassTransit[With the bus outbox, Publish after SaveChanges silently drops the event](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html) 16 Dec 2026
 - PostgreSQL[An outbox relay that reads "id > last seen id" loses rows that commit late, with no error](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) 16 Dec 2026
 - Redis Streams[A crashed consumer's message stays pending until `XAUTOCLAIM`](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
+- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 
 ## A message or job ran twice
 
@@ -50,6 +51,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - EF Core[`EnableRetryOnFailure` against a frozen PostgreSQL: the retry doubled a row and reported success](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html) 17 Dec 2026
 - Redis Streams[A consumer slower than the claim's min-idle-time gets its message processed twice](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
 - PostgreSQL[Job queue: a naive select-then-update ran each job 5 to 8 times](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
+- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 
 ## The consumer is stuck, slow or keeps failing
 

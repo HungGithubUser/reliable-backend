@@ -98,6 +98,7 @@
 <p><b>1. An automatic retry.</b> When a call to another system fails or is slow, most software tries again. For "charge the card" that is only safe if the first try really did nothing.</p>
 <p><b>2. The same task delivered twice.</b> Systems pass tasks to each other through a queue, a waiting list for work. Most queues promise that a task arrives at least once, so it may arrive twice. A background job that is cut off by a restart is usually run again.</p>
 <p><b>3. A double click or a resubmitted form.</b></p>
+<p>For your developer: the <a href="crash-map.html">crash map</a> shows where a restart in the middle of a task leads to a second charge.</p>
 <h2 id="the-cure-make-the-action-safe-to-repeat">The cure: make the action safe to repeat</h2>
 <p>Each order gets a unique key when the customer starts it. Every retry or second click carries the same key. Your system uses it to refuse a second order, and passes it on to the payment provider, so that the provider refuses a second charge (<a href="https://docs.stripe.com/api/idempotent_requests">Stripe, for example, supports this</a>).</p>
 <h2 id="an-example-from-my-own-tests-one-call-four-orders">An example from my own tests: one call, four orders</h2>

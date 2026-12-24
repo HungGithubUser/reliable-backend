@@ -15,7 +15,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Kafka[One message fails four times: blocking retry, paused partition or retry topic, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html) 6 Jan 2027
 - Kafka[`group.instance.id`: a restart without a rebalance, but a member that is gone holds its partitions for 45 to 48 s](https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html) 4 Jan 2027
 - Kafka[MsgSizeTooLarge: the client rejects at 999,958 bytes, the broker at 1,048,510](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html) 2 Jan 2027
-- Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
+- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 
 ## A message was lost
 
@@ -30,6 +30,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - PostgreSQL[An outbox relay that reads "id > last seen id" loses rows that commit late, with no error](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) 16 Dec 2026
 - Redis Streams[A crashed consumer's message stays pending until `XAUTOCLAIM`](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
+- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 
 ## A message or job ran twice
 
@@ -52,6 +53,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Redis Streams[A consumer slower than the claim's min-idle-time gets its message processed twice](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
 - PostgreSQL[Job queue: a naive select-then-update ran each job 5 to 8 times](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
+- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 
 ## The consumer is stuck, slow or keeps failing
 

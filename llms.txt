@@ -102,6 +102,7 @@
 
 - [Break it yourself: duplicate and out-of-order messages](https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.md): Redeliver a message after a crash, swap two events or replay an old one, and see what four consumer designs do to the data and the customer's email. Published 2026-12-15.
 - [Break it yourself: the outbox pattern, interactive](https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.md): Crash the service, take Kafka down, redeliver messages. See how "save, then publish" loses orders, and how an outbox with an idempotent consumer copes. Published 2026-12-15.
+- [Crash map: where can your message handler lose an order or charge twice?](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.md): Put your handler's steps in your order. See what the customer gets if the process stops after each step, and the smallest change that fixes it. For Kafka and RabbitMQ. Published 2026-12-24.
 
 ## The author and the paid services
 

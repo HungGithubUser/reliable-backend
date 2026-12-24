@@ -80,8 +80,8 @@
       <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> of one row is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
       <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
       <li><span class="tech">Claude Code</span><a href="claude-code-jira-ticket-to-pr.html">Claude Code + Jira: from ticket to pull request, with approval steps</a> <span class="when">25 Dec 2026</span></li>
+      <li><span class="tech">Interactive</span><a href="crash-map.html">Crash map: enter your handler's steps and see what the customer gets if it stops after each one</a> <span class="when">24 Dec 2026</span></li>
       <li><span class="tech">RabbitMQ</span><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer</a> <span class="when">23 Dec 2026</span></li>
-      <li><span class="tech">MassTransit</span><a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">EF Core inbox: concurrent duplicates ran the consumer once, and each losing copy went to <code>_error</code></a> <span class="when">21 Dec 2026</span></li>
   </ul>
   <h2 id="lost">A message was lost</h2>
   <ul class="post-list topics">
@@ -95,6 +95,7 @@
       <li><span class="tech">MassTransit</span><a href="evolutionary-architecture-masstransit-outbox-review.html">With the bus outbox, Publish after SaveChanges silently drops the event</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">PostgreSQL</span><a href="outbox-commit-order-postgresql.html">An outbox relay that reads "id &gt; last seen id" loses rows that commit late, with no error</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">Redis Streams</span><a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">A crashed consumer's message stays pending until <code>XAUTOCLAIM</code></a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Interactive</span><a href="crash-map.html">Crash map: enter your handler's steps and see what the customer gets if it stops after each one</a> <span class="when">24 Dec 2026</span></li>
   </ul>
   <h2 id="twice">A message or job ran twice</h2>
   <ul class="post-list topics">
@@ -117,6 +118,7 @@
       <li><span class="tech">Redis Streams</span><a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">A consumer slower than the claim's min-idle-time gets its message processed twice</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: a naive select-then-update ran each job 5 to 8 times</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
+      <li><span class="tech">Interactive</span><a href="crash-map.html">Crash map: enter your handler's steps and see what the customer gets if it stops after each one</a> <span class="when">24 Dec 2026</span></li>
   </ul>
   <h2 id="stuck">The consumer is stuck, slow or keeps failing</h2>
   <ul class="post-list topics">

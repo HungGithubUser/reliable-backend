@@ -199,6 +199,7 @@ finally
 
 <h2 id="related-cases-each-tested">Related cases, each tested</h2>
 <ul>
+<li>Interactive: enter the steps of your own handler in the <a href="crash-map.html">crash map</a> and see what a crash after each one does, with the default offset settings or with <code>StoreOffset</code>. The map is calculated from tested rules; not every combination was run.</li>
 <li>The consumer in context, with the outbox that feeds it and the idempotent projector behind it: <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>.</li>
 <li>A handler that takes longer than <code>max.poll.interval.ms</code> makes its commit fail and gets the message processed twice: <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler in .NET, tested</a>.</li>
 <li>If any producer of your topics is transactional, one unfinished transaction can stop your consumers: <a href="kafka-transactions-read-committed-dotnet.html">Kafka transactions and read_committed in .NET, tested</a>.</li>

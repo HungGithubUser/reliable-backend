@@ -47,6 +47,8 @@ Each pattern is a hint, not a diagnosis.
 
 **3. A double click or a resubmitted form.**
 
+For your developer: the [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) shows where a restart in the middle of a task leads to a second charge.
+
 ## The cure: make the action safe to repeat
 
 Each order gets a unique key when the customer starts it. Every retry or second click carries the same key. Your system uses it to refuse a second order, and passes it on to the payment provider, so that the provider refuses a second charge ([Stripe, for example, supports this](https://docs.stripe.com/api/idempotent_requests)).

@@ -64,6 +64,13 @@
       <description>A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Example repo included.</description>
     </item>
     <item>
+      <title>Crash map: where can your message handler lose an order or charge twice?</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html</guid>
+      <pubDate>Thu, 24 Dec 2026 07:00:00 +0000</pubDate>
+      <description>Put your handler's steps in your order. See what the customer gets if the process stops after each step, and the smallest change that fixes it. For Kafka and RabbitMQ.</description>
+    </item>
+    <item>
       <title>Is AI-written code ready for production? 30 versions of one payment service, tested</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html</guid>

@@ -135,6 +135,7 @@ If you process messages of one partition in parallel, offset 9 can finish before
 
 ## Related cases, each tested
 
+- Interactive: enter the steps of your own handler in the [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) and see what a crash after each one does, with the default offset settings or with `StoreOffset`. The map is calculated from tested rules; not every combination was run.
 - The consumer in context, with the outbox that feeds it and the idempotent projector behind it: [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
 - A handler that takes longer than `max.poll.interval.ms` makes its commit fail and gets the message processed twice: [a slow Kafka handler in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 - If any producer of your topics is transactional, one unfinished transaction can stop your consumers: [Kafka transactions and read_committed in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html).
