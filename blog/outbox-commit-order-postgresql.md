@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html
 - Summary: A relay that reads "id > last seen id" loses rows that commit late, with no error. Read unpublished rows instead, or use a pg_snapshot_xmin watermark.
@@ -58,6 +58,7 @@ The order of the steps around it matters too:
 ```sql
 -- one transaction per batch
 begin;
+-- 42 is an example: use a number that nothing else in this database locks
 select pg_try_advisory_xact_lock(42);   -- false: another relay is publishing, so roll back and stop here
 -- run the select above, publish in order, stop at the first failure,
 -- wait for the broker, and mark only the rows it confirmed
@@ -65,7 +66,7 @@ update outbox set published_at = now() where id = any(@publishedIds);
 commit;                                 -- a crash before this publishes the batch again
 ```
 
-A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox, because you need a published marker for cleanup and monitoring anyway. A partial index keeps the query cheap however large the table grows: `create index outbox_unpublished_seq on outbox (seq) where published_at is null`.
+A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox, because you need a published marker for cleanup and monitoring anyway. A partial index keeps the query cheap however large the table grows: `create index outbox_unpublished_seq on outbox (seq) where published_at is null`. On a large table in use, write `create index concurrently`. Without it, every transaction that writes to the outbox [waits until the index is built](https://www.postgresql.org/docs/17/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY). It cannot run inside a transaction, and a build that fails leaves an invalid index: drop that one before you try again.
 
 **Changing an existing "last id" relay?** A new `published_at` column [is null in every old row](https://www.postgresql.org/docs/17/sql-altertable.html). Two ways to deal with that (by reasoning, not tested):
 

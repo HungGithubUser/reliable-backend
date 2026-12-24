@@ -197,6 +197,7 @@ await tx.CommitAsync(ct);
     await using var tx = await conn.BeginTransactionAsync(ct);
 
     // Every replica runs a relay. Only the one that gets this lock publishes; it is released when the transaction ends.
+    // 42 is an example: use a number that nothing else in this database locks.
     if (!await TryLock(conn, tx, "select pg_try_advisory_xact_lock(42)")) return 0;
 
     var batch = await Query(conn, tx, """
@@ -241,7 +242,7 @@ protected override async Task ExecuteAsync(CancellationToken ct)
 <p>The small helpers are left out here. The complete relay is <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a>. To run its tests, clone the repo and run <code>dotnet test tests/Orders.Tests</code>. It needs Docker and the .NET 10 SDK, starts PostgreSQL and Kafka itself, and takes about 11 minutes in CI.</p>
 <p>These details matter:</p>
 <ul>
-<li><strong>One relay at a time.</strong> Several replicas, or one rolling deploy, already give you two. <code>FOR UPDATE SKIP LOCKED</code> keeps them from publishing the same rows, but it does not keep the order: two relays can publish events of the same order in parallel. So the relay first calls <code>pg_try_advisory_xact_lock</code> in the same transaction, and a replica that does not get the lock skips the batch.</li>
+<li><strong>One relay at a time.</strong> Several replicas, or one rolling deploy, already give you two. <code>FOR UPDATE SKIP LOCKED</code> keeps them from publishing the same rows, but it does not keep the order: two relays can publish events of the same order in parallel. So the relay first calls <code>pg_try_advisory_xact_lock</code> in the same transaction, and a replica that does not get the lock skips the batch. All advisory locks in a database share the same numbers. If something else holds yours, such as a <a href="postgresql-advisory-lock-leader-election-dotnet.html">leader election</a>, this relay publishes nothing and logs nothing.</li>
 <li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again. Consumers that skip duplicates do not notice, but if message 3 can never be sent, it happens on every pass. This is the simple version; to avoid the repeats, <a href="outbox-publish-failure-strategies-dotnet.html#stop">commit the rows that did go out</a>.</li>
 <li><strong>Decide what happens to a message that can never be published.</strong> The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. <a href="outbox-publish-failure-strategies-dotnet.html">Stop, or retry and park</a> compares the choices.</li>
 <li><strong>Mark after publishing, never before.</strong> If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.</li>

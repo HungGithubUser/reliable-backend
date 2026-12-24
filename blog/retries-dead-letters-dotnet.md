@@ -339,7 +339,7 @@ The Kafka client does not dead-letter anything for you. Kafka Connect has a buil
 
 ### When order matters, park the entity, not just the message
 
-Dead-lettering one message and moving on means later messages for the same entity can be processed while an earlier one is parked. Sometimes that is fine: a read model can catch up when the parked event is replayed, especially with a version check. Sometimes it is not: if `OrderPaid` is parked, `OrderShipped` should probably not proceed.
+Dead-lettering one message and moving on means later messages for the same entity can be processed while an earlier one is parked. Sometimes that is fine: if every event carries the full state, a later event has already brought the read model up to date, and a version check skips the parked one when it is replayed. But if only the parked event carries some of the data, that same check [loses it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#version). Sometimes it is not: if `OrderPaid` is parked, `OrderShipped` should probably not proceed.
 
 In that case, check before handling a message whether its key already has an open dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it. In reliable-orders that takes four columns and one check. The insert in the retry loop above must now also store the message key in `entity_key`, or the check never finds anything:
 

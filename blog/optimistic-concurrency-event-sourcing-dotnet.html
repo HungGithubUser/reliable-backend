@@ -92,7 +92,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Optimistic concurrency in event sourcing: how two requests both \"succeed\" and break your data · Reliable Backend","description":"Append with the version you read: a unique (stream_id, version) lets one writer win. The loser must reload and decide again, not resend its events.","url":"https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Optimistic concurrency in event sourcing: how two requests both \"succeed\" and break your data · Reliable Backend","description":"Append with the version you read: a unique (stream_id, version) lets one writer win. The loser must reload and decide again, not resend its events.","url":"https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -125,7 +125,7 @@
 
 <h2 id="pessimistic-or-optimistic">Pessimistic or optimistic?</h2>
 <p>There are two ways to stop the second writer.</p>
-<p><strong>Pessimistic locking</strong> takes a lock before reading: <code>select ... for update</code> on the order row. The second request waits until the first commits, then reads the new state. It is simple and correct, but it holds a database lock for the whole decision, including any slow call made in the middle of it. Under load, locks queue, and one slow request makes everyone behind it slow.</p>
+<p><strong>Pessimistic locking</strong> takes a lock before reading: <code>select ... for update</code> on the order row. The second request waits until the first commits, then reads the new state. It is simple, and correct if every writer of that row takes the lock before it reads, but it holds a database lock for the whole decision, including any slow call made in the middle of it. Under load, locks queue, and one slow request makes everyone behind it slow.</p>
 <p><strong>Optimistic concurrency</strong> takes no lock while it decides. Each writer remembers the version of the state it read, and the write succeeds only if the version is still the same. If someone else wrote first, the write fails, and the loser deals with it. It fits when conflicts are rare, which in most business systems they are, and it fits event streams, which already have a version.</p>
 
 <h2 id="expected-version">The expected-version check: let the database refuse the second writer</h2>

@@ -150,7 +150,7 @@ The token only guards the rows you update. If the decision also depends on rows 
 
 Two other options also ended at the right stock of 80 in a separate test, 3 of 3 runs each:
 
-- **Lock the row** with `SELECT ... FOR UPDATE` (through `FromSql`, EF Core has no LINQ operator for it) inside a short transaction. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. With an `xmin` token on the entity, name `xmin` in the query, because `select *` does not return it:
+- **Lock the row** with `SELECT ... FOR UPDATE` (through `FromSql`, EF Core has no LINQ operator for it) inside a short transaction. Every handler that changes the row must lock it like this or use the atomic update, and this `DbContext` must not have loaded the row before: EF Core then [keeps the old values](https://learn.microsoft.com/en-us/ef/core/querying/tracking), also under the lock. So start with a new `DbContext`. In a separate test without a concurrency token, each of these two mistakes lost an update without an error, in 5 of 5 runs. With a token you get a `DbUpdateConcurrencyException` instead. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. With an `xmin` token on the entity, name `xmin` in the query, because `select *` does not return it:
 
   ```
   await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -169,6 +169,8 @@ Two other options also ended at the right stock of 80 in a separate test, 3 of 3
 ## Which one to use
 
 As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order that only receives messages about itself. It gets costly for hot rows such as a popular product's stock, a counter or a balance: use the atomic update there.
+
+Change every handler that writes the row. One that still loads and saves without a token can [overwrite what the others saved](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#what-to-do), without an error.
 
 | Approach (20 concurrent handlers, 1 row) | Final quantity | Conflicts |
 |---|---|---|

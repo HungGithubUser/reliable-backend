@@ -185,7 +185,7 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt
 <p>The token only guards the rows you update. If the decision also depends on rows you only read, such as the total of a customer's open orders, another handler can change those and you get no conflict. For that, use a <code>SERIALIZABLE</code> transaction in every handler that reads or changes those rows, and <a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html#whole-unit">retry the whole transaction</a>. The sample there uses <code>IsolationLevel.RepeatableRead</code>, which is not enough for this case: pass <code>IsolationLevel.Serializable</code>.</p>
 <p>Two other options also ended at the right stock of 80 in a separate test, 3 of 3 runs each:</p>
 <ul>
-<li><strong>Lock the row</strong> with <code>SELECT ... FOR UPDATE</code> (through <code>FromSql</code>, EF Core has no LINQ operator for it) inside a short transaction. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. With an <code>xmin</code> token on the entity, name <code>xmin</code> in the query, because <code>select *</code> does not return it:
+<li><strong>Lock the row</strong> with <code>SELECT ... FOR UPDATE</code> (through <code>FromSql</code>, EF Core has no LINQ operator for it) inside a short transaction. Every handler that changes the row must lock it like this or use the atomic update, and this <code>DbContext</code> must not have loaded the row before: EF Core then <a href="https://learn.microsoft.com/en-us/ef/core/querying/tracking">keeps the old values</a>, also under the lock. So start with a new <code>DbContext</code>. In a separate test without a concurrency token, each of these two mistakes lost an update without an error, in 5 of 5 runs. With a token you get a <code>DbUpdateConcurrencyException</code> instead. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. With an <code>xmin</code> token on the entity, name <code>xmin</code> in the query, because <code>select *</code> does not return it:
 <pre><code>await using var tx = await db.Database.BeginTransactionAsync(ct);
 var stock = (await db.Stock
     .FromSql($"""select *, xmin from "Stock" where "Id" = {id} for update""")
@@ -199,6 +199,7 @@ In another separate test, twenty handlers with this code went from 100 to 80 and
 
 <h2 id="which-one-to-use">Which one to use</h2>
 <p>As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order that only receives messages about itself. It gets costly for hot rows such as a popular product's stock, a counter or a balance: use the atomic update there.</p>
+<p>Change every handler that writes the row. One that still loads and saves without a token can <a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html#what-to-do">overwrite what the others saved</a>, without an error.</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Approach (20 concurrent handlers, 1 row)</th><th>Final quantity</th><th>Conflicts</th></tr></thead>
 <tbody>

@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 7 times. C# worker included.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured","description":"With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 7 times. C# worker included.","url":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -245,7 +245,7 @@ await tx.CommitAsync();</code></pre>
 <p>Workers start jobs in roughly id order, and one slow job does not hold up the ones after it. If jobs for the same entity must run in order, the queue needs a key and a rule for it, as <a href="kafka-ordering-dotnet.html">partitions in Kafka</a> provide.</p>
 <p>A polling <a href="outbox-pattern-dotnet.html">outbox relay</a> uses the same clause, so two relays never publish the same row at the same time. They can still publish one order's messages out of order, so run one relay at a time. The outbox has one more ordering concern, covered in <a href="outbox-commit-order-postgresql.html">sequence ids and commit order</a>.</p>
 <h3>Index and vacuum</h3>
-<p>The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as <code>create index on jobs (id) where not done</code>.</p>
+<p>The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as <code>create index on jobs (id) where not done</code>. On a large table in use, write <code>create index concurrently</code>: without it, nobody can add or finish a job <a href="https://www.postgresql.org/docs/17/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY">until the index is built</a>. It cannot run inside a transaction, and a build that fails leaves an invalid index: drop that one before you try again.</p>
 <p>Every finished job, and with leases every claim too, updates a row and leaves a dead copy behind, so autovacuum has to keep up on a busy queue table. Delete or archive finished jobs.</p>
 
 <h2 id="checklist">Checklist</h2>

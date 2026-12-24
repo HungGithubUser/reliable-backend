@@ -165,13 +165,13 @@ If you use a time limit instead of a count, measure it from the row's first fail
 
 ### Consumers see parked messages out of order
 
-Consumers see 4, 5 and 6 without 3, and if 3 is replayed later, it arrives after 6. So consumers need version or sequence checks, or must tolerate stale events. A gentler variant holds back only later messages *for the same aggregate* as the parked one. That keeps per-aggregate order without blocking the whole outbox.
+Consumers see 4, 5 and 6 without 3, and if 3 is replayed later, it arrives after 6. So consumers need version or sequence checks, or must tolerate stale events. A version check skips the late message 3. If only that message carried some of the data, [that data is lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#version). A gentler variant holds back only later messages *for the same aggregate* as the parked one. That keeps per-aggregate order without blocking the whole outbox.
 
 ### Parked rows need an alert and a replay
 
 - Treat them like dead-lettered messages: an alert when one appears, and a way to replay it after the fix. The replay must set `attempts` back to 0 as well as clear `parked`. Otherwise the first new failure parks the row again.
 - Clear the `error` column when a retried row finally succeeds (the test does), or alert on `parked` only. Otherwise rows that recovered look like failures.
-- The relay query must skip parked rows. A partial index with the same predicate, for example `ON outbox (seq) WHERE processed_on IS NULL AND NOT parked`, keeps it cheap.
+- The relay query must skip parked rows. A partial index with the same predicate, for example `ON outbox (seq) WHERE processed_on IS NULL AND NOT parked`, keeps it cheap. On a large table in use, build it with `CREATE INDEX CONCURRENTLY`: a normal build [blocks all writes to the table](https://www.postgresql.org/docs/17/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY) until it is done. It cannot run inside a transaction, and a build that fails leaves an invalid index: drop that one before you try again.
 
 ## Which one to choose
 

@@ -112,6 +112,7 @@ async Task<int> PublishBatchAsync(int batchSize, CancellationToken ct)
     await using var tx = await conn.BeginTransactionAsync(ct);
 
     // Every replica runs a relay. Only the one that gets this lock publishes; it is released when the transaction ends.
+    // 42 is an example: use a number that nothing else in this database locks.
     if (!await TryLock(conn, tx, "select pg_try_advisory_xact_lock(42)")) return 0;
 
     var batch = await Query(conn, tx, """
@@ -159,7 +160,7 @@ The small helpers are left out here. The complete relay is [OutboxRelay.cs](http
 
 These details matter:
 
-- **One relay at a time.** Several replicas, or one rolling deploy, already give you two. `FOR UPDATE SKIP LOCKED` keeps them from publishing the same rows, but it does not keep the order: two relays can publish events of the same order in parallel. So the relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch.
+- **One relay at a time.** Several replicas, or one rolling deploy, already give you two. `FOR UPDATE SKIP LOCKED` keeps them from publishing the same rows, but it does not keep the order: two relays can publish events of the same order in parallel. So the relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch. All advisory locks in a database share the same numbers. If something else holds yours, such as a [leader election](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html), this relay publishes nothing and logs nothing.
 - **Stop at the first failure.** If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again. Consumers that skip duplicates do not notice, but if message 3 can never be sent, it happens on every pass. This is the simple version; to avoid the repeats, [commit the rows that did go out](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html#stop).
 - **Decide what happens to a message that can never be published.** The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. [Stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) compares the choices.
 - **Mark after publishing, never before.** If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.

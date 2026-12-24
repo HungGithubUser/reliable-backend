@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html
 - Summary: With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 7 times. C# worker included.
@@ -211,7 +211,7 @@ A polling [outbox relay](https://hunggithubuser.github.io/reliable-backend/blog/
 
 ### Index and vacuum
 
-The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as `create index on jobs (id) where not done`.
+The test table had only its primary key. A real queue table usually wants a partial index that matches the claim, such as `create index on jobs (id) where not done`. On a large table in use, write `create index concurrently`: without it, nobody can add or finish a job [until the index is built](https://www.postgresql.org/docs/17/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY). It cannot run inside a transaction, and a build that fails leaves an invalid index: drop that one before you try again.
 
 Every finished job, and with leases every claim too, updates a row and leaves a dead copy behind, so autovacuum has to keep up on a busy queue table. Delete or archive finished jobs.
 

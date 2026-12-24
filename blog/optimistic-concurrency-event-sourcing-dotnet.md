@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/optim
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html
 - Summary: Append with the version you read: a unique (stream_id, version) lets one writer win. The loser must reload and decide again, not resend its events.
 
@@ -29,7 +29,7 @@ The problem was never the overwrite. It was that each request made a **decision 
 
 There are two ways to stop the second writer.
 
-**Pessimistic locking** takes a lock before reading: `select ... for update` on the order row. The second request waits until the first commits, then reads the new state. It is simple and correct, but it holds a database lock for the whole decision, including any slow call made in the middle of it. Under load, locks queue, and one slow request makes everyone behind it slow.
+**Pessimistic locking** takes a lock before reading: `select ... for update` on the order row. The second request waits until the first commits, then reads the new state. It is simple, and correct if every writer of that row takes the lock before it reads, but it holds a database lock for the whole decision, including any slow call made in the middle of it. Under load, locks queue, and one slow request makes everyone behind it slow.
 
 **Optimistic concurrency** takes no lock while it decides. Each writer remembers the version of the state it read, and the write succeeds only if the version is still the same. If someone else wrote first, the write fails, and the loser deals with it. It fits when conflicts are rare, which in most business systems they are, and it fits event streams, which already have a version.
 
