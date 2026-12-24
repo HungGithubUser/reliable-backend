@@ -100,6 +100,8 @@ consumer.StoreOffset(result);
 
 A second consumer, in its own group, reads the retry topic. It waits until the message is two seconds old and calls the handler. On failure it publishes the message to the back of the retry topic again, with the attempt count in a header.
 
+Two details from the test matter if you copy this. The retry consumer runs with `AutoOffsetReset.Earliest`: with the default, `Latest`, a new group [skips the messages that are already in the topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html). And `WithFailedAttempts` builds a new `Message` without setting its `Timestamp`. If you copy the old timestamp, the wait counts from when the original message was written. After the first retry, or when the consumer is behind, the message is already old enough and the next attempt does not wait. [The retry consumer in C#](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#blocking-retries-keep-the-order-retry-topics-keep) is in the post on retries.
+
 The main consumer waits for the broker's answer to the publish before it stores the offset. If the publish fails, try it again or stop the consumer: storing the offset of any later message in that partition skips the failed one.
 
 Nothing waited. The slowest of the roughly 780 to 800 messages sent during the retries took 9 ms. But the failed event was handled 8.0 s after it was sent, by which time versions 6 to 30 or 31 of `order-0` had already been handled.
@@ -133,7 +135,7 @@ The 26 later events for `order-0` waited, up to 7.7 s, and were handled in order
 The result shows that the idea works and what it buys. It does not show an implementation that is safe across restarts. In the test:
 
 - **The parked keys are a dictionary in memory.** After a restart it is empty while the retry topic still holds messages for that key. The main consumer would then handle the key's next event directly, ahead of the parked ones.
-- **Everything runs in one process.** The main consumers and the retry consumer share that dictionary. With several instances, the retry consumer for a key can be in a different process from the main consumer that parks it, and after a rebalance the partition's new owner knows nothing about parked keys. A real implementation needs the parked set in a store all instances read, and I have not built or measured that.
+- **Everything runs in one process.** The main consumers and the retry consumer share that dictionary. With several instances, the retry consumer for a key can be in a different process from the main consumer that parks it, and after a rebalance the partition's new owner knows nothing about parked keys. A real implementation needs the parked set in a store all instances read, and I have not built or measured that. Confluent describes [one design](https://www.confluent.io/blog/error-handling-patterns-in-kafka/): a separate redirect topic records which messages are parked, and the main application rebuilds its list from that topic after a failure.
 - **The retry consumer blocks on a failing message.** A second key that fails in the same retry partition waits behind the first. Only one key fails in the test.
 
 ## Retries longer than `max.poll.interval.ms`: the message is handled twice

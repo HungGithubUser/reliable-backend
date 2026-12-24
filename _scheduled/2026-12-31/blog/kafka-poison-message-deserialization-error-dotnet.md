@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 Duong Quang Hung · 31 December 2026 · Measured with [KafkaPoisonMessage.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests)
 
-One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong schema, a producer bug. A typed `IConsumer<string, Order>` from Confluent.Kafka does not return it. `Consume` throws a `ConsumeException` with `ErrorCode.Local_ValueDeserialization`. What happens to that message, and to the ones behind it?
+One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong schema, a producer bug. A typed `IConsumer<string, Order>` from Confluent.Kafka does not return it. `Consume` throws a `ConsumeException`: `Local: Value deserialization error` (`ErrorCode.Local_ValueDeserialization`). The reason it failed is in `InnerException`. What happens to that message, and to the ones behind it?
 
 **It depends on the loop around `Consume`, and the usual loops either drop the message or get stuck on it.** With 100 messages and the bad one at offset 40:
 
@@ -102,6 +102,7 @@ That does not need a second, `byte[]` consumer. `ConsumeException.ConsumerRecord
 ```
 // consumer is built with EnableAutoCommit = false (see the first detail below)
 // dlt is an IProducer<byte[], byte[]> with Acks = Acks.All
+// create the "<topic>.dlt" topic before you deploy this
 while (!stoppingToken.IsCancellationRequested)
 {
     ConsumeResult<string, Order> result;
@@ -149,6 +150,7 @@ In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 9
 
 ### Before you use it in production
 
+- **Create the dead-letter topic first.** The test creates `<topic>.dlt` before it starts. If the topic is missing and the broker does not create topics by itself ([`auto.create.topics.enable`](https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_auto.create.topics.enable)), I would expect the produce to fail and the loop to end on the same message at every start, as in scenario 5. The same goes for a service account that may not write to it. Not tested.
 - **Speed.** The test waits for the produce synchronously and commits with `Commit`, as above. `Commit` per message is slow; [the offset post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) measures that and shows the `StoreOffset` alternative. I did not run the dead-letter step with `StoreOffset`, so test it if you combine them.
 - **An owner.** A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Do it before the record expires: a topic's default `retention.ms` is 7 days, so set it longer on the dead-letter topic if you need more time. Without that it is scenario 1 with an extra topic.
 

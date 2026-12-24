@@ -25,6 +25,7 @@ Tested with Confluent.Kafka 2.16.0, .NET 10 and Kafka from `confluentinc/cp-kafk
 
 - **The client limit** is the producer setting `message.max.bytes` (`ProducerConfig.MessageMaxBytes`). librdkafka's [CONFIGURATION.md](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) gives its default as 1000000.
 - **The topic limit** is the topic setting [`max.message.bytes`](https://kafka.apache.org/37/configuration/topic-level-configs/#topicconfigs_max.message.bytes). The Kafka documentation gives its default as 1048588, and that is what `DescribeConfigs` returned for a new topic on this broker.
+- **`max.request.size` is not a .NET setting.** Many answers name it, but it belongs to the [Java producer](https://kafka.apache.org/37/configuration/producer-configs/#producerconfigs_max.request.size). librdkafka does not know it and answers `No such configuration property: "max.request.size"` (from [its source](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c), not run). In .NET, use `MessageMaxBytes`.
 
 ## The setup
 
@@ -64,6 +65,8 @@ The check is in librdkafka, in `rd_kafka_msg_new0` in [`rdkafka_msg.c`](https://
 The `Error` object does not help either. In scenario 3 and in scenario 4 (a real rejection by the broker) the flags were the same: `IsLocalError=False`, `IsBrokerError=True`, `IsFatal=False`. In Confluent.Kafka's [`Error.cs`](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Error.cs) the first two are computed from the numeric error code alone (`IsBrokerError` is `(int)Code > 0`), and `MsgSizeTooLarge` is code 10 wherever it came from.
 
 **How to tell them apart:** compare the message size with the client limit. If the message is over the producer's `message.max.bytes`, the client refused it and the broker never saw it.
+
+**If it comes from `Consume`,** as a `ConsumeException`, this post is not about your case. librdkafka also uses this code when a fetch brings back no complete message, even after it has raised its fetch size. In 2.16.0 the text is then `Message at offset ... might be too large to fetch, try increasing receive.message.max.bytes` ([source](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_msgset_reader.c)). There is [an open report](https://github.com/confluentinc/librdkafka/issues/3752) of it with small messages on version 1.8.2, without a confirmed cause. I did not test it.
 
 ## The two defaults do not match
 
@@ -117,11 +120,11 @@ Scenario 10 is the fix that worked. Pick the real maximum for the topic, then se
 using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrap }).Build();
 
 // 1. the topic: the broker checks each record batch against this
-//    (in production, set it a little above the producer limit)
+//    (a little above the producer limit; the test had 5000000 in both)
 await admin.IncrementalAlterConfigsAsync(new Dictionary<ConfigResource, List<ConfigEntry>>
 {
     [new ConfigResource { Type = ResourceType.Topic, Name = "orders" }] =
-        [new ConfigEntry { Name = "max.message.bytes", Value = "5000000", IncrementalOperation = AlterConfigOpType.Set }]
+        [new ConfigEntry { Name = "max.message.bytes", Value = "5100000", IncrementalOperation = AlterConfigOpType.Set }]
 });
 
 // 2. the producer: librdkafka checks each message against this before it sends anything
@@ -133,7 +136,7 @@ using var producer = new ProducerBuilder<string, byte[]>(new ProducerConfig
 }).Build();
 ```
 
-In production, set the topic limit a little higher than the producer limit. With the same number in both, as here, [a message can pass the client and still be rejected by the broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html#gap).
+The topic limit is a little higher than the producer limit on purpose. The test used 5,000,000 for both, and then [a message can pass the client and still be rejected by the broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html#gap). The extra 100,000 bytes are my choice of margin, not a tested number.
 
 What the test showed about this:
 

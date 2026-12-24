@@ -110,6 +110,7 @@
 <ul>
 <li><strong>The client limit</strong> is the producer setting <code>message.max.bytes</code> (<code>ProducerConfig.MessageMaxBytes</code>). librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">CONFIGURATION.md</a> gives its default as 1000000.</li>
 <li><strong>The topic limit</strong> is the topic setting <a href="https://kafka.apache.org/37/configuration/topic-level-configs/#topicconfigs_max.message.bytes"><code>max.message.bytes</code></a>. The Kafka documentation gives its default as 1048588, and that is what <code>DescribeConfigs</code> returned for a new topic on this broker.</li>
+<li><strong><code>max.request.size</code> is not a .NET setting.</strong> Many answers name it, but it belongs to the <a href="https://kafka.apache.org/37/configuration/producer-configs/#producerconfigs_max.request.size">Java producer</a>. librdkafka does not know it and answers <code>No such configuration property: "max.request.size"</code> (from <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c">its source</a>, not run). In .NET, use <code>MessageMaxBytes</code>.</li>
 </ul>
 
 <h2 id="the-setup">The setup</h2>
@@ -144,6 +145,7 @@
 <p>The check is in librdkafka, in <code>rd_kafka_msg_new0</code> in <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_msg.c"><code>rdkafka_msg.c</code></a>. When the message is handed to the producer, its size is compared with <code>message.max.bytes</code>, and a message over the limit gets <code>RD_KAFKA_RESP_ERR_MSG_SIZE_TOO_LARGE</code>. That is the same error code the broker returns, and its fixed description in <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka.c"><code>rdkafka.c</code></a> is "Broker: Message size too large".</p>
 <p>The <code>Error</code> object does not help either. In scenario 3 and in scenario 4 (a real rejection by the broker) the flags were the same: <code>IsLocalError=False</code>, <code>IsBrokerError=True</code>, <code>IsFatal=False</code>. In Confluent.Kafka's <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Error.cs"><code>Error.cs</code></a> the first two are computed from the numeric error code alone (<code>IsBrokerError</code> is <code>(int)Code &gt; 0</code>), and <code>MsgSizeTooLarge</code> is code 10 wherever it came from.</p>
 <p><strong>How to tell them apart:</strong> compare the message size with the client limit. If the message is over the producer's <code>message.max.bytes</code>, the client refused it and the broker never saw it.</p>
+<p><strong>If it comes from <code>Consume</code>,</strong> as a <code>ConsumeException</code>, this post is not about your case. librdkafka also uses this code when a fetch brings back no complete message, even after it has raised its fetch size. In 2.16.0 the text is then <code>Message at offset ... might be too large to fetch, try increasing receive.message.max.bytes</code> (<a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_msgset_reader.c">source</a>). There is <a href="https://github.com/confluentinc/librdkafka/issues/3752">an open report</a> of it with small messages on version 1.8.2, without a confirmed cause. I did not test it.</p>
 
 <h2 id="the-two-defaults-do-not-match">The two defaults do not match</h2>
 <p>A value between 999,958 and 1,048,509 bytes is refused by the default client although the default broker would take it. And both limits count more than the value, so a limit of 5,000,000 does not mean a 5,000,000-byte payload fits: in scenario 10 it did not.</p>
@@ -185,11 +187,11 @@
 <pre><code>using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrap }).Build();
 
 // 1. the topic: the broker checks each record batch against this
-//    (in production, set it a little above the producer limit)
+//    (a little above the producer limit; the test had 5000000 in both)
 await admin.IncrementalAlterConfigsAsync(new Dictionary&lt;ConfigResource, List&lt;ConfigEntry&gt;&gt;
 {
     [new ConfigResource { Type = ResourceType.Topic, Name = "orders" }] =
-        [new ConfigEntry { Name = "max.message.bytes", Value = "5000000", IncrementalOperation = AlterConfigOpType.Set }]
+        [new ConfigEntry { Name = "max.message.bytes", Value = "5100000", IncrementalOperation = AlterConfigOpType.Set }]
 });
 
 // 2. the producer: librdkafka checks each message against this before it sends anything
@@ -199,7 +201,7 @@ using var producer = new ProducerBuilder&lt;string, byte[]&gt;(new ProducerConfi
     Acks = Acks.All,
     MessageMaxBytes = 5_000_000
 }).Build();</code></pre>
-<p>In production, set the topic limit a little higher than the producer limit. With the same number in both, as here, <a href="#gap">a message can pass the client and still be rejected by the broker</a>.</p>
+<p>The topic limit is a little higher than the producer limit on purpose. The test used 5,000,000 for both, and then <a href="#gap">a message can pass the client and still be rejected by the broker</a>. The extra 100,000 bytes are my choice of margin, not a tested number.</p>
 <p>What the test showed about this:</p>
 <ul>
 <li><strong>The topic change works on a live topic.</strong> The 3 MB message was rejected before the change and delivered after it by the same producer instance, without a restart. The change did not have to be instant for the test to pass: the test retries every 500 ms for up to 15 seconds, and I did not record how many retries it took.</li>

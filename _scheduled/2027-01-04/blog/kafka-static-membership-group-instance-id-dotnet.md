@@ -79,7 +79,7 @@ That took 4.0 to 7.0 seconds on the partitions of the two healthy consumers, wit
 
 The same mechanism fits a number I could only infer in [the SIGTERM and SIGKILL post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html), where a consumer restarted after a SIGKILL waited 42.8 seconds for its partition.
 
-With static membership the same kill and restart caused nothing. The replacement came back with the same `group.instance.id`, the broker gave it the old member's two partitions, and the other consumers saw no event and no gap. This is the case where static membership earned its place in the test: an out-of-memory kill, a node that disappears, or a pod killed after its grace period ran out, followed by a quick restart.
+With static membership the same kill and restart caused no rebalance. The replacement came back with the same `group.instance.id`, the broker gave it the old member's two partitions, and the other consumers saw no event and no gap. This is the case where static membership earned its place in the test: an out-of-memory kill, a node that disappears, or a pod killed after its grace period ran out, followed by a quick restart. It does not protect the message that was in the handler: with the default offset settings [a SIGKILL lost that message](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#sigkill). Store the offset after the handler instead; then the message runs again after the restart, so the handler must be safe to run twice.
 
 ### A clean rebalance did not pause the others
 
@@ -127,9 +127,11 @@ The last test starts a second consumer with `GroupInstanceId = "orders-consumer-
 FATAL FencedInstanceId: OffsetCommit failed: Broker: Static consumer fenced by other consumer with same group.instance.id
 ```
 
-A fatal error means that consumer instance is finished; it has to be disposed and created again. That is the right outcome when a replacement starts before the old process is fully gone. It goes wrong when two live instances are given the same id by mistake, for example a copied configuration value or an id taken from something that is not unique per instance. Each one that starts fences the other.
+A fatal error means that consumer instance is finished; it cannot consume or commit any more. That is the right outcome when a replacement starts before the old process is fully gone. It goes wrong when two live instances are given the same id by mistake, for example a copied configuration value or an id taken from something that is not unique per instance. Each one that starts fences the other.
 
-So the id has to be unique per running consumer and stable across its restarts, and a fatal error in the error handler should stop the process or rebuild the consumer, not be logged and ignored.
+So the id has to be unique per running consumer and stable across its restarts, and a fatal error in the error handler should stop the process, not be logged and ignored. Do not build a new consumer with the same id after `FencedInstanceId`: it would fence the one that replaced it. The [librdkafka introduction](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-consumer-errors) says to "terminate the application since it has been replaced by a newer instance".
+
+There is also [an open report](https://github.com/confluentinc/librdkafka/issues/3437) from 2021, from a node-rdkafka user whose client uses the same library, of a static consumer that got this error right after its own session timed out. No cause is confirmed there, and I did not test it. So an alert on this error may not always mean that two instances share an id.
 
 On this client and broker the newcomer wins; the librdkafka introduction notes that with the newer `group.protocol=consumer` it is the new member that gets fenced. I did not test that protocol.
 
@@ -153,7 +155,7 @@ On this client and broker the newcomer wins; the librdkafka introduction notes t
 - [ ]  Every consumer calls `Close` on shutdown, and you know what happens in the group when one is killed instead.
 - [ ]  With static membership, `group.instance.id` is unique per running instance and the same after a restart.
 - [ ]  `session.timeout.ms` is longer than a normal restart, and the team knows it is also how long a dead or removed consumer's partitions wait.
-- [ ]  A fatal consumer error (`FencedInstanceId`) stops the process or rebuilds the consumer, and raises an alert.
+- [ ]  A fatal consumer error (`FencedInstanceId`) stops the process and raises an alert.
 - [ ]  Scale-down of a static group is planned with the session timeout in mind.
 
 More: [Kafka consumer shutdown in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html), [a slow Kafka handler and max.poll.interval.ms](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html) and [Kafka in .NET, tested: where messages get lost, duplicated or stuck](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).

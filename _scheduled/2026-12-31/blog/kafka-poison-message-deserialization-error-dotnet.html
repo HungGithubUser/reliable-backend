@@ -82,7 +82,7 @@
   <article>
   <h1>Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it</h1>
   <p class="meta">Duong Quang Hung · 31 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests">KafkaPoisonMessage.Tests</a></p>
-<p>One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong schema, a producer bug. A typed <code>IConsumer&lt;string, Order&gt;</code> from Confluent.Kafka does not return it. <code>Consume</code> throws a <code>ConsumeException</code> with <code>ErrorCode.Local_ValueDeserialization</code>. What happens to that message, and to the ones behind it?</p>
+<p>One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong schema, a producer bug. A typed <code>IConsumer&lt;string, Order&gt;</code> from Confluent.Kafka does not return it. <code>Consume</code> throws a <code>ConsumeException</code>: <code>Local: Value deserialization error</code> (<code>ErrorCode.Local_ValueDeserialization</code>). The reason it failed is in <code>InnerException</code>. What happens to that message, and to the ones behind it?</p>
 <p><strong>It depends on the loop around <code>Consume</code>, and the usual loops either drop the message or get stuck on it.</strong> With 100 messages and the bad one at offset 40:</p>
 <ul>
 <li><strong>Catch and continue:</strong> 99 handled, offset 100 committed. The message is gone and the lag is 0.</li>
@@ -162,6 +162,7 @@ using var consumer = new ConsumerBuilder&lt;string, Order&gt;(config)
 <p>That does not need a second, <code>byte[]</code> consumer. <code>ConsumeException.ConsumerRecord</code> is a <code>ConsumeResult&lt;byte[], byte[]&gt;</code>, documented in <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/ConsumeException.cs"><code>ConsumeException.cs</code></a> as "An object that provides information known about the consumer record for which the error occurred". It has the raw key, value, headers, topic, partition and offset.</p>
 <pre><code>// consumer is built with EnableAutoCommit = false (see the first detail below)
 // dlt is an IProducer&lt;byte[], byte[]&gt; with Acks = Acks.All
+// create the "&lt;topic&gt;.dlt" topic before you deploy this
 while (!stoppingToken.IsCancellationRequested)
 {
     ConsumeResult&lt;string, Order&gt; result;
@@ -203,6 +204,7 @@ while (!stoppingToken.IsCancellationRequested)
 <p>In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 98 messages and the committed offset was 100. The dead-letter topic held 2 records. Both values were identical to the 26 bytes that were produced, the keys were kept, and the headers carried the original topic, partition and offset (40 and 99) and the error type, <code>JsonException</code>.</p>
 <h3>Before you use it in production</h3>
 <ul>
+<li><strong>Create the dead-letter topic first.</strong> The test creates <code>&lt;topic&gt;.dlt</code> before it starts. If the topic is missing and the broker does not create topics by itself (<a href="https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_auto.create.topics.enable"><code>auto.create.topics.enable</code></a>), I would expect the produce to fail and the loop to end on the same message at every start, as in scenario 5. The same goes for a service account that may not write to it. Not tested.</li>
 <li><strong>Speed.</strong> The test waits for the produce synchronously and commits with <code>Commit</code>, as above. <code>Commit</code> per message is slow; <a href="kafka-consumer-offset-commit-dotnet.html">the offset post</a> measures that and shows the <code>StoreOffset</code> alternative. I did not run the dead-letter step with <code>StoreOffset</code>, so test it if you combine them.</li>
 <li><strong>An owner.</strong> A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Do it before the record expires: a topic's default <code>retention.ms</code> is 7 days, so set it longer on the dead-letter topic if you need more time. Without that it is scenario 1 with an extra topic.</li>
 </ul>
