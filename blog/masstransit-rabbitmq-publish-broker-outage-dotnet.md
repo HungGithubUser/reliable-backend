@@ -19,6 +19,8 @@ An outbox relay, or any code that publishes after a database commit, has to deci
 
 **So give every publish a deadline and your own `MessageId`, and treat a timeout as "maybe delivered".** [The details are below](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#todo).
 
+If an API request hangs on `Publish`, consider MassTransit's [EF Core bus outbox](https://masstransit.massient.com/concepts/outbox). The message is then saved with your data in `SaveChangesAsync`, and a background service sends it to RabbitMQ later. Inject `IPublishEndpoint` for this, not `IBus`: only the scoped interfaces write to the outbox.
+
 I tested MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. v9 changed how a publish recovers from a lost connection; I did not test it.
 
 ## The results
@@ -57,6 +59,7 @@ catch (OperationCanceledException)
 I ran this block as a relay, with `Send` to a fixed exchange instead of `Publish`. The broker was frozen for 40 seconds and later stopped for 10, while 450 rows were written. In 6 of 6 runs every message arrived, and the one or two that arrived twice had the same `MessageId` both times. Without the `MessageId` line, the two copies had different ids.
 
 - **Always pass a token with a deadline** to `Publish`, for example a `CancellationTokenSource` with a 10-second timeout linked to the host's stopping token. A cancellation at shutdown is just as "unknown" as one from the timeout.
+- **Update to 8.5.13 before you rely on the token.** A user of 8.x [reported](https://github.com/MassTransit/MassTransit/issues/6271) publishes that never completed after a network failover, although their tokens were cancelled. MassTransit's author ran the same reproduction on 8.5.13 and every publish completed or failed. That version moved to RabbitMQ.Client 7.3.0. If you cannot update, the reporter's workaround is `Task.WaitAsync(timeout)` around the publish. It throws a `TimeoutException`, so catch that as well. It frees your code, but the publish itself stays pending: treat it as "maybe delivered" too.
 - **Set the `MessageId` yourself, on the first attempt too**: `Publish(message, ctx => ctx.MessageId = id, token)`. Store the id with the outbox row. A plain second `Publish` gets a new id, and so does each retry inside MassTransit.
 - **Treat cancellation and timeouts as "maybe delivered".** Retry the same message with the same `MessageId`, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). The test produced duplicates without any retry of mine.
 - **Do not count these as message failures.** They are usually broker-level failures. In a retry-then-park relay, counting them parks healthy messages, as [that post measured](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html). But a timeout can also hide a rejection by the broker, because MassTransit 8.5.13 retries a nack instead of throwing. I tested it with a full queue that rejects new messages (`reject-publish`). RabbitMQ.Client threw a `PublishException` at once. MassTransit gave only the timeout, with no reason. If the exchange also feeds a healthy queue, every retry puts one more copy there: 2 copies in 10 seconds, and 4 or 5 after a minute without a deadline. So alert on a row that keeps timing out.
@@ -64,7 +67,7 @@ I ran this block as a relay, with `Send` to a fixed exchange instead of `Publish
 - **Keep database transactions short.** If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease, longer than the publish deadline, avoids that. Leave a wide margin: with a 10-second heartbeat, one publish in every freeze was cancelled only after 20 seconds, although its deadline was 10. If one lease covers a batch, it has to cover the deadlines of the whole batch.
 - **Alert on the age of the oldest unpublished row.** A hung publish produces no error to alert on.
 
-MassTransit's own EF Core bus outbox already does the first two: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 5 seconds (`MessageDeliveryTimeout`).
+MassTransit's own EF Core bus outbox already sets the deadline and the `MessageId` for you: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 5 seconds (`MessageDeliveryTimeout`).
 
 ## 1. Without a token, Publish waits for the broker
 

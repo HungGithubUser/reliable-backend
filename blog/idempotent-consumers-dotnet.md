@@ -19,7 +19,7 @@ This is not a bug in Kafka or in the consumer. If messages must never be lost, s
 - **[For database writes](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#processed-messages):** insert the message id into a table with a unique key, in the same transaction as the change. If the insert affects no row, skip the message.
 - **[For calls to another system](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#downstream-keys)**, such as a refund or an email: send an idempotency key derived from the message id.
 - **[Not a separate "seen" store](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#seen-store)** such as Redis: a crash between the two writes repeats or loses a message.
-- **[Commit the Kafka offset after the transaction](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#offsets)**, never before.
+- **[Commit the Kafka offset after the transaction](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#offsets)**, never before. On RabbitMQ the same goes for [the ack](https://www.rabbitmq.com/docs/confirms).
 
 The examples use Kafka and PostgreSQL, from the example service [reliable-orders](https://github.com/HungGithubUser/reliable-orders). To see it first, the [interactive consumer simulator](https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html) redelivers a message after a crash, swaps two events and replays an old one, and shows what four consumer designs do with each.
 
@@ -116,7 +116,26 @@ await tx.CommitAsync(ct);
 return true;
 ```
 
-This code is simplified from [the projector in reliable-orders](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/ReadModel/OrderSummaryProjector.cs). Walk through every place the process can die:
+This code is simplified from [the projector in reliable-orders](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/ReadModel/OrderSummaryProjector.cs).
+
+**With EF Core** it is the same insert, in an explicit transaction around `SaveChangesAsync`:
+
+```csharp
+await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+var claimed = await db.Database.ExecuteSqlAsync(
+    $"insert into processed_messages (consumer, message_id) values ({ConsumerName}, {messageId}) on conflict do nothing", ct);
+if (claimed == 0) return false;   // already processed
+
+// change your entities here; ExecuteUpdateAsync is also covered by this transaction
+await db.SaveChangesAsync(ct);
+await tx.CommitAsync(ct);
+return true;
+```
+
+If you use `EnableRetryOnFailure`, EF Core refuses this transaction unless you wrap it in the retry strategy, and [every attempt needs an empty change tracker](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#fix). SQL Server has no `on conflict`: do a plain insert there, and treat [error 2627 or 2601](https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-2000-to-2999) (duplicate key) from that insert as "already processed". It arrives as a `SqlException`, not a `DbUpdateException` (from the docs, not tested).
+
+Walk through every place the process can die:
 
 | Crash point | State after restart | On redelivery |
 |---|---|---|
@@ -328,7 +347,7 @@ The end-to-end test goes further, with Kafka in a container too: it sends the sa
 ## When you do not need this
 
 - **Pure Kafka pipelines.** If a consumer reads from Kafka and writes only to Kafka, Kafka transactions (`TransactionalId` plus `SendOffsetsToTransaction`) give you real exactly-once processing. Use them.
-- **Your framework does it.** Wolverine, MassTransit and NServiceBus offer inbox or deduplication features. Turn them on, and check whether they store the processed id in the same transaction as your handler's writes, which is the property this article is about.
+- **Your framework does it.** Wolverine, MassTransit and NServiceBus offer inbox or deduplication features. Turn them on, and check whether they store the processed id in the same transaction as your handler's writes, which is the property this article is about. Also check how long they remember an id, and what happens to two copies at the same moment. MassTransit's EF Core inbox [forgets ids after 30 minutes by default](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), and [needs a retry on the endpoint](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html), or the second copy ends in `_error`.
 - **The effect is harmless to repeat.** Cache invalidations, metrics and "refresh this view" signals can usually run twice without anyone caring.
 
 ## Checklist
@@ -353,8 +372,6 @@ Measured on Azure Service Bus: [a slow handler ran the same message 10 times whe
 The same lesson over HTTP, measured: [AddStandardResilienceHandler retried a POST and created an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html).
 
 Background jobs need this too: [Hangfire ran a job twice after a killed worker, a shutdown and a job longer than the invisibility timeout](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html).
-
-MassTransit's EF Core inbox does this for you, within limits: [a duplicate that arrives after the duplicate detection window (30 minutes by default) runs the consumer again](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), and [a copy that arrives while another copy is being processed fails to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html) unless the endpoint has a retry.
 
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
 

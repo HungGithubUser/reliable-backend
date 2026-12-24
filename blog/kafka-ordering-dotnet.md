@@ -84,7 +84,7 @@ Do not use `% 2`: `hashtext` can be negative, and in PostgreSQL `-7 % 2` is `-1`
 
 A Kafka producer may have several requests in flight to the same partition at once. If request 1 fails with a transient error and request 2 succeeds, a naive retry of request 1 appends it *after* request 2. Your messages are now reordered inside a single partition, the one place you thought order was guaranteed.
 
-The fix is one setting, `EnableIdempotence`, which is off by default in `Confluent.Kafka`:
+The fix is one setting, `EnableIdempotence`, which is off by default in `Confluent.Kafka` 2.x:
 
 ```csharp
 new ProducerConfig
@@ -197,6 +197,8 @@ The hard part is offsets. Workers finish out of order across keys, so you can on
 In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. And when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. In .NET, [KafkaFlow](https://farfetch.github.io/kafkaflow/docs/guides/consumers) has this bookkeeping built in: in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, [a message whose handler throws also counts as done](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs), so handle failures inside the handler. I have not tested it.
 
 First check whether more partitions and more consumer instances would give you the same throughput with the simple loop. Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests that bookkeeping.
+
+Kafka's newer share groups are not a way around this. They let more consumers than partitions share the work, but [records can be delivered out of order](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), also for one key. And Confluent.Kafka 2.16.0 has no share consumer: librdkafka has only [a preview in its C API](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#share-consumers-queues-for-kafka), not recommended for production.
 
 ### Retries that skip ahead
 

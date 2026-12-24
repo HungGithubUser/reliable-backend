@@ -88,7 +88,9 @@
 
 <h2 id="a-full-queue-20-publishes-succeed-10-messages-are">A full queue: 20 publishes succeed, 10 messages are gone</h2>
 <p>The queue has <code>x-max-length = 10</code> and <code>x-overflow = reject-publish</code>, the setting that protects a broker from a runaway producer. Publish 20 persistent messages on a channel without confirms:</p>
-<pre><code class="language-csharp">await using var channel = await connection.CreateChannelAsync();   // confirms off (the default)
+<pre><code class="language-csharp">var persistent = new BasicProperties { Persistent = true };
+
+await using var channel = await connection.CreateChannelAsync();   // confirms off (the default)
 for (var i = 0; i &lt; 20; i++)
     await channel.BasicPublishAsync("", queue, mandatory: false, persistent, body);</code></pre>
 <p>All 20 calls complete without an exception. The queue holds 10 messages. The broker rejected the other 10, and nothing in the application knows. The same goes for any other case where the broker refuses a message it has received.</p>
@@ -108,12 +110,15 @@ catch (PublishException e) when (!e.IsReturn)
     // basic.nack: the broker did not take the message. Retry, park it, or fail the operation.
 }</code></pre>
 <p>With tracking on, <code>BasicPublishAsync</code> completes only when the broker confirms the message, and a nack becomes a <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131"><code>PublishException</code></a>.</p>
+<p><strong>You only get this nack with <code>reject-publish</code></strong> (or <code>reject-publish-dlx</code>, on classic queues). The default for a queue with a maximum length is <code>drop-head</code>: the broker <a href="https://www.rabbitmq.com/docs/maxlength#overflow-behaviour">drops or dead-letters the oldest messages</a> to make room. Your publish does not fail, and an older message that was already confirmed can be gone (from the docs, not in my tests).</p>
 <p>For a persistent message on a durable queue, the broker confirms after writing it to a file. A classic queue in RabbitMQ 4.1 does not wait for an fsync (<a href="https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_msg_store.erl#L1473">4.1.8 source</a>, although the <a href="https://www.rabbitmq.com/docs/confirms">confirms page</a> still describes one); a quorum queue does. The confirm is the point where you can mark an outbox row as sent, or ack the message you are handling. If a power loss must not lose a confirmed message, use a quorum queue.</p>
-<p>The client sets no time limit on that wait. Pass a <code>CancellationToken</code> with a timeout, and treat a timeout as "maybe stored".</p>
+<p>Set both options. With only <code>publisherConfirmationsEnabled</code>, the broker sends confirms, but <code>BasicPublishAsync</code> <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Impl/Channel.PublisherConfirms.cs">does not wait for them</a> and a nack does not throw. You then have to handle the channel's ack and nack events (<code>BasicAcksAsync</code> and <code>BasicNacksAsync</code>) yourself (from the client source, not tested).</p>
+<p>With both on, <code>BasicPublishAsync</code> waits for the confirm, and the client sets no time limit on that wait. Pass a <code>CancellationToken</code> with a timeout, and treat a timeout as "maybe stored".</p>
 
 <h2 id="confirms-do-not-catch-an-unroutable-message">Confirms do not catch an unroutable message</h2>
 <p>The third test publishes to an exchange with no queue bound. The broker drops the message and <strong>still confirms it</strong>: a confirm means "I handled it", and dropping an unroutable message is handling it. A typo in a routing key, or a consumer whose queue was never declared, loses messages even with confirms on.</p>
 <p>The fix is <code>mandatory: true</code>. The broker then returns the message, and with tracking on the awaited publish throws a <code>PublishReturnException</code> with reply code 312 (NO_ROUTE). Use both: confirms for "the broker has it", <code>mandatory</code> for "some queue has it".</p>
+<p>Watch out for the short call <code>BasicPublishAsync(exchange, routingKey, body)</code>. It <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/IChannelExtensions.cs#L153-L163">sends <code>mandatory: false</code> and empty properties</a>, so the message is not marked persistent either.</p>
 
 <h2 id="what-confirms-cost-almost-nothing-in-batches">What confirms cost: almost nothing in batches</h2>
 <p>The benchmark (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs">same file</a>, run with <code>ORDERS_BENCH=1</code>) publishes 5,000 persistent messages to a durable queue on a broker on the same machine. It stops the clock when the queue holds all of them, so the no-confirms case is not credited for messages still in flight. Two runs each:</p>

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html
 - Summary: Confluent.Kafka has idempotence off by default. After a 70 s broker freeze, 50 successful sends left 52 messages. With EnableIdempotence = true: 50.
@@ -16,7 +16,7 @@ librdkafka, the C library inside Confluent.Kafka, retries failed produce request
 - **Idempotence off** (`enable.idempotence=false`): all 50 `ProduceAsync` calls reported success, but the partition held 52 messages. In two of three runs they were also out of order. Your application cannot tell.
 - **Idempotence on:** 50 messages, in order, in all three runs. The fix is one setting: `EnableIdempotence = true`.
 
-This applies to you if your Confluent.Kafka producer does not set `EnableIdempotence`. librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) warns that "retrying may cause reordering unless `enable.idempotence` is set to true". The Java producer has it [on by default](https://kafka.apache.org/39/getting-started/upgrade/) (in 3.0.1, 3.1.1, 3.2.0 and later), so advice written for Java can mislead you here.
+This applies to you if you use Confluent.Kafka 2.x and your producer does not set `EnableIdempotence`. (The [4.4.0 preview](https://www.nuget.org/packages/Confluent.Kafka/4.4.0-beta.1) is a new client, not built on librdkafka. Its source has idempotence [on by default](https://github.com/confluentinc/kafka-clients/blob/4b6d604aea95330f88c1fc11c2e6be0ca30de079/rust/src/producer/producer_config.rs#L424); I have not tested it.) librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) warns that "retrying may cause reordering unless `enable.idempotence` is set to true". The Java producer has it [on by default](https://kafka.apache.org/39/getting-started/upgrade/) (in 3.0.1, 3.1.1, 3.2.0 and later), so advice written for Java can mislead you here.
 
 ## The test: 50 messages sent to a frozen broker
 
@@ -61,6 +61,7 @@ If your own configuration conflicts, for example with `acks=1`, creating the pro
 ## What to do
 
 - **Set `EnableIdempotence = true`** on producers whose messages must not be duplicated or reordered within a partition.
+- **Do not use `MaxInFlight = 1` instead.** It is older advice against [reordering](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#reordering), and it does not stop duplicates: a request that [timed out in flight](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-timed-out-in-flight-tofrom-broker) may already be written when it is sent again. This is from librdkafka's documentation; I did not test it here.
 - **Do not trust the producer's success count** as a count of messages in the topic. Retries below the API can add copies that the application never sees.
 - **Do not count on it for retries in your own code.** Idempotence covers librdkafka's internal retries within one producer session. A second `ProduceAsync` call, or a new producer instance after a crash, is a new message to the broker. The call can fail with [a timeout while the message was written](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#message-timeout-considerations), so sending it again can still add a duplicate, behind newer messages.
 - **So make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html)** anyway.

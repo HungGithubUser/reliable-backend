@@ -155,7 +155,7 @@ for update skip locked
 
 <h2 id="the-producer-a-retry-can-land-after-a-later">3. The producer: a retry can land after a later message</h2>
 <p>A Kafka producer may have several requests in flight to the same partition at once. If request 1 fails with a transient error and request 2 succeeds, a naive retry of request 1 appends it <em>after</em> request 2. Your messages are now reordered inside a single partition, the one place you thought order was guaranteed.</p>
-<p>The fix is one setting, <code>EnableIdempotence</code>, which is off by default in <code>Confluent.Kafka</code>:</p>
+<p>The fix is one setting, <code>EnableIdempotence</code>, which is off by default in <code>Confluent.Kafka</code> 2.x:</p>
 <pre><code class="language-csharp">new ProducerConfig
 {
     BootstrapServers = options.BootstrapServers,
@@ -235,6 +235,7 @@ await worker.Writer.WriteAsync(result, ct);
 </ul>
 <p>In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. And when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. In .NET, <a href="https://farfetch.github.io/kafkaflow/docs/guides/consumers">KafkaFlow</a> has this bookkeeping built in: in <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs">its source</a> (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs">a message whose handler throws also counts as done</a>, so handle failures inside the handler. I have not tested it.</p>
 <p>First check whether more partitions and more consumer instances would give you the same throughput with the simple loop. Usually they would. If not, <a href="kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET</a> builds and tests that bookkeeping.</p>
+<p>Kafka's newer share groups are not a way around this. They let more consumers than partitions share the work, but <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka">records can be delivered out of order</a>, also for one key. And Confluent.Kafka 2.16.0 has no share consumer: librdkafka has only <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#share-consumers-queues-for-kafka">a preview in its C API</a>, not recommended for production.</p>
 <h3>Retries that skip ahead</h3>
 <p>With <a href="retries-dead-letters-dotnet.html">non-blocking retries</a>, a failed message goes to a retry topic such as <code>orders.retry.1m</code> and the consumer moves on. That trades order for availability. If the failed message was <code>OrderPlaced</code> and the next is <code>OrderCancelled</code>, the cancellation is processed first, against an order the consumer has never seen.</p>
 <p>Use retry topics only where each message stands alone. Where order matters, park the whole entity, not just the message. reliable-orders does that: while an order has an open dead letter, its later messages are parked behind it and replayed in order, and a test checks it.</p>

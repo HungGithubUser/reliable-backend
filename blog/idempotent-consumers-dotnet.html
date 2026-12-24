@@ -94,7 +94,7 @@
 <li><strong><a href="#processed-messages">For database writes</a>:</strong> insert the message id into a table with a unique key, in the same transaction as the change. If the insert affects no row, skip the message.</li>
 <li><strong><a href="#downstream-keys">For calls to another system</a></strong>, such as a refund or an email: send an idempotency key derived from the message id.</li>
 <li><strong><a href="#seen-store">Not a separate "seen" store</a></strong> such as Redis: a crash between the two writes repeats or loses a message.</li>
-<li><strong><a href="#offsets">Commit the Kafka offset after the transaction</a></strong>, never before.</li>
+<li><strong><a href="#offsets">Commit the Kafka offset after the transaction</a></strong>, never before. On RabbitMQ the same goes for <a href="https://www.rabbitmq.com/docs/confirms">the ack</a>.</li>
 </ul>
 <p>The examples use Kafka and PostgreSQL, from the example service <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. To see it first, the <a href="consumer-simulator.html">interactive consumer simulator</a> redelivers a message after a crash, swaps two events and replays an old one, and shows what four consumer designs do with each.</p>
 
@@ -175,7 +175,21 @@ await ApplyToReadModel(conn, tx, message);
 await tx.CommitAsync(ct);
 return true;
 </code></pre>
-<p>This code is simplified from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/ReadModel/OrderSummaryProjector.cs">the projector in reliable-orders</a>. Walk through every place the process can die:</p>
+<p>This code is simplified from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/ReadModel/OrderSummaryProjector.cs">the projector in reliable-orders</a>.</p>
+<p id="ef-core"><strong>With EF Core</strong> it is the same insert, in an explicit transaction around <code>SaveChangesAsync</code>:</p>
+<pre><code class="language-csharp">await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+var claimed = await db.Database.ExecuteSqlAsync(
+    $&quot;insert into processed_messages (consumer, message_id) values ({ConsumerName}, {messageId}) on conflict do nothing&quot;, ct);
+if (claimed == 0) return false;   // already processed
+
+// change your entities here; ExecuteUpdateAsync is also covered by this transaction
+await db.SaveChangesAsync(ct);
+await tx.CommitAsync(ct);
+return true;
+</code></pre>
+<p>If you use <code>EnableRetryOnFailure</code>, EF Core refuses this transaction unless you wrap it in the retry strategy, and <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html#fix">every attempt needs an empty change tracker</a>. SQL Server has no <code>on conflict</code>: do a plain insert there, and treat <a href="https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-2000-to-2999">error 2627 or 2601</a> (duplicate key) from that insert as &quot;already processed&quot;. It arrives as a <code>SqlException</code>, not a <code>DbUpdateException</code> (from the docs, not tested).</p>
+<p>Walk through every place the process can die:</p>
 <div style="overflow-x:auto"><table>
 <thead>
 <tr>
@@ -375,7 +389,7 @@ public async Task Projector_applies_a_redelivered_message_only_once()
 <h2 id="when-you-do-not-need-this">When you do not need this</h2>
 <ul>
 <li><strong>Pure Kafka pipelines.</strong> If a consumer reads from Kafka and writes only to Kafka, Kafka transactions (<code>TransactionalId</code> plus <code>SendOffsetsToTransaction</code>) give you real exactly-once processing. Use them.</li>
-<li><strong>Your framework does it.</strong> Wolverine, MassTransit and NServiceBus offer inbox or deduplication features. Turn them on, and check whether they store the processed id in the same transaction as your handler&#39;s writes, which is the property this article is about.</li>
+<li><strong>Your framework does it.</strong> Wolverine, MassTransit and NServiceBus offer inbox or deduplication features. Turn them on, and check whether they store the processed id in the same transaction as your handler&#39;s writes, which is the property this article is about. Also check how long they remember an id, and what happens to two copies at the same moment. MassTransit&#39;s EF Core inbox <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">forgets ids after 30 minutes by default</a>, and <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">needs a retry on the endpoint</a>, or the second copy ends in <code>_error</code>.</li>
 <li><strong>The effect is harmless to repeat.</strong> Cache invalidations, metrics and &quot;refresh this view&quot; signals can usually run twice without anyone caring.</li>
 </ul>
 
@@ -397,7 +411,6 @@ public async Task Projector_applies_a_redelivered_message_only_once()
 <p>Measured on Azure Service Bus: <a href="azure-service-bus-peek-lock-slow-handler-dotnet.html">a slow handler ran the same message 10 times when its lock expired</a>.</p>
 <p>The same lesson over HTTP, measured: <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">AddStandardResilienceHandler retried a POST and created an order per attempt</a>.</p>
 <p>Background jobs need this too: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">Hangfire ran a job twice after a killed worker, a shutdown and a job longer than the invisibility timeout</a>.</p>
-<p>MassTransit's EF Core inbox does this for you, within limits: <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">a duplicate that arrives after the duplicate detection window (30 minutes by default) runs the consumer again</a>, and <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">a copy that arrives while another copy is being processed fails to <code>_error</code></a> unless the endpoint has a retry.</p>
 <p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
 <p>Correction, 23 December 2026: the dead-letter loop shown here counted every exception, so an outage of an API that the handler calls would have dead-lettered healthy messages; it now has the separate <code>catch</code> for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.</p>
 <p>Correction, 24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock.</p>

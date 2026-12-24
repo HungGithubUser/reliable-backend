@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-21
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html
 - Summary: Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.
@@ -19,6 +19,16 @@ MassTransit's Entity Framework Core inbox drops a duplicate that arrives after t
 - **A copy that arrives while the consumer runs:** it waits for the lock and then fails with [`40001`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#during).
 
 The fix is a message retry on the endpoint, configured before `UseEntityFrameworkOutbox`. With `UseMessageRetry(r => r.Interval(5, TimeSpan.FromMilliseconds(500)))`, [the losing copy was skipped on its third attempt](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#retry) and nothing went to `_error`. That is enough for up to three copies at once; [more copies need more retries](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#what-to-do).
+
+If you use `ConfigureEndpoints`, set both for every endpoint in [the endpoint callback](https://masstransit.massient.com/configuration/middleware/outbox). I tested this form with two copies at once: the consumer ran once and nothing went to `_error`, in 5 of 5 runs. It comes on top of the usual `AddEntityFrameworkOutbox` registration and the inbox tables:
+
+```
+x.AddConfigureEndpointsCallback((context, name, cfg) =>
+{
+    cfg.UseMessageRetry(r => r.Interval(5, TimeSpan.FromMilliseconds(500)));   // the losing copy tries again
+    cfg.UseEntityFrameworkOutbox<AppDbContext>(context);                       // the inbox and outbox
+});
+```
 
 I measured this with MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17 and Npgsql's EF Core provider 10.0.
 
@@ -172,7 +182,7 @@ Then it waits until the queue is empty and no attempt is in flight, waits 2 more
 
 I read the MassTransit source at the `v8.5.13` tag. The inbox work happens in [`EntityFrameworkOutboxContextFactory`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs):
 
-- **The lock.** Each pass opens a transaction (line 47) and runs the row lock statement for the message id and the consumer id (lines 52–56). On PostgreSQL that is `SELECT *, xmin FROM "InboxState" WHERE "MessageId" = @p0 AND "ConsumerId" = @p1 FOR UPDATE` ([`PostgresLockStatementFormatter`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs), lines 9–25). The transaction is `RepeatableRead` unless you change it ([`EntityFrameworkOutboxConfigurator`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs), line 27).
+- **The lock.** Each pass opens a transaction (line 47) and runs the row lock statement for the message id and the consumer id (lines 52–56). On PostgreSQL that is `SELECT *, xmin FROM "InboxState" WHERE "MessageId" = @p0 AND "ConsumerId" = @p1 FOR UPDATE` ([`PostgresLockStatementFormatter`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs), lines 9–25). The transaction is `RepeatableRead` unless you change it ([`EntityFrameworkOutboxConfigurator`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/Configuration/EntityFrameworkOutboxConfigurator.cs), line 27). [The docs](https://masstransit.massient.com/configuration/middleware/outbox) say `Serializable` is the default; the 8.5.13 source does not.
 - **The first pass only inserts.** If there is no row, the factory inserts one, saves, commits and starts the next pass (lines 60–74). `FOR UPDATE` on a row that does not exist yet locks nothing. What stops a second insert is the unique key on `MessageId` and `ConsumerId` (`HasAlternateKey` in [`EntityFrameworkOutboxConfigurationExtensions`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/Configuration/EntityFrameworkOutboxConfigurationExtensions.cs), lines 245–249). In the test, the constraint was named `AK_InboxState_MessageId_ConsumerId`.
 - **The consumer runs with the lock held.** On the next pass the row exists. The factory locks it, bumps `ReceiveCount` and calls the consumer inside the same transaction (lines 76–86). [`OutboxMessagePipe`](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/OutboxMessagePipe.cs) calls the consumer only if the row is not marked consumed, then marks it (lines 35–53). The commit comes after that (line 104). So the row is locked for as long as your consumer runs.
 - **A failure is rethrown.** Any exception rolls the transaction back and is rethrown (lines 115–127). The factory only runs a pass through EF Core's execution strategy if that strategy derives from `ExecutionStrategy` (lines 133–137). Npgsql's default `NpgsqlExecutionStrategy` does not ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlExecutionStrategy.cs), line 9), so the pass is not retried there.
@@ -183,8 +193,8 @@ I read the MassTransit source at the `v8.5.13` tag. The inbox work happens in [`
 
 - One consumer on one endpoint, a single-node broker and database.
 - MassTransit v9. It [needs a license, and the end date of v8 support is 31 December 2026](https://massient.com/).
-- Other isolation levels. The default is `RepeatableRead`. Under `ReadCommitted`, PostgreSQL lets a blocked `SELECT ... FOR UPDATE` see the committed row, so the waiting copy would probably be skipped instead of failing. The insert race would still fail with `23505`. The test covers neither.
-- `EnableRetryOnFailure`. From the source, `NpgsqlRetryingExecutionStrategy` derives from `ExecutionStrategy` ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), line 19), so the factory would run each pass through it, which would retry `40001` inside the inbox. `23505` is not transient, so the insert race would still fail. Not tested.
+- Other isolation levels. The default is `RepeatableRead`. Under `ReadCommitted`, PostgreSQL lets a blocked `SELECT ... FOR UPDATE` see the committed row, so the waiting copy would probably be skipped instead of failing. The insert race would still fail with `23505`. The test covers neither. Do not switch to it to avoid the retry: MassTransit's author is ["fairly sure"](https://github.com/MassTransit/MassTransit/issues/4470) that the outbox needs `Serializable` or `RepeatableRead`.
+- `EnableRetryOnFailure`. From the source, `NpgsqlRetryingExecutionStrategy` derives from `ExecutionStrategy` ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), line 19), so the factory would run each pass through it, which would retry `40001` inside the inbox. `23505` is not transient, so the insert race would still fail. Not tested. There is also a [reported problem](https://github.com/MassTransit/MassTransit/issues/4474): if the first insert of the inbox row fails with a transient error, the strategy runs the pass again on the same `DbContext` and fails with "The instance of entity type 'InboxState' cannot be tracked". The advice in that issue is to leave the retry to MassTransit, which starts again with a new scope.
 - SQL Server, MySQL and the other lock statements. They lock differently, so the errors will be different.
 - A winner that fails. If the copy that ran the consumer had faulted after the other copy went to `_error`, neither would be processed. I did not test that.
 - A copy that arrives while the winner is delivering its outbox messages, after the consumer. From the source, it would also wait for the lock. Not tested.
