@@ -63,6 +63,11 @@
     main { padding-top:24px; } .brand { margin-bottom:18px; }
     h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
   }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
   /* end fix-site */
   /* fix-layout */
   main .brand a { display:inline-block; padding:3px 0; }
@@ -92,8 +97,19 @@
 <li><a href="#twice"><b>A handler ran twice</b></a>: the connection closed before the ack, or the inbox did not recognise the copy.</li>
 <li><a href="#error"><b>Messages land in <code>_error</code>, block the queue or vanish</b></a>: no retry, a retry that holds the queue, or a consumer that dies.</li>
 <li><a href="#settings"><b>You are setting up a new endpoint</b></a>: the settings that matter most, in one table.</li>
+<li><a href="#v8"><b>You are leaving MassTransit v8</b></a>: what happens to the messages that are still waiting, and the safe order of steps.</li>
 </ul>
 <p>Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. Articles that make a measured claim link their tests, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. The conditions and limits are in the articles.</p>
+
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#publish">An event was never sent, or Publish hangs</a></li>
+<li><a href="#twice">A handler ran twice</a></li>
+<li><a href="#error">Messages land in _error, block the queue or vanish</a></li>
+<li><a href="#settings">The settings that matter most</a></li>
+<li><a href="#v8">Leaving MassTransit v8: what happens to waiting messages</a></li>
+<li><a href="#what-to-check-in-your-own-code">What to check in your own code</a></li>
+<li><a href="#checking-your-own-service">Checking your own service</a></li>
+</ol></details></nav>
 
 <h2 id="publish">An event was never sent, or <code>Publish</code> hangs</h2>
 <ul>
@@ -128,7 +144,30 @@
 <tr><td><code>DuplicateDetectionWindow</code> (30 minutes)</td><td>The longest time a copy can still come back, including a replay from <code>_error</code></td><td>A late copy runs again</td></tr>
 <tr><td>Dead-letter exchange on a quorum queue (none)</td><td>One for every queue, by policy if the queue exists</td><td>The broker drops a message after 21 deliveries</td></tr>
 </table></div>
-<p>Support for MassTransit v8 has an end date of 31 December 2026, and v9 needs a paid license. Take that into account when you choose a version.</p>
+<h2 id="v8">Leaving MassTransit v8: what happens to waiting messages</h2>
+<p><strong>Messages in the queue can move to the new library. Unsent outbox rows and messages in <code>_error</code> stay behind, without an error.</strong> This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs:</p>
+<table>
+<tr><th>Left behind by v8</th><th>After the switch to Wolverine</th></tr>
+<tr><td>Messages in the queue, and one waiting for a delayed retry</td><td>Handled once</td></tr>
+<tr><td>Unsent rows in <code>OutboxMessage</code></td><td>Never sent. Wolverine has its own tables and does not read this one</td></tr>
+<tr><td>A message in <code>_error</code></td><td>Stays there</td></tr>
+<tr><td>A second copy of a message that v8 had already handled</td><td>Handled again. The v8 inbox is not read either</td></tr>
+</table>
+<p>Two settings on the Wolverine side decided the result:</p>
+<ul>
+<li><strong>Without <code>UseMassTransitInterop()</code> the messages were lost.</strong> With the message type set as the default for the queue, the handler ran with empty fields and the queue was emptied, without an error.</li>
+<li><strong>With <code>AutoProvision()</code> and the default dead-letter queue, Wolverine did not start</strong> (<code>PRECONDITION_FAILED</code>): the existing queue has other arguments. Nothing was lost. <code>DisableDeadLetterQueueing()</code> solved it in the test. Failed messages then go to Wolverine's database table (from its source).</li>
+</ul>
+<p>The safe order. In the test, every message was handled exactly once:</p>
+<ol>
+<li>Stop everything that publishes, but keep the v8 service running, with its outbox delivery.</li>
+<li>Fix the cause of the messages in <code>_error</code>, and move them back to the queue while v8 still runs.</li>
+<li>Wait until four places are empty: the queue (also unacked messages), the delayed exchange, <code>_error</code> and <code>OutboxMessage</code>. The queue alone is not enough: it was empty while one message still waited for its delayed retry.</li>
+<li>Stop v8, start the new service, then start the publishers.</li>
+</ol>
+<p>Already switched, and rows are left in <code>OutboxMessage</code>? Start v8 once more with the outbox delivery but without consumers. In the test it sent the rows, and Wolverine handled each once.</p>
+<p>The last day of support for v8 is <a href="https://massient.com/">31 December 2026</a>. If you stay on it for now, use 8.5.13: <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">8.5.12 did not consume again after a reconnect that was never answered</a>. v9 was not tested. It needs a license, which may be free for organizations under $1 million in yearly revenue, and 9.1 changed the outbox tables: <a href="https://masstransit.massient.com/support/upgrade">apply the migrations before the rollout</a>.</p>
+<p>Want a second pair of eyes before the switch? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-v8" data-goatcounter-click="review/masstransit-v8">I review one service in a week</a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.</p>
 
 <h2 id="what-to-check-in-your-own-code">What to check in your own code</h2>
 <ul>

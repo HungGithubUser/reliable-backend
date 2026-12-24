@@ -16,6 +16,8 @@ You use MassTransit's Entity Framework outbox with `UseBusOutbox()`, and an even
 - **The bug:** `SaveChangesAsync` first, `Publish` after it. The message is dropped without an error.
 - **The fix:** `Publish` first, then `SaveChangesAsync`. The message is then saved in the same transaction. [Both versions in code](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#fix).
 
+**Is your order already right?** A new scope, `IBus` or a second DbContext can also skip the outbox. [See the other causes, each with a test](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#other-ways).
+
 The same review gave three more points to check in your own code:
 
 - **[A consumer that only its test registers](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#the-offers-consumer-is-only-registered-in-its-test):** in the running application, nothing would handle the event.

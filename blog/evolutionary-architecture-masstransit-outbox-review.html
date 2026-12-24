@@ -100,6 +100,7 @@
 <li><strong>The bug:</strong> <code>SaveChangesAsync</code> first, <code>Publish</code> after it. The message is dropped without an error.</li>
 <li><strong>The fix:</strong> <code>Publish</code> first, then <code>SaveChangesAsync</code>. The message is then saved in the same transaction. <a href="#fix">Both versions in code</a>.</li>
 </ul>
+<p><strong>Is your order already right?</strong> A new scope, <code>IBus</code> or a second DbContext can also skip the outbox. <a href="#other-ways">See the other causes, each with a test</a>.</p>
 <p>The same review gave three more points to check in your own code:</p>
 <ul>
 <li><strong><a href="#the-offers-consumer-is-only-registered-in-its-test">A consumer that only its test registers</a>:</strong> in the running application, nothing would handle the event.</li>

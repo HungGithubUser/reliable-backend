@@ -14,7 +14,7 @@ What do you see in your .NET service? Find the symptom, read the one-line answer
 
 - [**Messages are missing**](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#lost): a publish without confirms, a consumer with autoAck, or a queue without a dead-letter exchange.
 - [**Messages are processed twice**](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#twice): the handler finished, but its ack never reached the broker.
-- [**The queue is stuck, slow, or one message loops**](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#stuck): a handler threw without a nack, or a nack used `requeue: true`.
+- [**The queue is stuck, slow, or one message loops**](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#stuck): the consumer never came back after a reconnect, a handler threw without a nack, or a nack used `requeue: true`.
 - [**You are setting up a new queue**](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#settings): the settings that matter most, in one table.
 
 The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured claim link their tests, in [reliable-orders](https://github.com/HungGithubUser/reliable-orders), run against a real broker with Testcontainers. Several answers differ between RabbitMQ versions, so check yours first.

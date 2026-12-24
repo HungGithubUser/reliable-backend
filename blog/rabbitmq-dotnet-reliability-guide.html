@@ -90,7 +90,7 @@
 <ul>
 <li><a href="#lost"><b>Messages are missing</b></a>: a publish without confirms, a consumer with autoAck, or a queue without a dead-letter exchange.</li>
 <li><a href="#twice"><b>Messages are processed twice</b></a>: the handler finished, but its ack never reached the broker.</li>
-<li><a href="#stuck"><b>The queue is stuck, slow, or one message loops</b></a>: a handler threw without a nack, or a nack used <code>requeue: true</code>.</li>
+<li><a href="#stuck"><b>The queue is stuck, slow, or one message loops</b></a>: the consumer never came back after a reconnect, a handler threw without a nack, or a nack used <code>requeue: true</code>.</li>
 <li><a href="#settings"><b>You are setting up a new queue</b></a>: the settings that matter most, in one table.</li>
 </ul>
 <p>The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured claim link their tests, in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, run against a real broker with Testcontainers. Several answers differ between RabbitMQ versions, so check yours first.</p>

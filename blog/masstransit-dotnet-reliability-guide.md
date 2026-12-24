@@ -16,6 +16,7 @@ What do you see in your service? Find the symptom, read the one-line answer, and
 - [**A handler ran twice**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#twice): the connection closed before the ack, or the inbox did not recognise the copy.
 - [**Messages land in `_error`, block the queue or vanish**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#error): no retry, a retry that holds the queue, or a consumer that dies.
 - [**You are setting up a new endpoint**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#settings): the settings that matter most, in one table.
+- [**You are leaving MassTransit v8**](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8): what happens to the messages that are still waiting, and the safe order of steps.
 
 Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. Articles that make a measured claim link their tests, in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The conditions and limits are in the articles.
 
@@ -50,7 +51,34 @@ Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. A
 | `DuplicateDetectionWindow` (30 minutes) | The longest time a copy can still come back, including a replay from `_error` | A late copy runs again |
 | Dead-letter exchange on a quorum queue (none) | One for every queue, by policy if the queue exists | The broker drops a message after 21 deliveries |
 
-Support for MassTransit v8 has an end date of 31 December 2026, and v9 needs a paid license. Take that into account when you choose a version.
+## Leaving MassTransit v8: what happens to waiting messages
+
+**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs:
+
+| Left behind by v8 | After the switch to Wolverine |
+|---|---|
+| Messages in the queue, and one waiting for a delayed retry | Handled once |
+| Unsent rows in `OutboxMessage` | Never sent. Wolverine has its own tables and does not read this one |
+| A message in `_error` | Stays there |
+| A second copy of a message that v8 had already handled | Handled again. The v8 inbox is not read either |
+
+Two settings on the Wolverine side decided the result:
+
+- **Without `UseMassTransitInterop()` the messages were lost.** With the message type set as the default for the queue, the handler ran with empty fields and the queue was emptied, without an error.
+- **With `AutoProvision()` and the default dead-letter queue, Wolverine did not start** (`PRECONDITION_FAILED`): the existing queue has other arguments. Nothing was lost. `DisableDeadLetterQueueing()` solved it in the test. Failed messages then go to Wolverine's database table (from its source).
+
+The safe order. In the test, every message was handled exactly once:
+
+1. Stop everything that publishes, but keep the v8 service running, with its outbox delivery.
+2. Fix the cause of the messages in `_error`, and move them back to the queue while v8 still runs.
+3. Wait until four places are empty: the queue (also unacked messages), the delayed exchange, `_error` and `OutboxMessage`. The queue alone is not enough: it was empty while one message still waited for its delayed retry.
+4. Stop v8, start the new service, then start the publishers.
+
+Already switched, and rows are left in `OutboxMessage`? Start v8 once more with the outbox delivery but without consumers. In the test it sent the rows, and Wolverine handled each once.
+
+The last day of support for v8 is [31 December 2026](https://massient.com/). If you stay on it for now, use 8.5.13: [8.5.12 did not consume again after a reconnect that was never answered](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html). v9 was not tested. It needs a license, which may be free for organizations under $1 million in yearly revenue, and 9.1 changed the outbox tables: [apply the migrations before the rollout](https://masstransit.massient.com/support/upgrade).
+
+Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.
 
 ## What to check in your own code
 
