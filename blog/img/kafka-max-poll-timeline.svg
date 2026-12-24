@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 400" width="360" height="400" role="img" aria-label="Consumer Y gets order-1 while consumer X is still handling it" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+<title>Consumer Y gets order-1 while consumer X is still handling it</title>
+<rect width="360" height="400" fill="#fff"/>
+<path d="M55 40V385M270 40V385" stroke="#c9d4df" stroke-width="2"/>
+<text x="55" y="28" font-size="15" fill="#1b2a3a" text-anchor="middle" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">Consumer X</text>
+<text x="270" y="28" font-size="15" fill="#1b2a3a" text-anchor="middle" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">Consumer Y</text>
+<rect x="40" y="75.6" width="30" height="276.0" rx="4" fill="#e8f0fe" stroke="#1f6feb"/>
+<rect x="40" y="259.6" width="30" height="92.0" rx="4" fill="#fdecee" stroke="#cf222e"/>
+<text x="80" y="89.6" font-size="14" fill="#1b2a3a" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">1.2 s: gets order-1,</text>
+<text x="80" y="107.6" font-size="14" fill="#1b2a3a" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">handler takes 12 s</text>
+<path d="M24 213.6H86" stroke="#9a6700" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="94" y="209.6" font-size="14" fill="#9a6700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">about 7 s: the limit passes</text>
+<text x="94" y="227.6" font-size="14" fill="#9a6700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">(6 s in this test)</text>
+<circle cx="270" cy="259.6" r="7" fill="#cf222e"/>
+<text x="262" y="285.6" font-size="14" fill="#cf222e" text-anchor="middle" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">9.2 s: gets order-1 too</text>
+<text x="262" y="303.6" font-size="14" fill="#cf222e" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">X is still working on it</text>
+<text x="80" y="353.59999999999997" font-size="14" fill="#1b2a3a" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">13.2 s: X finishes, its commit</text>
+<text x="80" y="371.59999999999997" font-size="14" fill="#1b2a3a" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">fails: UnknownMemberId</text>
+</svg>

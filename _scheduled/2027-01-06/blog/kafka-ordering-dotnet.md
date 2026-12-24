@@ -20,8 +20,6 @@ An order is placed and then cancelled a few seconds later. Downstream, the read 
 
 This applies to any .NET service that publishes events about one entity to Kafka with `Confluent.Kafka`. Order can quietly break in five places between your database and your consumer. The sections below take them in the order a message meets them.
 
-**Tested and not tested.** This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. The split of the relay by hash has its own test, described below. The version check and the worker sketch in section 5 have their own tests against the same versions, 3 runs each. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.
-
 ## Kafka promises order within one partition, and nothing more
 
 **Messages in a single partition are stored, and delivered to a consumer, in the order they were appended.** That is the whole guarantee. There is no order across partitions or topics, and none in which your code *finishes* handling messages. A topic with twelve partitions is twelve independent ordered logs, not one.
@@ -36,11 +34,21 @@ For almost every business system, the first answer is "messages about the same e
 
 Order can break at each numbered step.
 
+| Place | Without protection, measured | Protection |
+|---|---|---|
+| [1. Two requests](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#before-kafka-two-requests-write-at-the-same-time) | Not measured here | A unique version per entity in the database |
+| [2. The relay](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#the-relay-publish-one-at-a-time-stop-at-the-first) | Two relays: 194 to 198 of 200 orders out of order | One relay at a time, or one per group of keys (0 of 200) |
+| [3. The producer](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#the-producer-a-retry-can-land-after-a-later) | 50 sends to a frozen broker: 52 messages, out of order [in 2 of 3 runs](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html) | `EnableIdempotence = true`: 50 messages, in order, in 3 of 3 runs |
+| [4. The partition](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#the-partition-the-key-decides-and-net-and-java-can) | From 3 to 6 partitions: [508 of 1,000 keys moved](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html). Two partitioners: 839 of 1,000 keys differ | One partitioner, and drain before you add partitions |
+| [5. The consumer](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#the-consumer-most-ordering-bugs-live-here) | Events out of order: 93 to 113 of 200 orders ended with the wrong status | One message per key at a time, and [a version check](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#version) (0 of 200 wrong) |
+
+**Tested and not tested.** This page is the overview. The relay, the producer retry, the partitioner, the partition count, the parallel consumer and the parking of a failed order are tested against real PostgreSQL and a real Kafka broker (Confluent.Kafka 2.16.0, Kafka 3.7), in reliable-orders and in the posts linked from each section. The split of the relay by hash has its own test, described below. The version check and the worker sketch in section 5 have their own tests against the same versions, 3 runs each. The read model in reliable-orders has no version check; it relies on steps 1 to 5 to keep order.
+
 ## 1. Before Kafka: two requests write at the same time
 
 If two requests write two events, their "order" is whatever the database decided. Without a version check, both can read version 2, both decide something, and both write. Kafka cannot fix a conflict that happened before it saw anything.
 
-In [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example service behind this series, events are appended with an optimistic version check per order. The database enforces a unique `(stream_id, version)`, so two concurrent writers cannot both append version 3 of the same order. One fails and retries on top of the other's result. There is exactly one sequence per order, and the outbox rows follow it. The next article covers [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html) in detail.
+In [reliable-orders](https://github.com/HungGithubUser/reliable-orders), the example service behind this series, events are appended with an optimistic version check per order. The database enforces a unique `(stream_id, version)`, so two concurrent writers cannot both append version 3 of the same order. One fails and retries on top of the other's result. There is exactly one sequence per order, and the outbox rows follow it. More on this: [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
 
 With the [transactional outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), the order that matters is this version order, not the timestamp on the outbox row. `created_at default now()` is the transaction's start time, so rows from concurrent transactions can become visible out of timestamp order.
 
@@ -186,13 +194,13 @@ The hard part is offsets. Workers finish out of order across keys, so you can on
 - **A stop that waits for the workers** before `Close()` still lost one message in 17 of 18 stops: the token cancels `WriteAsync(result, ct)` while that message waits for a place in the channel. Without the token there, 18 stops lost nothing. But then a handler that throws is a trap: its worker ends, its channel fills up, and `WriteAsync` waits for ever. In 3 of 3 runs the program did not stop within 60 seconds, and 102 messages were lost. Full channels also take time: with a handler of 200 ms the program was not done after 10 seconds, when `docker stop` kills it, and 53 to 200 messages were lost per stop.
 - **The simple loop above** lost nothing in 9 kills.
 
-In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. And when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. Java teams have Confluent's Parallel Consumer library for this bookkeeping, while .NET does not have an equivalent with the same maturity.
+In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. And when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. In .NET, [KafkaFlow](https://farfetch.github.io/kafkaflow/docs/guides/consumers) has this bookkeeping built in: in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, [a message whose handler throws also counts as done](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs), so handle failures inside the handler. I have not tested it.
 
 First check whether more partitions and more consumer instances would give you the same throughput with the simple loop. Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests that bookkeeping.
 
 ### Retries that skip ahead
 
-With non-blocking retries ([the previous article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)), a failed message goes to a retry topic such as `orders.retry.1m` and the consumer moves on. That trades order for availability. If the failed message was `OrderPlaced` and the next is `OrderCancelled`, the cancellation is processed first, against an order the consumer has never seen.
+With [non-blocking retries](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), a failed message goes to a retry topic such as `orders.retry.1m` and the consumer moves on. That trades order for availability. If the failed message was `OrderPlaced` and the next is `OrderCancelled`, the cancellation is processed first, against an order the consumer has never seen.
 
 Use retry topics only where each message stands alone. Where order matters, park the whole entity, not just the message. reliable-orders does that: while an order has an open dead letter, its later messages are parked behind it and replayed in order, and a test checks it.
 
@@ -236,6 +244,8 @@ This is an upsert, not a plain `update`, and the opening story shows why. `Order
 - The upsert creates the row as Cancelled at version 2. When `OrderPlaced` (version 1) arrives, the `where` clause rejects it.
 
 "Messages must arrive in order" becomes "late messages are ignored", a much weaker and easier requirement. In a test with 200 orders whose events arrived out of order, all 200 ended with the right status. Without the `where` clause, 93 to 113 were wrong.
+
+**Is the table already in use? Add the column as `not null default 0`, then replace the consumers. The steps, tested:**
 
 **If the table is already in use**, add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right.
 
@@ -294,7 +304,7 @@ The producer, relay and consumer discussed here are in **[github.com/HungGithubU
 
 *I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
-Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction (rows of one transaction share `created_at`, and the id is random within a millisecond). It is now `order by seq`, an identity column. The consumer loop in section 5 showed a `Commit` per message; reliable-orders stores the offset and lets the client commit in the background. The note on `% 2` said half the rows would match neither relay; it is about a quarter. The section on rebalances said that any rebalance can start a second copy of a message that is still being handled. With the loop shown here, a planned rebalance waits for the handler.
+Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction (rows of one transaction share `created_at`, and the id is random within a millisecond). It is now `order by seq`, an identity column. The consumer loop in section 5 showed a `Commit` per message; reliable-orders stores the offset and lets the client commit in the background. The note on `% 2` said half the rows would match neither relay; it is about a quarter. The section on rebalances said that any rebalance can start a second copy of a message that is still being handled. With the loop shown here, a planned rebalance waits for the handler. 24 December 2026: the section on parallel handling said that .NET has no mature library for this bookkeeping. It now names KafkaFlow.
 
 * * *
 

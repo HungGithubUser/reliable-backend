@@ -9,11 +9,16 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html
 - Summary: By default the offset is stored before your handler runs, so a crash can skip a message. Set EnableAutoOffsetStore=false and call StoreOffset after it.
 
-Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · Code: [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · Code: [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs)
 
 **In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and two calls: set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the handler has finished, and `Seek` back when it fails. Four tests against a real broker and a benchmark show it, in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
 
-This applies to you if your consumer sets no offset options, or only `EnableAutoCommit = true`. If you set `EnableAutoCommit = false` and call `Commit(result)` after every message, a crash loses nothing, but each message costs a broker round trip: 2,400–3,000 msg/s on a local broker. With `Commit(result)` alone you are still affected: auto-commit is on by default and keeps running next to it. In my test, a consumer killed in the middle of a slow handler lost that message in 5 of 5 runs, and in 0 of 5 with `EnableAutoCommit = false`.
+| Your consumer | If it is killed during a handler |
+|---|---|
+| No offset settings, or only `EnableAutoCommit = true` | **Can skip the message**, without an error |
+| Only `Commit(result)` after each message | **Can skip the message**: lost in 5 of 5 runs, because auto-commit is still on |
+| `EnableAutoCommit = false` and `Commit(result)` | Reads it again (lost in 0 of 5 runs). But each message costs a broker round trip: 2,400–3,000 msg/s on a local broker |
+| **The fix:** `EnableAutoOffsetStore = false` and `StoreOffset(result)` | Reads it again, with up to one commit interval of finished messages (5 seconds by default) |
 
 An *offset* is the position of a message in a partition. To *commit* an offset is to tell the broker how far your consumer group has read, so the committed offset is the next message the group will get.
 
@@ -57,7 +62,7 @@ finally
 }
 ```
 
-That is what [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders does. The rest of this article shows why each line is there.
+That is what [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders does. [Confluent's .NET documentation](https://docs.confluent.io/kafka-clients/dotnet/current/overview.html) shows the same two settings for at-least-once delivery, but its example loop has no error handling. If you add a `catch` that only logs, [a failed message is skipped](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html#the-trap-a-success-after-a-failure-commits-past). The rest of this article shows why each line is there.
 
 ## The default commits a message before your handler has finished
 
@@ -80,7 +85,7 @@ The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` afte
 
 That is 0.33–0.42 ms per commit on one broker less than a millisecond away, two runs each (`ORDERS_BENCH=1` runs the benchmark). In a cluster, each commit also waits for the replicas.
 
-With a real handler doing a database transaction, the commit is a smaller share of the time. On a real network, each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition. The sample review of reliable-orders listed this as finding F7: correct, but a throughput ceiling for no benefit.
+With a real handler doing a database transaction, the commit is a smaller share of the time. On a real network, each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition.
 
 ## The fix: store the offset after processing, commit in the background
 
@@ -98,7 +103,9 @@ Lower `AutoCommitIntervalMs` if a smaller replay window matters to you. It still
 
 Manual offset store has one sharp edge. Suppose offset 5 fails: the handler throws, you log it and carry on. The next `Consume` returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.
 
-The third test does exactly that and finds the committed offset at **7**. Offset 5 was never processed and will never be delivered again. Storing an offset means "everything before this is done", not "this one message is done".
+Some people expect Kafka to send offset 5 again, because it was never stored ([Stack Overflow](https://stackoverflow.com/questions/60588283/consume-the-same-message-again-if-processing-of-the-message-fails), [GitHub](https://github.com/confluentinc/confluent-kafka-dotnet/issues/1635)). It does not. A running consumer keeps its own position and moves on. The committed offset is only used when a consumer starts on the partition.
+
+The third test skips offset 5 this way and finds the committed offset at **7**. Offset 5 was never processed and will never be delivered again. Storing an offset means "everything before this is done", not "this one message is done".
 
 The fix is a `Seek` back to the failed message before the next `Consume`. The fourth test checks it: after the seek, `Consume` returns offset 5 again and the committed offset stays at 5.
 

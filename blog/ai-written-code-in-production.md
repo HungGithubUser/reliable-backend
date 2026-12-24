@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-wr
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html
 - Summary: 29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.
 
-Duong Quang Hung · 23 December 2026
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 23 December 2026
 
 An AI coding tool wrote the same booking and payment service 30 times. Each version then went through the failures that cost real money: two customers for one seat, a request sent twice, a payment provider that hangs, a crash in the middle of a charge.
 
@@ -137,7 +137,9 @@ Ask for these six checks, also when a person wrote the code:
 
 So, is AI-written code ready for production? This small service looked close: 29 of 30 versions passed with the friendly test provider. With the strict one, 14 of 30 charged a customer twice. That says little about a large, older system. The checks above tell you whether yours is.
 
-If one of them fails and you want help, [email me the problem](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. I reply within one working day. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
+**Would you rather have someone else check it?** I check one handler, job or endpoint of a .NET app on PostgreSQL for duplicate runs, concurrent updates, transactions and retries. It takes three days and costs €180, and you get written findings, each with the smallest fix. If nothing in them is worth acting on, you do not pay. [What the €180 check covers](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing)
+
+If one of the six checks above fails and you want help, [email me the problem](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. I reply within one working day. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
 
 ## Limits
 

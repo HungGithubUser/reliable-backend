@@ -4,11 +4,12 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a RabbitMQ 4.1 Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html
 - Summary: In RabbitMQ.Client 7 the message is not retried or dead-lettered; with prefetch 1 the consumer stalls. Catch, then ack, nack or reject on every path.
 
-Duong Quang Hung · 23 December 2026 · Measured with [a RabbitMQ 4.1 Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 23 December 2026 · Measured with [a RabbitMQ 4.1 Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs)
 
 You consume with `AsyncEventingBasicConsumer` and `autoAck: false` in RabbitMQ.Client 7, and one message makes your `ReceivedAsync` handler throw. Does the broker retry it? Does it go to a dead-letter queue? Does the consumer stop?
 

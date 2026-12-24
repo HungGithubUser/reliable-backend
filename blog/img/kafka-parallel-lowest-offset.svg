@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 230" width="360" height="230" role="img" aria-label="Message 10 is still running, 11 to 99 are done: commit 10, not 100" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+<title>Message 10 is still running, 11 to 99 are done: commit 10, not 100</title>
+<rect width="360" height="230" fill="#fff"/>
+<text x="12" y="28" font-size="15" fill="#1b2a3a" text-anchor="start" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">One partition, messages by offset</text>
+<rect x="12" y="48" width="56" height="54" rx="6" fill="#e8f5ec" stroke="#1a7f37" stroke-width="1.5"/><text x="40" y="72" font-size="16" font-weight="700" text-anchor="middle" fill="#1b2a3a">9</text><text x="40" y="92" font-size="13" text-anchor="middle" fill="#1a7f37">done</text>
+<rect x="74" y="48" width="56" height="54" rx="6" fill="#fdecee" stroke="#cf222e" stroke-width="1.5"/><text x="102" y="72" font-size="16" font-weight="700" text-anchor="middle" fill="#1b2a3a">10</text><text x="102" y="92" font-size="13" text-anchor="middle" fill="#cf222e">running</text>
+<rect x="136" y="48" width="56" height="54" rx="6" fill="#e8f5ec" stroke="#1a7f37" stroke-width="1.5"/><text x="164" y="72" font-size="16" font-weight="700" text-anchor="middle" fill="#1b2a3a">11</text><text x="164" y="92" font-size="13" text-anchor="middle" fill="#1a7f37">done</text>
+<rect x="198" y="48" width="56" height="54" rx="6" fill="#e8f5ec" stroke="#1a7f37" stroke-width="1.5"/><text x="226" y="72" font-size="16" font-weight="700" text-anchor="middle" fill="#1b2a3a">12</text><text x="226" y="92" font-size="13" text-anchor="middle" fill="#1a7f37">done</text>
+<text x="267" y="80" font-size="18" fill="#1b2a3a" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">…</text>
+<rect x="280" y="48" width="56" height="54" rx="6" fill="#e8f5ec" stroke="#1a7f37" stroke-width="1.5"/><text x="308" y="72" font-size="16" font-weight="700" text-anchor="middle" fill="#1b2a3a">99</text><text x="308" y="92" font-size="13" text-anchor="middle" fill="#1a7f37">done</text>
+<path d="M102 136V110M96 118L102 109L108 118" stroke="#1a7f37" stroke-width="2" fill="none"/>
+<text x="12" y="154" font-size="14" fill="#1a7f37" text-anchor="start" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">Commit 10: safe.</text>
+<text x="12" y="172" font-size="14" fill="#1a7f37" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">A restart reads 10 to 99 again.</text>
+<path d="M346 180V110M340 118L346 109L352 118" stroke="#cf222e" stroke-width="2" fill="none"/>
+<text x="350" y="198" font-size="14" fill="#cf222e" text-anchor="end" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">Commit 100: wrong.</text>
+<text x="350" y="216" font-size="14" fill="#cf222e" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">After a crash, 10 is never handled.</text>
+</svg>

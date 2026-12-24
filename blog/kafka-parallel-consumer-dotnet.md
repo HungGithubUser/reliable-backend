@@ -27,7 +27,14 @@ The hard part is not the concurrency. Two rules keep it safe:
 
 The numbers are for 1,000 messages over 100 keys, all in **one** partition, with a handler that takes 5 ms (`Task.Delay(5)` standing in for a database call). The consumer is about 200 lines of C# without comments. [KeyedParallelConsumerTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KeyedParallelConsumerTests.cs) tests both rules on a real broker, in the repo's normal test suite with Kafka in Testcontainers.
 
-The usual advice, "add partitions", works too. But it is a broker-side change with its own costs, and it only helps once you have consumers to match. Ordering in Kafka is per key in practice anyway, because the key decides the partition.
+Do you need this?
+
+| Your situation | Use |
+|---|---|
+| You can add partitions, and consumers to match | The normal loop. Add partitions with care: [keys move to other partitions](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html) |
+| The handler mostly waits (database, HTTP), and each key must stay in order | Per-key parallelism: [a library](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#what-it-does-not-do), or the class in this post |
+| Most messages have the same key | Not this: one key still runs one message at a time. Make the handler faster |
+| Order does not matter at all | Kafka's share groups are made for this, but [Confluent's documentation](https://docs.confluent.io/platform/current/clients/share-consumers.html) (December 2026) says that only the Java clients have them. In .NET, the offset rule below still applies |
 
 ## Same key in order: chain the tasks
 
@@ -53,6 +60,8 @@ async Task RunAfterAsync(Task previous, ConsumeResult<string, string> result, ..
 ```
 
 Different keys have different tails, so they run in parallel. A `SemaphoreSlim` caps the number of messages in flight. That is also the backpressure: when no slot is free, the loop takes no new message. A message that waits for an earlier one of its key holds a slot too, so one hot key can fill all slots and stall the other keys.
+
+### All slots busy: pause, but keep calling Consume
 
 When all slots have been busy for about 5 seconds, the loop pauses its partitions and calls `Consume` again:
 
@@ -97,6 +106,10 @@ Two small details of the task chain matter:
 This is where most hand-rolled parallel consumers lose messages. Messages finish out of order, so "commit the offset of the message that just finished" is wrong. If message 10 is slow and 11 finishes first, committing 12 tells Kafka that 10 is done. If the process dies now, 10 is never processed. Nobody gets an error.
 
 The rule that is always safe: per partition, commit **the lowest offset still in flight**, or the offset after the last dispatched message if nothing is in flight.
+
+![Message 10 is still running while 11 to 99 are done. Committing 10 is safe. Committing 100 would lose message 10 after a crash.](https://hunggithubuser.github.io/reliable-backend/blog/img/kafka-parallel-lowest-offset.svg)
+
+The situation in [the test below](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#the-test).
 
 ```csharp
 var position = s.InFlight.Count > 0 ? s.InFlight.Min : s.Next;   // SortedSet<long>
@@ -184,7 +197,7 @@ The revoked handler now runs inside `Consume`, while this instance is still in t
 - **Retries are the handler's job.** An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts, so finished messages behind it in the partition run again after the restart. Put retries, backoff and dead-lettering inside the handler, as in [Retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), including parking later messages of a key whose earlier message was dead-lettered.
 - **The drain timeout is a promise you choose.** If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below `max.poll.interval.ms`, a few seconds below the host's `ShutdownTimeout` and the Kubernetes grace period (all three are 30 s by default, so change one), and long enough for the longest queue of one key, not only for your slowest normal handler.
 - **Hot keys stay serial.** One key with most of the traffic still runs one message at a time; parallelism comes from many keys.
-- **It is a building block.** In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at what your framework offers first, and at Confluent's [parallel-consumer](https://github.com/confluentinc/parallel-consumer) for Java, which takes the same key-ordered approach much further.
+- **It is a building block.** In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at a library first (checked on 24 December 2026, none of them tested by me). In .NET, [KafkaFlow's documentation](https://farfetch.github.io/kafkaflow/docs/guides/consumers) says that by default all messages with the same key go to the same worker, and in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. Unlike the class here, by default it also counts [a message whose handler throws](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs) as done, so handle failures inside the handler. In Java, Confluent's [parallel-consumer](https://github.com/confluentinc/parallel-consumer) takes the same key-ordered approach, but its README says that it is no longer maintained and points to [an active fork](https://github.com/astubbs/parallel-consumer) by one of its original creators.
 
 ## Checklist
 

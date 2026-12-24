@@ -74,7 +74,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested","description":"A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested","description":"A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -89,7 +89,16 @@
 <li><strong><a href="#fix">The fix</a>:</strong> pause everything the consumer owns and keep calling <code>Consume</code> while the handler runs. All 20 messages were handled once.</li>
 <li><strong><a href="#near-miss">A near miss</a>:</strong> pause only the partition of the slow message. 4 of 20 messages were skipped, with no error.</li>
 </ul>
-<p>The simpler alternative is <a href="#raise">a higher limit</a>, which also has a cost. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/MaxPollIntervalTests.cs">The tests</a> each ran at least twice, and the numbers below repeated.</p>
+<p>Which fix fits you?</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Your handler</th><th>Do this</th></tr></thead>
+<tbody>
+<tr><td>You know its longest time</td><td><a href="#raise">Set <code>max.poll.interval.ms</code> above it</a>. The cost: a handler that hangs keeps its partitions for that long</td></tr>
+<tr><td>You cannot predict its time</td><td><a href="#fix">Pause everything and keep polling</a>. The cost: more code, and nothing takes the partition from a handler that hangs</td></tr>
+<tr><td>It can hang on an external call</td><td>First give that call a timeout, below the limit</td></tr>
+</tbody>
+</table></div>
+<p>In every case, keep the handler <a href="idempotent-consumers-dotnet.html">idempotent</a>: a rebalance for another reason can still deliver a message twice. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/MaxPollIntervalTests.cs">The tests</a> each ran at least twice, and the numbers below repeated.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#what-max-poll-interval-ms-does">What max.poll.interval.ms does</a></li>
@@ -115,7 +124,8 @@ while (!stoppingToken.IsCancellationRequested)
     Handle(result.Message);          // the first delivery of order-1 takes 12 s
     consumer.Commit(result);
 }</code></pre>
-<p>The timeline from the test (first run; the other runs showed the same gaps, with X and Y sometimes swapping roles in the later rebalance):</p>
+<figure><img src="img/kafka-max-poll-timeline.svg" alt="Consumer X gets order-1 at 1.2 seconds and works on it until 13.2 seconds. Consumer Y gets the same message at 9.2 seconds." loading="lazy" width="360" height="400" style="margin:0 auto"><figcaption>From 9.2 to 13.2 s, X is still working on a message that Y already has.</figcaption></figure>
+<p>The log of the test (first run; the other runs showed the same gaps, with X and Y sometimes swapping roles in the later rebalance):</p>
 <pre><code>  1.2s X got order-1                (starts the 12 s handler)
   9.1s Y assigned [0]
   9.2s Y got order-1                (while X is still working on it)
@@ -129,7 +139,7 @@ while (!stoppingToken.IsCancellationRequested)
 <p>Y's handler is instant in the test, so Y processed and committed order-1 while X was still four seconds from finishing it. The log shows every message reached Y, so nothing was lost. But if the handler sends an email, charges a card or calls a non-idempotent API, that happened twice.</p>
 <h3>The errors come late, and they can stop your consumer</h3>
 <ul>
-<li><strong>X's commit fails with <code>UnknownMemberId</code></strong>, because X is no longer a member. Only its next <code>Consume</code> reports why, with <code>Local_MaxPollExceeded</code>. Both are exceptions. The test catches them; a loop that does not, ends here. (librdkafka also logs a max-poll warning when the interval expires, which I did not capture.)</li>
+<li><strong>X's commit fails with <code>UnknownMemberId</code></strong>, because X is no longer a member. Only its next <code>Consume</code> reports why, with <code>Local_MaxPollExceeded</code>. Both are exceptions. The test catches them; a loop that does not, ends here. The texts to search your log for, from <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_cgrp.c#L5753">librdkafka's source</a>: the warning <code>Application maximum poll interval (300000ms) exceeded by</code>, logged when the interval expires, and the description of the error code, <code>Local: Maximum application poll interval (max.poll.interval.ms) exceeded</code>. My test did not capture the warning.</li>
 <li><strong>X's partitions-lost callback ran at 13.2 s</strong>, inside its next <code>Consume</code>, not when the interval expired at about 7 s. Callbacks only run on the polling thread, so they cannot be used to stop a handler that is still running. Confluent.Kafka calls the revoked handler instead when no lost handler is set, so a revoked handler that commits will see that commit fail too.</li>
 <li><strong>X's return causes a second pause.</strong> When X called <code>Consume</code> again, it rejoined, which triggered another rebalance at 15.1 s, for the whole group with the default eager assignor. In some runs the partition went back to X, in others it stayed with Y. Each slow message would repeat this.</li>
 </ul>
@@ -208,7 +218,7 @@ static void PollUntilDone(IConsumer&lt;string, string&gt; consumer, Task handler
 </ul>
 
 <h2 id="raise">Or raise the limit, and know the cost</h2>
-<p>The simpler fix is to set <code>max.poll.interval.ms</code> above the slowest handler you expect. That works, but the same setting is also how long a truly stuck handler, a deadlock or a hung HTTP call without a timeout, keeps its partitions before the group notices. With a high value, a hang stops those partitions for that long. A rebalance also waits for the slow handler, up to this limit.</p>
+<p>The simpler fix is to set <code>max.poll.interval.ms</code> above the slowest handler you expect. That is also <a href="https://github.com/confluentinc/confluent-kafka-dotnet/issues/785">the advice of librdkafka's author</a>. It works, but the same setting is also how long a truly stuck handler, a deadlock or a hung HTTP call without a timeout, keeps its partitions before the group notices. With a high value, a hang stops those partitions for that long. A rebalance also waits for the slow handler, up to this limit.</p>
 <p>Polling while you work avoids that trade-off for slow handlers: they keep the partition. But then nothing takes the partition from a hung handler any more, so put a timeout on the handler itself.</p>
 <p>Whichever you choose:</p>
 <ul>
