@@ -110,7 +110,8 @@ while (!stoppingToken.IsCancellationRequested)
     {
         result = consumer.Consume(stoppingToken);
     }
-    catch (ConsumeException ex) when (ex.Error.Code == ErrorCode.Local_ValueDeserialization)
+    catch (ConsumeException ex) when (ex.Error.Code is ErrorCode.Local_ValueDeserialization
+                                                    or ErrorCode.Local_KeyDeserialization)
     {
         var raw = ex.ConsumerRecord;   // ConsumeResult<byte[], byte[]>
         var headers = new Headers();
@@ -133,14 +134,15 @@ while (!stoppingToken.IsCancellationRequested)
 }
 ```
 
-Four details matter:
+Five details matter:
 
 - **Turn auto-commit off.** The test ran this step with `EnableAutoCommit = false`. With the defaults, librdkafka has already stored the offset after the poison message (scenario 4), so the background commit or `Close()` can commit past it while the produce is still waiting or after it has failed.
-- **Produce first, commit second.** The other order can lose the message. If the produce fails, let the exception end the loop: the offset has not been committed, so I would expect the message to be read again on the next start. The test never made the produce fail, so that path is not measured.
+- **Produce first, commit second.** If the produce fails, let the exception end the loop: the offset has not been committed, so the next start reads the same message again. I made the produce fail in a separate test (not in the linked file), once with a missing dead-letter topic and once with a topic that refuses the record. Two starts in a row stopped at message 40 with the committed offset still at 40. After I repaired the topic, the next start wrote the dead letter and handled the other 59 messages. With the topic that refuses the record I also tried the two wrong versions: commit first, and produce first but with auto-commit left on. Both times the committed offset moved to 41, the next start skipped message 40, and it was not in the dead-letter topic.
 - **Commit the offset yourself.** There is no typed `ConsumeResult` to pass to `Commit(result)`, so commit `raw.Offset + 1`. That is the same offset `Commit(result)` would commit; its documentation says "this method commits an offset of result.Offset + 1". This also fixes scenario 3: the commit moved past the poison message at offset 99, and the lag ended at 0.
 - **Filter on the error code.** `Consume` throws `ConsumeException` for other errors as well. Only a deserialization failure should go to the dead-letter topic. The other errors leave this loop, and in a `BackgroundService` that stops the host: handle them, and close the consumer in a `finally`, as in [the offset post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).
+- **Catch a bad key too.** The linked test catches only the value error. In a separate test (not in the linked file) with `long` keys, that narrower filter was not enough: two starts in a row stopped at a message with a 3-byte key. With both error codes, as above, the loop finished the partition, and the dead letter had the raw key. The built-in `long` deserializer also refuses a message without a key, so such a message goes to the dead-letter topic even when its value is fine.
 
-**The error code does not say why it failed.** Any exception from the deserializer gets it, also when a schema registry is down or a release has the wrong model. Then this loop dead-letters good messages, so check `ex.InnerException` (here `JsonException`) and stop the consumer after several failures in a row (from the source code, not tested).
+**The error code does not say why it failed.** Any exception from the deserializer gets it, also when a schema registry is down or a release has the wrong model. Then this loop dead-letters good messages, so check `ex.InnerException` (`JsonException` for the bad value here, `ArgumentException` for the 3-byte key, `ArgumentNullException` for the missing key) and stop the consumer after several failures in a row (from the source code, not tested).
 
 If your topic has tombstones (null values that mean "deleted"), return null when `isNull` is true. The deserializer above would throw on them, and the loop would dead-letter every delete (from the source, not tested).
 
@@ -150,14 +152,13 @@ In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 9
 
 ### Before you use it in production
 
-- **Create the dead-letter topic first.** The test creates `<topic>.dlt` before it starts. If the topic is missing and the broker does not create topics by itself ([`auto.create.topics.enable`](https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_auto.create.topics.enable)), I would expect the produce to fail and the loop to end on the same message at every start, as in scenario 5. The same goes for a service account that may not write to it. Not tested.
+- **Create the dead-letter topic first.** The test creates `<topic>.dlt` before it starts. If the topic is missing and the broker does not create topics by itself ([`auto.create.topics.enable`](https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_auto.create.topics.enable)), the produce fails and the loop ends on the same message at every start, as in scenario 5. In the separate test where the produce failed, `ProduceAsync` took about 30 seconds to fail each time, with `UnknownTopicOrPart`. I would expect the same loop for a service account that may not write to the topic, but I did not test that.
 - **Speed.** The test waits for the produce synchronously and commits with `Commit`, as above. `Commit` per message is slow; [the offset post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) measures that and shows the `StoreOffset` alternative. I did not run the dead-letter step with `StoreOffset`, so test it if you combine them.
 - **An owner.** A dead-letter topic is only half of the fix. Someone must get an alert for each record there and decide: fix the producer and replay, or discard. Do it before the record expires: a topic's default `retention.ms` is 7 days, so set it longer on the dead-letter topic if you need more time. Without that it is scenario 1 with an extra topic.
 
 ## What this test does not cover
 
 - **A hard kill.** Scenario 4 depends on `Close()` running. `Dispose` alone, as with only `using var consumer`, does not commit. If the process is killed (SIGKILL, out of memory) or only disposes the consumer before the next automatic commit, which runs every 5 seconds by default (`auto.commit.interval.ms`), I would expect the poison message to be delivered again. Not tested. What a kill does under auto-commit with a healthy message is in [the shutdown post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
-- **Key deserialization.** A failing key deserializer throws `Local_KeyDeserialization` from the same place in `Consumer.cs`, and the sample above does not catch it. Not tested.
 - **Schema Registry.** The Avro, Protobuf and JSON Schema deserializers were not tested, and neither was a registry that cannot be reached, which is not a poison message. The loop above would dead-letter it all the same.
 - **Rebalances and more partitions.** One partition, one consumer, no rebalance during a run.
 - **Duplicates on the dead-letter topic.** The step is produce-then-commit. A crash between the two would dead-letter the same record twice on the next start. That is at-least-once, and it was not tested.

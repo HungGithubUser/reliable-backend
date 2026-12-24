@@ -136,7 +136,7 @@ using var producer = new ProducerBuilder<string, byte[]>(new ProducerConfig
 }).Build();
 ```
 
-The topic limit is a little higher than the producer limit on purpose. The test used 5,000,000 for both, and then [a message can pass the client and still be rejected by the broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html#gap). The extra 100,000 bytes are my choice of margin, not a tested number.
+The topic limit is a little higher than the producer limit on purpose. The test used 5,000,000 for both, and then [a message can pass the client and still be rejected by the broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html#gap). The extra 100,000 bytes are my choice of margin. It was enough in [a separate test](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html#gap), but I did not look for the smallest margin that works.
 
 What the test showed about this:
 
@@ -152,7 +152,7 @@ The broker counts more overhead than the client does. Scenario 14 measures it wi
 
 A 4,999,957-byte value passed the client and was rejected by the broker. With `Produce` and a handler the delivery report said `MsgSizeTooLarge`. Without a handler it was silent again: no exception, `Flush` returned 0 and the topic was empty.
 
-Setting the topic limit somewhat above the producer limit should close that gap, because the client check then fires first. I did not test that, and headers will change the numbers.
+Setting the topic limit somewhat above the producer limit closes that gap, because the client check then fires first. In a separate test (not in the linked file), the topic was at 5,100,000 and the producer at 5,000,000. The broker took the largest value that the producer let through, and one byte more threw in `Produce`. With headers the largest value was smaller, and the broker took that too: 4,998,949 bytes with one 1,000-byte header, and 4,987,957 with 1,000 headers of 5 bytes.
 
 ## In an outbox relay: park the row, don't retry it
 

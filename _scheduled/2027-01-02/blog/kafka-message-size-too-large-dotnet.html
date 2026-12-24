@@ -201,7 +201,7 @@ using var producer = new ProducerBuilder&lt;string, byte[]&gt;(new ProducerConfi
     Acks = Acks.All,
     MessageMaxBytes = 5_000_000
 }).Build();</code></pre>
-<p>The topic limit is a little higher than the producer limit on purpose. The test used 5,000,000 for both, and then <a href="#gap">a message can pass the client and still be rejected by the broker</a>. The extra 100,000 bytes are my choice of margin, not a tested number.</p>
+<p>The topic limit is a little higher than the producer limit on purpose. The test used 5,000,000 for both, and then <a href="#gap">a message can pass the client and still be rejected by the broker</a>. The extra 100,000 bytes are my choice of margin. It was enough in <a href="#gap">a separate test</a>, but I did not look for the smallest margin that works.</p>
 <p>What the test showed about this:</p>
 <ul>
 <li><strong>The topic change works on a live topic.</strong> The 3 MB message was rejected before the change and delivered after it by the same producer instance, without a restart. The change did not have to be instant for the test to pass: the test retries every 500 ms for up to 15 seconds, and I did not record how many retries it took.</li>
@@ -212,7 +212,7 @@ using var producer = new ProducerBuilder&lt;string, byte[]&gt;(new ProducerConfi
 <h3 id="gap">The same number in both places leaves a gap of 38 bytes</h3>
 <p>The broker counts more overhead than the client does. Scenario 14 measures it with both limits at 5,000,000 and the same 7-byte key: the client let through values up to 4,999,957 bytes, and the broker accepted values up to 4,999,919, a gap of 38 bytes.</p>
 <p>A 4,999,957-byte value passed the client and was rejected by the broker. With <code>Produce</code> and a handler the delivery report said <code>MsgSizeTooLarge</code>. Without a handler it was silent again: no exception, <code>Flush</code> returned 0 and the topic was empty.</p>
-<p>Setting the topic limit somewhat above the producer limit should close that gap, because the client check then fires first. I did not test that, and headers will change the numbers.</p>
+<p>Setting the topic limit somewhat above the producer limit closes that gap, because the client check then fires first. In a separate test (not in the linked file), the topic was at 5,100,000 and the producer at 5,000,000. The broker took the largest value that the producer let through, and one byte more threw in <code>Produce</code>. With headers the largest value was smaller, and the broker took that too: 4,998,949 bytes with one 1,000-byte header, and 4,987,957 with 1,000 headers of 5 bytes.</p>
 
 <h2 id="relay">In an outbox relay: park the row, don't retry it</h2>
 <p>A relay that publishes outbox rows in order usually stops at the first failed send and tries the same row again on the next pass. That is right for a broker that is down. For an oversized row it never ends. In scenario 11, with 10 pending rows and a 1.2 MB payload in row 3 (counting from 0), five passes delivered 3 rows and made 5 failed sends, and 7 rows were still pending. More passes would not change that: the same bytes get the same answer.</p>
