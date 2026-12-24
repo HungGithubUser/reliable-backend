@@ -91,6 +91,25 @@
 <li><strong>Process killed after the commit and before the send, with the outbox:</strong> another node sent all 200, but with the default settings that took 69 to 79 seconds.</li>
 </ul>
 <p>This applies to you if a Wolverine service publishes to RabbitMQ and a lost message would be a problem. The advice is in <a href="#what-to-do">What to do</a>, and the limits are in <a href="#not-covered">What this test does not cover</a>.</p>
+<p id="setup-to-copy"><strong>The set-up to copy:</strong> message storage, a durable outbox, and publisher confirms. The confirms are off by default.</p>
+<pre><code>builder.UseWolverine(opts =&gt;
+{
+    opts.UseRabbitMq(new Uri(amqp))
+        .AutoProvision()    // creates the queue at startup if it is missing
+        .ConfigureChannelCreation(o =&gt;
+        {
+            o.PublisherConfirmationsEnabled = true;           // default: false
+            o.PublisherConfirmationTrackingEnabled = true;    // default: false
+        });
+    opts.PublishMessage&lt;OrderPlaced&gt;().ToRabbitQueue("orders-placed");
+
+    opts.PersistMessagesWithPostgresql(postgres, "wolverine");
+    opts.Policies.UseDurableOutboxOnAllSendingEndpoints();
+    opts.Services.AddDbContextWithWolverineIntegration&lt;OrdersDb&gt;(
+        x =&gt; x.UseNpgsql(postgres), "wolverine");
+});</code></pre>
+<p>Wolverine 7 also needs the package <code>WolverineFx.RuntimeCompilation</code>, unless you generate its code in advance. If you leave out <code>AutoProvision()</code>, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.</p>
+<p>Then publish through <code>IDbContextOutbox&lt;T&gt;</code>, as in <a href="#setup">the test setup</a>, or from a handler with <a href="#what-to-do">the transactional middleware</a>.</p>
 <p>A transactional outbox stores each outgoing message in your database, in the same transaction as your data. A background agent sends it afterwards. Wolverine has one built in. I built one by hand in <a href="outbox-pattern-dotnet.html">the outbox pattern in .NET without a framework</a>, and tested <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit's publish during a broker outage</a>. This is the same question for Wolverine.</p>
 
 <aside class="series" style="background:#eef6ff"><b>Not sure which of your messages survive an outage?</b> I check this in .NET services that use RabbitMQ, Kafka or Azure Service Bus. <a href="../review.html?utm_source=blog&utm_campaign=top-wolverine-outbox#free" data-goatcounter-click="top/wolverine-outbox-free">Free first look</a>: send one handler or outbox relay, get a written reply in 3 working days. Or see <a href="../review.html?utm_source=blog&utm_campaign=top-wolverine-outbox#pricing" data-goatcounter-click="top/wolverine-outbox-pricing">the fixed-price reviews</a>: €180 for one handler, €450 for one service, no fee if nothing is worth acting on.</aside>
@@ -236,11 +255,19 @@ await outbox.SaveChangesAndFlushMessagesAsync();</code></pre>
 <h2 id="what-to-do">What to do</h2>
 <ul>
 <li><strong>Use the durable outbox for messages that must not be lost.</strong> <code>PersistMessagesWithPostgresql</code> plus <code>UseDurableOutboxOnAllSendingEndpoints()</code> (or <code>.UseDurableOutbox()</code> per endpoint), and send through Wolverine's transactional middleware or <code>IDbContextOutbox&lt;T&gt;</code>. In this test it kept the commit independent of RabbitMQ, delivered 200 of 200 after the outage, and lost nothing when the process was killed. It needs publisher confirms as well, see below.</li>
+<li><strong>In message handlers, check that the transactional middleware is on.</strong> For EF Core that is <code>opts.UseEntityFrameworkCoreTransactions()</code> plus <code>opts.Policies.AutoApplyTransactions()</code> (<a href="https://wolverinefx.net/guide/durability/efcore/transactional-middleware.html">docs</a>). Without it, Wolverine stores a handler's outgoing messages only after the handler has returned. If the database refuses those writes for about 400 ms, <a href="https://wolverinefx.net/guide/durability/">the docs say</a> the outgoing message is lost, while the incoming one is still marked as handled. For handlers that do not use a database session, <code>opts.Durability.PersistOutgoingMessagesBeforeCompletion = true</code> (since 7.0) makes that a failure of the incoming message instead. I read this in the docs; I did not test it.</li>
 <li><strong>Do not count on Inline or Buffered to tell you about a lost message.</strong> Neither threw with the default settings; Inline does with <code>UseSyncRetryBlock = true</code> (<a href="#inline">section 6</a>). A broker restart can also lose Inline messages that are already in a classic queue. Buffered dropped the oldest messages beyond 100 without a log line. Inline logged each discard at Information level, among more than a thousand error lines in the 200-order run. If you use them, keep them for messages you can afford to lose, as the docs suggest.</li>
 <li><strong>Know your crash recovery time.</strong> With the defaults, the first messages committed by a node that died were sent by another node after 59 to 70 s, and all of them after 69 to 79 s. If that is too long, tune <code>StaleNodeTimeout</code>, keeping it above your longest pause.</li>
 <li><strong>Make consumers idempotent anyway.</strong> I saw no duplicates, but an outbox sends at least once. A node that is ejected while alive, or a send that succeeds just before the delete fails, can send a message twice. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
-<li><strong>Turn on publisher confirms</strong> (the broker acknowledges each publish), or the outbox can still lose messages: <code>opts.UseRabbitMq(...).ConfigureChannelCreation(o =&gt; { o.PublisherConfirmationsEnabled = true; o.PublisherConfirmationTrackingEnabled = true; })</code>. Wolverine's RabbitMQ sender opens channels without publisher confirms unless you enable them (except under <code>DurabilityMode.ServerlessWithOutbox</code>, which turns them on) (<code>WolverineRabbitMqChannelOptions</code>, both flags default to <code>false</code>; set through <code>ConfigureChannelCreation</code>). Without confirms, the outbox deletes the row once the publish call returns, not once the broker has the message. I tested that window separately: the broker was frozen, 50 orders were placed, and then the broker was killed and restarted. Without confirms all 50 messages were lost and the outbox table was empty, in 3 of 3 runs. With confirms the 50 rows stayed in the table and all 50 messages arrived, in 3 of 3 runs. <a href="rabbitmq-publisher-confirms-dotnet.html">RabbitMQ publisher confirms in .NET</a> shows what an unconfirmed publish hides.</li>
-<li><strong>Watch the outbox table.</strong> In this test it held the whole backlog during the outage, and it is the place to see that messages are waiting: count the rows in <code>wolverine_outgoing_envelopes</code> by <code>owner_id</code>.</li>
+<li><strong>Turn on publisher confirms</strong> (the broker acknowledges each publish), or the outbox can still lose messages. The code is in <a href="#setup-to-copy">the set-up to copy</a>. They are off by default, except under <code>DurabilityMode.ServerlessWithOutbox</code>. Without them, the outbox deletes the row once the publish call returns, not once the broker has the message.<br>I tested that separately: I froze the broker, placed 50 orders, then killed and restarted the broker. Without confirms, all 50 messages were lost and the outbox table was empty. With confirms, all 50 arrived. Both in 3 of 3 runs. <a href="rabbitmq-publisher-confirms-dotnet.html">RabbitMQ publisher confirms in .NET</a> shows what an unconfirmed publish hides.</li>
+<li><strong>Watch the outbox table.</strong> In this test it held the whole backlog during the outage, and it is the place to see that messages are waiting. The query is below.</li>
+</ul>
+<pre><code>select owner_id, count(*) from wolverine.wolverine_outgoing_envelopes group by owner_id;
+select node_number, health_check from wolverine.wolverine_nodes;</code></pre>
+<ul>
+<li><strong><code>owner_id</code> is 0:</strong> any node may send the row. Once the broker is back, Wolverine looks for these every 5 seconds. After a crash it can take longer: in <a href="#crash">my crash test</a> these rows waited about a minute, although another node was running.</li>
+<li><strong><code>owner_id</code> is a node with a recent health check:</strong> that node holds the message and sends it when its connection is back.</li>
+<li><strong><code>owner_id</code> is a node with an old health check:</strong> that node is probably dead. With the defaults, its rows are released after a little over a minute (<a href="#crash">section 4</a>).</li>
 </ul>
 
 <h2 id="not-covered">What this test does not cover</h2>

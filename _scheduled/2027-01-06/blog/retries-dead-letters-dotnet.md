@@ -19,6 +19,15 @@ So when a message fails in your .NET consumer, should you retry it, how long do 
 - **[Retry at one layer, with a limit](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).** Three layers with 3 retries each turn one request into 64 calls.
 - **[Then park the message](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters)** in a dead-letter store that somebody watches and can replay.
 
+**Which one do you need?** For a Kafka consumer:
+
+| What is going on | What to do with the message |
+|---|---|
+| A database or an API is down, and order matters | [Wait and retry in place](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up), with an alert on consumer lag. For waits near 5 minutes, [pause and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html). |
+| A database or an API is down, and each message stands alone | Move it to [a retry topic](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#blocking-retries-keep-the-order-retry-topics-keep). The other messages do not wait. |
+| One message always fails, and the others do not depend on it | [Dead-letter it](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters) after a few attempts and go on. |
+| One message always fails, and later messages of the same order depend on it | Dead-letter it, and [park the later messages of that order](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters) behind it. |
+
 The examples use Kafka and PostgreSQL, from the example service [reliable-orders](https://github.com/HungGithubUser/reliable-orders); the HTTP defaults are those of `Microsoft.Extensions.Http.Resilience` 10.x. This is the third article in a series. The [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) made publishing safe, and [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) made duplicates harmless.
 
 ## Question 1: can a later attempt succeed?
@@ -156,6 +165,8 @@ Hand-written loops are fine for a background service with one obvious failure mo
 Service A calls B, which calls C. Each layer retries three times. When C goes down, a single user request becomes 4 × 4 × 4 = 64 calls to C. Add a load balancer that also retries, and the number grows again. Each layer's policy looks modest; together they send the most load to the service that is already failing.
 
 The rule that prevents this: **retry at one layer only**, usually the one closest to the user or the one that owns the unit of work. Inner layers fail fast and report. In a message-driven system, that layer is typically the consumer: the handler does not retry its own database calls, the consumer retries the whole message.
+
+**Using a messaging framework? Look up its default first.** NServiceBus, for example, does 5 immediate retries and 3 delayed ones: [up to 24 attempts per message](https://docs.particular.net/nservicebus/recoverability/) on one instance. If the handler also calls an API through [the standard HTTP handler](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#wait), with its default of 3 retries, that is up to 24 × 4 = 96 calls for one message. For MassTransit, see [what I measured with a poison message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html).
 
 ### Bound attempts, and bound time
 
@@ -398,6 +409,39 @@ Uber's engineering blog described this design in [Building Reliable Reprocessing
 [![Flow: messages that fail move from the main topic to a 1-minute retry topic, a 10-minute retry topic, then the dead-letter topic, and are replayed after the fix](https://hunggithubuser.github.io/reliable-backend/blog/img/retry-topics.svg)](https://hunggithubuser.github.io/reliable-backend/blog/img/retry-topics.svg)
 
 Each failure moves the message one step to the right. The main partition never waits.
+
+The core of it in C#, shortened from [a test with a real broker](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaConsumerRetry.Tests/Pipeline.cs). Both consumers run with `EnableAutoOffsetStore = false` and `AutoOffsetReset = AutoOffsetReset.Earliest`. With the default, `Latest`, a new retry consumer [skips the messages that are already in the topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html):
+
+```csharp
+// Main consumer
+var r = consumer.Consume(ct);
+if (!TryHandle(r))
+    await PublishToRetryAsync(r, failedAttempts: 1);
+consumer.StoreOffset(r);   // only after the broker has confirmed the retry message
+
+// Retry consumer: every message in this topic waits equally long, so the oldest is due first
+var r = retryConsumer.Consume(ct);
+var wait = r.Message.Timestamp.UtcDateTime + retryDelay - DateTime.UtcNow;
+if (wait > TimeSpan.Zero) Thread.Sleep(wait);
+if (!TryHandle(r))
+    await PublishToRetryAsync(r, FailedAttempts(r) + 1);
+retryConsumer.StoreOffset(r);
+
+async Task PublishToRetryAsync(ConsumeResult<string, string> r, int failedAttempts)
+{
+    var headers = new Headers { { "failed-attempts", Encoding.UTF8.GetBytes(failedAttempts.ToString()) } };
+    await producer.ProduceAsync(retryTopic,
+        new Message<string, string> { Key = r.Message.Key, Value = r.Message.Value, Headers = headers });
+}
+```
+
+Five things to add before you use it:
+
+- **A limit.** When `failed-attempts` reaches it, publish to the dead-letter topic instead. The test has no limit.
+- **Idempotent handlers.** A crash between the publish and the offset commit publishes the retry message twice.
+- **The original headers.** Copy them too, or the message id and the trace id are gone.
+- **A failed publish.** If `ProduceAsync` throws, do not go on to the next message: `Seek` back to this one. Otherwise the next stored offset skips it.
+- **Long delays.** `Thread.Sleep` must stay well below `max.poll.interval.ms`, 5 minutes by default. For a 10-minute topic, [pause all partitions of the consumer and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html). If you pause only one, the polling can return messages of the others, and they are lost if your loop drops them.
 
 It solves the stall, and it gives up per-key ordering entirely, because a retried message is processed after newer ones for the same key. Use it for work where each message stands alone (sending notifications, calling a webhook), and keep blocking retries plus per-entity parking for state changes where order matters.
 

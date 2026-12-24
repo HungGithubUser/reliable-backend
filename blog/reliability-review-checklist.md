@@ -4,11 +4,11 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
 - Summary: A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.
 
-Duong Quang Hung · 15 December 2026 (updated 16 and 23 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+Duong Quang Hung · 15 December 2026 (updated 16, 23 and 24 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.
 
@@ -16,7 +16,12 @@ The review still produced [seven findings](https://hunggithubuser.github.io/reli
 
 Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived **between** the components: in what one does when another misbehaves, and in what changes when there are two of something.
 
-The review fits in one week: about four days of work, in five steps you can follow on your own system:
+**Only have an hour?** Do the two searches that led to my two serious findings:
+
+- `rg -n "AddHostedService"`: for each hit, ask what happens when two instances run it at the same time.
+- `rg -n "catch \(Exception"`: for each hit in a consumer or a background service, ask whether the catch block needs the thing that has just failed.
+
+The full review fits in one week: about four days of work, in five steps you can follow on your own system:
 
 1. [Map the flows](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html#map) (half a day).
 2. [Trace one message's life](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html#trace) (one day).
@@ -47,6 +52,14 @@ Before reading any code in detail, list every flow where a change in one place m
 
 Also note how many instances run each component in production, and how many could. One of the two serious findings in my service needs two instances, and a rolling deploy is enough.
 
+One finished entry, for placing an order in reliable-orders:
+
+- **Trigger:** `PUT /orders/{id}`.
+- **State change:** the event and an outbox row, in one PostgreSQL transaction.
+- **Hand-off:** a relay reads the outbox and publishes to Kafka.
+- **Downstream:** a consumer updates the order summary that `GET /orders/{id}` reads.
+- **Instances:** the relay and the consumer run inside every API instance.
+
 A team usually knows its two or three most important flows by heart. Look hardest for the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.
 
 ## Step 2: trace one message's life (one day)
@@ -60,6 +73,18 @@ Pick the most valuable flow and follow one message through the code, from trigge
 - **Two:** if there are two instances of this component, can they both do this at once, and does the order still hold?
 
 Write down every answer you are not sure about. Most findings start as "I am not sure what happens here".
+
+These were the answers for my own service, at the time of the review:
+
+| Question | Answer in reliable-orders |
+|---|---|
+| **Crash:** the consumer dies after its database commit, before the offset commit | Fine. The message comes again and is skipped, because its id was saved in the same transaction. |
+| **Retry:** the relay publishes a message twice | Fine, for the same reason. |
+| **Slow:** the broker hangs while the relay publishes | **Finding F3.** A database transaction stays open for up to 5 minutes. |
+| **Down:** the database is away for 15 seconds | **Finding F1, serious.** The consumer gives up and writes a dead letter to the same database. That fails too, and the whole service stops. |
+| **Two:** two instances each run a relay | **Finding F2, serious.** The second can publish a later event of an order before the first has published the earlier one. |
+
+Two answers were fine and three became findings. All three are [fixed now](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
 
 ## Step 3: search the codebase (half a day)
 
@@ -83,6 +108,10 @@ Tracing finds the deep problems in one flow. Searching covers the rest of the co
 | `rg -n "(id\|position\|sequence) > @?last\|LastProcessed\|HighWaterMark" -i` | Readers that ask for rows **newer than the last one seen** | Ids are handed out at insert but rows appear at commit, so a row that commits late is skipped forever, with no error. See [the relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html). |
 | `rg -n "pg_notify\|NOTIFY \|LISTEN " -i` | PostgreSQL notifications on the write path | Great for latency, but PostgreSQL serializes the commits of notifying transactions; at 32 concurrent writers that cut throughput 4 to 9 times. See [polling vs LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html). |
 | `rg -n "PartitionsRevoked\|PartitionsLost\|SetPartitions"` | What a consumer does when partitions move | No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy. |
+| RabbitMQ: `rg -n "BasicConsume(Async)?\(" -A 3` and check `autoAck` | Consumers that let the broker forget a message **before** it is handled | With `autoAck: true`, a crash loses every message that was delivered but not finished. See [what a consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html). |
+| RabbitMQ: `rg -n "Received(Async)? \+=" -A 15` | Handlers **without a catch** | A message whose handler throws stays unacknowledged. With prefetch 1 the consumer then stands still. See [when your async handler throws](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html). |
+| RabbitMQ: `rg -n "Basic(Nack\|Reject)(Async)?\("` and check `requeue` | Failed messages that go **straight back** to the queue | A message that always fails can come back without end. See [the delivery limit post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). |
+| RabbitMQ: `rg -n "CreateChannelAsync\(\|CreateModel\(" -A 3` and check for publisher confirms | Publishers that **do not wait** for the broker's answer | Without confirms, a publish that the broker refused looks like a success. See [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html). |
 
 ### The two searches that found the most serious problems in my service
 

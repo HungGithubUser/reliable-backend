@@ -85,6 +85,16 @@
 <p>You consume with <code>AsyncEventingBasicConsumer</code> and <code>autoAck: false</code> in RabbitMQ.Client 7, and one message makes your <code>ReceivedAsync</code> handler throw. Does the broker retry it? Does it go to a dead-letter queue? Does the consumer stop?</p>
 <p><strong>The message just stays unacknowledged.</strong> It is not retried and not dead-lettered, and it holds a prefetch slot until the channel closes. With prefetch 1, the consumer then receives nothing more, and nothing looks broken.</p>
 <p><strong>The fix: <a href="#fix">catch inside the handler, and ack, nack or reject on every path</a>.</strong></p>
+<p><strong>Is this your problem?</strong> Look at the queue twice, a minute apart:</p>
+<pre><code>rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers</code></pre>
+<div style="overflow-x:auto"><table>
+<tr><th>What you see</th><th>What it means</th></tr>
+<tr><td>Unacknowledged never goes back to 0, even when the queue is quiet, and the consumer is still there</td><td>A handler threw, or is still busy. This post is about the first case.</td></tr>
+<tr><td>The same, but unacknowledged is at the prefetch value (times the number of consumers) and ready grows</td><td>Every slot is taken, so the consumers receive nothing more.</td></tr>
+<tr><td>Consumers is 0, ready grows</td><td>The consumer is gone. One cause is <a href="rabbitmq-consumer-timeout-dotnet.html">the consumer timeout</a>.</td></tr>
+<tr><td>The same message comes back again and again</td><td>Something requeues it: <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">a nack or reject with <code>requeue: true</code></a>.</td></tr>
+</table></div>
+<p><strong>To get going again now,</strong> restart the consumer. When its connection closes, the stuck message goes back to the queue. But it goes back to its old place if possible, so with the same bug it will block the consumer again. Deploy the fix with the restart.</p>
 <p>I tested this with RabbitMQ.Client 7.3.1 against <code>rabbitmq:4.1-alpine</code>, on a classic queue, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/HandlerExceptionTests.cs">five tests (12 cases)</a>. The broker's consumer timeout (30 minutes by default) can also release the message, but <a href="#timeout">not on every version and queue type</a>.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
@@ -107,6 +117,8 @@
 </ul>
 <p>When the <strong>channel or the connection closes</strong>, the message goes back to ready (unacked 1 to 0, ready 0 to 1). A new consumer then receives it with <code>Redelivered = true</code>.</p>
 <p>So an exception in the handler is not a negative acknowledgement. From the broker's side, the consumer is still working on the message.</p>
+<p>The client's source shows why. <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/ConsumerDispatching/AsyncConsumerDispatcher.cs">The dispatcher in 7.3.1</a> catches the exception, raises <code>CallbackExceptionAsync</code>, and takes the next delivery. It sends nothing to the broker.</p>
+<p>The RabbitMQ docs say that exceptions in a consumer <a href="https://www.rabbitmq.com/docs/consumers#exceptions">"should be logged, collected and ignored"</a>. With manual acks, that is only half of the job: you must also ack, nack or reject the message.</p>
 
 <h2 id="with-prefetch-1-one-bad-message-stops-the-consumer">With prefetch 1, one bad message stops the consumer</h2>
 <p>An unacked message counts against the consumer's prefetch limit (one consumer per channel here, <code>BasicQosAsync</code> with <code>global: false</code>). What that does depends on the prefetch value:</p>
@@ -122,7 +134,7 @@
 <h2 id="fix">What to do</h2>
 <ul>
 <li><strong>Catch inside the handler and settle the message yourself.</strong> On failure, call <code>BasicNackAsync(deliveryTag, multiple: false, requeue: false)</code>, or <code>BasicRejectAsync(deliveryTag, requeue: false)</code>. With <code>requeue: false</code>, the queue needs a dead-letter exchange: without one, the broker drops the message. See <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</li>
-<li><strong>Do not use <code>CallbackExceptionAsync</code> as error handling.</strong> It is a good place to log, because it fires once per throw and carries the exception. But by then the message is already stuck, and logging does not release it.</li>
+<li><strong>Do not use <code>CallbackExceptionAsync</code> as error handling.</strong> It is a good place to log, because it fires once per throw and carries the exception. But by then the message is already stuck, and logging does not release it. Still on version 6? There the event is called <code>CallbackException</code>, and <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1038">a bug report on 6.2.1</a> says that it never fired for async consumers. The issue was closed as fixed in 7.0.0. If you use tracing, version 7.3.0 and later also <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/ConsumerDispatching/AsyncConsumerDispatcher.cs">marks the delivery's trace span as failed</a>.</li>
 <li><strong>Watch unacked, not only ready.</strong> From the outside, a stuck handler looks like <code>ready = 0</code> and a constant <code>unacked</code> number.</li>
 <li><strong>Keep handlers idempotent.</strong> When the stuck message is released, it comes back with <code>Redelivered = true</code>, possibly to a consumer that has seen it before. See <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>.</li>
 </ul>

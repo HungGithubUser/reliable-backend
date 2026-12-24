@@ -74,18 +74,23 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend","description":"A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.","url":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","datePublished":"2026-12-15","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend","description":"A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.","url":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 and 23 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16, 23 and 24 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.</p>
 <p>The review still produced <a href="#findings">seven findings</a>, and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.</p>
 <p>Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived <strong>between</strong> the components: in what one does when another misbehaves, and in what changes when there are two of something.</p>
-<p>The review fits in one week: about four days of work, in five steps you can follow on your own system:</p>
+<p><strong>Only have an hour?</strong> Do the two searches that led to my two serious findings:</p>
+<ul>
+<li><code>rg -n "AddHostedService"</code>: for each hit, ask what happens when two instances run it at the same time.</li>
+<li><code>rg -n "catch \(Exception"</code>: for each hit in a consumer or a background service, ask whether the catch block needs the thing that has just failed.</li>
+</ul>
+<p>The full review fits in one week: about four days of work, in five steps you can follow on your own system:</p>
 <ol>
 <li><a href="#map">Map the flows</a> (half a day).</li>
 <li><a href="#trace">Trace one message's life</a> (one day).</li>
@@ -125,6 +130,14 @@
 <li><strong>The side effects downstream.</strong> What consumers do with it, especially anything that costs money or cannot be undone: charging, refunding, e-mailing, shipping.</li>
 </ol>
 <p>Also note how many instances run each component in production, and how many could. One of the two serious findings in my service needs two instances, and a rolling deploy is enough.</p>
+<p>One finished entry, for placing an order in reliable-orders:</p>
+<ul>
+<li><strong>Trigger:</strong> <code>PUT /orders/{id}</code>.</li>
+<li><strong>State change:</strong> the event and an outbox row, in one PostgreSQL transaction.</li>
+<li><strong>Hand-off:</strong> a relay reads the outbox and publishes to Kafka.</li>
+<li><strong>Downstream:</strong> a consumer updates the order summary that <code>GET /orders/{id}</code> reads.</li>
+<li><strong>Instances:</strong> the relay and the consumer run inside every API instance.</li>
+</ul>
 <p>A team usually knows its two or three most important flows by heart. Look hardest for the flows nobody thinks of as flows: the nightly job that publishes invoice events, the admin endpoint that cancels orders in bulk, the webhook from the payment provider. Those are where the hand-offs were written in a hurry.</p>
 
 <h2 id="trace">Step 2: trace one message's life (one day)</h2>
@@ -137,6 +150,18 @@
 <li><strong>Two:</strong> if there are two instances of this component, can they both do this at once, and does the order still hold?</li>
 </ul>
 <p>Write down every answer you are not sure about. Most findings start as "I am not sure what happens here".</p>
+<p>These were the answers for my own service, at the time of the review:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Question</th><th>Answer in reliable-orders</th></tr></thead>
+<tbody>
+<tr><td><strong>Crash:</strong> the consumer dies after its database commit, before the offset commit</td><td>Fine. The message comes again and is skipped, because its id was saved in the same transaction.</td></tr>
+<tr><td><strong>Retry:</strong> the relay publishes a message twice</td><td>Fine, for the same reason.</td></tr>
+<tr><td><strong>Slow:</strong> the broker hangs while the relay publishes</td><td><strong>Finding F3.</strong> A database transaction stays open for up to 5 minutes.</td></tr>
+<tr><td><strong>Down:</strong> the database is away for 15 seconds</td><td><strong>Finding F1, serious.</strong> The consumer gives up and writes a dead letter to the same database. That fails too, and the whole service stops.</td></tr>
+<tr><td><strong>Two:</strong> two instances each run a relay</td><td><strong>Finding F2, serious.</strong> The second can publish a later event of an order before the first has published the earlier one.</td></tr>
+</tbody>
+</table></div>
+<p>Two answers were fine and three became findings. All three are <a href="fixing-reliability-review-findings.html">fixed now</a>.</p>
 
 <h2 id="search">Step 3: search the codebase (half a day)</h2>
 <p>Tracing finds the deep problems in one flow. Searching covers the rest of the code quickly, and sometimes finds a serious one too. Run these with <code>rg</code> (ripgrep) or your IDE's find-in-files. Not every hit is a bug; every hit deserves a look.</p>
@@ -227,6 +252,26 @@
 <td><code>rg -n &quot;PartitionsRevoked|PartitionsLost|SetPartitions&quot;</code></td>
 <td>What a consumer does when partitions move</td>
 <td>No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy.</td>
+</tr>
+<tr>
+<td>RabbitMQ: <code>rg -n &quot;BasicConsume(Async)?\(&quot; -A 3</code> and check <code>autoAck</code></td>
+<td>Consumers that let the broker forget a message <strong>before</strong> it is handled</td>
+<td>With <code>autoAck: true</code>, a crash loses every message that was delivered but not finished. See <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a consumer crash redelivers</a>.</td>
+</tr>
+<tr>
+<td>RabbitMQ: <code>rg -n &quot;Received(Async)? \+=&quot; -A 15</code></td>
+<td>Handlers <strong>without a catch</strong></td>
+<td>A message whose handler throws stays unacknowledged. With prefetch 1 the consumer then stands still. See <a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">when your async handler throws</a>.</td>
+</tr>
+<tr>
+<td>RabbitMQ: <code>rg -n &quot;Basic(Nack|Reject)(Async)?\(&quot;</code> and check <code>requeue</code></td>
+<td>Failed messages that go <strong>straight back</strong> to the queue</td>
+<td>A message that always fails can come back without end. See <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the delivery limit post</a>.</td>
+</tr>
+<tr>
+<td>RabbitMQ: <code>rg -n &quot;CreateChannelAsync\(|CreateModel\(&quot; -A 3</code> and check for publisher confirms</td>
+<td>Publishers that <strong>do not wait</strong> for the broker's answer</td>
+<td>Without confirms, a publish that the broker refused looks like a success. See <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a>.</td>
 </tr>
 </tbody></table></div>
 <h3>The two searches that found the most serious problems in my service</h3>
