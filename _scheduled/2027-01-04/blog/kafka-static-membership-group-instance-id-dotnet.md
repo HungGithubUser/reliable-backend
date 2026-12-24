@@ -4,7 +4,6 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2027-01-04
-- Updated: 2026-12-24
 - Tested: Measured with KafkaStaticMembership.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html
 - Summary: With group.instance.id set, a consumer back after 2 s caused no rebalance. The catch: one that stays away holds its partitions for 45 to 48 s by default.

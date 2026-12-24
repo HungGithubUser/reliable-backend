@@ -4,7 +4,6 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2027-01-06
-- Updated: 2026-12-24
 - Tested: Measured with KafkaConsumerRetry.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html
 - Summary: Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.
@@ -103,7 +102,7 @@ A second consumer, in its own group, reads the retry topic. It waits until the m
 
 Two details from the test matter if you copy this. The retry consumer runs with `AutoOffsetReset.Earliest`: with the default, `Latest`, a new group [skips the messages that are already in the topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html). And `WithFailedAttempts` builds a new `Message` without setting its `Timestamp`. If you copy the old timestamp, the wait counts from when the original message was written. After the first retry, or when the consumer is behind, the message is already old enough and the next attempt does not wait. [The retry consumer in C#](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#blocking-retries-keep-the-order-retry-topics-keep) is in the post on retries.
 
-The main consumer waits for the broker's answer to the publish before it stores the offset. If the publish fails, try it again or stop the consumer: storing the offset of any later message in that partition skips the failed one.
+The main consumer waits for the broker's answer to the publish before it stores the offset. If the publish fails, try it again or stop the consumer: storing the offset of any later message in that partition skips the failed one. The producer in the test has `EnableIdempotence = true`. That is not the default, and without it [a producer retry can write a message twice](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
 
 Nothing waited. The slowest of the roughly 780 to 800 messages sent during the retries took 9 ms. But the failed event was handled 8.0 s after it was sent, by which time versions 6 to 30 or 31 of `order-0` had already been handled.
 
@@ -152,7 +151,7 @@ The last test makes it happen in seconds: `max.poll.interval.ms=10000`, a depend
 - The message was handled twice. It was the only one of the 1500; none was lost.
 - The first consumer learned that it had been removed when it next called `Consume`, which threw `Local_MaxPollExceeded`. By then it had already handled the message.
 
-So blocking retries need a total that stays well under `max.poll.interval.ms`, and the handler has to be [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) (running it twice has the same effect as once) for the case where it does not. I measured the mechanism in more detail, with one slow handler instead of retries, in [the post on max.poll.interval.ms](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
+So blocking retries need a total that stays well under `max.poll.interval.ms`, and the handler has to be [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) (running it twice has the same effect as once) for the case where it does not. If order matters, also [check a version per key](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#version): the removed consumer does not know that it lost the partition, so its next attempt can overwrite what the new owner wrote for newer events (I did not measure that). I measured the mechanism in more detail, with one slow handler instead of retries, in [the post on max.poll.interval.ms](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
 ## Which one when
 

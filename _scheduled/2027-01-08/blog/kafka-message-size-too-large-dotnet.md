@@ -168,7 +168,7 @@ foreach (var row in await LoadPendingInOrderAsync(stoppingToken))
     {
         await producer.ProduceAsync(topic,
             new Message<string, byte[]> { Key = row.Key, Value = row.Payload }, stoppingToken);
-        await MarkSentAsync(row.Id, stoppingToken);
+        await MarkSentAsync(row.Id, CancellationToken.None);   // it is on the topic: mark it, also during a stop
     }
     catch (ProduceException<string, byte[]> ex) when (ex.Error.Code == ErrorCode.MsgSizeTooLarge)
     {
@@ -186,7 +186,7 @@ foreach (var row in await LoadPendingInOrderAsync(stoppingToken))
 
 Four notes on this:
 
-- **It is still at-least-once.** If `MarkSentAsync` fails, or the process stops after the broker's acknowledgement and before the row is marked, the next pass sends that row again. Consumers need to cope with the duplicate, as with any outbox relay. The test did not exercise this.
+- **It is still at-least-once.** The next pass sends a row again if `MarkSentAsync` fails, if the process is killed before the row is marked, or if the publish is cancelled or [times out although the broker stored the message](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html). Consumers need to cope with the duplicate, as with any outbox relay. The test did not exercise this.
 - **Parking breaks the order for that key.** The later rows go out and the parked one does not, the same gap as in scenario 6. That is the price of not blocking everything else. Whether later events for the same order should wait is a business decision.
 - **A parked row needs an alert and an owner.** Otherwise it is a lost message in a table. The general choice between marking, stopping and parking is measured in [When an outbox publish fails](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html), and which errors are worth retrying at all is in [Retries, backoff and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
 - **The better place for the check is the write.** When the row is inserted, the caller is still there and can be told the order is too big. The relay runs later and can only park. A size check in the code that writes the outbox row (key plus payload plus headers against your own maximum, set below both limits) was not part of this test.
