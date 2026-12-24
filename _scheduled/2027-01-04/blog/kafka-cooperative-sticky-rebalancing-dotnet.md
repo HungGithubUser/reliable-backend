@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html
 - Summary: A rolling deploy that switches to CooperativeSticky leaves the new pods idle. Stop all consumers first. Also: your rebalance handlers get only changes.
@@ -36,8 +36,9 @@ With CooperativeSticky the revoked handler gets exactly the partitions that move
 
 ### What your handler code has to allow for
 
-- **The handlers are incremental.** "Assigned" means "these are added", not "this is your assignment". Code that rebuilds its state from the assigned list, `_owned = partitions`, is right with eager and wrong with cooperative, where it would throw away 2 and 3. Keep a set and add and remove from it, or read `consumer.Assignment`.
+- **The handlers are incremental.** "Assigned" means "these are added", not "this is your assignment". Code that rebuilds its state from the assigned list, `_owned = partitions`, is right with eager and wrong with cooperative, where it would throw away 2 and 3. Keep a set and add and remove from it. Do not copy `consumer.Assignment` inside a handler: the client [applies the change after your handler returns](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L220-L253), so there it is still the old list (from the source, not tested).
 - **The assigned handler is called with an empty list**, here twice on A and once on B. Code that assumes at least one partition, or logs "assignment changed" as an incident, needs to handle that.
+- **Set a lost handler too.** A consumer that fell out of the group has lost its partitions, and another one probably has them already. Without `SetPartitionsLostHandler`, [your revoked handler is called instead](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/ConsumerBuilder.cs#L624-L643), and a commit there will probably fail, because the consumer no longer owns those partitions. In the lost handler, drop the state and do not commit. This is from the API docs, not tested here.
 - **The return value is restricted.** In cooperative mode a revoked handler may not return a new assignment, and the assigned handler must return exactly the partitions it was given, only with offsets changed. [Both](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L196-L199) [throw](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L229-L249) `InvalidOperationException` otherwise.
 
 ## A rolling deploy that switches the strategy leaves the new pods idle
@@ -67,11 +68,13 @@ So scale the consumers to zero (or deploy with a recreate strategy), wait until 
 
 A rollback needs the same stop. I tested it separately, 3 runs each: next to a running CooperativeSticky consumer, the eager one got only `InconsistentGroupProtocol`. It got its partitions about a second after the other one closed, and 43 seconds after it was killed. If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.
 
+**With CooperativeSticky, an idle consumer stays in the group even after a clean `Close()`.** If it has no partitions, for example because you run more pods than partitions, `Close()` does not tell the broker that it leaves. Until its session times out, every rebalance in the group waits for it, also in an ordinary rolling deploy. This is [a librdkafka bug](https://github.com/confluentinc/librdkafka/pull/5613), fixed on 18 December 2026 but not in a release yet (checked on 24 December); 2.16.0 still has it. The default assignor does not. This is from librdkafka's changelog, not tested here.
+
 ## Is it faster? Not in this test
 
 I measured the longest pause in A's consumption while B joined, with a producer sending a steady stream of messages (`ORDERS_BENCH=1`, two runs each). The longest gaps were 14–23 ms with eager and 14–104 ms with cooperative: no real difference, and noise from a local broker and a no-op handler.
 
-With nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. A consumer that processes in parallel must wait for in-flight work in its revoked handler. With eager it pays that on every partition, with cooperative only on the moving ones. The tests show which partitions each handler gets; what that costs depends on what your handler does.
+With nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. A consumer that processes in parallel must wait for in-flight work in its revoked handler. With eager it pays that on every partition, with cooperative only on the moving ones. For a case with real state, see [Confluent's benchmark](https://www.confluent.io/blog/cooperative-rebalancing-in-kafka-streams-consumer-ksqldb/) from 2020: a stateful Kafka Streams (Java) app with 10 instances, restarted one by one, paused for 37 seconds in total with eager and 3.5 seconds with cooperative. That is their measurement, not mine.
 
 If the rebalances you want to avoid come from restarts, there is a separate setting for that: with [static membership (`group.instance.id`)](https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html) a restarted consumer caused no rebalance at all in my test, at the price of a longer wait when a member does not come back.
 

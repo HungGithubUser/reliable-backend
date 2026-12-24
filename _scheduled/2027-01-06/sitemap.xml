@@ -33,7 +33,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
@@ -47,14 +47,14 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</loc><lastmod>2026-12-23</lastmod></url>

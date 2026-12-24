@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Confluent.Kafka 2.16.0 on Confluent Platform 7.7.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html
 - Summary: One unfinished transaction held back every later message on its partition until it timed out: 13 to 15 s with a 10 s timeout. The default is 60 s.
@@ -16,7 +16,9 @@ Kafka transactions let a producer write several messages atomically: consumers s
 - **Unfinished transaction: `read_committed` consumers of that partition stop.** One hung transaction held back every later message on its partition, also from producers that use no transactions, until it timed out. With a 10-second timeout that took 13 to 15 seconds. With the default of 60 seconds, expect a minute or more.
 - **Aborted transaction: hidden by default in .NET, visible to others.** `read_committed` is the default in Confluent.Kafka and hides aborted messages. A `read_uncommitted` consumer, the default in Java, gets them and acts on events that were rolled back.
 
-This applies to you if any producer of your topics sets a `TransactionalId`, even if your own service does not. [What helps](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html#help): a stable `TransactionalId`, short transactions, a deliberate `transaction.timeout.ms`, and an alert on offsets that stop moving.
+Transactions cover Kafka only: messages written to Kafka and consumer offsets. If you want a database write and a message to succeed together, you need an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) and [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) instead.
+
+The stall and the visible aborted messages can affect you if any producer of your topics sets a `TransactionalId`, even if your own service does not. [What helps](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html#help): a stable `TransactionalId`, short transactions, a deliberate `transaction.timeout.ms`, and an alert on offsets that stop moving.
 
 I tested both cases with Confluent.Kafka 2.16 on a real broker (Confluent Platform 7.7), in [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaTransactionTests.cs). The hung-transaction test ran three times, the abort test twice after a fix described below.
 
@@ -71,9 +73,13 @@ So a test that checks "aborted messages are hidden" can pass because nothing was
 - **Choose `transaction.timeout.ms` deliberately**: it is normally how long one stuck producer can stop every read_committed consumer of the partitions it wrote to.
 - **If a partition stays blocked long after the timeout**, look for a hanging transaction, one the broker no longer times out. [KIP-890](https://cwiki.apache.org/confluence/display/KAFKA/KIP-890%3A+Transactions+Server-Side+Defense) describes how it happens. In short: a message of a transaction reaches the broker after that transaction has ended, and opens a new one that nobody will end. Kafka 3.6 added a check against it; on Kafka 3.7 the check refused such a late message in 3 of 3 tries. With the check switched off I could make a hanging transaction, and `kafka-transactions.sh` cleared it (both commands also need `--bootstrap-server`). `find-hanging --topic my-topic` (or `--broker-id`) prints the partition and the start offset. `abort --topic my-topic --partition 0 --start-offset N` then let the `read_committed` consumers go on at once. Abort only what `find-hanging` lists. By default `find-hanging` only lists transactions older than 15 minutes; `--max-transaction-timeout` takes another limit, in minutes.
 - **Handle the three kinds of errors.** On `KafkaRetriableException`, repeat the call. On `KafkaTxnRequiresAbortException`, call `AbortTransaction`, go back to the input from before the transaction, and start again. On any other error from the transaction methods, [dispose the producer](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-handling-1) and create a new one. I tested one error of each kind, 3 runs each: a commit that timed out on a frozen broker, a message the broker refused, and a fenced producer. Aborting without going back lost the input of that transaction. One retry is not enough: after the refused message, the next transaction needed an abort too. So repeat the abort and the retry, but with a limit. A message that the broker refuses every time would otherwise keep the loop going for ever. And if the producer was fenced, look for a second instance with the same id: the new producer fences that one in turn.
-- **Alert on committed offsets that stop moving**, or on a growing gap between a partition's high watermark and its last stable offset.
+- **Alert on committed offsets that stop moving**, or on a partition whose last stable offset stands still, while its high watermark is ahead, for longer than your longest transaction. In .NET, set `StatisticsIntervalMs` and a `SetStatisticsHandler` on the consumer, and compare [`hi_offset` with `ls_offset`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md) per partition (from the docs, not tested).
 
-If your transactions also commit consumer offsets with `SendOffsetsToTransaction`, end the open transaction before a rebalance takes the partitions: commit it in the revoked handler, abort it in the lost handler, as [Confluent's example](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/examples/ExactlyOnce/Program.cs) does. I tested this with 3,000 messages and the default eager assignor, 3 runs each. When a second consumer joined in the middle of a transaction, a consumer without these handlers wrote 11 to 125 messages twice, visible to `read_committed` and without any error. With the commit in the revoked handler there were none. After a lost session, a lost handler that did nothing gave 73 or 74 duplicates, and one that aborted gave none.
+### If you read from Kafka and write to Kafka
+
+Then the consumer offsets belong in the transaction too. Set `EnableAutoCommit = false`, and instead of `consumer.Commit()` call `producer.SendOffsetsToTransaction` with the offsets to read next (`consumer.Position`) and `consumer.ConsumerGroupMetadata`, just before `CommitTransaction`.
+
+The part that is easy to miss is the rebalance. End the open transaction before a rebalance takes the partitions: commit it in the revoked handler, abort it in the lost handler, as [Confluent's example](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/examples/ExactlyOnce/Program.cs) does. I tested this with 3,000 messages and the default eager assignor, 3 runs each. When a second consumer joined in the middle of a transaction, a consumer without these handlers wrote 11 to 125 messages twice, visible to `read_committed` and without any error. With the commit in the revoked handler there were none. After a lost session, a lost handler that did nothing gave 73 or 74 duplicates, and one that aborted gave none.
 
 ## Checklist
 
@@ -83,7 +89,7 @@ If your transactions also commit consumer offsets with `SendOffsetsToTransaction
 - [ ]  Transactions contain only Kafka work, no external calls.
 - [ ]  Tests of aborted messages include the control case (a read_uncommitted consumer sees them), so they cannot pass because nothing was written.
 
-Transactions give exactly-once within Kafka; when the problem is a database write plus a message, the tool is an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) plus [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). Related: [when a Kafka consumer commits offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
+Related: [when a Kafka consumer commits offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
 * * *
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html
 - Summary: With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.
@@ -23,9 +23,11 @@ Your outbox relay, or any code that produces to Kafka after a database commit, g
 
 So treat a timeout, a cancel, or any error you do not know to be permanent as *unknown*: keep the row unpublished, send it again with the same message id, and make consumers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). A permanent error, such as a message that is too large, is different: sending it again fails again, so [park it after a few tries](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html).
 
-Also set `EnableIdempotence = true`: it is off by default, and in this test it was the difference between one copy and two after a long freeze. More under [what to do](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html#do).
+Also set `EnableIdempotence = true`: it is off by default in Confluent.Kafka 2.x, and in this test it was the difference between one copy and two after a long freeze. More under [what to do](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html#do).
 
-The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on ([strategy 1](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html)), or that alerts someone to "resend it by hand". The strategies I tested earlier assumed that a message whose produce failed is not in the topic. With a broker that stops answering, that is false.
+The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on ([strategy 1](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html)), or that alerts someone to "resend it by hand".
+
+**Is the broker down, and do you get no exception at all?** That is by design: the producer keeps trying until `MessageTimeoutMs` has passed, [even if all brokers are down](https://github.com/confluentinc/confluent-kafka-dotnet/issues/1025), and the default is 5 minutes. Then `ProduceAsync` fails with [the same `Local_MsgTimedOut`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-local-time-out). This part is from the documentation; I only tested a frozen broker.
 
 ## The test: a broker frozen with docker pause
 
@@ -147,7 +149,7 @@ Nothing removes the message from librdkafka's queue. Cancelling stops your wait,
 ## What to do
 
 - **Set `EnableIdempotence = true`.** It needs no code change, but it requires `acks=all` (already librdkafka's default), at most 5 requests in flight and retries enabled; conflicting settings fail at startup. It only deduplicates librdkafka's internal retries, not the ones your own code makes.
-- **Set `MessageTimeoutMs` to what your caller can wait.** The default is 5 minutes. A relay that holds a database transaction or a lease should fail sooner, for example in 10 to 30 seconds, and try again. Note the trade-off: a shorter timeout turns librdkafka's internal retries, which idempotence deduplicates, into retries by your code, which it cannot. Consumers must deduplicate either way. A transactional producer with `read_committed` consumers is the other way to handle the timeout; it is a bigger change, and a relay that crashes after the Kafka commit but before it marks the row still sends the message twice.
+- **Set `MessageTimeoutMs` to what your caller can wait.** The default is 5 minutes. A relay that holds a database transaction or a lease should fail sooner, for example in 10 to 30 seconds, and try again. librdkafka's manual [recommends a large value](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#message-timeout-considerations) instead, to have fewer timeouts, and that is right if nothing waits for the result. The trade-off: a shorter timeout turns librdkafka's internal retries, which idempotence deduplicates, into retries by your code, which it cannot. Consumers must deduplicate either way. A transactional producer with `read_committed` consumers is the other way to handle the timeout; it is a bigger change, and a relay that crashes after the Kafka commit but before it marks the row still sends the message twice.
 - **Treat `Local_MsgTimedOut` (even with status `NotPersisted`) and cancellation as "maybe delivered".** Decide on the error code, not on the status. Keep the row unpublished, retry with the same message id, and let consumers deduplicate.
 - **Do not count these as message failures.** They are broker-level failures. In a retry-then-park relay, counting them parks healthy messages. Do count permanent errors, or one message that is too large blocks the relay.
 - **Do not rely on the token to stop a send.** Use it only to stop waiting, and expect that the message may still arrive. On shutdown it may also be lost: [messages still in the producer are dropped](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#termination) when it is disposed without a successful `Flush`.
@@ -157,7 +159,7 @@ Nothing removes the message from librdkafka's queue. Cancelling stops your wait,
 
 - One broker, one partition, one version pair (Confluent.Kafka 2.16.0, cp-kafka 7.7.1), and default broker settings. A cluster with replicas and `acks=all` can behave differently, for example when the leader moves during the outage.
 - The broker was frozen and then resumed. If it never comes back, or comes back with its data lost, a message that timed out may or may not exist. A relay's retry covers both.
-- Only a frozen broker. A broker that refuses connections, or a restart, fails differently: requests are not left in flight, so the "NotPersisted but written" case may not happen. I did not measure that here.
+- Only a frozen broker. With a broker that refuses connections or restarts, the error can be the same, but requests are usually not left in flight, so the "NotPersisted but written" case may not happen. I did not measure that here.
 - Each test produced a single message during the freeze. With many messages in flight, batching and ordering add more cases. With idempotence off, retries can also reorder messages, as CONFIGURATION.md notes.
 - I did not test the default timeout running out: the test unpaused after 120 seconds, well before the 5-minute default.
 
