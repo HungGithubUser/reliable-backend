@@ -95,7 +95,8 @@
   <ul>
     <li><b>In scope:</b> the write path (API → event store → outbox), the relay, the Kafka producer and consumer, the read-model projector, error handling, tests and configuration.</li>
     <li><b>Method:</b> code reading against the failure modes that cause lost, duplicated, reordered or stuck messages; running the existing test suite (15 tests, green); and writing a reproduction test for the highest-risk finding, F1.</li>
-    <li><b>Tested afterwards</b> (an extra beyond the review; tests not on the main branch): F2 to F7, at least five runs each. Every run showed the problem, and none did with its own fix.</li>
+    <li><b>Tested afterwards</b> (an extra beyond the review): F2 to F7, at least five runs each. Every run showed the problem, and none did with its own fix.</li>
+    <li><b>Run it yourself:</b> a separate branch has <a href="https://github.com/HungGithubUser/reliable-orders/tree/sample-review" data-goatcounter-click="sample/tests-branch">one test and one small fix per finding</a>. Each test fails on the reviewed code and passes with its fix.</li>
     <li><b>Out of scope:</b> security, infrastructure as code, load testing.</li>
   </ul>
 

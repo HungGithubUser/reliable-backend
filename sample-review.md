@@ -33,7 +33,8 @@ This is what the one-week, €450 review delivers. To show it with real code, I 
 
 - **In scope:** the write path (API → event store → outbox), the relay, the Kafka producer and consumer, the read-model projector, error handling, tests and configuration.
 - **Method:** code reading against the failure modes that cause lost, duplicated, reordered or stuck messages; running the existing test suite (15 tests, green); and writing a reproduction test for the highest-risk finding, F1.
-- **Tested afterwards** (an extra beyond the review; tests not on the main branch): F2 to F7, at least five runs each. Every run showed the problem, and none did with its own fix.
+- **Tested afterwards** (an extra beyond the review): F2 to F7, at least five runs each. Every run showed the problem, and none did with its own fix.
+- **Run it yourself:** a separate branch has [one test and one small fix per finding](https://github.com/HungGithubUser/reliable-orders/tree/sample-review). Each test fails on the reviewed code and passes with its fix.
 - **Out of scope:** security, infrastructure as code, load testing.
 
 ## 3. What is already good
