@@ -68,19 +68,23 @@
   .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
   .toc li { margin:0; }
   .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is AI-written code ready for production? 30 versions of one payment service, tested","description":"29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"AI wrote one payment service 30 times. With a strict test provider, 14 versions charged twice","description":"29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Is AI-written code ready for production? 30 versions of one payment service, tested</h1>
+  <h1>AI wrote one payment service 30 times. With a strict test provider, 14 versions charged twice</h1>
   <p class="meta">Duong Quang Hung · 23 December 2026</p>
 <p>An AI coding tool wrote the same booking and payment service 30 times. Each version then went through the failures that cost real money: two customers for one seat, a request sent twice, a payment provider that hangs, a crash in the middle of a charge.</p>
 <p><b>With a friendly test payment provider, 29 of the 30 passed every test, every time.</b></p>
-<p><b>Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed every test, and 14 charged the customer twice.</b> The other 11 ended with the right money, but the customer got errors first.</p>
+<p><b>Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed all four payment and crash tests with this strict provider, and 14 charged the customer twice.</b> The other 11 ended with the right money, but the customer got errors first.</p>
 <p>The double charge starts with a rare error at the provider, and needs a day in which nobody steps in. I simulated that day. The AI did not ignore these rules: the request I gave it said the opposite.</p>
 <p>That does not prove that AI-written code is safe in general. This was one small, new service, written by one model. It does show which risks are left when the code looks good, and how to test for them.</p>
 <nav class="toc"><details><summary>In this article</summary><ol>
@@ -94,7 +98,7 @@
 </ol></details></nav>
 
 <h2 id="what-was-tested">What was tested</h2>
-<p>The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool could write files, but it could not compile or run anything.</p>
+<p>The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool was Claude Sonnet 5.6 in Claude Code. It could write files, but it could not compile or run anything. You can read <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/plain.md">the detailed request</a>, <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/ticket.md">the ordinary ticket</a> and <a href="https://github.com/HungGithubUser/ai-code-production-test/tree/main/generated">all 30 versions</a>.</p>
 <p>Every version was tested from the outside, on a real database, three times:</p>
 <ul>
 <li>30 customers ask for the last 5 seats at the same moment.</li>
@@ -115,7 +119,7 @@
 <tr><td>Ordinary ticket + rules file</td><td>5 of 6</td></tr>
 </table>
 <figure style="margin:28px -14px"><img src="img/ai-code-30-versions.svg" alt="Grid of 30 AI-written versions of one booking and payment service, five ways to ask with six versions each. 29 passed every test with the friendly payment provider. One version, from the ordinary ticket with the rules file, failed: the test app gave up while the payment was still running, and the booking was then made and charged. For comparison, a naive version made up to 28 bookings for 5 seats and charged 8 times for one request." width="480" height="690" loading="lazy" style="margin:0 auto"><figcaption>The first round, with the friendly payment provider. From the recorded test runs of 23 December 2026.</figcaption></figure>
-<p>The detailed request said that nobody may be charged twice, how clients retry, and that two copies of the service run. The ordinary ticket left all of that out. It made no difference in these tests.</p>
+<p>The detailed request said that nobody may be charged twice, how clients retry, and that two copies of the service run. The ordinary ticket left all of that out. With the friendly provider the results were almost the same. With the strict provider <a href="#strict-provider">they differed</a>.</p>
 <p>One warning about that ticket: it still listed an <code>Idempotency-Key</code> header (a label that marks a repeated request) and included the payment provider's documentation. Those are strong hints. A looser request, such as "build me a booking API", was not tested.</p>
 <h2 id="the-one-failure">The one failure</h2>
 <p>In one version, a customer's first request was still waiting for the slow payment provider when the client tried again. The service answered "booking pending", with a header that said: retry after 5 seconds.</p>
@@ -129,22 +133,39 @@
 <li>A repeat while the first request is still running <a href="https://docs.stripe.com/error-low-level">gets a 409 error</a>.</li>
 <li>Keys can be removed once they are at least 24 hours old. After that, the same key is a new charge.</li>
 </ul>
-<p>So I ran the payment and crash tests again, with a provider that follows those rules. All 30 versions passed the crash test again. With the slow provider 7 failed instead of 1: one booking and one charge, but the customer only got errors. And this is what happened after "card charged, answer: error":</p>
+<p>So I ran the payment and crash tests again, with a strict provider that follows those rules. I also added one test: what happens to an unclear charge after the provider has removed its key. That test was not run with the friendly provider. The seat and repeated-request tests were not run again. All 30 versions passed the crash test again. With the slow provider 7 failed instead of 1: one booking and one charge, but the customer only got errors. And this is what happened after "card charged, answer: error":</p>
 <table>
 <tr><th>Versions</th><th>What the customer got</th></tr>
 <tr><td>5 of 30</td><td>The booking, at the next try. These versions asked the provider whether the charge existed before they charged again.</td></tr>
 <tr><td>11 of 30</td><td>Errors first. Then a background job found the charge, after 6 seconds to 13 minutes. It confirmed the booking (9 versions) or gave the money back (2).</td></tr>
 <tr><td>14 of 30</td><td><b>Charged, but no booking.</b> A background job kept sending the same charge and never looked it up. When the provider had removed the key, the next repeat <b>charged the card a second time</b>.</td></tr>
 </table>
+<p>The results differed by way of asking, but not as I expected. With the strict provider, 13 of the 18 versions from the detailed request charged twice, against 1 of the 12 from the ordinary ticket. The ticket versions were not better at everything: none of the 12 passed all four tests, against 5 of the 18. I did not plan this comparison, and I do not know the reason.</p>
 <p>I did not wait 24 hours. For these 14 versions I removed the keys after about 17 minutes, and read the code: nothing in it stops the repeats.</p>
+<p>This is one recorded run (version A-3, strict provider):</p>
+<table>
+<tr><th>Time</th><th>What happened</th></tr>
+<tr><td>0 s</td><td>The provider charges the card and answers "error".</td></tr>
+<tr><td>0 to 3 s</td><td>The customer's app tries six times and gets six errors.</td></tr>
+<tr><td>Up to 17 min</td><td>The background job keeps sending the same charge. The provider repeats the saved error.</td></tr>
+<tr><td>17 min</td><td>I remove the key, to stand for "at least 24 hours later".</td></tr>
+<tr><td>1 s later</td><td>The job sends the charge again. <b>The card is charged a second time</b>, and the booking becomes "confirmed".</td></tr>
+</table>
+<p>I counted charges in the test provider's own log, not in the service's database, where the booking now looks normal. It went the same way for all 42 test customers of these 14 versions, three each. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/results/strict/f-A-3.json">The raw log of this run</a> is public.</p>
 <p>How likely is this? Stripe <a href="https://docs.stripe.com/api/errors">calls server errors rare</a>, and I found no figure for "charged, then error". Stripe also <a href="https://docs.stripe.com/error-low-level#server-errors">tries to repair failed operations</a> and reports them to your service with a message (a webhook), but does not promise that for every case. My test had no such messages, and no person who watches for stuck bookings.</p>
 <p>The AI did not ignore an instruction. Its request said that a repeated key never charges again. The request also described a call to look a charge up, but these 14 versions did not use it for an unclear charge. My own "correct" reference solution, also written with AI, failed the same test.</p>
-<p><b>The fix:</b> when you do not know whether a charge went through, look it up before you send it again. And stop the repeats well before 24 hours, so that a person can look at it.</p>
+<p><b>The fix:</b> when you do not know whether a charge went through, look it up before you send it again. And stop the repeats well before 24 hours, so that a person can look at it. Stripe's documentation <a href="https://docs.stripe.com/error-low-level#post-requests">says the same</a>: after that window, do not retry with the old key or with a new one.</p>
+<p>Version A-1 passed all four tests with the strict provider. This is its order:</p>
+<pre><code>// After an earlier attempt the customer may already have been charged, so look first.
+if (claim.Attempt &gt; 1) chargeId = await payments.FindSucceededChargeAsync(reference);
+chargeId ??= (await payments.ChargeAsync(claim.CustomerId, claim.AmountCents, reference)).ChargeId;</code></pre>
+<p>In my test the lookup was always up to date. If yours can be late, "nothing found" does not prove that nothing was charged.</p>
 <h2 id="what-this-means-if-your-team-uses-ai-tools">What this means if your team uses AI tools</h2>
 <p><b>The well-known traps were handled, as long as the provider behaved as the request said.</b> All 30 versions saved the booking before charging, sent the provider a key against double charges, and added a background job for unfinished bookings. Neither the detailed request nor the ordinary ticket asked for that job. With the stricter provider, that same job charged the customer twice in 14 versions.</p>
 <p><b>The AI had to go by what the request said about the other system, and that was not how Stripe describes it.</b> So check that part yourself, in the provider's documentation.</p>
 <p><b>The decisions were still open.</b> The version that failed even said so in its closing note: a customer can be charged after getting an error. Another version chose the opposite, and cancels and refunds. Both can be right. Somebody at your company should know which one you have.</p>
-<p><b>A rules file changed how the code was written. It did not improve the test results, with either provider.</b> With the rules, all 12 versions let the database itself refuse one seat too many. Without them, all 18 locked the event in the database and then counted the bookings in application code. Both are sound, and both passed. The database rule also protects you from the next piece of code that writes to that table. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/PRODUCTION-RULES.md" data-goatcounter-click="github/ai-written-code-in-production">The 12 rules are here</a>, free to copy.</p>
+<p><b>A rules file changed how the code was written. It did not clearly improve the test results.</b> With the friendly provider, 11 of 12 versions with the rules passed everything, and 18 of 18 without. With the strict one it was 2 of 12, and 3 of 18. With the rules, all 12 versions let the database itself refuse one seat too many. Without them, all 18 locked the event in the database and then counted the bookings in application code. Both are sound, and both passed. The database rule also protects you from the next piece of code that writes to that table. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/PRODUCTION-RULES.md" data-goatcounter-click="github/ai-written-code-in-production">The 12 rules are here</a>, free to copy.</p>
+<p><b>What others have tested.</b> <a href="https://stripe.com/blog/can-ai-agents-build-real-stripe-integrations">Stripe's own benchmark</a> lets AI agents build Stripe integrations in 11 test projects. <a href="https://baxbench.com/">BaxBench</a> checks 392 backend tasks for correct results and security holes. My test asks a narrower question: what happens to the customer's money when the payment provider fails.</p>
 <h2 id="what-to-check-before-release">What to check before release</h2>
 <p>Ask for these six checks, also when a person wrote the code:</p>
 <ol>
@@ -155,10 +176,10 @@
 <li>Stop the service in the middle of a request, and start it again.</li>
 <li>Read the tool's closing notes, and list every decision it made for you.</li>
 </ol>
-<p>So, is AI-written code ready for production? This small service looked close, and still 14 of 30 versions could charge a customer twice. That says little about a large, older system. The checks above tell you whether yours is.</p>
-<p>If one of them fails and you want help, <a href="mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/ai-written-code-in-production-offer">email me the problem</a>. I work on .NET (C#) apps and reply within one working day. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/ai-written-code-in-production">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p>
+<p>So, is AI-written code ready for production? This small service looked close: 29 of 30 versions passed with the friendly test provider. With the strict one, 14 of 30 charged a customer twice. That says little about a large, older system. The checks above tell you whether yours is.</p>
+<p>If one of them fails and you want help, <a href="mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/ai-written-code-in-production-offer">email me the problem</a>. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. I reply within one working day. My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/ai-written-code-in-production">bug-fix offer</a> is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p>
 <h2 id="limits">Limits</h2>
-<p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe, and the 24 hours were simulated.</p>
+<p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe, and the 24 hours were simulated. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late. The same kind of AI tools wrote the code and the tests, so both can miss the same problem.</p>
 <p>AI tools wrote the tested code, the tests and the naive version, and helped write this post. The numbers come from the recorded runs. <a href="https://github.com/HungGithubUser/ai-code-production-test" data-goatcounter-click="github/ai-written-code-in-production">Prompts, all 30 versions, tests and raw results are public</a>.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda.</div></aside>
@@ -203,6 +224,28 @@
 
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-ai-written-code-in-production-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

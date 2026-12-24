@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/charg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html
 - Summary: Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer.
 
@@ -13,9 +14,11 @@ A customer writes: "You charged me twice." Another got the same confirmation ema
 
 **It usually means part of your system did the same work twice, and nothing noticed.** The likely causes are an automatic retry, a task that was delivered twice, or a double click. All three have the same cure: make the action safe to repeat.
 
-You can narrow it down before anyone reads code. Below: what to collect today, and a message you can send to your developer.
+You can narrow it down before anyone reads code. Below: what to collect today, and a message you can send to your developer. No developer to ask? [Email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A); I fix bugs like this for a fixed price.
 
 ## What you can collect today
+
+Is your shop on Shopify or WooCommerce? Ask the platform's or payment plugin's support first: it may be a known problem. The rest of this page is for an app that was built for you.
 
 First check in your payment provider's dashboard that both payments went through. A bank app may also show a [reserved payment that later disappears](https://stripe.com/us/resources/more/authorization-holds-explained). If both went through, refund one now; the cause can wait.
 
@@ -70,9 +73,9 @@ From my own test service, not a client's system.
 
 * * *
 
-**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I work on .NET (C#) apps; if yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
+**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
 
-My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
+My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
 
 * * *
 

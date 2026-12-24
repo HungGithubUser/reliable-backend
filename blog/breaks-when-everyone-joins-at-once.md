@@ -4,12 +4,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/break
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html
 - Summary: Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.
 
 Duong Quang Hung · 23 December 2026
 
-Your app works when you try it. Then a class starts, a sale opens or a reminder goes out, and for a few minutes people get errors, pages hang, or bookings go missing. Afterwards everything looks normal again.
+Your app works when you try it. Then a class starts, a sale opens or a reminder goes out, and for a few minutes people get errors, pages hang, bookings go missing, or two people get the same seat. Afterwards everything looks normal again.
 
 **Before you pay for a bigger server, check for two other faults:** requests that queue for something limited, and two people changing the same record at the same moment. You don't see them when you test alone, because they need two things to overlap.
 
@@ -69,9 +70,9 @@ Such a test belongs on a separate copy of the app, with a simulated payment serv
 
 * * *
 
-**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I work on .NET (C#) apps; if yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
+**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
 
-My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
+My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
 
 * * *
 

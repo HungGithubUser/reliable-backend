@@ -13,7 +13,7 @@ Customers charged twice, orders that disappear, errors nobody can reproduce. I'm
 
 Or write to hungduong150698@gmail.com. I reply to every email within one working day. A one-week review is €450 fixed: no useful findings, no fee. One bug fixed costs from $60 (on Upwork).
 
-You do not need to know the cause. I work on .NET (C#) apps; if you do not know what yours is built with, ask. Are you a developer? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): a short written reply within 3 working days, no call, up to 4 a month.
+You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If you do not know what yours is built with, ask. Are you a developer? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): a short written reply within 3 working days, no call, up to 4 a month.
 
 ## What I can do for you
 

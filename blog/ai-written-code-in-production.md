@@ -1,9 +1,10 @@
-# Is AI-written code ready for production? 30 versions of one payment service, tested
+# AI wrote one payment service 30 times. With a strict test provider, 14 versions charged twice
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html (cite that URL).
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html
 - Summary: 29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.
 
@@ -13,7 +14,7 @@ An AI coding tool wrote the same booking and payment service 30 times. Each vers
 
 **With a friendly test payment provider, 29 of the 30 passed every test, every time.**
 
-**Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed every test, and 14 charged the customer twice.** The other 11 ended with the right money, but the customer got errors first.
+**Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed all four payment and crash tests with this strict provider, and 14 charged the customer twice.** The other 11 ended with the right money, but the customer got errors first.
 
 The double charge starts with a rare error at the provider, and needs a day in which nobody steps in. I simulated that day. The AI did not ignore these rules: the request I gave it said the opposite.
 
@@ -21,7 +22,7 @@ That does not prove that AI-written code is safe in general. This was one small,
 
 ## What was tested
 
-The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool could write files, but it could not compile or run anything.
+The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool was Claude Sonnet 5.6 in Claude Code. It could write files, but it could not compile or run anything. You can read [the detailed request](https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/plain.md), [the ordinary ticket](https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/ticket.md) and [all 30 versions](https://github.com/HungGithubUser/ai-code-production-test/tree/main/generated).
 
 Every version was tested from the outside, on a real database, three times:
 
@@ -49,7 +50,7 @@ Can these tests fail? Yes. A deliberately naive version (count the bookings, cha
 
 The first round, with the friendly payment provider. From the recorded test runs of 23 December 2026.
 
-The detailed request said that nobody may be charged twice, how clients retry, and that two copies of the service run. The ordinary ticket left all of that out. It made no difference in these tests.
+The detailed request said that nobody may be charged twice, how clients retry, and that two copies of the service run. The ordinary ticket left all of that out. With the friendly provider the results were almost the same. With the strict provider [they differed](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html#strict-provider).
 
 One warning about that ticket: it still listed an `Idempotency-Key` header (a label that marks a repeated request) and included the payment provider's documentation. Those are strong hints. A looser request, such as "build me a booking API", was not tested.
 
@@ -71,7 +72,7 @@ My first test provider was too kind. Stripe's documentation (for its API v1) des
 - A repeat while the first request is still running [gets a 409 error](https://docs.stripe.com/error-low-level).
 - Keys can be removed once they are at least 24 hours old. After that, the same key is a new charge.
 
-So I ran the payment and crash tests again, with a provider that follows those rules. All 30 versions passed the crash test again. With the slow provider 7 failed instead of 1: one booking and one charge, but the customer only got errors. And this is what happened after "card charged, answer: error":
+So I ran the payment and crash tests again, with a strict provider that follows those rules. I also added one test: what happens to an unclear charge after the provider has removed its key. That test was not run with the friendly provider. The seat and repeated-request tests were not run again. All 30 versions passed the crash test again. With the slow provider 7 failed instead of 1: one booking and one charge, but the customer only got errors. And this is what happened after "card charged, answer: error":
 
 | Versions | What the customer got |
 |---|---|
@@ -79,13 +80,37 @@ So I ran the payment and crash tests again, with a provider that follows those r
 | 11 of 30 | Errors first. Then a background job found the charge, after 6 seconds to 13 minutes. It confirmed the booking (9 versions) or gave the money back (2). |
 | 14 of 30 | **Charged, but no booking.** A background job kept sending the same charge and never looked it up. When the provider had removed the key, the next repeat **charged the card a second time**. |
 
+The results differed by way of asking, but not as I expected. With the strict provider, 13 of the 18 versions from the detailed request charged twice, against 1 of the 12 from the ordinary ticket. The ticket versions were not better at everything: none of the 12 passed all four tests, against 5 of the 18. I did not plan this comparison, and I do not know the reason.
+
 I did not wait 24 hours. For these 14 versions I removed the keys after about 17 minutes, and read the code: nothing in it stops the repeats.
+
+This is one recorded run (version A-3, strict provider):
+
+| Time | What happened |
+|---|---|
+| 0 s | The provider charges the card and answers "error". |
+| 0 to 3 s | The customer's app tries six times and gets six errors. |
+| Up to 17 min | The background job keeps sending the same charge. The provider repeats the saved error. |
+| 17 min | I remove the key, to stand for "at least 24 hours later". |
+| 1 s later | The job sends the charge again. **The card is charged a second time**, and the booking becomes "confirmed". |
+
+I counted charges in the test provider's own log, not in the service's database, where the booking now looks normal. It went the same way for all 42 test customers of these 14 versions, three each. [The raw log of this run](https://github.com/HungGithubUser/ai-code-production-test/blob/main/results/strict/f-A-3.json) is public.
 
 How likely is this? Stripe [calls server errors rare](https://docs.stripe.com/api/errors), and I found no figure for "charged, then error". Stripe also [tries to repair failed operations](https://docs.stripe.com/error-low-level#server-errors) and reports them to your service with a message (a webhook), but does not promise that for every case. My test had no such messages, and no person who watches for stuck bookings.
 
 The AI did not ignore an instruction. Its request said that a repeated key never charges again. The request also described a call to look a charge up, but these 14 versions did not use it for an unclear charge. My own "correct" reference solution, also written with AI, failed the same test.
 
-**The fix:** when you do not know whether a charge went through, look it up before you send it again. And stop the repeats well before 24 hours, so that a person can look at it.
+**The fix:** when you do not know whether a charge went through, look it up before you send it again. And stop the repeats well before 24 hours, so that a person can look at it. Stripe's documentation [says the same](https://docs.stripe.com/error-low-level#post-requests): after that window, do not retry with the old key or with a new one.
+
+Version A-1 passed all four tests with the strict provider. This is its order:
+
+```
+// After an earlier attempt the customer may already have been charged, so look first.
+if (claim.Attempt > 1) chargeId = await payments.FindSucceededChargeAsync(reference);
+chargeId ??= (await payments.ChargeAsync(claim.CustomerId, claim.AmountCents, reference)).ChargeId;
+```
+
+In my test the lookup was always up to date. If yours can be late, "nothing found" does not prove that nothing was charged.
 
 ## What this means if your team uses AI tools
 
@@ -95,7 +120,9 @@ The AI did not ignore an instruction. Its request said that a repeated key never
 
 **The decisions were still open.** The version that failed even said so in its closing note: a customer can be charged after getting an error. Another version chose the opposite, and cancels and refunds. Both can be right. Somebody at your company should know which one you have.
 
-**A rules file changed how the code was written. It did not improve the test results, with either provider.** With the rules, all 12 versions let the database itself refuse one seat too many. Without them, all 18 locked the event in the database and then counted the bookings in application code. Both are sound, and both passed. The database rule also protects you from the next piece of code that writes to that table. [The 12 rules are here](https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/PRODUCTION-RULES.md), free to copy.
+**A rules file changed how the code was written. It did not clearly improve the test results.** With the friendly provider, 11 of 12 versions with the rules passed everything, and 18 of 18 without. With the strict one it was 2 of 12, and 3 of 18. With the rules, all 12 versions let the database itself refuse one seat too many. Without them, all 18 locked the event in the database and then counted the bookings in application code. Both are sound, and both passed. The database rule also protects you from the next piece of code that writes to that table. [The 12 rules are here](https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/PRODUCTION-RULES.md), free to copy.
+
+**What others have tested.** [Stripe's own benchmark](https://stripe.com/blog/can-ai-agents-build-real-stripe-integrations) lets AI agents build Stripe integrations in 11 test projects. [BaxBench](https://baxbench.com/) checks 392 backend tasks for correct results and security holes. My test asks a narrower question: what happens to the customer's money when the payment provider fails.
 
 ## What to check before release
 
@@ -108,13 +135,13 @@ Ask for these six checks, also when a person wrote the code:
 5. Stop the service in the middle of a request, and start it again.
 6. Read the tool's closing notes, and list every decision it made for you.
 
-So, is AI-written code ready for production? This small service looked close, and still 14 of 30 versions could charge a customer twice. That says little about a large, older system. The checks above tell you whether yours is.
+So, is AI-written code ready for production? This small service looked close: 29 of 30 versions passed with the friendly test provider. With the strict one, 14 of 30 charged a customer twice. That says little about a large, older system. The checks above tell you whether yours is.
 
-If one of them fails and you want help, [email me the problem](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I work on .NET (C#) apps and reply within one working day. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
+If one of them fails and you want help, [email me the problem](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. I reply within one working day. My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
 
 ## Limits
 
-One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe, and the 24 hours were simulated.
+One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe, and the 24 hours were simulated. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late. The same kind of AI tools wrote the code and the tests, so both can miss the same problem.
 
 AI tools wrote the tested code, the tests and the naive version, and helped write this post. The numbers come from the recorded runs. [Prompts, all 30 versions, tests and raw results are public](https://github.com/HungGithubUser/ai-code-production-test).
 
