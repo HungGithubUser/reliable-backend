@@ -35,7 +35,7 @@ The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured clai
 
 ## The queue is stuck, slow, or one message loops
 
-- **The consumer never came back after a reconnect**: use RabbitMQ.Client 7.3.0 or later. Before that, one reconnect that was accepted but never answered could [stop automatic recovery](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1871) without a recovery error event. In a local test, 7.2.2 was still not consuming 75 seconds after the broker was reachable again (5 of 5 runs); 7.3.1 recovered in all 5.
+- **The consumer never came back after a reconnect**: use RabbitMQ.Client 7.3.0 or later. Before that, one reconnect that was accepted but never answered could [stop automatic recovery](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1871) without a recovery error event. In [this test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/StuckReconnectTests.cs), 7.3.1 recovered and 7.2.2 was still not consuming after 75 seconds (RabbitMQ 4.1, 5 of 5 runs each). In local runs, 7.2.2 was still not consuming after 10 minutes (3 of 3). With RabbitMQ 4.4.2, watched for 75 seconds, the result was the same (5 of 5).
 
   In your health check, test `connection.IsOpen`, `channel.IsOpen` and `consumer.IsRunning`. If one stays false, dispose the old connection and open a new one, and keep trying while the broker is down. If the broker closed only the channel, [automatic recovery does not reopen it](https://www.rabbitmq.com/client-libraries/dotnet-api-guide): also fix the error that closed it.
 
