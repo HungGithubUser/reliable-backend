@@ -96,13 +96,13 @@
   <h1>EF Core EnableRetryOnFailure against a frozen PostgreSQL: a silent duplicate insert, and errors for rows that were saved</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryOnFrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
 <p>Is <code>EnableRetryOnFailure</code> safe for an insert? Not by itself. EF Core retries when Npgsql reports a transient error, and a client-side timeout counts as one. But a timeout only tells you the client stopped waiting. If the server had the statement and ran it later, the retry runs it a second time.</p>
-<p>This differs from SQL Server. EF Core's SQL Server provider leaves the command timeout (error -2) out of its retry list, because it "can be thrown even if the operation completed successfully" (<a href="https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs#L696-L699">source</a>). With Npgsql, <a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlException.cs#L45-L46">a timeout is transient</a>, so it is retried.</p>
 <p>I froze PostgreSQL while <code>SaveChanges</code> inserted one row, unfroze it while EF was retrying, and counted the rows:</p>
 <ul>
 <li><strong><a href="#db-key">Database-generated key</a>:</strong> two rows, and EF reported success.</li>
 <li><strong><a href="#client-key">Client-generated key</a>:</strong> one row, but the caller got a unique violation (23505) for a row that was saved.</li>
 <li><strong><a href="#verify">Client key plus <code>verifySucceeded</code></a>:</strong> one row and a correct answer. This is the documented fix.</li>
 </ul>
+<p>SQL Server differs. EF Core's SQL Server provider leaves the command timeout (error -2) out of its retry list, because it "can be thrown even if the operation completed successfully" (<a href="https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs#L696-L699">source</a>). With Npgsql, <a href="https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlException.cs#L45-L46">a timeout is transient</a>, so it is retried.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#the-results">The results</a></li>
@@ -189,12 +189,11 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 
 <h2 id="what-to-do">What to do</h2>
 <ul>
-<li><strong>Do not treat <code>EnableRetryOnFailure</code> as safe for inserts by itself.</strong> In this test it doubled a row with a database-generated key and reported success.</li>
 <li><strong>Give rows an identity the retry cannot change.</strong> A client-generated key, or a unique business key such as a payment reference, turns a duplicate into a 23505 error.</li>
 <li><strong>Use <code>ExecuteInTransaction</code> with <code>verifySucceeded</code></strong> for writes that must not happen twice, together with that key.</li>
 <li><strong>Or record a request id</strong> in a table with a unique constraint, in the same transaction as the write, so a repeat of the same request fails or is skipped.</li>
 <li><strong>Treat "failed" as "maybe".</strong> After <code>RetryLimitExceededException</code> or a timeout, the write may still happen. Check before you tell a user it failed or retry with a new id. In a message handler, an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> handles the redelivery that follows.</li>
-<li>For the retry strategy with explicit transactions and an outbox, see <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core's retry strategy with a transaction and an outbox</a>, and for what counts as transient, <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a>.</li>
+<li>For what counts as transient, see <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a>.</li>
 </ul>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
@@ -203,7 +202,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <li>Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws <code>DbUpdateConcurrencyException</code> for an update that succeeded.</li>
 <li>That the first INSERT ran when the server resumed is inferred from the row counts and the 23505, not observed on the server.</li>
 <li>The <code>verifySucceeded</code> case with the frozen server ran twice, and in both its check connected with about 0.1 seconds to spare.</li>
-<li>One machine, Docker on WSL2, short timeouts. With the defaults the times are longer.</li>
+<li>One machine, Docker on WSL2, short timeouts.</li>
 </ul>
 <p>More: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=efretryfrozen">the .NET message processing reliability checklist</a>.</p>
 <p>The same retry-after-commit duplicate, one layer up: <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient AddStandardResilienceHandler retrying a POST</a>.</p>

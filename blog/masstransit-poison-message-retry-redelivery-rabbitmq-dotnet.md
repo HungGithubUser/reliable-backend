@@ -137,7 +137,11 @@ So a missing plugin does not just break redelivery for the bad message. The endp
 
 Its README now starts with ["Team RabbitMQ no longer maintains this project."](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange#readme), and its repository is archived. It stores delayed messages in Mnesia "with a single disk replica on the current node", and Mnesia was removed from RabbitMQ in the 4.3.0 development cycle. The README points to message delivery delay in quorum queues from RabbitMQ 4.4 instead. I tested the plugin on 4.1 only.
 
-In MassTransit 8, delayed redelivery on RabbitMQ depends on this plugin. MassTransit 9.1 added `UseQueueBasedDelayedRedelivery`, which uses delay queues instead; it is not in 8.5.13 and I have not tested it. v9 [needs a license, and the end date of v8 support is 31 December 2026](https://massient.com/).
+That delay does not replace the plugin for MassTransit 8.5.13. On 4.4.2 without the plugin, `UseDelayedRedelivery` stopped the endpoint in the same way. The delayed retry of the quorum queue did nothing for a consumer that throws, because MassTransit moves the message to `_error` first.
+
+On RabbitMQ 4.4 or later, delivery delay does work for a message that you send yourself. With the header `x-opt-delivery-time` (a time in Unix milliseconds, as a `long`) and an `exchange:my-queue` address, a quorum queue delivered it at that time, 5 seconds later. A classic queue ignored the header and delivered at once. The queue must exist before you send: the `exchange:` address does not create it, and without a queue the message is lost.
+
+In MassTransit 8, delayed redelivery on RabbitMQ depends on the delayed-exchange plugin. MassTransit 9.1 added `UseQueueBasedDelayedRedelivery`, which uses delay queues instead; it is not in 8.5.13 and I have not tested it. v9 [needs a license, and the end date of v8 support is 31 December 2026](https://massient.com/).
 
 ## What to do
 
@@ -162,23 +166,16 @@ e.UseMessageRetry(r =>
 - **Repeat the `Ignore` in the redelivery policy.** Each policy has its own filter. In a small check outside the test (8.5.13, in-memory transport), an exception ignored only in `UseMessageRetry` was still redelivered twice.
 - **Be careful with `Handle`.** It is an allow list: anything not on it gets one call. Write down which exceptions your transient failures actually throw (database timeouts, HTTP 503 wrappers) and test that they are on the list.
 - **Use redelivery for longer waits, and count the calls.** Total handler calls are (1 + retries) times (1 + redeliveries). Make the handler [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): with the policy above it runs 12 times for one poison message. Later messages overtake a redelivered one, so do not use redelivery where order matters.
-- **If the handler publishes or sends messages, add an outbox.** Otherwise a handler that publishes and then throws can publish again on every call. [MassTransit's outbox](https://masstransit.massient.com/concepts/exceptions) holds those messages until the handler succeeds and drops them if it throws. Publish through the `ConsumeContext`, or an injected `IPublishEndpoint` or `ISendEndpointProvider`: those are the ones the docs list, and `IBus` is not among them. The simplest one is `UseInMemoryOutbox(context)`, [configured after the redelivery and the retry](https://masstransit.massient.com/configuration/middleware/outbox) (from the docs, not tested). It lives in memory, so it does not make your database commit and your messages one step. For that, use MassTransit's [transactional outbox](https://masstransit.massient.com/configuration/middleware/outbox) (`UseEntityFrameworkOutbox`).
-- **Check that the plugin is there before you use delayed redelivery.** `rabbitmq-plugins list` on every node, or a startup check that the `x-delayed-message` exchange type exists. A missing plugin showed up only as an error log line and a queue that stopped draining, not as a startup failure.
-- **With MassTransit 8, take `UseDelayedRedelivery` out before you upgrade to RabbitMQ 4.3 or later.** The plugin's [last release](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases) is for RabbitMQ 4.2, and 4.3 removed the store it needs. RabbitMQ 4.4 does not replace the plugin for MassTransit 8.5.13. On 4.4.2 without the plugin, `UseDelayedRedelivery` stopped the endpoint in the same way. The delayed retry of the quorum queue did nothing for a consumer that throws, because MassTransit moves the message to `_error` first.
-- **On RabbitMQ 4.4 or later you can delay a message that you send yourself.** With the header `x-opt-delivery-time` (a time in Unix milliseconds, as a `long`) and an `exchange:my-queue` address, a quorum queue delivered it at that time, 5 seconds later. A classic queue ignored the header and delivered at once. The queue must exist before you send: the `exchange:` address does not create it, and without a queue the message is lost.
+- **If the handler publishes or sends messages, add an outbox.** Otherwise a handler that publishes and then throws can publish again on every call. [MassTransit's outbox](https://masstransit.massient.com/concepts/exceptions) holds those messages until the handler succeeds and drops them if it throws. The simplest one is `UseInMemoryOutbox(context)`, [configured after the redelivery and the retry](https://masstransit.massient.com/configuration/middleware/outbox) (from the docs, not tested). It lives in memory, so your database commit and your messages are still two steps. To make them one, use the [transactional outbox](https://masstransit.massient.com/configuration/middleware/outbox) (`UseEntityFrameworkOutbox`). Publish through the `ConsumeContext`, or an injected `IPublishEndpoint` or `ISendEndpointProvider`; the docs do not list `IBus`.
+- **Check that the plugin is there before you use delayed redelivery.** `rabbitmq-plugins list` on every node, or a startup check that the `x-delayed-message` exchange type exists. Without the plugin the bus still starts normally.
+- **With MassTransit 8, take `UseDelayedRedelivery` out before you upgrade to RabbitMQ 4.3 or later.** The plugin's [last release](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases) is for RabbitMQ 4.2, and RabbitMQ 4.4 [does not replace it](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#plugin).
 - **Prefer delayed over scheduled redelivery if you track by `MessageId`.** Scheduled redelivery gave each redelivery a new one.
 - **Watch the error queue.** Alert on its depth. `MT-Fault-ExceptionType`, `MT-Fault-Message` and `MT-Host-MachineName` tell you what failed and where, so you can fix the cause and move the messages back. More on that in [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html).
 - **Remove `MT-Redelivery-Count` when you move a message back.** With the old count still on it, a message sent in the same small check got its retries but no redelivery.
 
 ## The setup
 
-Each case gets its own receive endpoint with `ConcurrentMessageLimit = 1`, so one message is handled at a time. The three messages, in the order they are published:
-
-1. **P, poison:** the handler always throws `InvalidOperationException` (`ArgumentException` in the Ignore case).
-2. **T, transient:** the handler throws on its first two calls, then succeeds.
-3. **O, ok:** the handler never throws.
-
-The cases:
+Each case gets its own receive endpoint with `ConcurrentMessageLimit = 1`, so one message is handled at a time. The messages are [P, T and O](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#the-results), published in that order, and the failing calls throw `InvalidOperationException`. The cases:
 
 - **Defaults:** nothing configured.
 - **Interval:** `UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(1)))`.

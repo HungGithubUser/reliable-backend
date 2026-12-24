@@ -39,9 +39,11 @@ The rules are short enough to read in the source:
 
 ### The two timeouts disagree
 
-The same slow query is retried when the client gives up (`CommandTimeout`) and not retried when the server gives up (`statement_timeout`, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again. So will a query that is always slower than `CommandTimeout`, but that one is retried. With the defaults of `EnableRetryOnFailure()` it runs seven times, 30 seconds each, plus [the delays](https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore/Storage/ExecutionStrategy.cs#L427-L443): about four and a half minutes before the caller sees an error (calculated, not run). Fix such a query or give it a higher timeout; a retry only adds load.
+The same slow query is retried when the client gives up (`CommandTimeout`) and not retried when the server gives up (`statement_timeout`, often set per role or database by a DBA). Neither answer is wrong: a query that hit a server-side limit will probably hit it again.
 
-If you set `statement_timeout` to protect the database, know that it also switches retries off for the queries that hit it. If you do want them retried, pass `57014` in the `errorCodesToAdd` parameter of `EnableRetryOnFailure` ([source](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs)). Think twice before you do. In a separate test (not in the linked file; EF Core provider 10.0.1 with Npgsql 10.0.2, default retry settings), a query that always hit a 1-second limit ran 7 times with 57014 added, and the caller waited about 64 seconds for the error. PostgreSQL uses the same code when somebody cancels the query by hand, and in that test the cancelled query was started again too.
+A query that is always slower than `CommandTimeout` will hit it again too, but that one is retried. With the defaults of `EnableRetryOnFailure()` it runs seven times, 30 seconds each, plus [the delays](https://github.com/dotnet/efcore/blob/v10.0.4/src/EFCore/Storage/ExecutionStrategy.cs#L427-L443): about four and a half minutes before the caller sees an error (calculated, not run). Fix such a query or give it a higher timeout.
+
+If you do want queries that hit `statement_timeout` retried, pass `57014` in the `errorCodesToAdd` parameter of `EnableRetryOnFailure` ([source](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs)). It has a price. In a separate test (not in the linked file; EF Core provider 10.0.1 with Npgsql 10.0.2, default retry settings), a query that always hit a 1-second limit ran 7 times with 57014 added, and the caller waited about 64 seconds for the error. PostgreSQL uses the same code when somebody cancels the query by hand, and in that test the cancelled query was started again too.
 
 ## Trap 1: retry the transaction, not the statement
 
@@ -126,17 +128,12 @@ The last of the six linked tests runs the same keyed insert twice, as a retry af
 
 What the service does when the database is down for longer than a retry covers is tested in [DatabaseOutageTests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DatabaseOutageTests.cs); why the outbox makes that safe is in [the outbox pattern in .NET](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). All 40 checks on one page: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
-One transient error you can cause yourself: pool exhaustion from handlers that hold connections during slow calls, measured in ["The connection pool has been exhausted"](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
+Related, all measured:
 
-The same rule with EF Core's retrying execution strategy, and the change tracker trap that comes with it: [EnableRetryOnFailure with an outbox transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
-
-Related: [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html). A COMMIT that timed out on the client, marked transient, was committed on the server.
-
-Measured: [what a retried SaveChanges did when PostgreSQL froze mid-insert](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html).
-
-Measured: [the Npgsql pool after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html) (one failed request when quiet, one per busy connection).
-
-Measured: [the 40001 serialization failure under REPEATABLE READ and SERIALIZABLE with EF Core's retrying execution strategy](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html).
+- One transient error you can cause yourself: pool exhaustion from handlers that hold connections during slow calls, ["The connection pool has been exhausted"](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
+- [Npgsql when PostgreSQL stops answering](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html): a COMMIT that timed out on the client, marked transient, was committed on the server.
+- [The 40001 serialization failure under REPEATABLE READ and SERIALIZABLE with EF Core's retrying execution strategy](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html).
+- [The Npgsql pool after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html): one failed request when quiet, one per busy connection.
 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
 

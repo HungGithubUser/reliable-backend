@@ -205,7 +205,7 @@ while (true)
     }
 }
 </code></pre>
-<p>Retrying &quot;forever&quot; sounds alarming, but it has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. What it does not do is give up on a healthy message because the database had a bad minute. (Since then the repo parks one kind of message: one that times out for 15 minutes while the database answers other queries.) The alert for a long outage is consumer lag, which is finding F4 in the report.</p>
+<p>Retrying &quot;forever&quot; has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. When the database has a bad minute, a healthy message is not given up. (Since then the repo parks one kind of message: one that times out for 15 minutes while the database answers other queries.) The alert for a long outage is consumer lag, which is finding F4 in the report.</p>
 <h3>The last line of defence: log, seek back, continue</h3>
 <p>Something unexpected can still escape, for example the dead-letter write itself, if the database goes down at that exact moment. So the consume loop needs a final <code>catch</code> that keeps the host running. The obvious version has a subtle bug:</p>
 <pre><code class="language-csharp">// Looks safe. Is not.
@@ -235,7 +235,7 @@ catch (Exception ex) when (!ct.IsCancellationRequested &amp;&amp; ex is not Kafk
     await Task.Delay(TimeSpan.FromSeconds(5), ct);
 }
 </code></pre>
-<p>If you take one thing from this article, take this: <strong>search your consumers for a <code>catch</code> that continues the loop, and check that it seeks back.</strong> It is one of the searches in the <a href="reliability-review-checklist.html">review checklist</a>, and it is a common way for a &quot;resilient&quot; consumer to lose data.</p>
+<p><strong>Search your consumers for a <code>catch</code> that continues the loop, and check that it seeks back.</strong> It is one of the searches in the <a href="reliability-review-checklist.html">review checklist</a>, and a common way for a &quot;resilient&quot; consumer to lose data.</p>
 <h3>What my first fix did not cover: an outage longer than five minutes</h3>
 <p>While the loop retries, it does not call <code>Consume</code>. After <a href="kafka-max-poll-interval-slow-handler-dotnet.html"><code>max.poll.interval.ms</code></a>, five minutes by default, the client leaves its consumer group, and the next <code>Consume</code> throws. In my first version that call sat outside the <code>try</code>, so the host stopped after all. I found this on 23 December, with the limit set to 10 seconds and the database frozen for 40. With <code>Consume</code> inside the <code>try</code>, as above, the service kept running in the same check, and the message was applied.</p>
 <h2 id="f2">F2: two replicas could publish one order out of order</h2>
@@ -289,9 +289,9 @@ await using (var lockCmd = new NpgsqlCommand(&quot;select pg_try_advisory_xact_l
     if (!(bool)(await lockCmd.ExecuteScalarAsync(ct))!) return 0;
 }
 </code></pre>
-<p><code>pg_try_advisory_xact_lock</code> does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later in this version. If the process holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll. That is leader election in five lines, with the database as the referee.</p>
-<p>The lock only works between relays that ask for it: PostgreSQL <a href="https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS">does not enforce advisory locks</a>. In the rolling deploy that brings this fix, an old replica can still publish next to a new one, so if order matters, stop all old instances before you start the new ones, for this one deploy. The relay runs inside the API, so that means a short downtime (from the docs, not tested).</p>
+<p><code>pg_try_advisory_xact_lock</code> does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later in this version. If the process holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll.</p>
 <p>If the whole machine vanishes without closing its connection, PostgreSQL keeps the lock until TCP keepalive notices, <a href="postgresql-advisory-lock-leader-election-dotnet.html">about two hours with Linux defaults</a>. Set <code>tcp_keepalives_idle</code> on the server to shorten that.</p>
+<p>The lock only works between relays that ask for it: PostgreSQL <a href="https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS">does not enforce advisory locks</a>. In the rolling deploy that brings this fix, an old replica can still publish next to a new one, so if order matters, stop all old instances before you start the new ones, for this one deploy. The relay runs inside the API, so that means a short downtime (from the docs, not tested).</p>
 <p><code>FOR UPDATE SKIP LOCKED</code> stays in the query. With the advisory lock it never skips anything, but it costs nothing and still guarantees that two relays can never publish the same row at the same time if the lock is ever removed by mistake.</p>
 <h2 id="f3">F3: a hanging broker held a transaction for five minutes</h2>
 <p>The relay holds its transaction open while it waits for Kafka, and the producer did not set <code>MessageTimeoutMs</code>, so librdkafka&#39;s default applied: five minutes. The fix is one setting, so it got no new test:</p>

@@ -146,7 +146,7 @@ while (true)
 }
 ```
 
-Retrying "forever" sounds alarming, but it has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. What it does not do is give up on a healthy message because the database had a bad minute. (Since then the repo parks one kind of message: one that times out for 15 minutes while the database answers other queries.) The alert for a long outage is consumer lag, which is finding F4 in the report.
+Retrying "forever" has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. When the database has a bad minute, a healthy message is not given up. (Since then the repo parks one kind of message: one that times out for 15 minutes while the database answers other queries.) The alert for a long outage is consumer lag, which is finding F4 in the report.
 
 ### The last line of defence: log, seek back, continue
 
@@ -185,7 +185,7 @@ catch (Exception ex) when (!ct.IsCancellationRequested && ex is not KafkaExcepti
 }
 ```
 
-If you take one thing from this article, take this: **search your consumers for a `catch` that continues the loop, and check that it seeks back.** It is one of the searches in the [review checklist](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), and it is a common way for a "resilient" consumer to lose data.
+**Search your consumers for a `catch` that continues the loop, and check that it seeks back.** It is one of the searches in the [review checklist](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), and a common way for a "resilient" consumer to lose data.
 
 ### What my first fix did not cover: an outage longer than five minutes
 
@@ -256,11 +256,11 @@ await using (var lockCmd = new NpgsqlCommand("select pg_try_advisory_xact_lock($
 }
 ```
 
-`pg_try_advisory_xact_lock` does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later in this version. If the process holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll. That is leader election in five lines, with the database as the referee.
-
-The lock only works between relays that ask for it: PostgreSQL [does not enforce advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS). In the rolling deploy that brings this fix, an old replica can still publish next to a new one, so if order matters, stop all old instances before you start the new ones, for this one deploy. The relay runs inside the API, so that means a short downtime (from the docs, not tested).
+`pg_try_advisory_xact_lock` does not wait: a replica that does not get the lock returns immediately and tries again on its next poll, 200 ms later in this version. If the process holding the lock dies, PostgreSQL ends its transaction and releases the lock, and another replica takes over on its next poll.
 
 If the whole machine vanishes without closing its connection, PostgreSQL keeps the lock until TCP keepalive notices, [about two hours with Linux defaults](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html). Set `tcp_keepalives_idle` on the server to shorten that.
+
+The lock only works between relays that ask for it: PostgreSQL [does not enforce advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS). In the rolling deploy that brings this fix, an old replica can still publish next to a new one, so if order matters, stop all old instances before you start the new ones, for this one deploy. The relay runs inside the API, so that means a short downtime (from the docs, not tested).
 
 `FOR UPDATE SKIP LOCKED` stays in the query. With the advisory lock it never skips anything, but it costs nothing and still guarantees that two relays can never publish the same row at the same time if the lock is ever removed by mistake.
 

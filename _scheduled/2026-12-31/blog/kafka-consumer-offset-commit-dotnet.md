@@ -11,7 +11,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · Code: [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs)
 
-**In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and two calls: set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the handler has finished, and `Seek` back when it fails. Four tests against a real broker and a benchmark show it, in [OffsetCommitTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs).
+**In short:** a Confluent.Kafka consumer with the default offset settings can skip a message when the process dies while the handler is running. There is no exception and no log line. The fix is one setting and two calls: set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the handler has finished, and `Seek` back when it fails. Four tests against a real broker and a benchmark show it.
 
 | Your consumer | If it is killed during a handler |
 |---|---|
@@ -62,7 +62,7 @@ finally
 }
 ```
 
-That is what [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders does. [Confluent's .NET documentation](https://docs.confluent.io/kafka-clients/dotnet/current/overview.html) shows the same two settings for at-least-once delivery, but its example loop has no error handling. If you add a `catch` that only logs, [a failed message is skipped](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html#the-trap-a-success-after-a-failure-commits-past). The rest of this article shows why each line is there.
+That is what [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders does. [Confluent's .NET documentation](https://docs.confluent.io/kafka-clients/dotnet/current/overview.html) shows the same two settings for at-least-once delivery, but its example loop has no error handling. If you add a `catch` that only logs, [a failed message is skipped](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html#the-trap-a-success-after-a-failure-commits-past). Also set `AutoOffsetReset.Earliest`: a new consumer group has no committed offset yet, and by default it [starts at the end of the topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html). The rest of this article shows why each line is there.
 
 ## The default commits a message before your handler has finished
 
@@ -76,7 +76,7 @@ The window is small: with a loop that handles one message at a time, it is one m
 
 ## Commit after every message is correct, but slow
 
-The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` after each message. That is correct: nothing is committed until you say so. But `Commit` is synchronous. It waits for the broker to acknowledge the commit, once per message.
+The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` after each message. That is correct: nothing is committed until you say so. In a separate test I killed a consumer 12 seconds into a slow handler. With these two changes the next consumer read the message again, in 5 of 5 runs. With only the `Commit(result)`, it was lost in 5 of 5. But `Commit` is synchronous. It waits for the broker to acknowledge the commit, once per message.
 
 | 5,000 messages, no-op handler, broker on the same machine | Time | Throughput |
 |---|---|---|
@@ -85,11 +85,11 @@ The usual fix is `EnableAutoCommit = false` and a `consumer.Commit(result)` afte
 
 That is 0.33–0.42 ms per commit on one broker less than a millisecond away, two runs each (`ORDERS_BENCH=1` runs the benchmark). In a cluster, each commit also waits for the replicas.
 
-With a real handler doing a database transaction, the commit is a smaller share of the time. On a real network, each commit costs a full round trip, often a few milliseconds across availability zones, and it is paid on every message, on every partition.
+With a real handler doing a database transaction, the commit is a smaller share of the time. But across availability zones a commit often takes a few milliseconds, and you pay that for every message.
 
 ## The fix: store the offset after processing, commit in the background
 
-Keep `EnableAutoCommit = true`, set `EnableAutoOffsetStore = false`, and call `StoreOffset(result)` when the message is done. `StoreOffset` is a local operation with no network call. The client commits the stored offsets in three situations: every 5 seconds by default, when partitions are revoked in a rebalance (the group moving partitions between consumers), and on `Close()`. There is one exception: when a new instance joined while the last handler was running, as in a rolling deploy, `Close()` did not commit the last offset. [Call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do).
+Keep `EnableAutoCommit = true`, set `EnableAutoOffsetStore = false`, and call `StoreOffset(result)` when the message is done. `StoreOffset` is a local operation with no network call. The client commits the stored offsets in three situations: every 5 seconds by default, when partitions are revoked in a rebalance (the group moving partitions between consumers), and on `Close()`. There is one exception: when a new instance joined while the last handler was running, as in a rolling deploy, `Close()` did not commit the last offset. [Call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do), in its own `try`/`catch`, because it throws when there is nothing to commit. The loop above leaves this out: in that one case, the last message runs again.
 
 The second test runs the same scenario as the first: offsets 0 to 4 handled and stored, offset 5 consumed and unfinished. This time the committed offset stays at **5**, and a restart reads offset 5 again.
 
@@ -113,7 +113,9 @@ Combine the seek with a delay or a retry limit. A message that fails for its own
 
 ## Why `Consume` is inside the `try`
 
-`Consume` reports the consumer's own errors as a `ConsumeException`. Outside the inner `try`, that exception would end the loop, and if the loop is a `BackgroundService`, [the whole host then stops](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html) by default. A long outage is enough: if the handler keeps retrying while the database is down and there is no `Consume` call for `max.poll.interval.ms` (5 minutes by default), the consumer is removed from the group, and the next `Consume` throws, because the maximum poll interval was exceeded. I checked this separately on reliable-orders, with the limit lowered to 10 seconds and PostgreSQL paused for 40 seconds. With `Consume` outside the `try` the host stopped. With the loop above the service stayed up: the call threw once, the consumer joined the group again, and the message was applied.
+`Consume` reports the consumer's own errors as a `ConsumeException`. Outside the inner `try`, that would end the loop, and in a `BackgroundService` [the whole host then stops](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html) by default.
+
+A long outage is enough. If the handler keeps retrying while the database is down and nothing calls `Consume` for `max.poll.interval.ms` (5 minutes by default), the consumer is removed from the group, and the next `Consume` throws. I checked this separately on reliable-orders, with the limit lowered to 10 seconds and PostgreSQL paused for 40 seconds. With `Consume` outside the `try` the host stopped. With the loop above the service stayed up: the call threw once, the consumer joined the group again, and the message was applied.
 
 Two exceptions to that `catch`. A fatal client error, such as a fenced `group.instance.id`, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a `ConsumeException`: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in [the poison message post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html).
 
@@ -141,7 +143,6 @@ If you process messages of one partition in parallel, offset 9 can finish before
 - If any producer of your topics is transactional, one unfinished transaction can stop your consumers: [Kafka transactions and read_committed in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html).
 - Measured: [what Commit does when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html) (it blocked for the whole outage, and UnknownMemberId did not say whether the offset was saved).
 - What happens to the in-flight offset when the pod is stopped: [SIGTERM, SIGKILL and Close(), measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
-- A new consumer group has no committed offset yet, and by default it starts at the end of the topic: [auto.offset.reset for a new group, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html). Set `AutoOffsetReset.Earliest` in the config above.
 - A message that cannot be deserialized never reaches your handler: [a Kafka poison message in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) (dropped with lag 0, skipped by a crash that still closes the consumer, or 60 messages stuck behind it).
 
 Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The loop also had `Consume` outside the inner `try`, so an exception from `Consume` ended it. The code now matches the one in reliable-orders. The second paragraph said that `Commit(result)` after every message loses nothing; that is true only with `EnableAutoCommit = false`.

@@ -67,12 +67,9 @@ With a larger prefetch the queue keeps moving, which hides the problem. Each fur
 
 ## What to do
 
-- **Catch inside the handler and settle the message yourself.** On failure, call `BasicNackAsync(deliveryTag, multiple: false, requeue: false)`, or `BasicRejectAsync(deliveryTag, requeue: false)`. With `requeue: false`, the queue needs a dead-letter exchange: without one, the broker drops the message. See [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html).
-- **Do not use `CallbackExceptionAsync` as error handling.** It is a good place to log, because it fires once per throw and carries the exception. But by then the message is already stuck, and logging does not release it. Still on version 6? There the event is called `CallbackException`, and [a bug report on 6.2.1](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1038) says that it never fired for async consumers. The issue was closed as fixed in 7.0.0. If you use tracing, version 7.3.0 and later also [marks the delivery's trace span as failed](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/ConsumerDispatching/AsyncConsumerDispatcher.cs).
-- **Watch unacked, not only ready.** From the outside, a stuck handler looks like `ready = 0` and a constant `unacked` number.
-- **Keep handlers idempotent.** When the stuck message is released, it comes back with `Redelivered = true`, possibly to a consumer that has seen it before. See [what a RabbitMQ consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html).
+**Catch inside the handler and settle the message yourself.** On failure, call `BasicNackAsync(deliveryTag, multiple: false, requeue: false)`, or `BasicRejectAsync(deliveryTag, requeue: false)`. With `requeue: false`, the queue needs a dead-letter exchange: without one, the broker drops the message. See [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html).
 
-A sketch of the handler shape. It is not part of the linked test file. I ran it in a separate test, together with the wait queue and the parking step from [the dead-letter post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html), with a wait of 200 ms instead of 1 second. Of 12 messages, the 9 that can succeed were handled once, the 3 that always fail were parked after 3 attempts, and nothing was left unacked:
+This sketch is not part of the linked test file. I ran it in a separate test, together with the wait queue and the parking step from the dead-letter post, with a wait of 200 ms instead of 1 second. Of 12 messages, the 9 that can succeed were handled once, the 3 that always fail were parked after 3 attempts, and nothing was left unacked:
 
 ```
 consumer.ReceivedAsync += async (_, ea) =>
@@ -108,13 +105,18 @@ consumer.ReceivedAsync += async (_, ea) =>
 
 **Decide what a transient failure should do before you copy this.** A nack with `requeue: true` puts the message straight back and can loop on a message that will never succeed, so a delayed retry path or a retry count is usually safer than a bare requeue. On quorum queues the default delivery limit of 20 bounds such a loop from RabbitMQ 4.0 to 4.2. From 4.3 a nack is not counted, so it loops without end; a reject with requeue still counts. See [the quorum queue delivery limit post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html).
 
+- **Do not use `CallbackExceptionAsync` as error handling.** It is a good place to log, because it fires once per throw and carries the exception. But by then the message is already stuck, and logging does not release it. If you use tracing, version 7.3.0 and later also [marks the delivery's trace span as failed](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/ConsumerDispatching/AsyncConsumerDispatcher.cs).
+- **Still on version 6?** There the event is called `CallbackException`, and [a bug report on 6.2.1](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1038) says that it never fired for async consumers. The issue was closed as fixed in 7.0.0.
+- **Watch unacked, not only ready.** A stuck message shows as an `unacked` count that does not go back to 0 when the queue is quiet. Ready can stay at 0 until every slot is taken, and only then grows. With prefetch 1, the first throw is enough for that.
+- **Keep handlers idempotent.** When the stuck message is released, it comes back with `Redelivered = true`, possibly to a consumer that has seen it before. See [what a RabbitMQ consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html).
+
 ## The consumer timeout may release the message, after 30 minutes
 
 RabbitMQ has a delivery acknowledgement timeout, `consumer_timeout`, 30 minutes by default. When it fires, the broker puts the message back in the queue, but it also cancels your consumer (quorum queues, 4.3 and later) or closes the channel (older versions). The client's automatic recovery resubscribes in neither case, so a lone consumer stops.
 
 From RabbitMQ 4.3, [the docs](https://www.rabbitmq.com/docs/consumers#acknowledgement-timeout) say the timeout is supported only on quorum queues, and [my test](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) on 4.3.7 and 4.4.2 agrees. On a classic queue there, the message stays stuck until the channel closes.
 
-My tests here watched 5 seconds on a classic queue and cannot see the timeout. I measured it separately, on a quorum queue with a 5-second `x-consumer-timeout` and a slow handler: RabbitMQ 4.4 cancelled the consumer and requeued the message, and 4.1 closed the whole channel with `PRECONDITION_FAILED` after up to a minute. Both are in [the consumer timeout post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). Either way, the timeout should not be the thing that finds the bug.
+My tests here watched 5 seconds on a classic queue and cannot see the timeout. I measured it [separately](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html), on a quorum queue with a 5-second `x-consumer-timeout` and a slow handler: RabbitMQ 4.4 cancelled the consumer and requeued the message, and 4.1 closed the whole channel with `PRECONDITION_FAILED` after up to a minute. Either way, the timeout should not be the thing that finds the bug.
 
 ## The test
 
@@ -146,7 +148,7 @@ RabbitMQ.Client 7 lets you set how many handler invocations run at once through 
 - [ ]  Every `ReceivedAsync` handler acks, nacks or rejects the message on every path except shutdown, acks outside the try, and survives the nack itself failing.
 - [ ]  Queues that receive failed messages have a dead-letter exchange, and something looks at what lands there.
 - [ ]  `CallbackExceptionAsync` on the channel is logged, as a second line of defence.
-- [ ]  Alerts exist for unacked messages that stay above zero while ready is zero.
+- [ ]  Alerts exist for an unacked count that does not go back to zero when the queue is quiet, and for ready messages that grow while unacked stays at the prefetch value (times the number of consumers).
 - [ ]  The prefetch value is chosen knowing that a stuck message takes a slot until the channel closes.
 - [ ]  Handlers are idempotent.
 

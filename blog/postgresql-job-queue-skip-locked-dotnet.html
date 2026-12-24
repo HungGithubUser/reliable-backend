@@ -138,10 +138,9 @@
 </ol>
 <p>The work happens inside the transaction, which is what keeps a claimed job locked while it runs. Here the "job" is a 5 ms <code>Task.Delay</code>, so it costs the database nothing. The only difference between the variants is the select.</p>
 <p>The test also counts how many jobs each worker ran, and records whether a worker stopped while jobs were still pending. In later runs some <code>SKIP LOCKED</code> workers did, most likely because the last few jobs were locked by other workers. Those workers finished them.</p>
-<p>PostgreSQL ran with the Testcontainers defaults, which turn off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code>, so commits did not wait for the disk. I repeated the test six times with all three settings on: the naive version ran 1,967 to 2,799 executions, <code>FOR UPDATE</code> took 3.28 to 4.58 s and left 2 to 4 workers without a job, and <code>SKIP LOCKED</code> took 0.42 to 1.07 s. The numbers below are from the runs with the defaults. The linked test now turns the three settings on, so compare your own run with the durable numbers above.</p>
+<p>PostgreSQL ran with the Testcontainers defaults, which turn off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code>, so commits did not wait for the disk. The numbers below are from six runs like that, and their results were close to identical every time. The table at the top is from six runs with all three settings on. The linked test now turns them on, so compare your own run with that table.</p>
 <h3>Workers must overlap, or a broken queue passes the test</h3>
-<p>All eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others.</p>
-<p>The numbers below come from the runs with the defaults and warm connections, six in all. Their results were close to identical every time.</p>
+<p>All eight connections are opened once before the clock starts. In my first two runs they were not. Opening a connection from cold in this Docker environment can take over a second, so one worker sometimes had the queue to itself for a while. In one of those runs the naive variant produced no duplicates at all, and in another the fast variant was as slow as the others. The runs below all have warm connections.</p>
 
 <h2 id="naive-select-then-update-nearly-every-job-ran">Naive select, then update: nearly every job ran eight times</h2>
 <pre><code class="language-sql">select id from jobs where not done order by id limit 1;
@@ -205,8 +204,9 @@ jobs per worker: 50 each</code></pre>
 <p>Two settings on the server help:</p>
 <ul>
 <li><strong>Keepalive:</strong> set <code>tcp_keepalives_idle</code>, <code>tcp_keepalives_interval</code> and <code>tcp_keepalives_count</code>. <code>tcp_user_timeout</code> alone is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.</li>
-<li><strong><code>idle_in_transaction_session_timeout</code></strong> ends sessions that sit idle inside an open transaction. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a shorter value kills healthy workers and the job runs again. If the value is too short for an outbox relay, the relay notices only after publishing: its next command fails with SQLSTATE 25P03. The rows stay marked as unpublished, so the next pass should send them again. Npgsql does not mark that error as transient. I tested the error on Npgsql 10.0.2 with a wait in place of the publish, not the second pass.</li>
+<li><strong><code>idle_in_transaction_session_timeout</code></strong> ends sessions that sit idle inside an open transaction. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a value that is too short kills healthy workers and the job runs again. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role.</li>
 </ul>
+<p>An outbox relay that hits this timeout notices only after publishing: its next command fails with SQLSTATE 25P03, which Npgsql does not mark as transient. The rows stay marked as unpublished, so the next pass should send them again. I tested the error on Npgsql 10.0.2 with a wait in place of the publish, not the second pass.</p>
 <h3 id="lease">For long jobs, claim with a lease and commit before doing the work</h3>
 <p>The claim itself must still use SKIP LOCKED:</p>
 <pre><code class="language-sql">update jobs set locked_until = now() + interval '5 minutes'
@@ -224,8 +224,7 @@ update jobs set done = true where id = @id and locked_until = @lockedUntil;</cod
 <li>Repeating the condition in the outer <code>where</code> instead leaves the second worker with zero rows. A loop like the one above would read that as "queue empty" and stop.</li>
 </ul>
 <p><strong>Make the lease longer than your longest job, or renew it while working.</strong> A slow worker whose lease runs out sees its job taken over and run twice, and if every run outlasts the lease, the job can repeat forever (with 1.5 seconds of work on a 1-second lease and two workers, it ran 12 times in 12 seconds).</p>
-<p>Finish in the same transaction as the job's own changes, require that <code>locked_until</code> is still the value you set, and roll back on zero rows: another worker has taken the job. I tested this with a job that a second worker had taken over. With this finish the job's changes were saved once, in 9 of 9 runs. With <code>where id = @id</code> alone, or with zero rows ignored, they were saved twice. If you renew, use the same condition and keep the new <code>locked_until</code> for the finish. Effects outside the database can still happen twice.</p>
-<p>That finish in C#:</p>
+<p>Finish in the same transaction as the job's own changes, require that <code>locked_until</code> is still the value you set, and roll back on zero rows:</p>
 <pre><code class="language-csharp">// lockedUntil is the value the claim returned
 await using var tx = await conn.BeginTransactionAsync();
 await SaveResult(conn, tx, jobId);          // the job's own changes
@@ -241,6 +240,7 @@ if (await finish.ExecuteNonQueryAsync() == 0)
     return;                                 // in a loop, use continue
 }
 await tx.CommitAsync();</code></pre>
+<p>I tested this with a job that a second worker had taken over. With this finish the job's changes were saved once, in 9 of 9 runs. With <code>where id = @id</code> alone, or with zero rows ignored, they were saved twice. If you renew, use the same condition and keep the new <code>locked_until</code> for the finish. Effects outside the database can still happen twice.</p>
 <h3>Order is only roughly kept</h3>
 <p>Workers start jobs in roughly id order, and one slow job does not hold up the ones after it. If jobs for the same entity must run in order, the queue needs a key and a rule for it, as <a href="kafka-ordering-dotnet.html">partitions in Kafka</a> provide.</p>
 <p>A polling <a href="outbox-pattern-dotnet.html">outbox relay</a> uses the same clause, so two relays never publish the same row at the same time. They can still publish one order's messages out of order, so run one relay at a time. The outbox has one more ordering concern, covered in <a href="outbox-commit-order-postgresql.html">sequence ids and commit order</a>.</p>
@@ -257,7 +257,6 @@ await tx.CommitAsync();</code></pre>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The claim query has a matching index, and finished jobs are cleaned up.</li>
 </ul>
 <p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=pgqueue">the .NET message processing reliability checklist</a>.</p>
-<p>The same SKIP LOCKED queue inside a library: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">when a Hangfire job runs twice on PostgreSQL, measured</a>.</p>
 <p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
 <p>Correction, 23 December 2026: the advice to set <code>idle_in_transaction_session_timeout</code> lacked its condition. It must be longer than the longest job, or it ends healthy workers mid-job. Two more points were wrong: <code>tcp_user_timeout</code> was given as a replacement for the keepalive settings, and SKIP LOCKED was said to let an outbox relay run safely on several instances.</p>
   </article>
