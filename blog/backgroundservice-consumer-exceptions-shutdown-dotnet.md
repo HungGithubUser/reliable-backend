@@ -73,9 +73,9 @@ Before .NET 6 this was the default, and back then the exception was not even log
 
 ### The loop ends without an exception: no log line at all
 
-If `ExecuteAsync` simply returns, `StopHost` does nothing. The host [acts only on an exception](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L174-L205), so the process keeps running without its consumer and logs nothing (from the 10.0.16 source, not tested).
+If `ExecuteAsync` simply returns, `StopHost` does nothing. The host [acts only on an exception](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L174-L205), so the process keeps running without its consumer and logs nothing. In a separate test on Microsoft.Extensions.Hosting 10.0.16, the host wrote no log entry at any level in the 2 seconds after `ExecuteAsync` returned, and the other service kept running.
 
-An easy way to get there is a `catch (OperationCanceledException)` around the loop, meant for shutdown. An `HttpClient` timeout [throws that type too](https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient), so one slow call ends the consumer. Add `when (stoppingToken.IsCancellationRequested)` to that catch.
+An easy way to get there is a `catch (OperationCanceledException)` around the loop, meant for shutdown. An `HttpClient` timeout [throws that type too](https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient), so one slow call ends the consumer: in the same test, a 300 ms `HttpClient` timeout did that without a log entry. Add `when (stoppingToken.IsCancellationRequested)` to that catch. The timeout is then logged and stops the host, so also catch timeouts inside the loop.
 
 ### What to do
 
@@ -95,7 +95,7 @@ host.StartAsync took 0.00 s; the service registered after it started at 0.00 s
 
 On .NET 10 startup is not held up. This is a deliberate change, documented as ["BackgroundService runs all of ExecuteAsync as a Task"](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task): all of `ExecuteAsync` now runs on a background thread. I did not rerun the test on an older runtime.
 
-**The same change hides startup failures.** In a separate check, a service that threw before its first `await`, as with a bad consumer setting, crashed the process on .NET 9 but let it exit with code 0 on .NET 10. To fail at startup again, override `StartAsync` and check the settings there, before you call `base.StartAsync`. An exception at that point [aborts the host's startup](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L120-L133) (from the [change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task) and the source, not tested).
+**The same change hides startup failures.** In a separate check, a service that threw before its first `await`, as with a bad consumer setting, crashed the process on .NET 9 but let it exit with code 0 on .NET 10. To fail at startup again, override `StartAsync` and check the settings there, before you call `base.StartAsync`. An exception at that point [aborts the host's startup](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L120-L133) (from the [change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task)). In a separate test, `host.StartAsync` threw the exception from the override, and the service registered after it was not started. With the same check at the top of `ExecuteAsync`, the start succeeded and the host stopped afterwards.
 
 If your service still targets .NET 8 or 9, make `await Task.Yield()` the very first line of `ExecuteAsync`, before building the consumer or calling `Subscribe`, which can block too. Alternatively, wrap the loop in `Task.Run`.
 

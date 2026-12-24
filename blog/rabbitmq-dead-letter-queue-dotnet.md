@@ -140,7 +140,7 @@ One failed attempt is one round trip. The consumer decides when to stop.
 
 ### Stop after a few attempts
 
-Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with `mandatory: true` and [confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html), and ack the original only after that succeeded: without mandatory, a publish to a missing queue is confirmed too.
+Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with `mandatory: true` and [confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html), and ack the original only after that succeeded: without mandatory, a publish to a missing queue is confirmed too. I tried both in a separate test on RabbitMQ 4.1 with RabbitMQ.Client 7.3.1, with the parking queue missing. With `mandatory: true` the publish threw `PublishReturnException`, and the message was parked as soon as the queue existed. With `mandatory: false` it was confirmed, the consumer acked, and the message was in no queue. When that publish throws, nack without requeue, as the handler in that test did: the message then takes another round through the wait queue.
 
 ```
 static long RejectedCount(IReadOnlyBasicProperties props, string queue)

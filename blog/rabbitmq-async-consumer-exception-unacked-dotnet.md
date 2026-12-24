@@ -72,7 +72,7 @@ With a larger prefetch the queue keeps moving, which hides the problem. Each fur
 - **Watch unacked, not only ready.** From the outside, a stuck handler looks like `ready = 0` and a constant `unacked` number.
 - **Keep handlers idempotent.** When the stuck message is released, it comes back with `Redelivered = true`, possibly to a consumer that has seen it before. See [what a RabbitMQ consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html).
 
-A sketch of the handler shape (not part of the test file):
+A sketch of the handler shape. It is not part of the linked test file. I ran it in a separate test, together with the wait queue and the parking step from [the dead-letter post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html), with a wait of 200 ms instead of 1 second. Of 12 messages, the 9 that can succeed were handled once, the 3 that always fail were parked after 3 attempts, and nothing was left unacked:
 
 ```
 consumer.ReceivedAsync += async (_, ea) =>
@@ -104,7 +104,7 @@ consumer.ReceivedAsync += async (_, ea) =>
 };
 ```
 
-**Shutdown is not a failure.** If the handler throws because `ea.CancellationToken` was cancelled, return without a nack: closing the channel puts the message back in the queue, but a nack sent just before the close dead-letters a good message.
+**Shutdown is not a failure.** If the handler throws because `ea.CancellationToken` was cancelled, return without a nack: closing the channel puts the message back in the queue. A nack at that moment does not help. In a separate test I closed the channel while a handler waited on that token. A handler that nacked on every exception got `AlreadyClosedException` or no error at all, and in every run the message was requeued, not dead-lettered. If your handler also stops on the host's own stopping token, return without a nack there too: the channel can still be open then, and a nack without requeue would dead-letter a good message.
 
 **Decide what a transient failure should do before you copy this.** A nack with `requeue: true` puts the message straight back and can loop on a message that will never succeed, so a delayed retry path or a retry count is usually safer than a bare requeue. On quorum queues the default delivery limit of 20 bounds such a loop from RabbitMQ 4.0 to 4.2. From 4.3 a nack is not counted, so it loops without end; a reject with requeue still counts. See [the quorum queue delivery limit post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html).
 

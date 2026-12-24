@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2027-01-04
+- Updated: 2026-12-24
 - Tested: Measured with KafkaStaticMembership.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html
 - Summary: With group.instance.id set, a consumer back after 2 s caused no rebalance. The catch: one that stays away holds its partitions for 45 to 48 s by default.
@@ -21,7 +22,7 @@ In detail, with three consumers on six partitions and each consumer down for two
 - **Static membership, clean or killed:** the other two consumers got no rebalance event at all and never paused. The restarting consumer's partitions went unread for the 2.1 to 2.2 seconds it was away.
 - **[The cost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html#catch):** a static member that does not come back keeps its partitions until its session times out. With the default `session.timeout.ms` they went unread for 45 to 48 seconds, and calling `Close` did not shorten that.
 
-Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from `confluentinc/cp-kafka:7.7.1`, the default assignor and the classic group protocol. All numbers are from [KafkaStaticMembership.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaStaticMembership.Tests).
+Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from `confluentinc/cp-kafka:7.7.1`, the default assignor and the classic group protocol. Unless a separate test is named, the numbers are from [KafkaStaticMembership.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaStaticMembership.Tests).
 
 ## The configuration
 
@@ -129,7 +130,7 @@ FATAL FencedInstanceId: OffsetCommit failed: Broker: Static consumer fenced by o
 
 A fatal error means that consumer instance is finished; it cannot consume or commit any more. That is the right outcome when a replacement starts before the old process is fully gone. It goes wrong when two live instances are given the same id by mistake, for example a copied configuration value or an id taken from something that is not unique per instance. Each one that starts fences the other.
 
-So the id has to be unique per running consumer and stable across its restarts, and a fatal error in the error handler should stop the process, not be logged and ignored. Do not build a new consumer with the same id after `FencedInstanceId`: it would fence the one that replaced it. The [librdkafka introduction](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-consumer-errors) says to "terminate the application since it has been replaced by a newer instance".
+So the id has to be unique per running consumer and stable across its restarts, and a fatal error in the error handler should stop the process, not be logged and ignored. Do not build a new consumer with the same id after `FencedInstanceId`: it fences the one that replaced it. In a separate test I rebuilt the fenced consumer three times in a row. Each time it took over the partitions, and the consumer that was running got the fatal error one to two seconds later. When I only disposed the fenced one, its replacement kept reading for the 10 seconds I watched, and a commit at the end succeeded. The [librdkafka introduction](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-consumer-errors) says to "terminate the application since it has been replaced by a newer instance".
 
 There is also [an open report](https://github.com/confluentinc/librdkafka/issues/3437) from 2021, from a node-rdkafka user whose client uses the same library, of a static consumer that got this error right after its own session timed out. No cause is confirmed there, and I did not test it. So an alert on this error may not always mean that two instances share an id.
 

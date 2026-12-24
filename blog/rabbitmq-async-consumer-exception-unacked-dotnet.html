@@ -151,7 +151,7 @@
 <li><strong>Watch unacked, not only ready.</strong> From the outside, a stuck handler looks like <code>ready = 0</code> and a constant <code>unacked</code> number.</li>
 <li><strong>Keep handlers idempotent.</strong> When the stuck message is released, it comes back with <code>Redelivered = true</code>, possibly to a consumer that has seen it before. See <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>.</li>
 </ul>
-<p>A sketch of the handler shape (not part of the test file):</p>
+<p>A sketch of the handler shape. It is not part of the linked test file. I ran it in a separate test, together with the wait queue and the parking step from <a href="rabbitmq-dead-letter-queue-dotnet.html">the dead-letter post</a>, with a wait of 200 ms instead of 1 second. Of 12 messages, the 9 that can succeed were handled once, the 3 that always fail were parked after 3 attempts, and nothing was left unacked:</p>
 <pre><code>consumer.ReceivedAsync += async (_, ea) =&gt;
 {
     try
@@ -179,7 +179,7 @@
     }
     await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the try: never nack after an ack
 };</code></pre>
-<p><strong>Shutdown is not a failure.</strong> If the handler throws because <code>ea.CancellationToken</code> was cancelled, return without a nack: closing the channel puts the message back in the queue, but a nack sent just before the close dead-letters a good message.</p>
+<p><strong>Shutdown is not a failure.</strong> If the handler throws because <code>ea.CancellationToken</code> was cancelled, return without a nack: closing the channel puts the message back in the queue. A nack at that moment does not help. In a separate test I closed the channel while a handler waited on that token. A handler that nacked on every exception got <code>AlreadyClosedException</code> or no error at all, and in every run the message was requeued, not dead-lettered. If your handler also stops on the host's own stopping token, return without a nack there too: the channel can still be open then, and a nack without requeue would dead-letter a good message.</p>
 <p><strong>Decide what a transient failure should do before you copy this.</strong> A nack with <code>requeue: true</code> puts the message straight back and can loop on a message that will never succeed, so a delayed retry path or a retry count is usually safer than a bare requeue. On quorum queues the default delivery limit of 20 bounds such a loop from RabbitMQ 4.0 to 4.2. From 4.3 a nack is not counted, so it loops without end; a reject with requeue still counts. See <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the quorum queue delivery limit post</a>.</p>
 
 <h2 id="timeout">The consumer timeout may release the message, after 30 minutes</h2>

@@ -185,7 +185,15 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt
 <p>The token only guards the rows you update. If the decision also depends on rows you only read, such as the total of a customer's open orders, another handler can change those and you get no conflict. For that, use a <code>SERIALIZABLE</code> transaction in every handler that reads or changes those rows, and <a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html#whole-unit">retry the whole transaction</a>. The sample there uses <code>IsolationLevel.RepeatableRead</code>, which is not enough for this case: pass <code>IsolationLevel.Serializable</code>.</p>
 <p>Two other options also ended at the right stock of 80 in a separate test, 3 of 3 runs each:</p>
 <ul>
-<li><strong>Lock the row</strong> with <code>SELECT ... FOR UPDATE</code> (through <code>FromSql</code>, EF Core has no LINQ operator for it) inside a short transaction. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did.</li>
+<li><strong>Lock the row</strong> with <code>SELECT ... FOR UPDATE</code> (through <code>FromSql</code>, EF Core has no LINQ operator for it) inside a short transaction. The handlers wait for each other: with 50 ms of work each, twenty took 1.2 seconds. With an <code>xmin</code> token on the entity, name <code>xmin</code> in the query, because <code>select *</code> does not return it:
+<pre><code>await using var tx = await db.Database.BeginTransactionAsync(ct);
+var stock = (await db.Stock
+    .FromSql($"""select *, xmin from "Stock" where "Id" = {id} for update""")
+    .ToListAsync(ct)).Single();
+stock.Quantity -= 1;
+await db.SaveChangesAsync(ct);
+await tx.CommitAsync(ct);</code></pre>
+In another separate test, twenty handlers with this code went from 100 to 80 and none failed. With a plain read instead, and all twenty reading before the first save, 19 of the 20 failed with <code>DbUpdateConcurrencyException</code>. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did.</li>
 <li><strong>Avoid the concurrency</strong> by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka.</li>
 </ul>
 
