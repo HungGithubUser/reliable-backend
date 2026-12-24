@@ -52,7 +52,7 @@ catch (PublishException e) when (!e.IsReturn)
 }
 ```
 
-With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131). The client sets no time limit on that wait: pass a `CancellationToken` with a timeout, and treat a timeout as "maybe stored".
+With tracking on, `BasicPublishAsync` completes only when the broker confirms the message, and a nack becomes a [`PublishException`](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Exceptions/PublishException.cs#L115-L131). The client sets no time limit on that wait: pass a `CancellationToken` with a timeout, and treat a timeout as "maybe stored". Publish the message again with the same `MessageId`, so that [the consumer can skip a duplicate](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). Set that id yourself, on the first attempt too: the client does not.
 
 Set both options. With only `publisherConfirmationsEnabled`, the broker sends confirms, but `BasicPublishAsync` [does not wait for them](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Impl/Channel.PublisherConfirms.cs) and a nack does not throw. You then have to handle the channel's ack and nack events (`BasicAcksAsync` and `BasicNacksAsync`) yourself. In a separate test (not in the linked file), with the same full queue, the broker nacked 10 of 20 publishes and none of them threw.
 
