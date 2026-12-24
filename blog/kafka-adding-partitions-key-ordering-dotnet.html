@@ -98,11 +98,11 @@
 </ul>
 <p>To add partitions safely, <a href="#safe">stop the producers, drain, add, and wait for the consumers</a>. To share a topic with Java producers, <a href="#java">set <code>Partitioner.Murmur2Random</code></a>.</p>
 <p>If no consumer needs order per key or keeps state per key, you do not have to stop the producers. Still set <code>earliest</code> on the consumers first (step 1 of <a href="#safe">the procedure</a>), or they can skip messages in the new partitions.</p>
-<p>The tests ran on a real broker with Confluent.Kafka 2.16 and the keys <code>order-1</code> to <code>order-1000</code>, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">three tests</a>. The numbers were identical over two runs. Those tests measure where keys land. I ran the safe procedure below in a separate test, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.</p>
+<p><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">Three tests</a> measure where the keys <code>order-1</code> to <code>order-1000</code> land, with identical numbers over two runs. A separate test ran the safe procedure below, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.</p>
 
 <h2 id="adding-partitions-moves-half-the-keys">Adding partitions moves half the keys</h2>
 <p>The topic starts with 3 partitions. The test produces every key once and records its partition, raises the topic to 6 partitions with <code>CreatePartitionsAsync</code>, and produces the same keys again from a new producer: <strong>508 of the 1,000 keys land on a different partition.</strong></p>
-<p>That is the expected result of hashing. The partition is the key's hash modulo the partition count, so changing the count changes the answer for many keys. It is about half here because the count doubled: a key on partition p either stays or moves to p+3.</p>
+<p>The partition is the key's hash modulo the partition count, so a new count moves many keys. Here it is about half because the count doubled: a key on partition p either stays or moves to p+3.</p>
 <p>What it means for ordering: say order 42's earlier events sit in partition 1, and its new events go to partition 4. Different consumers, or the same consumer at different positions, read those partitions independently. So the new <code>OrderShipped</code> can be processed before the old <code>OrderPaid</code> that is still waiting in partition 1's backlog.</p>
 
 <h2 id="until-the-next-metadata-refresh-two-copies-of-one">Until the next metadata refresh, two copies of one service disagree</h2>
@@ -111,7 +111,7 @@
 <p>With several replicas, that is a window in which two live instances of the same service write one key to two partitions, interleaved. And even a single producer switches partitions mid-stream when it refreshes.</p>
 
 <h2 id="java">librdkafka and the Java producer put the same key in different places</h2>
-<p>The third test produces the same keys to a 6-partition topic twice: once with Confluent.Kafka's default partitioner, once with <code>Partitioner.Murmur2Random</code>. They disagree on <strong>839 of the 1,000 keys</strong>. Both producers in the test are Confluent.Kafka; that <code>Murmur2Random</code> matches the Java producer is what librdkafka documents, not something I measured against a Java client.</p>
+<p>The third test produces the same keys to a 6-partition topic twice: once with Confluent.Kafka's default partitioner, once with <code>Partitioner.Murmur2Random</code>. They disagree on <strong>839 of the 1,000 keys</strong>. Both producers in the test are Confluent.Kafka. I did not measure against a Java client.</p>
 <p>The reason is the hash. librdkafka, which Confluent.Kafka wraps (as do the Python, Go and Node clients built on it), defaults to <code>consistent_random</code>, a CRC32 hash of the key. The Java producer hashes with murmur2. librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> describes <code>murmur2_random</code> as "functionally equivalent to the default partitioner in the Java Producer".</p>
 <p>This matters in two cases:</p>
 <ul>
@@ -143,7 +143,7 @@
 <p>Draining protects only groups that are caught up. Kafka <a href="https://kafka.apache.org/37/operations/basic-kafka-operations/">does not move the existing messages</a>, so a group that later reads the topic from the start, or a compacted topic, still finds one key in two partitions, in no fixed order. Such a reader needs the version check below, or a new topic filled from the old one.</p>
 <h3>If you cannot stop producing: switch to a new topic</h3>
 <p>Create a new topic with the new partition count. Stop all producers of the old topic before the first write to the new one: in a rolling switch, a later event can still go to the old topic and be read first. Have consumers start on the new topic only once every producer has switched and the old topic is drained: tested, 0 of 100 keys out of order, against 66 when a consumer started there at once. They need <code>earliest</code> here too: with the default, they skip everything written to the new topic before they start.</p>
-<p>That needs an explicit cut-over signal, and new messages wait during the switch. So it trades a producer stop for consumer latency rather than avoiding the cost.</p>
+<p>That needs an explicit cut-over signal, and new messages wait during the switch: you trade a producer stop for consumer latency.</p>
 <h3>Consumers that must tolerate it anyway</h3>
 <p>They can check a per-key version or sequence number and park an event that arrives ahead of its predecessor, the same defence as against <a href="outbox-commit-order-postgresql.html">relay reordering</a>.</p>
 
@@ -151,7 +151,7 @@
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> Every producer of a topic uses the same partitioner and the same key serialization; librdkafka-based producers that share topics with Java use <code>Murmur2Random</code>.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Producers that rely on per-key order set <code>enable.idempotence = true</code>: librdkafka defaults to false with up to 1,000,000 requests in flight, and its reference says idempotence keeps the original produce order.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Partition counts are chosen up front, and adding partitions is a planned stop-drain-start, not a quick admin command.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Partition counts are chosen up front, and adding partitions is a planned procedure (set <code>earliest</code>, stop, drain, add, wait, start), not a quick admin command.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Consumers that rely on per-key order can detect an event that arrives before its predecessor.</li>
 </ul>
 <p>Keeping that per-key order while still processing in parallel is in <a href="kafka-parallel-consumer-dotnet.html">the parallel consumer post</a>, and what a consumer group does when members come and go in <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">cooperative-sticky rebalancing</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=partitionkeys">the .NET message processing reliability checklist</a>.</p>

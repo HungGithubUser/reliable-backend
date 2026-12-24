@@ -19,7 +19,7 @@ So set `AutoOffsetReset = AutoOffsetReset.Earliest` for business events, and mak
 
 **Already set `Earliest`, and still no old messages?** Then the group probably has committed offsets, and the setting is ignored. Check with `kafka-consumer-groups --bootstrap-server $BROKER --describe --group my-group`. A number under `CURRENT-OFFSET` is where the group resumes. A `-`, or no row for the partition, [means nothing is committed](https://github.com/apache/kafka/blob/4.1.0/tools/src/main/java/org/apache/kafka/tools/consumer/group/ConsumerGroupCommand.java), and the setting decides (from the tool's source, not tested). To get skipped messages back, [reset the group's offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html#reset).
 
-I measured this with Confluent.Kafka 2.16 on a real broker, in [one test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetResetTests.cs) run for both settings, three times each, with identical results. The Java consumer defaults to `latest` as well, so none of this is specific to .NET.
+I ran [one test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetResetTests.cs) three times for each setting, with identical results. The Java consumer also defaults to `latest`.
 
 ## When auto.offset.reset applies
 
@@ -39,23 +39,23 @@ auto.offset.reset default (latest): before 0/10, while assigning 0/10, after 10/
 auto.offset.reset = Earliest:       before 10/10, while assigning 10/10, after 10/10
 ```
 
-The starting point is the end of the partition when the consumer first looks up its start offset, just after assignment. It is not the moment the service started or subscribed. Everything written between starting the service and that lookup is skipped.
+With the default, the group starts at the end of the partition as it is when the consumer first looks up its start offset, just after assignment. So everything written between starting the service and that lookup is skipped.
 
 The test broker completed the join in under 0.1 s. Kafka brokers by default delay the first rebalance of a new group by `group.initial.rebalance.delay.ms` (3 seconds), so on a default broker that window is at least a few seconds.
 
 ## Which to choose
 
-- **`earliest`** for consumers that must not miss anything: business events, order processing, anything that feeds a database. It can only recover what is still retained. A new group then processes the whole retained topic first, which on long-retention or compacted topics can be a large replay, so handlers must be idempotent and able to cope with old events.
+- **`earliest`** for consumers that must not miss anything: business events, order processing, anything that feeds a database. A new group first processes everything the topic still holds. On long-retention or compacted topics that can be a large replay, so handlers must be idempotent and able to cope with old events.
 - **`latest`** only where old messages are worthless: live dashboards, cache invalidation, notifications that are pointless if late.
 - **`error`** if a missing offset should be a decision instead of a silent default. `Consume` throws one `ConsumeException` (`Local_AutoOffsetReset`) and the partition stops fetching. If you only log it, the partition stays silent and stuck. `Seek` does not help here: it threw `Local_State` in a separate check on 2.16.0. `Assign` with an explicit offset worked with the default assignor, but it replaces the whole assignment, so pass all partitions the consumer owns. With CooperativeSticky it is refused (from the source).
 
 Java examples may use `none` or `by_duration`. Those are [Java client values](https://github.com/apache/kafka/blob/4.1.0/clients/src/main/java/org/apache/kafka/clients/consumer/ConsumerConfig.java); [librdkafka 2.16.0 does not list them](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) (from the docs, not tested). Use `error` instead of `none`. To start from a point in time, set the group's offsets as shown below.
 
-Whatever you choose, make it explicit in the `ConsumerConfig`, so the choice is visible in review: `AutoOffsetReset = AutoOffsetReset.Earliest`, next to `GroupId`.
+Whatever you choose, set it explicitly in the `ConsumerConfig`, next to `GroupId`, so the choice is visible in review.
 
 ### A new or renamed group: set its offsets before the first start
 
-For a new group on a large topic, setting its offsets deliberately before the first start (`kafka-consumer-groups --reset-offsets`) can be the better choice. The same tool can copy the committed offsets of a renamed group. Stop the group's consumers first: the tool refuses to change a group that is active. Without `--execute` it only shows what it would do.
+On a large topic it can be better to set a new group's offsets before its first start, with `kafka-consumer-groups --reset-offsets`. The same tool can copy the committed offsets of a renamed group. Stop the group's consumers first. Without `--execute` the tool only shows what it would do.
 
 ```bash
 # stop the old consumers first

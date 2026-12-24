@@ -16,13 +16,15 @@ librdkafka, the C library inside Confluent.Kafka, retries failed produce request
 - **Idempotence off** (`enable.idempotence=false`): all 50 `ProduceAsync` calls reported success, but the partition held 52 messages. In two of three runs they were also out of order. Your application cannot tell.
 - **Idempotence on:** 50 messages, in order, in all three runs. The fix is one setting: `EnableIdempotence = true`.
 
-This applies to you if you use Confluent.Kafka 2.x and your producer does not set `EnableIdempotence`. (The [4.4.0 preview](https://www.nuget.org/packages/Confluent.Kafka/4.4.0-beta.1) is a new client, not built on librdkafka. Its source has idempotence [on by default](https://github.com/confluentinc/kafka-clients/blob/4b6d604aea95330f88c1fc11c2e6be0ca30de079/rust/src/producer/producer_config.rs#L424); I have not tested it.) librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) warns that "retrying may cause reordering unless `enable.idempotence` is set to true". The Java producer has it [on by default](https://kafka.apache.org/39/getting-started/upgrade/) (in 3.0.1, 3.1.1, 3.2.0 and later), so advice written for Java can mislead you here.
+This applies to you if you use Confluent.Kafka 2.x and your producer does not set `EnableIdempotence`. librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) warns that "retrying may cause reordering unless `enable.idempotence` is set to true". The Java producer has it [on by default](https://kafka.apache.org/39/getting-started/upgrade/) (in 3.0.1, 3.1.1, 3.2.0 and later), so advice written for Java can mislead you here.
+
+The [4.4.0 preview](https://www.nuget.org/packages/Confluent.Kafka/4.4.0-beta.1) of Confluent.Kafka is a new client, not built on librdkafka. Its source has idempotence [on by default](https://github.com/confluentinc/kafka-clients/blob/4b6d604aea95330f88c1fc11c2e6be0ca30de079/rust/src/producer/producer_config.rs#L424); I have not tested it.
 
 ## The test: 50 messages sent to a frozen broker
 
 The test sends 50 messages to a topic with one partition, one message per produce request, while the broker is frozen with `docker pause`. The freeze lasts 70 seconds, longer than `socket.timeout.ms` (60 seconds by default). So the requests in flight time out, and librdkafka retries them on a new connection. Then the test reads the partition back in offset order.
 
-It uses Confluent.Kafka 2.16.0 on .NET 10 and one `cp-kafka:7.7.1` broker. The producer settings are the defaults apart from `BatchNumMessages = 1` and `LingerMs = 0` (librdkafka's default linger is 5 ms). Each variant ran three times. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs) is in reliable-orders.
+It uses Confluent.Kafka 2.16.0 on .NET 10 and one `cp-kafka:7.7.1` broker. The producer settings are the defaults apart from `BatchNumMessages = 1` and `LingerMs = 0` (librdkafka's default linger is 5 ms). Each variant ran three times.
 
 ```
 idempotence off (default):
@@ -38,7 +40,7 @@ idempotence on:
 
 ## The application saw 50 successes; the partition held 52 messages
 
-Every `ProduceAsync` reported a single success, `Persisted`, and the reported offsets increased with the message number. Only reading the partition showed the duplicates. (The test checked only that the offsets increased; it did not print them, so I cannot say which copy each offset pointed to.)
+Every `ProduceAsync` reported a single success, `Persisted`, and the reported offsets increased with the message number. Only reading the partition showed the duplicates. (The test did not print the offsets, so I cannot say which copy each one pointed to.)
 
 In two of the three runs, a consumer reading this partition sees message 0, then 1, then 0 again, then 1 again. In the third run the copies sat side by side (0, 0, 1, 1): duplicates, but nothing out of order.
 
@@ -48,15 +50,15 @@ If the messages are state changes for one entity, such as "order created" then "
 
 With `EnableIdempotence = true`, the broker recognised the retried requests by producer id and sequence number, and the partition held the 50 messages once, in order. It is the same setting that removed the duplicate in the [frozen-broker ProduceAsync test](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html).
 
-If an error has `IsFatal`, create a new producer: this one cannot send any more.
-
-It needs other settings, which librdkafka adjusts for you:
+Idempotence needs other settings, which librdkafka adjusts for you:
 
 - `acks=all`, which is librdkafka's default already;
 - at most 5 requests in flight per connection, against 1,000,000 by default without idempotence;
 - retries enabled.
 
 If your own configuration conflicts, for example with `acks=1`, creating the producer fails. Brokers older than 2.8.0 also [require the `IDEMPOTENT_WRITE` permission](https://kafka.apache.org/39/getting-started/upgrade/), if you use ACLs.
+
+If a running idempotent producer reports an error with `IsFatal`, create a new one: the old producer cannot send any more.
 
 ## What to do
 

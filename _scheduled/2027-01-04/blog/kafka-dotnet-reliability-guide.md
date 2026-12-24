@@ -21,7 +21,7 @@ What do you see in your .NET service? Find the symptom, read the one-line answer
 
 Starting a new service? Go straight to [the settings that matter most](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html#settings).
 
-The posts use Confluent.Kafka. Every post that makes a measured claim links its tests, in [reliable-orders](https://github.com/HungGithubUser/reliable-orders), which run against a real broker with Testcontainers. The limits of each test are in the post.
+The posts use Confluent.Kafka. Every post that makes a measured claim links its tests, which run against a real broker with Testcontainers, and gives their limits.
 
 ## Messages are missing
 
@@ -82,7 +82,7 @@ Names are those of Confluent.Kafka and the .NET host. They do not replace an ide
 | `EnableAutoOffsetStore` (true) | `false`, and `StoreOffset` after the handler. Never store past a message that failed | A crash can skip the message being handled |
 | `AutoOffsetReset` (latest) | `Earliest` for business events | A new group skips what is already in the topic |
 | `MaxPollIntervalMs` (5 minutes) | Above your slowest handler, or pause the whole assignment and keep polling | A slow message is handled twice |
-| `Close()` (not called by `Dispose`) | Call it in a `finally`. With `StoreOffset`, [call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do), in its own `try`/`catch`: without that, the last message ran again in a rolling deploy | The partitions wait for the session timeout, 45 s by default |
+| `Close()` (not called by `Dispose`) | Call it in a `finally`. With `StoreOffset`, [call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do), in its own `try`/`catch`. Without the `Commit()`, the last message ran again in a rolling deploy | The partitions wait for the session timeout, 45 s by default |
 | `ShutdownTimeout` (30 s) | Longer than your slowest handler, with a Kubernetes grace period longer than that | A deploy cuts the handler off |
 | `EnableIdempotence` (false) | `true` | The client's own retries can duplicate and reorder |
 | `MessageTimeoutMs` (5 minutes) | What the caller can wait, for example 10 to 30 s in a relay | A frozen broker holds the relay, and its transaction, that long |
@@ -92,9 +92,9 @@ Names are those of Confluent.Kafka and the .NET host. They do not replace an ide
 
 ## Checking your own service
 
-A stuck or slow consumer often throws no error, so watch the consumer lag (how far the group is behind; it does not show lost or duplicated messages) [for each partition](https://www.confluent.io/learn/kafka-issues-production/), not only the total. Lag that grows on one partition while the others keep up points to a stuck message or a busy key. This is general advice, not one of my tests.
+A stuck or slow consumer often throws no error, so watch the consumer lag: how far the group is behind. Watch it [for each partition](https://www.confluent.io/learn/kafka-issues-production/), not only the total. Lag that grows on one partition while the others keep up points to a stuck message or a busy key. Lag does not show lost or duplicated messages. This is general advice, not one of my tests.
 
-All the problems on this page come back to a short list of questions about where a message can be lost, duplicated or stuck: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html). If you would rather have someone go through a service with you, that is what [the reliability review](https://hunggithubuser.github.io/reliable-backend/review.html) is.
+The questions behind the problems on this page, in one list: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html). For a second pair of eyes on a real service: [the reliability review](https://hunggithubuser.github.io/reliable-backend/review.html).
 
 A worked example on one Kafka service: [a review in five steps and its seven findings](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), [the fixes for three of them](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html), two with a failing test first, and [tests that break Kafka and PostgreSQL on purpose](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html).
 

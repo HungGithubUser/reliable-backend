@@ -95,11 +95,12 @@
 <li><strong>Idempotence off</strong> (<code>enable.idempotence=false</code>): all 50 <code>ProduceAsync</code> calls reported success, but the partition held 52 messages. In two of three runs they were also out of order. Your application cannot tell.</li>
 <li><strong>Idempotence on:</strong> 50 messages, in order, in all three runs. The fix is one setting: <code>EnableIdempotence = true</code>.</li>
 </ul>
-<p>This applies to you if you use Confluent.Kafka 2.x and your producer does not set <code>EnableIdempotence</code>. (The <a href="https://www.nuget.org/packages/Confluent.Kafka/4.4.0-beta.1">4.4.0 preview</a> is a new client, not built on librdkafka. Its source has idempotence <a href="https://github.com/confluentinc/kafka-clients/blob/4b6d604aea95330f88c1fc11c2e6be0ca30de079/rust/src/producer/producer_config.rs#L424">on by default</a>; I have not tested it.) librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> warns that "retrying may cause reordering unless <code>enable.idempotence</code> is set to true". The Java producer has it <a href="https://kafka.apache.org/39/getting-started/upgrade/">on by default</a> (in 3.0.1, 3.1.1, 3.2.0 and later), so advice written for Java can mislead you here.</p>
+<p>This applies to you if you use Confluent.Kafka 2.x and your producer does not set <code>EnableIdempotence</code>. librdkafka's <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">configuration reference</a> warns that "retrying may cause reordering unless <code>enable.idempotence</code> is set to true". The Java producer has it <a href="https://kafka.apache.org/39/getting-started/upgrade/">on by default</a> (in 3.0.1, 3.1.1, 3.2.0 and later), so advice written for Java can mislead you here.</p>
+<p>The <a href="https://www.nuget.org/packages/Confluent.Kafka/4.4.0-beta.1">4.4.0 preview</a> of Confluent.Kafka is a new client, not built on librdkafka. Its source has idempotence <a href="https://github.com/confluentinc/kafka-clients/blob/4b6d604aea95330f88c1fc11c2e6be0ca30de079/rust/src/producer/producer_config.rs#L424">on by default</a>; I have not tested it.</p>
 
 <h2 id="the-test-50-messages-sent-to-a-frozen-broker">The test: 50 messages sent to a frozen broker</h2>
 <p>The test sends 50 messages to a topic with one partition, one message per produce request, while the broker is frozen with <code>docker pause</code>. The freeze lasts 70 seconds, longer than <code>socket.timeout.ms</code> (60 seconds by default). So the requests in flight time out, and librdkafka retries them on a new connection. Then the test reads the partition back in offset order.</p>
-<p>It uses Confluent.Kafka 2.16.0 on .NET 10 and one <code>cp-kafka:7.7.1</code> broker. The producer settings are the defaults apart from <code>BatchNumMessages = 1</code> and <code>LingerMs = 0</code> (librdkafka&#39;s default linger is 5 ms). Each variant ran three times. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs">The test</a> is in reliable-orders.</p>
+<p>It uses Confluent.Kafka 2.16.0 on .NET 10 and one <code>cp-kafka:7.7.1</code> broker. The producer settings are the defaults apart from <code>BatchNumMessages = 1</code> and <code>LingerMs = 0</code> (librdkafka&#39;s default linger is 5 ms). Each variant ran three times.</p>
 <pre><code>idempotence off (default):
   all 50 ProduceAsync calls: Persisted, reported offsets in increasing order
   partition: 52 messages, 50 distinct, 2 duplicates (all 3 runs)
@@ -111,20 +112,20 @@ idempotence on:
   partition: 50 messages, in order (all 3 runs)</code></pre>
 
 <h2 id="the-application-saw-50-successes-the-partition">The application saw 50 successes; the partition held 52 messages</h2>
-<p>Every <code>ProduceAsync</code> reported a single success, <code>Persisted</code>, and the reported offsets increased with the message number. Only reading the partition showed the duplicates. (The test checked only that the offsets increased; it did not print them, so I cannot say which copy each offset pointed to.)</p>
+<p>Every <code>ProduceAsync</code> reported a single success, <code>Persisted</code>, and the reported offsets increased with the message number. Only reading the partition showed the duplicates. (The test did not print the offsets, so I cannot say which copy each one pointed to.)</p>
 <p>In two of the three runs, a consumer reading this partition sees message 0, then 1, then 0 again, then 1 again. In the third run the copies sat side by side (0, 0, 1, 1): duplicates, but nothing out of order.</p>
 <p>If the messages are state changes for one entity, such as "order created" then "order paid", the consumer applies an older state after a newer one, unless it checks versions or deduplicates.</p>
 
 <h2 id="idempotence-removed-both-the-duplicates">Idempotence removed both the duplicates and the reordering</h2>
 <p>With <code>EnableIdempotence = true</code>, the broker recognised the retried requests by producer id and sequence number, and the partition held the 50 messages once, in order. It is the same setting that removed the duplicate in the <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">frozen-broker ProduceAsync test</a>.</p>
-<p>If an error has <code>IsFatal</code>, create a new producer: this one cannot send any more.</p>
-<p>It needs other settings, which librdkafka adjusts for you:</p>
+<p>Idempotence needs other settings, which librdkafka adjusts for you:</p>
 <ul>
 <li><code>acks=all</code>, which is librdkafka's default already;</li>
 <li>at most 5 requests in flight per connection, against 1,000,000 by default without idempotence;</li>
 <li>retries enabled.</li>
 </ul>
 <p>If your own configuration conflicts, for example with <code>acks=1</code>, creating the producer fails. Brokers older than 2.8.0 also <a href="https://kafka.apache.org/39/getting-started/upgrade/">require the <code>IDEMPOTENT_WRITE</code> permission</a>, if you use ACLs.</p>
+<p>If a running idempotent producer reports an error with <code>IsFatal</code>, create a new one: the old producer cannot send any more.</p>
 
 <h2 id="what-to-do">What to do</h2>
 <ul>

@@ -97,7 +97,7 @@
 <li><strong>The loop blocks before its first <code>await</code>:</strong> startup is no longer held up. On .NET 8 and 9 it is.</li>
 <li><strong>The host stops while a message is being handled:</strong> it waits up to <code>ShutdownTimeout</code>, 30 seconds by default. If the handler needs longer (tested with a 3-second timeout), the message is left uncommitted and the consumer is still in its group. Make the timeout longer than your slowest handler.</li>
 </ul>
-<p>All three were tested on runtime 10.0.16, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs">one test class</a>. The exception and startup tests use plain hosted services. The shutdown test uses a Confluent.Kafka consumer on a real broker. Every result was the same in each run, which is to be expected, since most of the timings come from fixed delays in the test.</p>
+<p>All three were tested in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs">one test class</a>: exceptions and startup with plain hosted services, shutdown with a Confluent.Kafka consumer on a real broker. Every result was the same in each run, as expected: most of the timings come from fixed delays in the test.</p>
 <pre><code>ShutdownTimeout default: 30 s
 BackgroundServiceExceptionBehavior default: StopHost</code></pre>
 
@@ -118,15 +118,15 @@ Ignore:             host kept running; the failed service's task is Faulted
 <li>A Kubernetes Job, <code>restartPolicy: OnFailure</code>, or systemd's <code>Restart=on-failure</code> sees a clean exit and does not restart it.</li>
 <li>A dashboard shows "Completed", not "Error".</li>
 </ul>
-<p>If anything depends on the exit code and you are on .NET 10 or earlier, catch the fatal exception around everything in <code>ExecuteAsync</code> (building the consumer and <code>Subscribe</code> can fail too), set <code>Environment.ExitCode = 1</code>, and rethrow. This only works if your <code>Program.cs</code> returns nothing. If it ends in <code>return 0;</code>, .NET <a href="https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode">ignores <code>Environment.ExitCode</code></a>: write <code>return Environment.ExitCode;</code> there instead. I tested both on .NET 10.0.16: with <code>return 0;</code> the process exited with 0, with <code>return Environment.ExitCode;</code> it exited with 1.</p>
-<p><strong>In a Windows Service this is not enough.</strong> The host tells Windows that the service stopped normally, <a href="https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/System.ServiceProcess.ServiceController/src/System/ServiceProcess/ServiceBase.cs#L503-L535">with its own exit code</a>, not <code>Environment.ExitCode</code>. Microsoft's <a href="https://learn.microsoft.com/en-us/dotnet/core/extensions/windows-service">Windows Service guide</a> calls <code>Environment.Exit(1)</code> in the catch instead, so that the configured recovery options restart it. That skips the graceful stop of your other services (from the docs and the 10.0.16 source, not tested).</p>
-<p>Skip the <code>catch</code> when <code>stoppingToken</code> is cancelled, or a normal stop looks like a failure.</p>
+<p>If anything depends on the exit code and you are on .NET 10 or earlier, put a <code>catch</code> around everything in <code>ExecuteAsync</code> (building the consumer and <code>Subscribe</code> can fail too). Skip it when <code>stoppingToken</code> is cancelled, or a normal stop looks like a failure.</p>
 <pre><code class="language-csharp">catch (Exception) when (!stoppingToken.IsCancellationRequested)
 {
     Environment.ExitCode = 1;   // .NET 10 and earlier: the host would exit with 0
     throw;
 }
 </code></pre>
+<p><strong>This only works if your <code>Program.cs</code> returns nothing.</strong> If it ends in <code>return 0;</code>, .NET <a href="https://learn.microsoft.com/en-us/dotnet/api/system.environment.exitcode">ignores <code>Environment.ExitCode</code></a>, and the process exits with 0. Write <code>return Environment.ExitCode;</code> there instead: then it exits with 1. I tested both on .NET 10.0.16.</p>
+<p><strong>In a Windows Service this is not enough.</strong> The host tells Windows that the service stopped normally, <a href="https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/System.ServiceProcess.ServiceController/src/System/ServiceProcess/ServiceBase.cs#L503-L535">with its own exit code</a>, not <code>Environment.ExitCode</code>. Microsoft's <a href="https://learn.microsoft.com/en-us/dotnet/core/extensions/windows-service">Windows Service guide</a> calls <code>Environment.Exit(1)</code> in the catch instead, so that the configured recovery options restart it. That skips the graceful stop of your other services (from the docs and the 10.0.16 source, not tested).</p>
 <p>From .NET 11, <code>RunAsync</code> fails with the service's exception and the process typically exits non-zero (<a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure">.NET 11 breaking change note</a>). I did not rerun this test on .NET 11.</p>
 <h3>Ignore: the consumer is gone and the process looks healthy</h3>
 <p>With <code>Ignore</code> the exception is logged once, and that is all. Nothing restarts the consumer, the process keeps running, and its health checks will presumably stay green unless one of them looks at the consumer. After the one log line, the only sign is a growing consumer lag.</p>
@@ -158,7 +158,7 @@ Ignore:             host kept running; the failed service's task is Faulted
 <pre><code>StopAsync called at 1.0 s, returned at 4.0 s
 handler finished: not yet; offset committed: no
 (the abandoned loop finished the handler at 8.0 s, committed, and only then closed the consumer)</code></pre>
-<p>The host waits up to <code>ShutdownTimeout</code> and then stops anyway. The loop is not stopped, only left behind: when <code>StopAsync</code> returned, the message had not been committed and the consumer had not been closed.</p>
+<p>The host waits up to <code>ShutdownTimeout</code> and then stops anyway. The loop is not stopped, only left behind.</p>
 <p>In a real process, <code>Main</code> returns at that point and the process exits. <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">In a container test</a> the exit code was 0, so it looks like a clean stop. Two things go wrong:</p>
 <ul>
 <li>The handler dies partway through, and the next instance gets the same message again from the committed offset. That is a duplicate at best, or work left half done, which is why handlers <a href="idempotent-consumers-dotnet.html">have to be idempotent</a> anyway.</li>
@@ -186,14 +186,15 @@ handler cancelled at 1.0 s; offset committed: no; consumer closed at 1.0 s</code
 <p>To build it:</p>
 <ul>
 <li>When <code>stoppingToken</code> fires, stop calling <code>Consume</code>.</li>
-<li>Give the current handler its own <code>CancellationTokenSource</code>, and start its budget only at that moment: <code>using var reg = stoppingToken.Register(() =&gt; own.CancelAfter(budget));</code>. Create both for each message, <code>reg</code> after <code>own</code>, so that the callback is removed before <code>own</code> is disposed. Otherwise every handled message leaves a callback behind, and at shutdown each one throws on its disposed source. Keep the budget well below <code>ShutdownTimeout</code>. A budget that starts with the handler also cancels slow messages when nothing is stopping.</li>
+<li>Give the current handler its own <code>CancellationTokenSource</code>, and start its budget only at that moment: <code>using var reg = stoppingToken.Register(() =&gt; own.CancelAfter(budget));</code>. A budget that starts with the handler also cancels slow messages when nothing is stopping. Keep the budget well below <code>ShutdownTimeout</code>.</li>
+<li>Create <code>own</code> and <code>reg</code> for each message, <code>reg</code> last, so that the callback is removed before <code>own</code> is disposed. Otherwise every handled message leaves a callback behind, and at shutdown each one throws on its disposed source.</li>
 <li>If the handler finished, commit. Close the consumer in either case and return.</li>
 </ul>
 <p>The handler must not get <code>stoppingToken</code> itself, or the "finish" part never happens. It must obey its own token: when it did not, the host gave up at <code>ShutdownTimeout</code>, the consumer was never closed, and the next instance waited 43 seconds.</p>
 
 <h2 id="kubernetes-can-kill-the-pod-before-shutdowntimeout">Kubernetes can kill the pod before ShutdownTimeout ends</h2>
 <p>Kubernetes gives a terminating pod a grace period, <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/">by default 30 seconds</a>, before it sends SIGKILL. The clock starts when the pod is marked for termination. A <code>preStop</code> hook runs inside that period, and SIGTERM comes only after it.</p>
-<p>The host's <code>ShutdownTimeout</code> starts at SIGTERM, so it always has less than the full grace period. A 10-second <code>preStop</code> sleep leaves about 20 seconds before SIGKILL, less than the default 30-second <code>ShutdownTimeout</code>.</p>
+<p>The host's <code>ShutdownTimeout</code> starts only at SIGTERM. So a 10-second <code>preStop</code> sleep leaves about 20 seconds before SIGKILL, less than the default 30-second <code>ShutdownTimeout</code>.</p>
 <p>Make <code>terminationGracePeriodSeconds</code> at least the <code>preStop</code> time plus <code>ShutdownTimeout</code> plus a margin. Keep the handler's budget below <code>ShutdownTimeout</code>, so that the consumer is closed in time; as the 3-second variant shows, hitting the timeout can leave it open.</p>
 <p>One exception: with static membership (<code>group.instance.id</code>), closing does not leave the group at all. The partition waits for the session timeout by design.</p>
 

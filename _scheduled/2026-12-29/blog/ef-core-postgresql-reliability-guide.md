@@ -18,7 +18,7 @@ What do you see in your service? Find the symptom, read the one-line answer, and
 - [**A lock or the outbox misbehaves**](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html#locks): two leaders, a setting that leaks through PgBouncer, or a skipped outbox row.
 - [**You are configuring a new service**](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html#settings): the settings that matter most, in one table.
 
-The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a line says otherwise. Articles that make a measured claim link their tests, in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The conditions and limits are in the articles. For slow queries, such as a missing index or N+1, start with Microsoft's [Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying).
+The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a line says otherwise. Each post that makes a measured claim links its tests and gives the conditions and limits. For slow queries, such as a missing index or N+1, start with Microsoft's [Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying).
 
 ## Updates disappear, or totals are wrong
 
@@ -43,7 +43,7 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 
 ## A lock or the outbox misbehaves
 
-- [Two leaders at once, or a lock that nobody holds](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html): a lock taken on a pooled connection was still held after the using block. When the leader's lock connection was killed, a leader that published through other connections kept writing next to the new one.
+- [Two leaders at once, or a lock that nobody holds](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html): a lock taken on a pooled connection was still held after the using block. When its lock connection was killed, the old leader kept writing next to the new one, because it published through other connections.
 - [Strange results behind PgBouncer](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html): in transaction mode (1.26.1), two instances both got one session advisory lock, a SET reached another client, and Npgsql's default reset released someone else's lock. With `max_prepared_statements=0` a prepared command returned another client's result. Use transaction-level locks and `SET LOCAL` there. Separately, run PgBouncer 1.26.2 or later: it [fixes ten security bugs](https://www.pgbouncer.org/changelog.html), and one of those affects only transaction and statement pooling.
 - [The outbox relay skips a row](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html): a relay that reads "id > last seen id" loses rows that commit late, with no error, because sequence order is not commit order in PostgreSQL. Ask for unpublished rows instead; the post has three fixes.
 
@@ -51,18 +51,20 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 
 | Setting (default) | Set it to | Otherwise |
 |---|---|---|
-| `EnableRetryOnFailure` (off) | On, once inserts have a key that the caller chooses and your own transactions run inside the strategy | Off: a restart fails requests. On without the key: a retry can insert twice. On also has a cost: a call to a frozen server can take about three and a half minutes with the defaults (measured), and EF [buffers each result](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), so streaming a large query no longer saves memory. In my test, streaming 200,000 rows of 1,000 characters took 542 to 574 MB at its peak with retry on, and 121 to 190 MB with retry off. Use a context without retry for large exports |
+| `EnableRetryOnFailure` (off) | On, once inserts have a key that the caller chooses and your own transactions run inside the strategy | Off: a restart fails requests. On without the key: a retry can insert twice. On also has a cost, see below the table |
 | Concurrency token (none) | `[Timestamp]` on a `uint` property (PostgreSQL's xmin), for entities that concurrent handlers modify | The last writer silently wins |
 | `Maximum Pool Size` (100) | Small enough that pool × instances, plus other clients, stays below `max_connections` (also 100) | PostgreSQL refuses new connections |
 | `Command Timeout` (30 s) and `Timeout` (15 s) | Choose them together: a frozen server costs the first plus twice the second | A request waits a full minute |
 | `No Reset On Close` (false) | `true` behind PgBouncer in transaction mode, with no plain SET, session lock or LISTEN | The reset hits other clients |
 | `idle_in_transaction_session_timeout` (off) | Longer than your longest job or outbox relay batch | Too short: it ends healthy workers. Off: a vanished worker can hold its job for hours |
 
+**What `EnableRetryOnFailure` costs.** With the defaults, a call to a frozen server can take about three and a half minutes (measured). EF also [buffers each result](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), so streaming a large query no longer saves memory. In my test, streaming 200,000 rows of 1,000 characters took 542 to 574 MB at its peak with retry on, and 121 to 190 MB with retry off. Use a context without retry for large exports.
+
 ## What to check in your own code
 
 - Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause.
 - Under repeatable read or serializable, or with an explicit transaction under `EnableRetryOnFailure`, the whole unit is retried (begin, read, decide, write, commit) with a new DbContext per attempt, and nothing is read before the retried block.
-- Inserts are not trusted to `EnableRetryOnFailure` alone: rows have a client-generated or unique business key. `ExecuteInTransaction` with `verifySucceeded` comes on top of that key and does not replace it: without the key, a COMMIT that arrived late still gave two rows.
+- Rows inserted under `EnableRetryOnFailure` have a client-generated or unique business key. `ExecuteInTransaction` with `verifySucceeded` does not replace that key: without it, a COMMIT that arrived late still gave two rows.
 - A failed or timed-out COMMIT is treated as unknown, not failed, and retried transactions are idempotent.
 - Transient errors are retried with backoff, and the retry budget is longer than a restart; one immediate retry is not enough.
 - No handler holds a connection or a transaction across an HTTP call, a queue publish or any other slow I/O.

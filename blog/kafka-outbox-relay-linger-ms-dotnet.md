@@ -26,7 +26,7 @@ new ProducerConfig
 }
 ```
 
-Same code, same ordering, same delivery guarantees: about 20 times faster in these runs, and about 13 times with durable database settings. Nothing else about the relay changed, and the test suite (including a test that freezes the broker mid-run and checks nothing is lost) stayed green.
+Changing only `LingerMs` made the relay about 20 times faster in these runs, and about 13 times with durable database settings. The ordering and the delivery guarantees are the same. The test suite stayed green, including a test that freezes the broker mid-run and checks that nothing is lost.
 
 Only do this for a producer that really awaits each message. A producer shared with code that fires many messages at once loses the batching that `linger.ms` exists for. Give the relay its own producer instance, as reliable-orders does.
 
@@ -41,7 +41,14 @@ I drained a backlog of 10,000 outbox rows (2,000 orders, 5 events each) into a s
 | Pipelined, batch of 100 | 5 | 0.77–0.82 s | 12,200–13,100 msg/s |
 | Pipelined, batch of 500 | 5 | 0.22–0.24 s | 41,200–46,100 msg/s |
 
-PostgreSQL ran with `fsync` off in these runs, the default of Testcontainers for .NET. I measured again with durable settings on a busier machine, six runs each: 156–163 messages a second with the default linger, 1,800–2,300 with `linger.ms=0`, 5,900–8,700 pipelined in batches of 100, and 20,000–29,000 in batches of 500. In the same session with `fsync` off, only the batches of 100 were clearly faster.
+PostgreSQL ran with `fsync` off in these runs, the default of Testcontainers for .NET. I measured again with durable settings on a busier machine, six runs each, in messages a second:
+
+- Default linger: 156–163
+- `linger.ms=0`: 1,800–2,300
+- Pipelined, batches of 100: 5,900–8,700
+- Pipelined, batches of 500: 20,000–29,000
+
+In the same session with `fsync` off, only the batches of 100 were clearly faster.
 
 Kafka and PostgreSQL ran in local Docker containers on a 16-core Windows machine (WSL 2), so the network round trip was well under a millisecond. The ratios matter more than my absolute numbers, so run it on your own hardware.
 
@@ -51,7 +58,7 @@ The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://githu
 
 Confluent.Kafka is a wrapper around librdkafka, and librdkafka does not send a message the moment you produce it. It waits up to `linger.ms` for more messages to arrive, so it can send them together in one request. Since librdkafka 1.5.0 that wait is **5 ms** by default. It was 0.5 ms before; the [changelog](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CHANGELOG.md) says the change was made to improve batch sizes and throughput.
 
-For a producer that fires many messages without waiting, 5 ms is a good trade. A relay that does this is a different case:
+For a producer that fires many messages without waiting, 5 ms is a good trade. For a relay that awaits each message, it is not:
 
 ```csharp
 foreach (var message in batch)
@@ -60,7 +67,7 @@ foreach (var message in batch)
 
 `ProduceAsync` completes when the broker has acknowledged the message. While the relay awaits it, nothing else is queued, so librdkafka has nothing to batch. It waits out the full 5 ms, sends one message, and only then can the relay produce the next one.
 
-That is 5 ms of linger plus the round trip, per message. 10,000 messages took almost a minute, which works out to about 5.8 ms each.
+That is 5 ms of linger plus the round trip for every message: about 5.8 ms in this test.
 
 **To check your own relay before you change it**, set `StatisticsIntervalMs` on the producer and log what `SetStatisticsHandler` receives. In that JSON, [`int_latency` is the time in the producer's own queue and `rtt` the round trip to the broker](https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md), both in microseconds and listed per broker. Compare their `avg` values: if the first is around 5,000 and the second much lower, it is the linger (from the docs, not tested).
 
@@ -109,7 +116,7 @@ Whether 170 messages a second is enough depends on your traffic. The real proble
 - [ ]  If you pipeline, your consumers tolerate reordering after a failed send, or `message.timeout.ms` is longer than any outage you expect.
 - [ ]  An alert fires when the oldest unpublished outbox row is older than a few minutes.
 
-The full pattern, with the table design, the relay and the idempotent consumer, is in [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). If you already use MassTransit, Wolverine or NServiceBus, their outboxes publish for you; it is still worth checking how they produce to Kafka and what their throughput is under your settings.
+The full pattern, with the table design, the relay and the idempotent consumer, is in [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). If you already use MassTransit, Wolverine or NServiceBus, their outboxes publish for you. Still check how they produce to Kafka, and how fast they are with your settings.
 
 Related: [what ProduceAsync does when the broker freezes](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html), measured.
 

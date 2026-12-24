@@ -55,12 +55,10 @@ Each order gets a unique key when the customer starts it. Every retry or second 
 
 ## An example from my own tests: one call, four orders
 
-This is a test service I built, not a client's system. It places orders. A charge or an email is doubled the same way.
+This is a test service I built, not a client's system. A program places one order; a charge or an email is doubled the same way. The server saves the order and then answers "temporarily unavailable". The program uses Microsoft's standard retry settings for .NET, unchanged.
 
-A client program places one order. The server saves the order and then answers "temporarily unavailable". The client uses Microsoft's standard retry settings for .NET, unchanged.
-
-- **The server always gives that answer: four orders.** The client was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.
-- **The server gives that answer only once: two orders.** The client saw a normal success. Nothing in the reply said that another order existed.
+- **The server always gives that answer: four orders.** The program was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.
+- **The server gives that answer only once: two orders.** The program saw a normal success. Nothing in the reply said that another order existed.
 - **Each request carries a unique key, and the server refuses a second order with the same key: one order**, in the same test as the first.
 
 The last two used shorter waiting times to keep the test fast. The number of retries was the standard one.
@@ -77,7 +75,15 @@ From my own test service, not a client's system.
 
 **Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
 
-My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
+My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices:
+
+- $60 if you can make the bug happen every time
+- $150 if it only happens sometimes
+- $300 if it involves two services
+
+If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. Otherwise you get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
+
+The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
 
 * * *
 

@@ -22,13 +22,13 @@ To add partitions safely, [stop the producers, drain, add, and wait for the cons
 
 If no consumer needs order per key or keeps state per key, you do not have to stop the producers. Still set `earliest` on the consumers first (step 1 of [the procedure](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe)), or they can skip messages in the new partitions.
 
-The tests ran on a real broker with Confluent.Kafka 2.16 and the keys `order-1` to `order-1000`, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs). The numbers were identical over two runs. Those tests measure where keys land. I ran the safe procedure below in a separate test, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.
+[Three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs) measure where the keys `order-1` to `order-1000` land, with identical numbers over two runs. A separate test ran the safe procedure below, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.
 
 ## Adding partitions moves half the keys
 
 The topic starts with 3 partitions. The test produces every key once and records its partition, raises the topic to 6 partitions with `CreatePartitionsAsync`, and produces the same keys again from a new producer: **508 of the 1,000 keys land on a different partition.**
 
-That is the expected result of hashing. The partition is the key's hash modulo the partition count, so changing the count changes the answer for many keys. It is about half here because the count doubled: a key on partition p either stays or moves to p+3.
+The partition is the key's hash modulo the partition count, so a new count moves many keys. Here it is about half because the count doubled: a key on partition p either stays or moves to p+3.
 
 What it means for ordering: say order 42's earlier events sit in partition 1, and its new events go to partition 4. Different consumers, or the same consumer at different positions, read those partitions independently. So the new `OrderShipped` can be processed before the old `OrderPaid` that is still waiting in partition 1's backlog.
 
@@ -42,7 +42,7 @@ With several replicas, that is a window in which two live instances of the same 
 
 ## librdkafka and the Java producer put the same key in different places
 
-The third test produces the same keys to a 6-partition topic twice: once with Confluent.Kafka's default partitioner, once with `Partitioner.Murmur2Random`. They disagree on **839 of the 1,000 keys**. Both producers in the test are Confluent.Kafka; that `Murmur2Random` matches the Java producer is what librdkafka documents, not something I measured against a Java client.
+The third test produces the same keys to a 6-partition topic twice: once with Confluent.Kafka's default partitioner, once with `Partitioner.Murmur2Random`. They disagree on **839 of the 1,000 keys**. Both producers in the test are Confluent.Kafka. I did not measure against a Java client.
 
 The reason is the hash. librdkafka, which Confluent.Kafka wraps (as do the Python, Go and Node clients built on it), defaults to `consistent_random`, a CRC32 hash of the key. The Java producer hashes with murmur2. librdkafka's [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) describes `murmur2_random` as "functionally equivalent to the default partitioner in the Java Producer".
 
@@ -88,7 +88,7 @@ Draining protects only groups that are caught up. Kafka [does not move the exist
 
 Create a new topic with the new partition count. Stop all producers of the old topic before the first write to the new one: in a rolling switch, a later event can still go to the old topic and be read first. Have consumers start on the new topic only once every producer has switched and the old topic is drained: tested, 0 of 100 keys out of order, against 66 when a consumer started there at once. They need `earliest` here too: with the default, they skip everything written to the new topic before they start.
 
-That needs an explicit cut-over signal, and new messages wait during the switch. So it trades a producer stop for consumer latency rather than avoiding the cost.
+That needs an explicit cut-over signal, and new messages wait during the switch: you trade a producer stop for consumer latency.
 
 ### Consumers that must tolerate it anyway
 
@@ -98,7 +98,7 @@ They can check a per-key version or sequence number and park an event that arriv
 
 - [ ]  Every producer of a topic uses the same partitioner and the same key serialization; librdkafka-based producers that share topics with Java use `Murmur2Random`.
 - [ ]  Producers that rely on per-key order set `enable.idempotence = true`: librdkafka defaults to false with up to 1,000,000 requests in flight, and its reference says idempotence keeps the original produce order.
-- [ ]  Partition counts are chosen up front, and adding partitions is a planned stop-drain-start, not a quick admin command.
+- [ ]  Partition counts are chosen up front, and adding partitions is a planned procedure (set `earliest`, stop, drain, add, wait, start), not a quick admin command.
 - [ ]  Consumers that rely on per-key order can detect an event that arrives before its predecessor.
 
 Keeping that per-key order while still processing in parallel is in [the parallel consumer post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html), and what a consumer group does when members come and go in [cooperative-sticky rebalancing](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

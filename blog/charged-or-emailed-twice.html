@@ -115,11 +115,10 @@
 <h2 id="the-cure-make-the-action-safe-to-repeat">The cure: make the action safe to repeat</h2>
 <p>Each order gets a unique key when the customer starts it. Every retry or second click carries the same key. Your system uses it to refuse a second order, and passes it on to the payment provider, so that the provider refuses a second charge (<a href="https://docs.stripe.com/api/idempotent_requests">Stripe, for example, supports this</a>).</p>
 <h2 id="an-example-from-my-own-tests-one-call-four-orders">An example from my own tests: one call, four orders</h2>
-<p>This is a test service I built, not a client's system. It places orders. A charge or an email is doubled the same way.</p>
-<p>A client program places one order. The server saves the order and then answers "temporarily unavailable". The client uses Microsoft's standard retry settings for .NET, unchanged.</p>
+<p>This is a test service I built, not a client's system. A program places one order; a charge or an email is doubled the same way. The server saves the order and then answers "temporarily unavailable". The program uses Microsoft's standard retry settings for .NET, unchanged.</p>
 <ul>
-<li><b>The server always gives that answer: four orders.</b> The client was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.</li>
-<li><b>The server gives that answer only once: two orders.</b> The client saw a normal success. Nothing in the reply said that another order existed.</li>
+<li><b>The server always gives that answer: four orders.</b> The program was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.</li>
+<li><b>The server gives that answer only once: two orders.</b> The program saw a normal success. Nothing in the reply said that another order existed.</li>
 <li><b>Each request carries a unique key, and the server refuses a second order with the same key: one order</b>, in the same test as the first.</li>
 </ul>
 <p>The last two used shorter waiting times to keep the test fast. The number of retries was the standard one.</p>
@@ -128,7 +127,14 @@
 <blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Some customers are charged (or emailed) twice. I have [number] cases with record IDs and exact times, and will share them privately. Please find the cause and show it with an automated test that creates the duplicate on the current code and passes after the fix. Tell me which duplicates the fix prevents and which it does not, and how to find the duplicates we already have.</blockquote>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
 <p><b>Or send that message to me:</b> <a href="mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&amp;body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20(charge%2C%20email%2C%20order)%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/charged-or-emailed-twice-offer">email me what happens</a> (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.</p>
-<p>My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/charged-or-emailed-twice">bug-fix offer</a> on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient retries and POST: an order per attempt</a>. A second, smaller constructed example, with the failing test and the fix: <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-charged-or-emailed-twice">a Rails payment webhook that credits an order twice</a>.</p>
+<p>My <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/charged-or-emailed-twice">bug-fix offer</a> on Upwork has fixed prices:</p>
+<ul>
+<li>$60 if you can make the bug happen every time</li>
+<li>$150 if it only happens sometimes</li>
+<li>$300 if it involves two services</li>
+</ul>
+<p>If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. Otherwise you get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p>
+<p>The technical version of the example is <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">HttpClient retries and POST: an order per attempt</a>. A second, smaller constructed example, with the failing test and the fix: <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-charged-or-emailed-twice">a Rails payment webhook that credits an order twice</a>.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda.</div></aside>
   <section class="fb" id="fb">

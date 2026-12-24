@@ -18,7 +18,7 @@ A consumer process dies: a deploy, an out-of-memory kill, a drained node. What h
 
 So use manual acks, ack after the work is done, and make handlers idempotent: one consumer's crash sends back up to a full prefetch of messages.
 
-The [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs) use RabbitMQ.Client 7.3.1, and the results were identical over two runs. The "crash" is a closed connection; a killed process drops the TCP connection instead, and the broker requeues the same way once it notices. The [docs for 4.4](https://www.rabbitmq.com/docs/confirms) describe the same rules; I ran only 4.1.
+The [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs) use RabbitMQ.Client 7.3.1, and the results were identical over two runs. The "crash" is a closed connection. A killed process drops the TCP connection instead, and the broker requeues the same way once it notices, through a heartbeat timeout or a TCP error. The [docs for 4.4](https://www.rabbitmq.com/docs/confirms) describe the same rules; I ran only 4.1.
 
 ## Manual acks: nothing lost, and the redelivered ones say so
 
@@ -34,7 +34,7 @@ await channel.BasicConsumeAsync(queue, autoAck: false, consumer);
 
 In the test, the first consumer acknowledges its first two deliveries and then stops. The broker delivered 7 in total (2 acked, 5 held) and no more: a prefetch of 5 allows five unacknowledged messages. Then the connection closes.
 
-A second consumer then receives **8 messages: the 5 the first one was holding, plus the 3 it never got**. Exactly those 5 arrive with `Redelivered = true` (the test compares the message ids). RabbitMQ's documentation [describes this](https://www.rabbitmq.com/docs/confirms): any delivery that was not acked is requeued when its channel or connection closes. In a real crash the broker first has to notice, through a heartbeat timeout or a TCP error.
+A second consumer then receives **8 messages: the 5 the first one was holding, plus the 3 it never got**. Exactly those 5 arrive with `Redelivered = true` (the test compares the message ids). RabbitMQ's documentation [describes this](https://www.rabbitmq.com/docs/confirms): any delivery that was not acked is requeued when its channel or connection closes.
 
 ### The price is duplicates
 
@@ -60,7 +60,7 @@ It is also why autoAck can overload a consumer: the broker sends as fast as it c
 
 ## Choosing a prefetch: throughput against duplicates after a crash
 
-With manual acks, a process with several consumers sends back up to that many times the prefetch.
+With manual acks, a crash sends back up to the prefetch for each consumer in the process.
 
 - **A lower value** means fewer redeliveries and less memory per consumer. 1 is the most conservative. With slow handlers and several consumers it also [spreads the work better](https://www.rabbitmq.com/tutorials/tutorial-two-dotnet#fair-dispatch): a message waiting in one busy consumer cannot go to an idle one.
 - **A higher value** keeps the consumer busy while acks travel back. RabbitMQ's [guidance](https://www.rabbitmq.com/docs/confirms) is that 100 to 300 usually gives optimal throughput without much risk of overwhelming consumers, and that the right value is found by trial for each workload.
@@ -70,7 +70,11 @@ The prefetch applies to each consumer separately, not to the whole channel. That
 
 **A prefetch of 5 does not run 5 handlers at once.** By default the .NET client runs one handler at a time per channel, and the other four messages wait in its memory. To run more, set `consumerDispatchConcurrency` in `CreateChannelOptions`, with a prefetch at least as high. You then lose the processing order, and handlers must be thread-safe. The value on `ConnectionFactory` is not enough if you also pass your own `CreateChannelOptions`: its constructor [sets 1 again](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/CreateChannelOptions.cs).
 
-A deploy does not have to look like a crash. [Cancel the consumer](https://www.rabbitmq.com/docs/consumers#unsubscribing) first, let the running handlers finish and ack, and only then close the channel. Cancelling stops new deliveries, but it does not give back the messages you already prefetched: those still go to your handler. With a prefetch of 100 and handlers of one second, one at a time, that can take 100 seconds. If your shutdown time is shorter, close the channel earlier, and let the handler return at once when `ea.CancellationToken.IsCancellationRequested` is true: closing the channel cancels that token. Without that check, RabbitMQ.Client 7.3.1 [still runs the handler for every message in its memory](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/ConsumerDispatching/AsyncConsumerDispatcher.cs), and `CloseAsync` [waits for that](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Impl/Channel.cs#L270-L282). Everything not acked goes back to the queue, so a message whose handler was still running is handled twice (from the client source, not tested).
+### A deploy does not have to look like a crash
+
+[Cancel the consumer](https://www.rabbitmq.com/docs/consumers#unsubscribing) first, let the running handlers finish and ack, and only then close the channel. Cancelling stops new deliveries, but the messages you already prefetched still go to your handler. With a prefetch of 100 and handlers of one second, one at a time, that can take 100 seconds.
+
+If your shutdown time is shorter, close the channel earlier, and let the handler return at once when `ea.CancellationToken.IsCancellationRequested` is true: closing the channel cancels that token. Without that check, RabbitMQ.Client 7.3.1 [still runs the handler for every message in its memory](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/ConsumerDispatching/AsyncConsumerDispatcher.cs), and `CloseAsync` [waits for that](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Impl/Channel.cs#L270-L282). Everything not acked goes back to the queue, so a message whose handler was still running is handled twice (from the client source, not tested).
 
 ## Checklist
 
