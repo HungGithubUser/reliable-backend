@@ -384,7 +384,7 @@ public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10
 <p>The <code>message_id</code> primary key with <code>on conflict do nothing</code> means that a message redelivered after a crash, and failing again, does not create a second row.</p>
 <p>In a production system, store enough to answer "what was this, where did it come from, and why did it fail" without opening another tool:</p>
 <ul>
-<li>the original topic, partition and offset, so you can find it in the broker and see what came before and after it;</li>
+<li>the original topic, partition and offset, so you can find it in the broker and see what came before and after it (reliable-orders now stores these too, in three extra columns);</li>
 <li>the message key (in reliable-orders, the order id), so you can see whether other messages for the same entity are also failing;</li>
 <li>all headers, including correlation and causation ids for tracing;</li>
 <li>the exception type and stack trace, not just the message;</li>

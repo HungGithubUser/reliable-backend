@@ -325,7 +325,7 @@ The `message_id` primary key with `on conflict do nothing` means that a message 
 
 In a production system, store enough to answer "what was this, where did it come from, and why did it fail" without opening another tool:
 
-- the original topic, partition and offset, so you can find it in the broker and see what came before and after it;
+- the original topic, partition and offset, so you can find it in the broker and see what came before and after it (reliable-orders now stores these too, in three extra columns);
 - the message key (in reliable-orders, the order id), so you can see whether other messages for the same entity are also failing;
 - all headers, including correlation and causation ids for tracing;
 - the exception type and stack trace, not just the message;

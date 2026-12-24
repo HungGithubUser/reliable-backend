@@ -280,7 +280,7 @@ The existing frozen-broker test from the [testing article](https://hunggithubuse
 
 ## What was deliberately not fixed
 
-A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client's monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them. (F6 and F7 have been fixed since, F4 and F5 partly: [what was done, and what is still open](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update). So today's code differs from these samples.)
+A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client's monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them. (All four have been fixed since: [what was done](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update). So today's code differs from these samples.)
 
 ## Checklist
 
