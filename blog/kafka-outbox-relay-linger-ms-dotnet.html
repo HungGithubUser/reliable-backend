@@ -112,12 +112,25 @@
 </code></pre>
 <p><code>ProduceAsync</code> completes when the broker has acknowledged the message. While the relay awaits it, nothing else is queued, so librdkafka has nothing to batch. It waits out the full 5 ms, sends one message, and only then can the relay produce the next one.</p>
 <p>That is 5 ms of linger plus the round trip, per message. 10,000 messages took almost a minute, which works out to about 5.8 ms each.</p>
+<p><strong>To check your own relay before you change it</strong>, set <code>StatisticsIntervalMs</code> on the producer and log what <code>SetStatisticsHandler</code> receives. In that JSON, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md"><code>int_latency</code> is the time in the producer's own queue and <code>rtt</code> the round trip to the broker</a>, both in microseconds and listed per broker. Compare their <code>avg</code> values: if the first is around 5,000 and the second much lower, it is the linger (from the docs, not tested).</p>
 <h2 id="pipelining-is-another-3-to-13-times-faster-but-can">Pipelining is another 3 to 13 times faster, but can reorder after an outage</h2>
-<p>The bottom two rows of the table come from a different relay. It queues the whole batch with <code>ProduceAsync</code> and then awaits all the delivery reports together, so librdkafka can pack many messages into each request. That relay keeps the default <code>linger.ms</code>.</p>
+<p>The bottom two rows of the table come from a different relay. It queues the whole batch with <code>ProduceAsync</code> and then awaits all the delivery reports together, so librdkafka can pack many messages into each request:</p>
+<pre><code class="language-csharp">var deliveries = new Task[batch.Count];
+for (var i = 0; i &lt; batch.Count; i++)
+{
+    deliveries[i] = _producer.ProduceAsync(_options.Topic, ToKafka(batch[i]), ct);
+}
+
+try { await Task.WhenAll(deliveries); }
+catch { /* rethrown below, in batch order */ }
+foreach (var delivery in deliveries) await delivery; // first failure wins; the relay then marks nothing
+</code></pre>
+<p>That relay keeps the default <code>linger.ms</code>.</p>
 <p>With the idempotent producer, messages for one partition stay in order even with several requests in flight. A second test in the repo checks that on a real broker.</p>
 <p><strong>The cost shows up during an outage.</strong> If Kafka is unreachable for longer than <code>message.timeout.ms</code>, message N of an order can time out while N+1, queued a moment later, still gets through once the broker is back. The relay sees a failure, keeps the batch unpublished, and publishes N again, now <em>after</em> N+1. A consumer that cannot handle that sees <code>OrderPaid</code> before <code>OrderPlaced</code>.</p>
 <p>librdkafka has a setting that sounds like the cure, <code>enable.gapless.guarantee</code>. Its <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">documentation</a> marks it experimental and says that messages failing on <code>message.timeout.ms</code> are not covered, which is exactly this case. The repository still sets it when it pipelines, for other failures.</p>
-<p>So in reliable-orders, pipelining is a switch (<code>Kafka:PipelinedPublish</code>) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an <code>OrderPaid</code> that arrives before its <code>OrderPlaced</code>.</p>
+<p><strong>If order matters only within one order, there is a middle way:</strong> send different orders at the same time, but await each message before you produce the next one of the same order. Then N+1 is never on its way while N can still time out. The gain depends on how many different orders are in a batch. I have not built or measured this.</p>
+<p>Because pipelining can reorder, in reliable-orders it is a switch (<code>Kafka:PipelinedPublish</code>) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an <code>OrderPaid</code> that arrives before its <code>OrderPlaced</code>.</p>
 <h2 id="on-a-real-network-expect-well-under-1-000-a-second">On a real network, expect well under 1,000 a second without pipelining</h2>
 <p>My broker was less than a millisecond away. In production, with brokers in another availability zone and <code>acks=all</code> waiting for replicas, a few milliseconds per acknowledged request is common. I did not measure that.</p>
 <p>The sequential relay pays that once per message, so expect well under 1,000 messages a second even with <code>linger.ms=0</code>. The pipelined relay pays it once per request and barely notices. That is usually the point where pipelining starts to be worth its caveat.</p>

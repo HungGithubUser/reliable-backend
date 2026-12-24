@@ -32,7 +32,9 @@ The polling numbers are what the arithmetic predicts: a median of about half the
 
 ## The cost: NOTIFY serializes commits
 
-This is the part that is easy to miss. In PostgreSQL 17's `async.c`, `PreCommit_Notify` takes an exclusive lock and holds it until after the commit, so that notifications enter the queue in commit order. The lock is on "database 0", shared by the whole server, so **commits of transactions that sent a notification happen one at a time**. With an outbox trigger, that is every business transaction. The source of [PostgreSQL 19](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c) still takes the same lock; I measured only 17.
+This is the part that is easy to miss. In PostgreSQL 17's `async.c`, `PreCommit_Notify` takes an exclusive lock and holds it until after the commit, so that notifications enter the queue in commit order. The lock is on "database 0", shared by the whole server, so **commits of transactions that sent a notification happen one at a time**. With an outbox trigger, that is every business transaction.
+
+**Upgrading to PostgreSQL 19 does not remove this ceiling.** You may read that it was fixed there. [That change](https://github.com/postgres/postgres/commit/282b1cde9dedf456ecf02eb27caf086023a7bb71) stops waking sessions that do not listen on the channel, which helps a lot when many sessions listen on different channels. Outbox relays all listen on the same one. And the [source of 19](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c) still takes the same lock at commit. (From the source; I measured only 17.)
 
 I ran 8,000 single-row insert transactions on a table with and without the trigger, alternating which runs first, four runs each. The table and the flush counts below are from a separate check that also read `pg_stat_wal`. The benchmark in the repo does three runs and prints commits a second.
 
@@ -54,7 +56,8 @@ So the ceiling depends on your disk, and more writers do not raise it. My flushe
 
 - **Your peak of transactions that write to the outbox is well below the ceiling:** LISTEN/NOTIFY. A wait of about 1 ms, no busy polling, a fallback for safety. It is the default in reliable-orders.
 - **Your peak is near the ceiling, or you do not know it**: drop the trigger and poll (`Outbox:ListenForNotifications=false`). Turning off the option alone is not enough: the trigger is what costs. A 50 ms poll on a partial index of unpublished rows is cheap, and by the same arithmetic as the 200 ms row it should give a median of about 25 ms.
-- **You need both**: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate. The trade-offs in detail: [polling vs Debezium](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html).
+- **You need both, and can change the writers**: drop the trigger, and let each app instance send one `NOTIFY` for many commits, in its own transaction after they have committed. Only that transaction takes the lock. If the app crashes first, the notification is lost and the fallback poll finds the row. [DBOS describes this](https://dbos.dev/blog/postgres-listen-notify-scalability) for its own streams; I have not tested it.
+- **You need both, and cannot change the writers**: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate. The trade-offs in detail: [polling vs Debezium](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html).
 
 Whichever you choose, the relay must still ask for unpublished rows, not for rows newer than the last one it saw. A notification tells the relay *when* to look, not *what* is there. Why that matters: [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 
@@ -110,6 +113,8 @@ What makes it robust:
 
 - **Listen before the first poll.** Then a commit can never fall between "the table was empty" and "now I am listening". Notifications that arrive while a batch is being published are queued on the connection, and the next `WaitAsync` returns at once.
 - **Keep the fallback poll.** If the listening connection drops, notifications sent while it was down are gone. The relay reconnects and, in the meantime, still polls every 5 seconds, so a lost notification makes a message late, never lost.
+- **Connect the listener straight to PostgreSQL.** Through PgBouncer in transaction mode, [`LISTEN` heard nothing in my test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html), without an error.
+- **Never leave a transaction open on that connection.** PostgreSQL then cannot clean up its notification queue, and when the queue is full, [transactions that call `NOTIFY` fail at commit](https://www.postgresql.org/docs/17/sql-notify.html). With the trigger, those are your business transactions. The queue is large, 8 GB by default, and `select pg_notification_queue_usage()` shows how full it is (from the docs, not tested).
 - **Back off without listening.** When Kafka is down, the relay sleeps with exponential backoff and ignores notifications. Otherwise every committed order would wake it into another failing publish.
 
 The test `A_listening_relay_publishes_a_new_row_long_before_its_next_poll` sets the fallback poll to 10 seconds and checks that every row is published within one.
@@ -130,8 +135,6 @@ Npgsql's `Keepalive=30` did not help, because each 5 s wait ends before a keepal
 - [ ]  The relay ignores notifications while it is backing off from a broker outage.
 
 The full relay, with batching, ordering and the idempotent consumer, is in [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html).
-
-Note: through PgBouncer in transaction mode, [LISTEN heard nothing in my test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html); connect listeners directly.
 
 Correction, 23 December 2026: the table was headed "commit-to-publish latency". The publisher in the test is an in-memory stub, so the figures are the wait until the relay picks a row up, without the Kafka produce. The description said "108 ms median"; the measured range was 99–114 ms, and 106–110 ms in the rerun with durable settings.
 

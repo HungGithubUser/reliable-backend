@@ -62,9 +62,25 @@ foreach (var message in batch)
 
 That is 5 ms of linger plus the round trip, per message. 10,000 messages took almost a minute, which works out to about 5.8 ms each.
 
+**To check your own relay before you change it**, set `StatisticsIntervalMs` on the producer and log what `SetStatisticsHandler` receives. In that JSON, [`int_latency` is the time in the producer's own queue and `rtt` the round trip to the broker](https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md), both in microseconds and listed per broker. Compare their `avg` values: if the first is around 5,000 and the second much lower, it is the linger (from the docs, not tested).
+
 ## Pipelining is another 3 to 13 times faster, but can reorder after an outage
 
-The bottom two rows of the table come from a different relay. It queues the whole batch with `ProduceAsync` and then awaits all the delivery reports together, so librdkafka can pack many messages into each request. That relay keeps the default `linger.ms`.
+The bottom two rows of the table come from a different relay. It queues the whole batch with `ProduceAsync` and then awaits all the delivery reports together, so librdkafka can pack many messages into each request:
+
+```csharp
+var deliveries = new Task[batch.Count];
+for (var i = 0; i < batch.Count; i++)
+{
+    deliveries[i] = _producer.ProduceAsync(_options.Topic, ToKafka(batch[i]), ct);
+}
+
+try { await Task.WhenAll(deliveries); }
+catch { /* rethrown below, in batch order */ }
+foreach (var delivery in deliveries) await delivery; // first failure wins; the relay then marks nothing
+```
+
+That relay keeps the default `linger.ms`.
 
 With the idempotent producer, messages for one partition stay in order even with several requests in flight. A second test in the repo checks that on a real broker.
 
@@ -72,7 +88,9 @@ With the idempotent producer, messages for one partition stay in order even with
 
 librdkafka has a setting that sounds like the cure, `enable.gapless.guarantee`. Its [documentation](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) marks it experimental and says that messages failing on `message.timeout.ms` are not covered, which is exactly this case. The repository still sets it when it pipelines, for other failures.
 
-So in reliable-orders, pipelining is a switch (`Kafka:PipelinedPublish`) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an `OrderPaid` that arrives before its `OrderPlaced`.
+**If order matters only within one order, there is a middle way:** send different orders at the same time, but await each message before you produce the next one of the same order. Then N+1 is never on its way while N can still time out. The gain depends on how many different orders are in a batch. I have not built or measured this.
+
+Because pipelining can reorder, in reliable-orders it is a switch (`Kafka:PipelinedPublish`) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an `OrderPaid` that arrives before its `OrderPlaced`.
 
 ## On a real network, expect well under 1,000 a second without pipelining
 

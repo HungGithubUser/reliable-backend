@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a PostgreSQL + PgBouncer Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html
 - Summary: Session advisory locks, SET and LISTEN break, mostly without an error. With max_prepared_statements=0, prepared commands failed or got wrong results.
@@ -16,7 +16,7 @@ You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. Wha
 **Everything that lives on the session breaks, mostly without an error.** In this mode a client gets a server connection for one transaction, then the next client gets it, with whatever was left on it. Tested with Npgsql 10.0.2, PgBouncer 1.26.1 and PostgreSQL 17:
 
 - **Don't use** session advisory locks, plain `SET` or `LISTEN` through it. Use `pg_advisory_xact_lock` and `SET LOCAL`, and give leader election and listeners a direct connection.
-- **Check that `max_prepared_statements` is not 0.** With 0, prepared commands failed with 42P05, and some returned another client's result. With 200, all were correct.
+- **Check that `max_prepared_statements` is not 0.** With 0, prepared commands failed with 42P05, and some returned another client's result. With 200, all were correct. Npgsql prepares only if you call `Prepare()` or set `Max Auto Prepare`, which is [off by default](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlConnectionStringBuilder.cs). If yours runs with 0 and you cannot change that, do neither.
 - **Set `No Reset On Close=true`**, as Npgsql's docs ask. The default reset wiped another client's setting and released its lock.
 - **Run PgBouncer 1.26.2 or later**, which fixes security bugs in this mode ([details](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do)).
 
@@ -86,7 +86,13 @@ The `search_path` leak depends on the version. PgBouncer 1.26.0 and later track 
 
 **`SET LOCAL` worked.** Inside A's transaction `statement_timeout` was `1234ms`; after A committed, B saw `0` on the same server connection.
 
-**Passing this setting at connect time did not.** `Options=-c statement_timeout=1234` in the Npgsql connection string failed to connect: `08P01: unsupported startup parameter in options: statement_timeout`. PgBouncer has `track_extra_parameters` and `ignore_startup_parameters` for startup parameters; I did not test them.
+**Passing this setting at connect time did not.** `Options=-c statement_timeout=1234` in the Npgsql connection string failed to connect: `08P01: unsupported startup parameter in options: statement_timeout`.
+
+What to do about that error (from the [PgBouncer 1.26.1 docs](https://github.com/pgbouncer/pgbouncer/blob/pgbouncer_1_26_1/doc/config.md), not tested):
+
+- **`ignore_startup_parameters` only hides it.** You can connect, but PgBouncer drops the setting. Since 1.26.1 this list also wins over `track_extra_parameters`, so do not put a parameter in both.
+- **`track_extra_parameters` applies it**, from 1.26: PgBouncer sets the value from the connection string each time your client gets a server connection. A plain `SET statement_timeout` after connecting still leaks. Do not use this before 1.26: PostgreSQL does not report `statement_timeout` to clients, and for such a parameter [1.25.1](https://github.com/pgbouncer/pgbouncer/blob/pgbouncer_1_25_1/src/varcache.c) lets you connect but does not set the value on a server connection that is already open.
+- **Npgsql's `Search Path=...` is a startup parameter too.** PgBouncer 1.26 applies it by default, also on PostgreSQL 17 and older, where it cannot follow a later `SET search_path`. The [1.26.1 changelog](https://www.pgbouncer.org/changelog.html) mentions reported bugs in this tracking, so test it. Older versions refuse the connection by default.
 
 ## 4. Npgsql's default reset hits other clients
 
@@ -179,7 +185,9 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
 - **Then set `No Reset On Close` to `true`, knowing the cost.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling. In 3 of 3 runs it behaved like `No Reset On Close=true`: no reset hit another client, and session state still leaked. I did not measure what a new connection to PgBouncer per use costs.
 
-- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. Check the value your PgBouncer actually runs with. After a migration that adds a column, run `RECONNECT` on the PgBouncer admin console if you prepare `select *` queries. Without it, about half of those queries kept failing with `cached plan must not change result type` in my test, and restarting the app did not help. Queries that name their columns were not affected. After a changed column type, naming the columns does not help: after changing an `int` column to `bigint`, about half of the prepared queries that return that column failed in the same way until `RECONNECT`, in 3 of 3 runs. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice.
+- **Set `max_prepared_statements` to a non-zero value** if anything prepares statements, including Npgsql's `Max Auto Prepare`. To see the value your PgBouncer runs with, run [`SHOW CONFIG`](https://www.pgbouncer.org/usage.html) on its admin console.
+
+- **If you use prepared statements, run `RECONNECT` after a migration that changes columns**, on the PgBouncer admin console. After a migration that adds a column, prepared `select *` queries need it. Without it, about half of those queries kept failing with `cached plan must not change result type` in my test, and restarting the app did not help. Queries that name their columns were not affected. After a changed column type, naming the columns does not help: after changing an `int` column to `bigint`, about half of the prepared queries that return that column failed in the same way until `RECONNECT`, in 3 of 3 runs. The [PgBouncer docs](https://www.pgbouncer.org/config.html#max_prepared_statements) give the same advice.
 
 - **Upgrade to PgBouncer 1.26.2 or later.** Its [changelog](https://www.pgbouncer.org/changelog.html) (released 15 December 2026) lists ten security fixes. Two matter most here:
 

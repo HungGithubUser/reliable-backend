@@ -55,6 +55,8 @@ With `No Reset On Close=true` the reset never happens, so the lock survives reus
 
 A session-level lock needs a connection that the leader opens for that purpose and keeps open for as long as it leads. Give that connection `Pooling=false`, so that disposing it ends the session and releases the lock (checked in a separate test).
 
+**Pick a key that nothing else uses.** It is only a number, shared by everything that uses the same database. If a library or another job also locks `42`, one of the two never starts, and no error tells you why. The lock is also [local to one database](https://www.postgresql.org/docs/17/view-pg-locks.html), so all instances must connect to the same one (from the docs, not tested).
+
 ## When the leader's lock connection dies
 
 Two relay instances, A and B:
@@ -92,6 +94,27 @@ rows written by A after the kill: 3-4; while B was leader: 0; rows by B: 57-58
 
 A's work went through the session that held the lock, so nothing A wrote could land after the lock was gone. Its next insert failed, and A stopped.
 
+The core of that variant, from the test, without its logging:
+
+```csharp
+await using var lockConn = await pool.OpenConnectionAsync();
+while (!stop.IsCancellationRequested)
+{
+    await using var take = new NpgsqlCommand($"select pg_try_advisory_lock({key})", lockConn);
+    if ((bool)(await take.ExecuteScalarAsync())!) break;
+    await Task.Delay(200);
+}
+while (!stop.IsCancellationRequested)
+{
+    await using var insert = new NpgsqlCommand($"insert into {table} values (@i, @t)", lockConn);   // the lock connection
+    insert.Parameters.AddWithValue("i", name); insert.Parameters.AddWithValue("t", clock.Elapsed.TotalSeconds);
+    await insert.ExecuteNonQueryAsync();
+    await Task.Delay(50);
+}
+```
+
+The test's data source is a normal pool. In a relay, open `lockConn` with `Pooling=false`, as above. When that connection breaks, you are no longer the leader: dispose it, open a new one and start again at the first loop.
+
 The 0.19 seconds is not how long the session lived after the kill. The test reads its clock before it sends `pg_terminate_backend`, and in this variant it first had to open a connection for that command. A wrote 3 to 4 more rows in that time, all before B took over. In a separate test, measured on the server, such a session was gone about 2 milliseconds after the signal, and at most 13 in 60 kills. In an earlier version of the test, B's takeover in this variant took 0.39 seconds.
 
 ## When the connection dies silently, each side finds out at its own time
@@ -115,9 +138,11 @@ Working through the lock connection fences writes to *this database*, and only t
 
 The publish does not go through the database connection. A deposed leader in the middle of a batch can still publish after B has taken over, until its next database call fails. An advisory lock narrows that window but cannot close it. What makes the outbox safe in the end is [consumers that tolerate duplicates](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and also old messages that arrive late: a deposed leader can publish an older message after the new one has published newer ones.
 
-If database writes must use other connections, give them their own fence: a table row with a term number that each new leader raises. Every write reads that row `for share` in its own transaction, and stops if the term is no longer its own. In 30 takeovers in a separate test, no row by the old leader was committed after the new leader had raised the term. Without the fence there were 211 to 230 such rows per ten takeovers, and with a plain `select` of the term still 6 to 10.
+### If the leader must write through other connections: a term number
 
-In that test the old leader wrote one row at a time. If your leader writes in parallel, raise the term with a table lock. Do it in one transaction, after you get the advisory lock and before your first write:
+Skip this part if all the leader's writes go through the lock connection. If they must use other connections, give them their own fence: a table row with a term number that each new leader raises. Every write reads that row `for share` in its own transaction, and stops if the term is no longer its own. In 30 takeovers in a separate test, no row by the old leader was committed after the new leader had raised the term. Without the fence there were 211 to 230 such rows per ten takeovers, and with a plain `select` of the term still 6 to 10.
+
+In that test the old leader wrote one row at a time. If your leader writes in parallel, raise the term with a table lock. Do it on the lock connection, in one transaction, after you get the advisory lock and before your first write. On another connection, an instance that has just lost the lock could still raise the term and shut out the real leader.
 
 ```sql
 begin;
@@ -141,7 +166,9 @@ It has limits, also tested:
 
 If raising the term fails, do not write. If the server closed the session (25P04 or 25P03), the advisory lock is gone too: open a new connection and take the lock again before anything else. Otherwise roll back first: without that, the next try on the same connection fails with 25P02. Then try again, or close the lock connection so that another instance can lead. While a writer still hangs, the next try has to wait for it too. End that writer's session with `pg_terminate_backend`: in the test the next try then worked at once. Closing helps only if that connection has `Pooling=false`: another instance then got the lock at once. With a pooled connection it did not get it in the 20 seconds that I waited (3 runs each).
 
-Two more failures this test does not cover:
+### For every leader: failover and PgBouncer
+
+Two more failures that my tests on this page do not cover:
 
 - **A database failover** kills all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well.
 - **PgBouncer in transaction mode** hands a client a different server connection for every transaction. A session-level advisory lock is meaningless behind it.
@@ -152,6 +179,7 @@ Two more failures this test does not cover:
   - Call it inside an explicit transaction. In autocommit mode the lock is released as soon as that single statement finishes.
   - Take it before selecting the pending rows, under READ COMMITTED. Under REPEATABLE READ the snapshot can predate the previous holder's commit, so the next relay may publish the same batch again.
   - The transaction stays open across the broker publish. If the session dies meanwhile, the lock is free before the publish is done.
+- **A library.** [DistributedLock.Postgres](https://github.com/madelson/DistributedLock/blob/master/docs/DistributedLock.Postgres.md) takes the same advisory locks and manages the connection for you. Watch the handle's [`HandleLostToken`](https://github.com/madelson/DistributedLock/blob/master/src/DistributedLock.Core/IDistributedSynchronizationHandle.cs), which reports a lost connection, and stop working when it is cancelled. If you give it a connection string, your writes go through other connections, so they still need the [fence](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#fence) above (from its docs, not tested).
 - **Row locks.** Claiming outbox rows with `FOR UPDATE SKIP LOCKED` lets several relays run at once without a leader (see [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html)). The price is that order is only roughly kept, which matters for an outbox; see [sequence ids and commit order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 
 ## Checklist
