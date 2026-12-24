@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html
 - Summary: Npgsql hands out a dead connection, then empties the pool at the first failure: 1 of 20 sequential requests failed, but 10 of 10 concurrent ones.
@@ -20,6 +20,8 @@ A .NET service has a warm Npgsql connection pool. PostgreSQL restarts: a failove
 - **[EF Core with `EnableRetryOnFailure()`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html#ef):** no failed request. A retry is the fix, but [a write needs a key or a check first](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit).
 
 [Shorter pool lifetimes or a keepalive](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html#settings) help only if they act before the next request, and with real traffic they rarely do.
+
+**Do requests keep failing with `ObjectDisposedException` (`ManualResetEventSlim`)?** That is [a bug in Npgsql 10.0.2](https://github.com/npgsql/npgsql/issues/6506), which EF Core provider 10.0.1 brings in: a damaged connection stays in the pool. It followed 8 of 3,600 Docker restarts in a separate test. [Clear the pool](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html#what-to-do) to stop the errors, then update. 10.0.3 has the fix, but use 10.0.4 or later, which [also fixes a timeout bug](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html). EF Core provider 10.0.4 brings it in.
 
 ## The results
 

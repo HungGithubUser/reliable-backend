@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html
 - Summary: If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.
@@ -121,6 +121,8 @@ The `ConsumeContext`'s token had been cancelled by the time the work finished. T
 ### A long handler holds up reconnecting
 
 MassTransit tried to reconnect only after the handlers in flight had returned, at 9.0 seconds after work that ended at 8.0, and in the heartbeat case at 31.0 seconds although the connection closed at 15.3. [The source](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Transports/ConsumerAgent.cs) agrees: the old consumer waits for every running handler before it stops, with no time limit by default. So one handler that hangs can keep the whole endpoint from consuming after a broker restart. That is a second reason to pass the token.
+
+Before 8.5.13, reconnecting can also hang without a slow handler. In a separate local test, one reconnect was accepted but never answered. 8.5.10 and 8.5.12 were still not consuming 75 seconds after the broker was reachable again. 8.5.13, with [the fix in RabbitMQ.Client 7.3.0](https://github.com/rabbitmq/rabbitmq-dotnet-client/pull/2104), recovered (5 of 5 runs each), so upgrade. The stuck bus reported `Degraded`, and an ASP.NET Core health endpoint answers 200 for that by default. Until you upgrade, alert when `Degraded` lasts for minutes, then restart the service. Do not use this check as a Kubernetes liveness probe: a long broker outage would restart every pod.
 
 ## 2. Frozen for 20 seconds, default heartbeat: no duplicates in this test
 

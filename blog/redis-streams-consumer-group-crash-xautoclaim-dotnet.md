@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/redis
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a Redis Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html
 - Summary: A crashed consumer's message stays pending until your code claims it with XAUTOCLAIM. A handler slower than min-idle-time can have its message run twice.
@@ -49,6 +49,7 @@ A, B and C are consumers. The PEL (Pending Entries List) is the group's list of 
 - **Use stable consumer names** and read with `0` on start-up, so a restarted consumer finishes its own pending messages first.
 - **Never delete a consumer that has pending messages.** `XGROUP DELCONSUMER` removes its PEL too: the docs say those messages "will become unclaimable" ([XGROUP DELCONSUMER](https://redis.io/docs/latest/commands/xgroup-delconsumer/)). Claim them first.
 - **Watch the PEL.** `XPENDING` shows each pending message's owner, idle time and delivery count. A growing count or a large idle time means messages are read but not acked. For messages that nobody has read yet, watch `lag` in [`XINFO GROUPS`](https://redis.io/docs/latest/commands/xinfo-groups/) (Redis 7.0 or later, `StreamGroupInfo.Lag` in StackExchange.Redis). Do not treat a null as 0: it is null after unread messages were trimmed or deleted, or when the group was created at an ID in the middle of the stream, until the group has read the last message (from the docs, not tested).
+- **Use StackExchange.Redis 3.6.0 or later.** From 3.0.7 up to 3.5.15, the version I tested, a connection could stop sending for good, and every command on it then timed out ([release notes](https://github.com/StackExchange/StackExchange.Redis/releases/tag/3.6.0); I did not see it, and did not test 3.6.0).
 - **Check persistence.** The image I tested starts with `appendonly no` and periodic snapshots, so a crash of Redis itself loses everything since the last snapshot. With AOF and the default `appendfsync everysec`, [you can lose about one second](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/).
 - **Keep the Redis server's clock steady.** Idle time is measured with the server's wall clock, so a forward jump makes pending messages look older and lets the claim loop take them early.
 

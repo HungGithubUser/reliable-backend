@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html
 - Summary: Lost updates, duplicate rows, an exhausted pool, failed retries: find your symptom, read the one-line answer, then open the test and the fix.
 
@@ -36,7 +36,7 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 ## Queries fail or hang
 
 - ["The connection pool has been exhausted"](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html): 30 parallel handlers held a pool of 10 across a 5 s API call, and 20 of them failed after 3 s. Making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. If the error also comes with little load, [look for a leak first](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#which): a connection that is never disposed.
-- [Requests fail after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html): the pool hands out a dead connection, then empties itself after the first failure. 1 of 20 sequential requests failed, and all 10 of a concurrent burst. `EnableRetryOnFailure` hid every failure for these reads.
+- [Requests fail after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html): the pool hands out a dead connection, then empties itself after the first failure. 1 of 20 sequential requests failed, and all 10 of a concurrent burst. `EnableRetryOnFailure` hid every failure for these reads. It does not retry the `ObjectDisposedException` that [a bug in Npgsql 10.0.2](https://github.com/npgsql/npgsql/issues/6506) can cause after a restart: update to 10.0.4 or later.
 - [A 30-second timeout takes 60 seconds, or a failed COMMIT was saved](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html): on a frozen server a command fails after Command Timeout plus twice Timeout. A COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.
 - [Which errors should you retry, and why do you see 25P02?](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) Deadlocks, serialization failures and killed connections are transient; a server `statement_timeout` is not. 25P02 means that one statement was retried inside a failed transaction: retry the whole transaction.
 - [Every request is slow, and the database is in another zone or region](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html): count round trips. A `SaveChanges` of one row was 1 round trip, 4 inside your own transaction and 7 with two calls; a new connection was 4, and 5 for the first one of a pool.

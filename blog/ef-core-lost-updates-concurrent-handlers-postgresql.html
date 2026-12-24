@@ -82,7 +82,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL","description":"Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Lost updates in parallel .NET message handlers: measured with EF Core on PostgreSQL","description":"Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -144,6 +144,7 @@ await db.SaveChangesAsync();</code></pre>
 <p>This loop is for a handler that can decide again by itself. When a user saves a form, a retry would write their values over a change they never saw. Send <code>Version</code> along with the form, and put it back before you save, <a href="https://learn.microsoft.com/en-us/aspnet/core/data/ef-rp/concurrency">as Microsoft's tutorial does</a>:</p>
 <pre><code class="language-csharp">db.Entry(stock).Property(s =&gt; s.Version).OriginalValue = request.Version;</code></pre>
 <p>On <code>DbUpdateConcurrencyException</code>, show the user the current values, or return a 409 from an API.</p>
+<p>From version 11 of Npgsql's EF Core provider, a deadlock (40P01) or a serialization failure (40001) during <code>SaveChanges</code> throws this exception too, with the <code>PostgresException</code> inside (<a href="https://www.npgsql.org/efcore/release-notes/11.0.html">release notes</a>, not tested here; I used version 10). After a deadlock the row may not have changed at all, so check <code>InnerException</code> before you tell a user that somebody else edited it.</p>
 
 <h2 id="atomic">With an atomic update: correct, no conflicts, no retries</h2>
 <pre><code class="language-csharp">var updated = await db.Stock

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/wolve
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL and RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html
 - Summary: In a 20 s RabbitMQ outage the durable outbox delivered all 200 messages. Buffered lost 100. Inline lost 2, and also a message sent alone. No exception.
@@ -191,7 +191,7 @@ With `HealthCheckPollingTime` 10 seconds and `StaleNodeEjectionThreshold` 2, nod
 
 ### The settings that control crash recovery
 
-The main one is `opts.Durability.StaleNodeTimeout`, together with `HealthCheckPollingTime` and `StaleNodeEjectionThreshold`. You can lower the timeout, but the docs warn about a node that is only paused (a long GC, a frozen VM). It gets ejected while alive and its work is recovered by others, which can mean duplicates. They suggest setting it "comfortably above the longest pause you've seen".
+The main one is `opts.Durability.StaleNodeTimeout`, together with `HealthCheckPollingTime` and `StaleNodeEjectionThreshold`. You can lower the timeout, but the docs warn about a node that is only paused (a long GC, a frozen VM). It gets ejected while alive and its work is recovered by others, which can mean duplicates. [From 7.3](https://wolverinefx.net/guide/durability/leadership-and-troubleshooting.html), a node that finds it was ejected no longer sends the outgoing messages it still held, but a send that was already under way can still arrive twice (from the docs; I tested 7.1.1). The docs suggest setting it "comfortably above the longest pause you've seen".
 
 There is also `OutboxStaleTime` (1 hour by default since 7.0), a backstop for rows a live node owns and has lost track of. It did not play a part here.
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/evolu
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested on 8.3.2 and 8.5.13
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html
 - Summary: With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.
@@ -60,6 +60,86 @@ I reproduced the bug with a [small test](https://github.com/HungGithubUser/relia
 
 The integration tests replace the application's whole MassTransit setup with [`AddMassTransitTestHarness`](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet.Common/Fitnet.Common.IntegrationTestsToolbox/TestEngine/EventBus/EventBusExtensions.cs#L21), which has no outbox, so `Publish` goes straight to the harness and the "event was published" assertion holds. A test that replaces the outbox cannot find outbox bugs. Keep the real outbox in at least one test, with a real database, as above.
 
+### Other ways the outbox is skipped
+
+The order of the two lines is one way. I ran the others on MassTransit 8.5.13 with PostgreSQL 17 and RabbitMQ 4.1, each five times with a commit and five times with a rollback (the test code is not yet in the repository). `Publish` never threw. Look for the symptom you have.
+
+**The data is saved, but no message is sent:**
+
+- **`IPublishEndpoint` from a new scope**, also inside an [EF Core interceptor](https://github.com/MassTransit/MassTransit/discussions/5911), or a context from `IDbContextFactory`. Take both from the same scope. (If the new scope saves its own context, the message is sent even when your transaction rolls back.)
+- **Save, publish, then commit your own transaction.** Publish, save, commit.
+- **`UseBusOutbox()` for two DbContexts.** The one registered first loses its messages, and the log shows "ProcessMessageBatch faulted". Use it for one DbContext only.
+
+**The transaction is rolled back, but the message is sent:**
+
+- **`IBus`.** Use `IPublishEndpoint`.
+- **A second bus (MultiBus).** The outbox [does not work with it](https://github.com/MassTransit/MassTransit/issues/4934). Publish on the default bus.
+
+**The consumer fails, but every attempt sends a message:**
+
+- **The endpoint has no `UseEntityFrameworkOutbox`.** The bus outbox does not cover consumers, and `AddConfigureEndpointsCallback` does not reach a `ReceiveEndpoint` you write yourself. Set it on every endpoint that publishes.
+- **`e.Handler<T>`, or `IBus` in a consumer**, even with the outbox on the endpoint. Use a consumer class with `IPublishEndpoint`.
+- **A [scoped filter](https://github.com/MassTransit/MassTransit/issues/5829) or an interceptor that takes `IPublishEndpoint` before the outbox starts.** Add the filter on the endpoint, after the outbox. In the interceptor, resolve it only when there is an event to publish.
+
+### A check for your own tests
+
+This interceptor records what each transaction tries to save. In my runs the check failed for every case above and passed for every correct set-up:
+
+```csharp
+using System.Collections.Concurrent;
+using MassTransit;
+using MassTransit.EntityFrameworkCoreIntegration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+public sealed class OutboxRecorder : SaveChangesInterceptor
+{
+    readonly ConcurrentDictionary<object, ConcurrentQueue<object>> _saves = new();
+
+    public bool SavedTogether<TEntity, TMessage>() where TMessage : class => _saves.Values.Any(s =>
+        s.OfType<TEntity>().Any() &&
+        s.OfType<OutboxMessage>().Any(m => m.MessageType.Split(';').Contains(MessageUrn.ForTypeString<TMessage>())));
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData e, InterceptionResult<int> result)
+    {
+        Record(e.Context!);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData e, InterceptionResult<int> result, CancellationToken ct = default)
+    {
+        Record(e.Context!);
+        return new(result);
+    }
+
+    void Record(DbContext db)
+    {
+        // No open transaction: this save is its own transaction.
+        object transaction = db.Database.CurrentTransaction?.TransactionId ?? new object();
+        foreach (var entry in db.ChangeTracker.Entries().Where(x => x.State != EntityState.Unchanged))
+            _saves.GetOrAdd(transaction, _ => new()).Enqueue(entry.Entity);
+    }
+}
+```
+
+In the test (EF Core 9 or later):
+
+```csharp
+// After the application's own registration, with a new recorder for every test:
+var recorder = new OutboxRecorder();
+services.ConfigureDbContext<ShopDb>(o => o.AddInterceptors(recorder));
+
+// Call the endpoint, or let the consumer finish, then:
+Assert.True(recorder.SavedTogether<Order, OrderPlaced>());
+```
+
+Use the application's real MassTransit registration and a real database, not `AddMassTransitTestHarness`. Know its limits:
+
+- **It can pass wrongly** when a transaction is rolled back or retried, because it records before the save, or when tests share a recorder.
+- **It can fail wrongly** with several saves in a `TransactionScope`, or when an interceptor added in `OnConfiguring` publishes.
+- **It covers only** the paths your tests run, and the entity and message you name.
+
 ## What the project already does right
 
 - **The Passes consumer uses the consumer outbox and inbox.** [`UseEntityFrameworkOutbox<PassesPersistence>`](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Passes/Fitnet.Passes.Api/RegisterPass/ContractSignedEventConsumerDefinition.cs#L20) on the receive endpoint means MassTransit [opens a transaction, runs the consumer, saves and commits](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/EntityFrameworkOutboxContextFactory.cs#L47-L104), with an inbox row per message. The new pass and the `PassRegisteredEvent` the consumer publishes are stored together, and a redelivered `ContractSignedEvent` is recognised as a duplicate. In a consumer like this one, publishing after your own `SaveChangesAsync` is fine, because the middleware saves again.
@@ -71,7 +151,7 @@ Read, not run. `PassExpiredEvent` is meant to reach [PassExpiredEventConsumer](h
 
 **The fix** (not tested): add the Offers consumer to the one existing registration, for example by letting each module hand its consumers to the host. A second `AddMassTransit` call in the Offers module does not work: MassTransit [allows one per container and throws](https://github.com/MassTransit/MassTransit/blob/v8.3.2/src/MassTransit/Configuration/DependencyInjection/DependencyInjectionRegistrationExtensions.cs#L30-L34).
 
-The consumer also [saves the offer and then publishes directly](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L18-L21), without the outbox the Passes consumer uses. If the publish fails, the offer is stored without its event, and running the consumer again stores a second offer. The `UseEntityFrameworkOutbox` setup of the Passes consumer fixes both the lost event and the duplicate. Offers has its own DbContext, so it needs its own `AddEntityFrameworkOutbox` registration and its own inbox and outbox tables.
+The consumer also [saves the offer and then publishes directly](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L18-L21), without the outbox the Passes consumer uses. If the publish fails, the offer is stored without its event, and running the consumer again stores a second offer. The `UseEntityFrameworkOutbox` setup of the Passes consumer fixes both the lost event and the duplicate. Offers has its own DbContext, so it needs its own `AddEntityFrameworkOutbox` registration and its own inbox and outbox tables. Leave `UseBusOutbox()` out of that second registration: the last one wins, so the Passes endpoint would lose its events ([tested in a small program](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#other-ways), not in this project). MassTransit's maintainer calls [two registrations unsupported](https://github.com/MassTransit/MassTransit/issues/6152). In my test they worked with the bus outbox on only one of them.
 
 ## 3. The Contracts service publishes without an outbox
 

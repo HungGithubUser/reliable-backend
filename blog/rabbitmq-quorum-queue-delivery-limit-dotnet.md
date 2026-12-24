@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html
 - Summary: With the default limit of 20 redeliveries, a message without a dead-letter exchange is deleted. On 4.4, nack with requeue did not count and looped.
@@ -140,7 +140,7 @@ I tested it on 4.1.8 and 4.4.2 with a consumer process that was killed on every 
 ## What to do
 
 - **Give every quorum queue a dead-letter exchange.** A [policy](https://www.rabbitmq.com/docs/policies) with `dead-letter-exchange` covers queues you or MassTransit already declared. Only one policy applies to a queue, so if it already has one, add the key to that policy. Changing `x-` arguments on an existing queue fails with `PRECONDITION_FAILED` (see the [dead-letter queue post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html)). Declare the exchange, its queue and the binding first: if the exchange is missing, dead-lettered messages are [silently dropped](https://www.rabbitmq.com/docs/dlx). I tested the policy on a queue MassTransit had already declared, on 4.1.8 and 4.4.2: the message arrived in the dead-letter queue in 6 of 6 runs, and was lost in 6 of 6 when the exchange did not exist.
-- **To change the limit, set `delivery-limit` in that same policy.** If the queue was also declared with `x-delivery-limit`, [the lower of the two applies](https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_quorum_queue.erl#L380-L384), so a policy cannot raise it. `-1` turns the limit off, unless the other place sets a real number: then that number applies. The [docs advise against](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling-configuring-limit) turning it off. (From the docs and source, not tested.)
+- **To change the limit, set `delivery-limit` in that same policy.** If the queue was also declared with `x-delivery-limit`, [the lower of the two applies](https://github.com/rabbitmq/rabbitmq-server/blob/v4.1.8/deps/rabbit/src/rabbit_quorum_queue.erl#L380-L384), so a policy cannot raise it. `-1` turns the limit off, unless the other place sets a real number: then that number applies. The [docs advise against](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling-configuring-limit) turning it off. I tested all of this on 4.1.8, 4.2.9, 4.3.9 and 4.4.2, with a policy set on an existing queue: it applied at once, in 5 of 5 runs each. The [4.4.0 release notes](https://github.com/rabbitmq/rabbitmq-server/blob/main/release-notes/4.4.0.md) say that a policy could not change the limit before. On this single node it could.
 - **With MassTransit, do not count on `_error` catching everything.** A consumer that dies or loses its connection before the ack needs that dead-letter exchange on the receive queue.
 - **Do not use `BasicNack(requeue: true)` as a retry loop.** On 4.3 and later it is not counted, has no `x-delivery-count` header, and loops without end. Nack or reject with `requeue: false` to dead-letter, or reject with a [delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#delayed-retry).
 - **Make side effects idempotent.** A message can run 21 times before the limit stops it. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
@@ -152,7 +152,7 @@ I tested it on 4.1.8 and 4.4.2 with a consumer process that was killed on every 
 
 ### Time between tries: delayed retry, from 4.3
 
-Quorum queues have [a delayed retry built in](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry), off by default. RabbitMQ 4.2.9 refuses the policy. I tested it on 4.3.9 and 4.4.2, on a queue declared with a delivery limit of 5, with these keys in a policy: `delayed-retry-type` `all`, `delayed-retry-min` 1000 and `delayed-retry-max` 3000. A rejected message came back after 1, 2, 3, 3 and 3 seconds and was then dead-lettered, and another message was handled in the meantime.
+Quorum queues have [a delayed retry built in](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry), off by default. RabbitMQ 4.2.9 refuses the policy, and it needs 4.3.1 or later ([release notes](https://github.com/rabbitmq/rabbitmq-server/blob/main/release-notes/4.3.1.md)). I tested it on 4.3.9 and 4.4.2, on a queue declared with a delivery limit of 5, with these keys in a policy: `delayed-retry-type` `all`, `delayed-retry-min` 1000 and `delayed-retry-max` 3000. A rejected message came back after 1, 2, 3, 3 and 3 seconds and was then dead-lettered, and another message was handled in the meantime.
 
 Put the keys in the same policy as the dead-letter exchange, because only one policy applies to a queue. It works with reject, not with nack: a nacked message came back every second without end, and with type `failed` it looped with no delay at all.
 
@@ -197,7 +197,7 @@ Each scenario ran twice with the final version of [the test](https://github.com/
 - MassTransit and the dead-letter headers on RabbitMQ 4.2 and 4.3. The delivery counts were checked there with RabbitMQ.Client, on 4.2.9 and 4.3.9.
 - More than one message at a time without a dead-letter exchange.
 - Other failures of the dead-letter step than a broker restart, for example a full or missing dead-letter queue with `at-least-once`.
-- A limit of `-1` (the docs say it disables the limit), or a limit set by policy. A limit of 2 and of 5, set as a queue argument, worked as expected.
+- A limit changed by policy on a cluster, or while the queue has no leader. On one node, a limit of -1, 2, 5 and 30 worked as expected.
 - MassTransit with retry, redelivery or an outbox.
 - AMQP 1.0 clients and the `modified` outcome, which the docs describe separately.
 

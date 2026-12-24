@@ -82,7 +82,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed","description":"On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -130,7 +130,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <h3>What does not shorten the wait</h3>
 <ul>
 <li><strong><code>Cancellation Timeout=-1</code></strong> made no difference. The <a href="https://www.npgsql.org/doc/connection-string-parameters.html">documentation</a> describes it as skipping the wait for a cancellation response, and that wait only starts <em>after</em> a cancel request has been delivered.</li>
-<li><strong>A <code>CancellationToken</code></strong> takes the same route: when it fires, Npgsql first tries the same cancel request. In a separate test a 5-second token ended the query after 35 seconds with the defaults, and after 15 with <code>Timeout=5</code>: the token's time plus twice <code>Timeout</code>. </li>
+<li><strong>A <code>CancellationToken</code></strong> takes the same route: when it fires, Npgsql first tries the same cancel request. In a separate test a 5-second token ended the query after 35 seconds with the defaults, and after 15 with <code>Timeout=5</code>: the token's time plus twice <code>Timeout</code>. That test ran without pooling. With a connection reused from the pool it can take longer: <a href="https://github.com/npgsql/npgsql/issues/6662">an open issue</a> reports that during the first command the token does nothing until <code>Command Timeout</code> has run out, so 60 seconds with the defaults (on 10.0.3, not tested here).</li>
 <li><strong><code>WaitAsync(TimeSpan.FromSeconds(5))</code></strong> on the command's task did return after 5 seconds, but it only stops the waiting. The query keeps running and holds its connection, and a write can still take effect later. I did not test what happens when your code then disposes that connection.</li>
 </ul>
 <p>The source also shows that the cancel attempt runs synchronously, so for those seconds it blocks a thread-pool thread even in async code.</p>
@@ -153,7 +153,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <h2 id="pool">3. The pool hands out connections to a frozen server</h2>
 <p>Opening a pooled connection does not talk to the server, so <code>OpenAsync</code> returned in under a millisecond during the freeze. The failure only came on the first query. A health check that only opens a connection says nothing about whether the database answers.</p>
 <p>After the timeout, Npgsql had broken and closed the connection. According to the source, a timeout like this also clears the pool, unless you set <code>Cancellation Timeout=-1</code>. In the pooled test, the next open and query after the server came back made a fresh connection and worked in 0.2 to 0.3 seconds. Nothing needed a restart.</p>
-<p>A fresh connection with <code>Timeout=5</code> failed after 5.0 seconds, as configured, also with <code>IsTransient=True</code>.</p>
+<p>A fresh connection with <code>Timeout=5</code> failed after 5.0 seconds, as configured, also with <code>IsTransient=True</code>. Use 10.0.4 or later: older versions can sometimes wait much longer. On 10.0.3, <a href="https://github.com/npgsql/npgsql/issues/6655">a user saw it</a> in 2% of opens with <code>Timeout=1</code>.</p>
 
 <h2 id="set">What to set</h2>
 <ul>

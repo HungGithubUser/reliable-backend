@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html
 - Summary: Kafka keeps order only inside one partition. Use the same key and partitioner, publish and handle one at a time, and check a version in the consumer.
 
@@ -199,7 +199,7 @@ In a test the sketch kept all 100 keys in order, as long as no partition moved. 
 
 **First check whether more partitions and more consumer instances would give you the same throughput with the simple loop.** Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests the offset bookkeeping.
 
-[KafkaFlow](https://farfetch.github.io/kafkaflow/docs/guides/consumers), a .NET library, has that bookkeeping built in: in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, [a message whose handler throws also counts as done](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs), so handle failures inside the handler. I have not tested it.
+[KafkaFlow](https://farfetch.github.io/kafkaflow/docs/guides/consumers), a .NET library, has that bookkeeping built in: in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, [a message whose handler throws also counts as done](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs), so handle failures inside the handler. In my test such a message was not retried, not even after a restart. Killing the process lost nothing, but a rebalance with `CooperativeSticky` and slow handlers did: see [the test results](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#libraries).
 
 Kafka's newer share groups are not a way around this. They let more consumers than partitions share the work, but [records can be delivered out of order](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), also for one key. And Confluent.Kafka 2.16.0 has no share consumer: librdkafka has only [a preview in its C API](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#share-consumers-queues-for-kafka), not recommended for production.
 

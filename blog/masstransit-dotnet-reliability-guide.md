@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
 - Summary: Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.
 
@@ -21,7 +21,7 @@ Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. A
 
 ## An event was never sent, or `Publish` hangs
 
-- [The state was saved, but the outbox table is empty](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, a `Publish` after `SaveChangesAsync` outside a consumer is silently dropped. The fix is to swap two lines. Reproduced on 8.3.2 and 8.5.13 against real PostgreSQL, with the in-memory transport.
+- [The state was saved, but the outbox table is empty](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html): with the bus outbox, a `Publish` after `SaveChangesAsync` outside a consumer is silently dropped. The fix is to swap two lines. Reproduced on 8.3.2 and 8.5.13 against real PostgreSQL, with the in-memory transport. [Other ways to skip the outbox](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#other-ways), such as `IBus`, a new scope or a consumer endpoint without it, are on the same page, with a check for your tests.
 - [`Publish` hangs while RabbitMQ is away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html): without a token it never threw, and was still pending after 150 s against a frozen broker. Pass a token with a deadline and set your own `MessageId`, or let the EF Core bus outbox send it. A cancelled publish means "maybe delivered": with the default heartbeat, 4 of 4 still arrived after a freeze. Use 8.5.13 or later: on an earlier 8.x, a user [reported](https://github.com/MassTransit/MassTransit/issues/6271) publishes that ignored the cancelled token, which the maintainer could not reproduce on 8.5.13 (not in my tests).
 - [Your own outbox lost a message, or is stuck behind one](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html): marking a failed row as processed lost it after a one-off failure; stopping left 3 messages stuck behind a poison one. Retry, then park the row, but do not count a broker outage as a try: that parked 2 healthy messages. Tested with the in-memory transport.
 - [Your own outbox sends messages again](https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html): in EshopModularMonoliths, one failed publish left all 5 rows unprocessed, and the next pass sent 3 duplicates. Two processors whose passes overlapped delivered 20 checkouts 40 times. The tested fix locks the rows, limits the batch and stops at the first failure. Tested with the in-memory transport.
@@ -55,7 +55,7 @@ Support for MassTransit v8 has an end date of 31 December 2026, and v9 needs a p
 ## What to check in your own code
 
 - A cancelled or timed-out `Publish` is treated as "maybe delivered": set your own `MessageId` from the first attempt and retry with the same one. A second `Publish` call gets a new id, also from a retried handler, and in my test so did MassTransit's own resend after a broken connection. `UseMessageRetry` and delayed redelivery keep the id of the incoming message.
-- With the bus outbox, every publish outside a consumer happens before the `SaveChangesAsync` that should carry it, and every service that changes state and publishes uses the outbox.
+- With the bus outbox, every publish outside a consumer happens before the `SaveChangesAsync` that should carry it, and every service that changes state and publishes uses the outbox. Every consumer endpoint that publishes has its own `UseEntityFrameworkOutbox`: the bus outbox does not cover it.
 - Side effects are idempotent: a unique constraint on a processed-message key, written in the same transaction as the side effect, and the message id passed as the idempotency key to external APIs that take one.
 - A business key with a unique constraint covers messages that are published again with a new MessageId.
 - There are alerts on the error queue depth and on the age of the oldest unpublished outbox row.

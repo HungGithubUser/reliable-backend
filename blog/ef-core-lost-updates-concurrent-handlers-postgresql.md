@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html
 - Summary: Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.
@@ -91,6 +91,8 @@ db.Entry(stock).Property(s => s.Version).OriginalValue = request.Version;
 ```
 
 On `DbUpdateConcurrencyException`, show the user the current values, or return a 409 from an API.
+
+From version 11 of Npgsql's EF Core provider, a deadlock (40P01) or a serialization failure (40001) during `SaveChanges` throws this exception too, with the `PostgresException` inside ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html), not tested here; I used version 10). After a deadlock the row may not have changed at all, so check `InnerException` before you tell a user that somebody else edited it.
 
 ## With an atomic update: correct, no conflicts, no retries
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/hangf
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html
 - Summary: By default Hangfire.PostgreSql starts an unfinished job again after 30 minutes, even if still running. With sliding invisibility, a slow job ran once.
@@ -40,7 +40,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Make every job idempotent.** Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done under a unique key, such as an order id, in the same transaction as the job's own changes. A check at the start is not enough on its own: two copies running at once can both pass it. For a call to another system, send it the same key. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html); the same pattern works for jobs.
 
-- **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with `IsLightweightServer`.
+- **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with `IsLightweightServer`, and it can fail with [Npgsql's legacy timestamp switch](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html#legacy-timestamp-switch).
 
 - **Then lower `InvisibilityTimeout`.** With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
 
@@ -90,6 +90,16 @@ The defaults, from [`PostgreSqlStorageOptions.cs`](https://github.com/hangfire-p
 In Hangfire.SqlServer 1.8.25, `SlidingInvisibilityTimeout` is set to 5 minutes by default, so it is on ([`SqlServerStorageOptions.cs`](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.SqlServer/SqlServerStorageOptions.cs)), and its old `InvisibilityTimeout` is marked obsolete.
 
 With `UseSlidingInvisibilityTimeout = true`, a background process refreshes `fetchedat` for every running job, every `InvisibilityTimeout / 5` ([`PostgreSqlFetchedJob.cs`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlFetchedJob.cs), [`PostgreSqlHeartbeatProcess.cs`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlHeartbeatProcess.cs)). The option's comment warns that it does not work with `IsLightweightServer`, because that server does not run the storage's background processes.
+
+### Npgsql's legacy timestamp switch can break the keep-alive
+
+This happens with `Npgsql.EnableLegacyTimestampBehavior` on and the process and the PostgreSQL session in different time zones. The keep-alive [looks for the `fetchedat` it read](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlFetchedJob.cs#L162), but the value is sent back shifted (users explain it in [issue 407](https://github.com/hangfire-postgres/Hangfire.PostgreSql/issues/407)). In a separate test, with the process in Amsterdam and the database in UTC, the 25-second job ran twice with sliding on, in 5 of 5 runs. Finished jobs also stayed in `jobqueue`, sliding on or off. With sliding on and the switch off, or both sides in UTC, neither happened.
+
+With sliding on, the log warns: "was fetched by another worker, will not execute keep alive".
+
+- **Best fix: drop the switch, after testing the whole application.** It is not only for Hangfire: writing a `DateTime` that is not UTC to `timestamptz` then throws, values are read back in UTC, and [a new EF Core migration can change column types](https://www.npgsql.org/efcore/release-notes/6.0.html#major-changes-to-timestamp-mapping).
+- **If you cannot:** run the process in UTC and add `Timezone=UTC` to a connection string that only Hangfire uses. Check code that uses `DateTime.Now` or local time first.
+- **Either way, stop all old Hangfire servers before you start the new ones.** Lock times can shift too: in my test, a UTC session took a lock that an Amsterdam session still held.
 
 ## The setup
 

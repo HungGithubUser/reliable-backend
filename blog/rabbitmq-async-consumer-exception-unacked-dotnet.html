@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ.Client 7: what happens to a message when your async handler throws","description":"In RabbitMQ.Client 7 the message is not retried or dead-lettered; with prefetch 1 the consumer stalls. Catch, then ack, nack or reject on every path.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html","datePublished":"2026-12-23","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ.Client 7: what happens to a message when your async handler throws","description":"In RabbitMQ.Client 7 the message is not retried or dead-lettered; with prefetch 1 the consumer stalls. Catch, then ack, nack or reject on every path.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html","datePublished":"2026-12-23","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -104,7 +104,7 @@
 <tr><th>What you see</th><th>What it means</th></tr>
 <tr><td>Unacknowledged never goes back to 0, even when the queue is quiet, and the consumer is still there</td><td>A handler threw, or is still busy. This post is about the first case.</td></tr>
 <tr><td>The same, but unacknowledged is at the prefetch value (times the number of consumers) and ready grows</td><td>Every slot is taken, so the consumers receive nothing more.</td></tr>
-<tr><td>Consumers is 0, ready grows</td><td>The consumer is gone. One cause is <a href="rabbitmq-consumer-timeout-dotnet.html">the consumer timeout</a>.</td></tr>
+<tr><td>Consumers is 0, ready grows</td><td>The consumer is gone. One cause is <a href="rabbitmq-consumer-timeout-dotnet.html">the consumer timeout</a>. Another is a reconnect that got stuck, <a href="https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1871">fixed in RabbitMQ.Client 7.3.0</a>.</td></tr>
 <tr><td>The same message comes back again and again</td><td>Something requeues it: <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">a nack or reject with <code>requeue: true</code></a>.</td></tr>
 </table></div>
 <p><strong>To get going again now,</strong> restart the consumer. When its connection closes, the stuck message goes back to the queue. But it goes back to its old place if possible, so with the same bug it will block the consumer again. Deploy the fix with the restart.</p>

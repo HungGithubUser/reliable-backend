@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html
 - Summary: A rolling deploy that switches to CooperativeSticky leaves the new pods idle. Stop all consumers first. Also: your rebalance handlers get only changes.
@@ -76,7 +76,7 @@ If a CooperativeSticky consumer has no partitions, for example because you run m
 
 I measured the longest pause in A's consumption while B joined, with a producer sending a steady stream of messages (`ORDERS_BENCH=1`, two runs each). The longest gaps were 14–23 ms with eager and 14–104 ms with cooperative: no real difference, and noise from a local broker and a no-op handler.
 
-With nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. A consumer that processes in parallel must wait for in-flight work in its revoked handler. With eager it pays that on every partition, with cooperative only on the moving ones. For a case with real state, see [Confluent's benchmark](https://www.confluent.io/blog/cooperative-rebalancing-in-kafka-streams-consumer-ksqldb/) from 2020: a stateful Kafka Streams (Java) app with 10 instances, restarted one by one, paused for 37 seconds in total with eager and 3.5 seconds with cooperative. That is their measurement, not mine.
+With nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. A consumer that processes in parallel must wait for in-flight work in its revoked handler. With eager it pays that on every partition, with cooperative only on the moving ones, if the code is written for it. KafkaFlow 4.2.0, a .NET library, [stops all its workers](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerManager.cs#L105-L126) with cooperative too. In my test with slow handlers and full buffers, it then [lost messages](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html#libraries) on the partitions it kept. For a case with real state, see [Confluent's benchmark](https://www.confluent.io/blog/cooperative-rebalancing-in-kafka-streams-consumer-ksqldb/) from 2020: a stateful Kafka Streams (Java) app with 10 instances, restarted one by one, paused for 37 seconds in total with eager and 3.5 seconds with cooperative. That is their measurement, not mine.
 
 ## On newer brokers: group.protocol=consumer
 

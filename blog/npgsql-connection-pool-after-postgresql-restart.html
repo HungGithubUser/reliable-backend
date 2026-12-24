@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection","description":"Npgsql hands out a dead connection, then empties the pool at the first failure: 1 of 20 sequential requests failed, but 10 of 10 concurrent ones.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection","description":"Npgsql hands out a dead connection, then empties the pool at the first failure: 1 of 20 sequential requests failed, but 10 of 10 concurrent ones.","url":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -99,6 +99,7 @@
 <li><strong><a href="#ef">EF Core with <code>EnableRetryOnFailure()</code></a>:</strong> no failed request. A retry is the fix, but <a href="npgsql-transient-errors-retries-dotnet.html#commit">a write needs a key or a check first</a>.</li>
 </ul>
 <p><a href="#settings">Shorter pool lifetimes or a keepalive</a> help only if they act before the next request, and with real traffic they rarely do.</p>
+<p><strong>Do requests keep failing with <code>ObjectDisposedException</code> (<code>ManualResetEventSlim</code>)?</strong> That is <a href="https://github.com/npgsql/npgsql/issues/6506">a bug in Npgsql 10.0.2</a>, which EF Core provider 10.0.1 brings in: a damaged connection stays in the pool. It followed 8 of 3,600 Docker restarts in a separate test. <a href="#what-to-do">Clear the pool</a> to stop the errors, then update. 10.0.3 has the fix, but use 10.0.4 or later, which <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">also fixes a timeout bug</a>. EF Core provider 10.0.4 brings it in.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#the-results">The results</a></li>

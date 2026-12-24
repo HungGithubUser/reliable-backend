@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html
 - Summary: Messages missing, processed twice or looping in RabbitMQ? Find the symptom, read the one-line answer, then open the test and the fix for .NET.
 
@@ -35,6 +35,7 @@ The posts use RabbitMQ.Client 7 and MassTransit. Posts that make a measured clai
 
 ## The queue is stuck, slow, or one message loops
 
+- **The consumer never came back after a reconnect**: use RabbitMQ.Client 7.3.0 or later. Before that, one reconnect that was accepted but never answered could [stop automatic recovery](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1871) without a recovery error event. In a local test, 7.2.2 was still not consuming 75 seconds after the broker was reachable again (5 of 5 runs); 7.3.1 recovered in all 5. In your health check, test `connection.IsOpen`, `channel.IsOpen` and `consumer.IsRunning`. If one stays false, dispose the old connection and open a new one, and keep trying while the broker is down. If the broker closed only the channel, [automatic recovery does not reopen it](https://www.rabbitmq.com/client-libraries/dotnet-api-guide): also fix the error that closed it.
 - [The consumer looks healthy but gets no messages](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html): a handler that throws leaves its message unacked until the channel closes, and with prefetch 1 that stalls the consumer. Catch the exception and nack with `requeue: false`.
 - [A failing message comes back at once, again and again](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): a nack with `requeue: true` is a loop, and from RabbitMQ 4.3 the delivery limit no longer stops it (confirmed on 4.3.9 and 4.4.2; 4.2.9 still stops it). Use a dead-letter exchange. For delayed retries, use [the one built into quorum queues](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#built-in-retry) from 4.3 (requeue with reject, not nack), and a wait queue on older brokers and classic queues.
 - [PRECONDITION_FAILED after adding a dead-letter exchange](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): you cannot add arguments to an existing queue. Set the exchange with a policy.

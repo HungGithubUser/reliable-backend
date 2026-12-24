@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html
 - Summary: On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.
@@ -61,7 +61,7 @@ Both give the same error: `Exception while reading from stream`, with `Timeout d
 ### What does not shorten the wait
 
 - **`Cancellation Timeout=-1`** made no difference. The [documentation](https://www.npgsql.org/doc/connection-string-parameters.html) describes it as skipping the wait for a cancellation response, and that wait only starts *after* a cancel request has been delivered.
-- **A `CancellationToken`** takes the same route: when it fires, Npgsql first tries the same cancel request. In a separate test a 5-second token ended the query after 35 seconds with the defaults, and after 15 with `Timeout=5`: the token's time plus twice `Timeout`.
+- **A `CancellationToken`** takes the same route: when it fires, Npgsql first tries the same cancel request. In a separate test a 5-second token ended the query after 35 seconds with the defaults, and after 15 with `Timeout=5`: the token's time plus twice `Timeout`. That test ran without pooling. With a connection reused from the pool it can take longer: [an open issue](https://github.com/npgsql/npgsql/issues/6662) reports that during the first command the token does nothing until `Command Timeout` has run out, so 60 seconds with the defaults (on 10.0.3, not tested here).
 - **`WaitAsync(TimeSpan.FromSeconds(5))`** on the command's task did return after 5 seconds, but it only stops the waiting. The query keeps running and holds its connection, and a write can still take effect later. I did not test what happens when your code then disposes that connection.
 
 The source also shows that the cancel attempt runs synchronously, so for those seconds it blocks a thread-pool thread even in async code.
@@ -94,7 +94,7 @@ Opening a pooled connection does not talk to the server, so `OpenAsync` returned
 
 After the timeout, Npgsql had broken and closed the connection. According to the source, a timeout like this also clears the pool, unless you set `Cancellation Timeout=-1`. In the pooled test, the next open and query after the server came back made a fresh connection and worked in 0.2 to 0.3 seconds. Nothing needed a restart.
 
-A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, also with `IsTransient=True`.
+A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, also with `IsTransient=True`. Use 10.0.4 or later: older versions can sometimes wait much longer. On 10.0.3, [a user saw it](https://github.com/npgsql/npgsql/issues/6655) in 2% of opens with `Timeout=1`.
 
 ## What to set
 

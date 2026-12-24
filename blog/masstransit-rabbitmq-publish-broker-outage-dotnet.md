@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html
 - Summary: Without a cancellation token Publish never threw: still pending after 150 s with a frozen broker. A cancelled publish may still be delivered.
@@ -19,7 +19,7 @@ An outbox relay, or any code that publishes after a database commit, has to deci
 
 **So give every publish a deadline and your own `MessageId`, and treat a timeout as "maybe delivered".** [The details are below](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#todo).
 
-If an API request hangs on `Publish`, consider MassTransit's [EF Core bus outbox](https://masstransit.massient.com/concepts/outbox). The message is then saved with your data in `SaveChangesAsync`, and a background service sends it to RabbitMQ later. Inject `IPublishEndpoint` for this, not `IBus`: only the scoped interfaces write to the outbox.
+If an API request hangs on `Publish`, consider MassTransit's [EF Core bus outbox](https://masstransit.massient.com/concepts/outbox). The message is then saved with your data in `SaveChangesAsync`, and a background service sends it to RabbitMQ later. Inject `IPublishEndpoint` for this, not `IBus`: only the scoped interfaces write to the outbox, and [not in every set-up](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#other-ways).
 
 I tested MassTransit 8.5.13 against a real RabbitMQ 4.1 container, with default settings unless stated. v9 changed how a publish recovers from a lost connection; I did not test it.
 
