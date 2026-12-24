@@ -121,7 +121,7 @@
     opts.Services.AddDbContextWithWolverineIntegration&lt;OrdersDb&gt;(
         x =&gt; x.UseNpgsql(postgres), "wolverine");
 });</code></pre>
-<p>Wolverine 7 also needs the package <code>WolverineFx.RuntimeCompilation</code>, unless you generate its code in advance. If you leave out <code>AutoProvision()</code>, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.</p>
+<p>The packages are <code>WolverineFx.RabbitMQ</code>, <code>WolverineFx.Postgresql</code>, <code>WolverineFx.EntityFrameworkCore</code> and <code>Npgsql.EntityFrameworkCore.PostgreSQL</code>. Wolverine 7 also needs <code>WolverineFx.RuntimeCompilation</code>, or the app stops at startup, unless you generate its code in advance. A reference to that package is enough. If you leave out <code>AutoProvision()</code>, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.</p>
 <p>Then publish through <code>IDbContextOutbox&lt;T&gt;</code>, as in <a href="#setup">the test setup</a>, or from a handler with <a href="#what-to-do">the transactional middleware</a>.</p>
 <p>A transactional outbox stores each outgoing message in your database, in the same transaction as your data. A background agent sends it afterwards. Wolverine has one built in. I built one by hand in <a href="outbox-pattern-dotnet.html">the outbox pattern in .NET without a framework</a>, and tested <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit's publish during a broker outage</a>.</p>
 
@@ -151,7 +151,7 @@
 <h2 id="setup">The test setup</h2>
 <p>One host, one message type, one RabbitMQ queue. Each "request" inserts one order row and publishes <code>OrderPlaced</code>.</p>
 <h3>With the outbox</h3>
-<p>Both the order and the message go through <code>IDbContextOutbox&lt;T&gt;</code>, so they are in one transaction. The test project also references the package <code>WolverineFx.RuntimeCompilation</code> and calls <code>opts.UseRuntimeCompilation()</code>.</p>
+<p>Both the order and the message go through <code>IDbContextOutbox&lt;T&gt;</code>, so they are in one transaction. The test project also references the package <code>WolverineFx.RuntimeCompilation</code> and calls <code>opts.UseRuntimeCompilation()</code>; the call is optional.</p>
 <pre><code>builder.UseWolverine(opts =&gt;
 {
     // as tested; in production also turn on publisher confirms, see "What to do"

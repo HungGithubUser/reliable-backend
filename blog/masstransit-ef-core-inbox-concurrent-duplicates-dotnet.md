@@ -20,7 +20,7 @@ MassTransit's Entity Framework Core inbox drops a duplicate that arrives after t
 
 The fix is a message retry on the endpoint, configured before `UseEntityFrameworkOutbox`. With `UseMessageRetry(r => r.Interval(5, TimeSpan.FromMilliseconds(500)))`, [the losing copy was skipped on its third attempt](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#retry) and nothing went to `_error`. That is enough for up to three copies at once; [more copies need more retries](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#what-to-do).
 
-If you use `ConfigureEndpoints`, set both for every endpoint in [the endpoint callback](https://masstransit.massient.com/configuration/middleware/outbox). I tested this form with two copies at once: the consumer ran once and nothing went to `_error`, in 5 of 5 runs. It comes on top of the usual `AddEntityFrameworkOutbox` registration and the inbox tables:
+If you use `ConfigureEndpoints`, set both for every endpoint in [the endpoint callback](https://masstransit.massient.com/configuration/middleware/outbox). I tested this form with two copies at once: the consumer ran once and nothing went to `_error`, in 5 of 5 runs. It comes on top of the usual `AddEntityFrameworkOutbox` registration and the inbox tables, which you [map in your `DbContext`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html#setup):
 
 ```
 x.AddConfigureEndpointsCallback((context, name, cfg) =>

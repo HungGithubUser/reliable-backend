@@ -44,7 +44,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Then lower `InvisibilityTimeout`.** With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
 
-  Compiled, not run against a database; choose your own minutes:
+  I ran these lines once, with two servers and a job of 6 minutes 40 seconds, longer than the timeout. The job ran once. That is one run, not proof. Choose your own minutes:
 
   ```csharp
   builder.Services.AddHangfire(c => c.UsePostgreSqlStorage(
@@ -224,7 +224,7 @@ Hangfire is upfront about all this:
 ## What this test does not cover
 
 - Other versions than Hangfire.Core and Hangfire.NetCore 1.8.25, Hangfire.PostgreSql 1.21.1, Npgsql 10.0.2 and PostgreSQL 17, on one database. Other storages (SQL Server, Redis) have their own fetch logic, and I did not test them.
-- The default timings. I used an `InvisibilityTimeout` of 10 s (40 s in the separate shutdown test) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.
+- The default timings. I used an `InvisibilityTimeout` of 10 s (40 s in the separate shutdown test, 5 minutes in one run of the set-up to copy) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.
 - `UseNativeDatabaseTransactions = false`, which uses a different fetch query (`Dequeue_UpdateCount`), and `EnableLongPolling`.
 - What happens when the host's own shutdown timeout runs out before Hangfire's.
 - More than one worker per server, or more than one job at a time.

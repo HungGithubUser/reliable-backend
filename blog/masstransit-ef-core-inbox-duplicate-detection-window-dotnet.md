@@ -102,7 +102,19 @@ For those you need a business key: a unique constraint on the order id in the `S
 
 ## The setup
 
-One receive endpoint, `ship-order`, with the EF Core outbox and inbox on PostgreSQL. The window and the retry line are not in the test; add them in production:
+One receive endpoint, `ship-order`, with the EF Core outbox and inbox on PostgreSQL. The package is `MassTransit.EntityFrameworkCore`.
+
+First map MassTransit's three tables in `OnModelCreating` of your `DbContext` ([docs](https://masstransit.massient.com/configuration/middleware/outbox)), and add a migration:
+
+```csharp
+modelBuilder.AddInboxStateEntity();
+modelBuilder.AddOutboxMessageEntity();
+modelBuilder.AddOutboxStateEntity();
+```
+
+Do not skip this. In a separate check without it, the bus started normally, but the consumer was never called. Both messages went to `_error`, in 2 of 2 runs, with `Entity type not found: MassTransit.EntityFrameworkCoreIntegration.InboxState`.
+
+Then add the registration and the endpoint. The window and the retry line are not in the test; add them in production:
 
 ```csharp
 x.AddEntityFrameworkOutbox<InboxDb>(o =>

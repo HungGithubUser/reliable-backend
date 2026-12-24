@@ -44,7 +44,7 @@ builder.UseWolverine(opts =>
 });
 ```
 
-Wolverine 7 also needs the package `WolverineFx.RuntimeCompilation`, unless you generate its code in advance. If you leave out `AutoProvision()`, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.
+The packages are `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.EntityFrameworkCore` and `Npgsql.EntityFrameworkCore.PostgreSQL`. Wolverine 7 also needs `WolverineFx.RuntimeCompilation`, or the app stops at startup, unless you generate its code in advance. A reference to that package is enough. If you leave out `AutoProvision()`, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.
 
 Then publish through `IDbContextOutbox<T>`, as in [the test setup](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#setup), or from a handler with [the transactional middleware](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#what-to-do).
 
@@ -63,7 +63,7 @@ One host, one message type, one RabbitMQ queue. Each "request" inserts one order
 
 ### With the outbox
 
-Both the order and the message go through `IDbContextOutbox<T>`, so they are in one transaction. The test project also references the package `WolverineFx.RuntimeCompilation` and calls `opts.UseRuntimeCompilation()`.
+Both the order and the message go through `IDbContextOutbox<T>`, so they are in one transaction. The test project also references the package `WolverineFx.RuntimeCompilation` and calls `opts.UseRuntimeCompilation()`; the call is optional.
 
 ```
 builder.UseWolverine(opts =>

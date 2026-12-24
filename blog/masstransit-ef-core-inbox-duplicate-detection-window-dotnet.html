@@ -180,7 +180,13 @@
 </ul>
 
 <h2 id="setup">The setup</h2>
-<p>One receive endpoint, <code>ship-order</code>, with the EF Core outbox and inbox on PostgreSQL. The window and the retry line are not in the test; add them in production:</p>
+<p>One receive endpoint, <code>ship-order</code>, with the EF Core outbox and inbox on PostgreSQL. The package is <code>MassTransit.EntityFrameworkCore</code>.</p>
+<p>First map MassTransit's three tables in <code>OnModelCreating</code> of your <code>DbContext</code> (<a href="https://masstransit.massient.com/configuration/middleware/outbox">docs</a>), and add a migration:</p>
+<pre><code class="language-csharp">modelBuilder.AddInboxStateEntity();
+modelBuilder.AddOutboxMessageEntity();
+modelBuilder.AddOutboxStateEntity();</code></pre>
+<p>Do not skip this. In a separate check without it, the bus started normally, but the consumer was never called. Both messages went to <code>_error</code>, in 2 of 2 runs, with <code>Entity type not found: MassTransit.EntityFrameworkCoreIntegration.InboxState</code>.</p>
+<p>Then add the registration and the endpoint. The window and the retry line are not in the test; add them in production:</p>
 <pre><code class="language-csharp">x.AddEntityFrameworkOutbox&lt;InboxDb&gt;(o =&gt;
 {
     o.UsePostgres();

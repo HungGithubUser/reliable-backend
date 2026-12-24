@@ -138,7 +138,7 @@
 <li><strong>Make every job idempotent.</strong> Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done under a unique key, such as an order id, in the same transaction as the job's own changes. A check at the start is not enough on its own: two copies running at once can both pass it. For a call to another system, send it the same key. See <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>; the same pattern works for jobs.</li>
 <li><strong>Turn on <code>UseSlidingInvisibilityTimeout</code></strong> with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. <a href="https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs">The option exists from 1.20.9</a>; on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with <code>IsLightweightServer</code>.</li>
 <li><strong>Then lower <code>InvisibilityTimeout</code>.</strong> With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that <em>fetches</em> decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
-<p>Compiled, not run against a database; choose your own minutes:</p>
+<p>I ran these lines once, with two servers and a job of 6 minutes 40 seconds, longer than the timeout. The job ran once. That is one run, not proof. Choose your own minutes:</p>
 <pre><code class="language-csharp">builder.Services.AddHangfire(c =&gt; c.UsePostgreSqlStorage(
     o =&gt; o.UseNpgsqlConnection(connectionString),
     new PostgreSqlStorageOptions
@@ -265,7 +265,7 @@ var options = new PostgreSqlStorageOptions
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
 <li>Other versions than Hangfire.Core and Hangfire.NetCore 1.8.25, Hangfire.PostgreSql 1.21.1, Npgsql 10.0.2 and PostgreSQL 17, on one database. Other storages (SQL Server, Redis) have their own fetch logic, and I did not test them.</li>
-<li>The default timings. I used an <code>InvisibilityTimeout</code> of 10 s (40 s in the separate shutdown test) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.</li>
+<li>The default timings. I used an <code>InvisibilityTimeout</code> of 10 s (40 s in the separate shutdown test, 5 minutes in one run of the set-up to copy) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.</li>
 <li><code>UseNativeDatabaseTransactions = false</code>, which uses a different fetch query (<code>Dequeue_UpdateCount</code>), and <code>EnableLongPolling</code>.</li>
 <li>What happens when the host's own shutdown timeout runs out before Hangfire's.</li>
 <li>More than one worker per server, or more than one job at a time.</li>
