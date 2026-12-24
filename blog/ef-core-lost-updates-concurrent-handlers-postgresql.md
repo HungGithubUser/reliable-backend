@@ -160,7 +160,7 @@ Two other options also ended at the right stock of 80 in a separate test, 3 of 3
   await tx.CommitAsync(ct);
   ```
 
-  In another separate test, twenty handlers with this code went from 100 to 80 and none failed. With a plain read instead, and all twenty reading before the first save, 19 of the 20 failed with `DbUpdateConcurrencyException`. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did.
+  In another separate test, twenty handlers with this code went from 100 to 80 and none failed. With a plain read instead, and all twenty reading before the first save, 19 of the 20 failed with `DbUpdateConcurrencyException`. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did. If `EnableRetryOnFailure` is on, EF Core refuses the transaction above with an `InvalidOperationException`: run it inside the execution strategy, with a new `DbContext` per attempt, [as in the earlier sample](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#twice).
 
 - **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka.
 

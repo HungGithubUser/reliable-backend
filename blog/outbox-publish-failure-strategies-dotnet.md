@@ -128,11 +128,13 @@ With a 1-second poll and publishes that fail at once, a 10-minute outage would p
 
 The second line is the fix: do not count broker-level failures as attempts. In the test, a `TimeoutException` means "wait and retry the same row", and only other exceptions count toward parking. The same variant still parked the poison message after 3 tries.
 
-The corrected version (the shutdown filter is not in the test):
+The corrected version (the first line is not in the linked test). Mark the rows and commit with `CancellationToken.None`, not with `ct`, the token that stops the service:
 
 ```csharp
-catch (Exception ex) when (!ct.IsCancellationRequested)
+catch (Exception ex)
 {
+    if (ct.IsCancellationRequested) break;   // a normal stop: still commit what went out
+
     // The broker is unavailable: that says nothing about this message. Don't count an attempt.
     if (IsBrokerFailure(ex)) break;      // in the test: TimeoutException. Include your own publish timeout
 
@@ -146,6 +148,8 @@ catch (Exception ex) when (!ct.IsCancellationRequested)
     break;            // keep order; retry next pass
 }
 ```
+
+Both matter on a normal stop, such as a deploy. If the cancellation leaves the loop, or the commit uses `ct`, the pass is rolled back and what it already published goes out again. In a separate test (real PostgreSQL, a fake publisher) I stopped the service while message 3 was being published. If either one was missing, messages 1 and 2 went out twice; with both, once, in 5 of 5 runs. Strategy 2 needs `CancellationToken.None` too. The message that is being published at the stop can still go out twice.
 
 ### Which exceptions mean "the broker is down"
 
@@ -202,6 +206,8 @@ How one library handles a publish failure, measured: [Wolverine durable outbox u
 Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html).
 
 Correction, 23 December 2026: the estimate for a 10-minute outage was "roughly 200" parked messages. By the tested code it is roughly 300: after the first, a message is parked every 2 failed passes, not every 3.
+
+Correction, 24 December 2026: in the corrected version of strategy 3, a normal stop skipped the commit, so messages that were already published went out again. It now ends the loop and commits.
 
 * * *
 

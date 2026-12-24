@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2027-01-06
+- Updated: 2026-12-24
 - Tested: Measured with KafkaConsumerRetry.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html
 - Summary: Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.
@@ -128,7 +129,7 @@ else if (!TryHandle(result))
 consumer.StoreOffset(result);
 ```
 
-While a key has a message in the retry topic, later messages for that key are sent after it without calling the handler. The retry consumer handles them in the order they arrived and takes one off the key's count each time. It retries a failing message in place, because publishing it to the back again would put it behind its own successors.
+While a key has a message in the retry topic, later messages for that key are sent after it without calling the handler. The retry consumer handles them in the order they arrived and takes one off the key's count each time. It retries a failing message in place, because publishing it to the back again would put it behind its own successors. Every message needs a key here: with a null key, `GetValueOrDefault` throws an `ArgumentNullException` before the offset is stored.
 
 The 26 later events for `order-0` waited, up to 7.7 s, and were handled in order after version 5. The other 236 or 237 messages in the same partition took at most 10 ms.
 

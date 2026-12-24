@@ -193,9 +193,11 @@ RetryThenPark,          poison:    2,2,5,5,5,5,5,5   (3 failed publishes, 1 row 
 RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothing parked</code></pre>
 <p>With a 1-second poll and publishes that fail at once, a 10-minute outage would park roughly 300 healthy messages. All of them then need a manual replay and arrive out of order. (The first message is parked after 3 failed passes and each further one after 2 more, because the pass that parks a row also gives the next row its first failed attempt.)</p>
 <p>The second line is the fix: do not count broker-level failures as attempts. In the test, a <code>TimeoutException</code> means "wait and retry the same row", and only other exceptions count toward parking. The same variant still parked the poison message after 3 tries.</p>
-<p>The corrected version (the shutdown filter is not in the test):</p>
-<pre><code class="language-csharp">catch (Exception ex) when (!ct.IsCancellationRequested)
+<p>The corrected version (the first line is not in the linked test). Mark the rows and commit with <code>CancellationToken.None</code>, not with <code>ct</code>, the token that stops the service:</p>
+<pre><code class="language-csharp">catch (Exception ex)
 {
+    if (ct.IsCancellationRequested) break;   // a normal stop: still commit what went out
+
     // The broker is unavailable: that says nothing about this message. Don't count an attempt.
     if (IsBrokerFailure(ex)) break;      // in the test: TimeoutException. Include your own publish timeout
 
@@ -208,6 +210,7 @@ RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothin
     logger.LogWarning(ex, "Outbox message {Id} failed", message.Id);
     break;            // keep order; retry next pass
 }</code></pre>
+<p>Both matter on a normal stop, such as a deploy. If the cancellation leaves the loop, or the commit uses <code>ct</code>, the pass is rolled back and what it already published goes out again. In a separate test (real PostgreSQL, a fake publisher) I stopped the service while message 3 was being published. If either one was missing, messages 1 and 2 went out twice; with both, once, in 5 of 5 runs. Strategy 2 needs <code>CancellationToken.None</code> too. The message that is being published at the stop can still go out twice.</p>
 <h3>Which exceptions mean "the broker is down"</h3>
 <p>Decide that for your transport and version, by testing it. There may be no exception at all: with MassTransit on RabbitMQ, <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">a publish without a token was still waiting after 150 seconds with a frozen broker</a>. So give every publish its own timeout, and treat that timeout as a broker failure. The cancellation when your service shuts down is not a failed try either. A circuit breaker that pauses the relay does the same job.</p>
 <h3>Leave time between the tries</h3>
@@ -250,6 +253,7 @@ RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothin
 <p>How one library handles a publish failure, measured: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine durable outbox under a RabbitMQ outage and a crash</a>.</p>
 <p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
 <p>Correction, 23 December 2026: the estimate for a 10-minute outage was "roughly 200" parked messages. By the tested code it is roughly 300: after the first, a message is parked every 2 failed passes, not every 3.</p>
+<p>Correction, 24 December 2026: in the corrected version of strategy 3, a normal stop skipped the commit, so messages that were already published went out again. It now ends the loop and commits.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/outbox-publish-failure-strategies-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-outbox-publish-failure-strat#free" data-goatcounter-click="free/freelook-outbox-publish-failure-strat">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-outbox-publish-failure-strategies-dotnet"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-outbox-publish-failure-strategies-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

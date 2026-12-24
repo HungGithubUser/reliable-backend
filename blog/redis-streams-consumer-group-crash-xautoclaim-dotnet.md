@@ -151,7 +151,7 @@ if (deliveries > maxDeliveries || deliveries == int.MinValue)
 
 That worked: `XACK` returned 1, the PEL was empty, and `orders:dead` had one entry with `order=poison-1`, the source ID and `deliveries=27`. It was 27 because the claim that found it also counted as a delivery. The side effect count stayed at 26.
 
-Between the claim and the `MULTI`/`EXEC`, another consumer could claim the message too. Here that is harmless, because the copy and the ack happen together; at worst the message is copied to the dead-letter stream twice, or acked by one consumer while another still holds it.
+Between the claim and the `MULTI`/`EXEC`, another consumer could claim the message too. Here that is harmless, because the copy and the ack happen together; at worst the message is copied to the dead-letter stream twice, or acked by one consumer while another still holds it. But if the message was acked before the `XPENDING` call, nothing is pending and `Single()` throws. [The recovery loop](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html#loop) checks for that.
 
 ### Why the code checks `int.MinValue`
 

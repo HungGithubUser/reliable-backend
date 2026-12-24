@@ -67,6 +67,8 @@ await strategy.ExecuteAsync(async () =>
 });
 ```
 
+**This only retries if `EnableRetryOnFailure()` is set in your `UseNpgsql` options.** Without it, the code compiles and runs, but only once: when I killed the connection during the insert, the caller got an `InvalidOperationException` and nothing was saved. With it, the second attempt saved the order. Once it is on, EF Core refuses any transaction you open outside an execution strategy, so check the rest of your code too.
+
 The new `DbContext` per attempt matters: [with a reused one, the retry saved a leftover outbox message](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html). In a separate test I cut the connection before, during and after the `COMMIT`, and the order was saved exactly once each time. But the sample can still report an error for a saved order: if the first commit is still running when the retry starts, `AnyAsync` does not see the order, and the insert fails with 23505, which is not retried. Let the message be delivered again: it was then skipped. Or insert the order with `on conflict do nothing` and stop at 0 rows, [as below](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit); that gave no error.
 
 With plain Npgsql and Polly the shape is the same: the policy wraps a method that opens the connection, begins the transaction and commits, never a single command inside it. In the killed-connection test the connection died before the commit, and nothing from the transaction was in the table. So that retry is safe. The next case is different.

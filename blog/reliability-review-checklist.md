@@ -140,7 +140,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 }
 ```
 
-It failed on the first run. The fixed `Task.Delay` is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.
+It failed on the first run. Add one more check: [that the consumer tried to handle the message](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f1). Without it, the test also passes when the message never reached the consumer. The fixed `Task.Delay` is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.
 
 ## Step 5: rate and write it up (one day)
 

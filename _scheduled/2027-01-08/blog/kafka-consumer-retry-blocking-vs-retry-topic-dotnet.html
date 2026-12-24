@@ -82,7 +82,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured","description":"Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","datePublished":"2027-01-06","dateModified":"2027-01-06","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A failing message in a Kafka consumer in .NET: retry in place, pause the partition or use a retry topic, measured","description":"Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html","datePublished":"2027-01-06","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -179,7 +179,7 @@ else if (!TryHandle(result))
     await producer.ProduceAsync(retryTopic, WithFailedAttempts(result.Message, 1));
 }
 consumer.StoreOffset(result);</code></pre>
-<p>While a key has a message in the retry topic, later messages for that key are sent after it without calling the handler. The retry consumer handles them in the order they arrived and takes one off the key's count each time. It retries a failing message in place, because publishing it to the back again would put it behind its own successors.</p>
+<p>While a key has a message in the retry topic, later messages for that key are sent after it without calling the handler. The retry consumer handles them in the order they arrived and takes one off the key's count each time. It retries a failing message in place, because publishing it to the back again would put it behind its own successors. Every message needs a key here: with a null key, <code>GetValueOrDefault</code> throws an <code>ArgumentNullException</code> before the offset is stored.</p>
 <p>The 26 later events for <code>order-0</code> waited, up to 7.7 s, and were handled in order after version 5. The other 236 or 237 messages in the same partition took at most 10 ms.</p>
 <p>The result shows that the idea works and what it buys. It does not show an implementation that is safe across restarts. In the test:</p>
 <ul>

@@ -216,6 +216,10 @@ public async Task Two_writers_on_the_same_version_cannot_both_win()
     };
 }
 </code></pre>
+<p>Test classes share this fixture through a collection, which needs its own definition:</p>
+<pre><code class="language-csharp">[CollectionDefinition(nameof(InfrastructureCollection))]
+public sealed class InfrastructureCollection : ICollectionFixture&lt;Infrastructure&gt;;</code></pre>
+<p>The packages, besides the usual <code>Microsoft.NET.Test.Sdk</code> and <code>xunit.runner.visualstudio</code>: <code>Testcontainers.PostgreSql</code>, <code>Testcontainers.Kafka</code>, <code>Microsoft.AspNetCore.Mvc.Testing</code> and <code>xunit</code> 2.9.3. With xunit v3 this code does not compile, because the methods of <code>IAsyncLifetime</code> return <code>ValueTask</code> there.</p>
 <p>Two details make this work in practice:</p>
 <ul>
 <li><strong>Pin the image versions.</strong> A test suite that pulls <code>latest</code> breaks on someone else&#39;s release schedule.</li>

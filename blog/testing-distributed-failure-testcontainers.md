@@ -114,6 +114,15 @@ public sealed class Infrastructure : IAsyncLifetime
 }
 ```
 
+Test classes share this fixture through a collection, which needs its own definition:
+
+```csharp
+[CollectionDefinition(nameof(InfrastructureCollection))]
+public sealed class InfrastructureCollection : ICollectionFixture<Infrastructure>;
+```
+
+The packages, besides the usual `Microsoft.NET.Test.Sdk` and `xunit.runner.visualstudio`: `Testcontainers.PostgreSql`, `Testcontainers.Kafka`, `Microsoft.AspNetCore.Mvc.Testing` and `xunit` 2.9.3. With xunit v3 this code does not compile, because the methods of `IAsyncLifetime` return `ValueTask` there.
+
 Two details make this work in practice:
 
 - **Pin the image versions.** A test suite that pulls `latest` breaks on someone else's release schedule.

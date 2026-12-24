@@ -310,7 +310,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
         &quot;The service stopped because the database was unavailable for 15 seconds&quot;);
 }
 </code></pre>
-<p>It failed on the first run. The fixed <code>Task.Delay</code> is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.</p>
+<p>It failed on the first run. Add one more check: <a href="fixing-reliability-review-findings.html#f1">that the consumer tried to handle the message</a>. Without it, the test also passes when the message never reached the consumer. The fixed <code>Task.Delay</code> is deliberate: the test asserts that the service survives an outage of a given length, so the length is part of the scenario.</p>
 
 <h2 id="rate">Step 5: rate and write it up (one day)</h2>
 <p>A list of forty concerns is not useful to a team with a backlog. A short list, in the order to fix it, is. I rate each finding on one question: <strong>what does it cost, and how routine is the event that triggers it?</strong></p>

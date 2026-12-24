@@ -192,7 +192,7 @@ var stock = (await db.Stock
 stock.Quantity -= 1;
 await db.SaveChangesAsync(ct);
 await tx.CommitAsync(ct);</code></pre>
-In another separate test, twenty handlers with this code went from 100 to 80 and none failed. With a plain read instead, and all twenty reading before the first save, 19 of the 20 failed with <code>DbUpdateConcurrencyException</code>. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did.</li>
+In another separate test, twenty handlers with this code went from 100 to 80 and none failed. With a plain read instead, and all twenty reading before the first save, 19 of the 20 failed with <code>DbUpdateConcurrencyException</code>. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did. If <code>EnableRetryOnFailure</code> is on, EF Core refuses the transaction above with an <code>InvalidOperationException</code>: run it inside the execution strategy, with a new <code>DbContext</code> per attempt, <a href="#twice">as in the earlier sample</a>.</li>
 <li><strong>Avoid the concurrency</strong> by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka.</li>
 </ul>
 
