@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend","description":"A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.","url":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase · Reliable Backend","description":"A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.","url":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -264,7 +264,7 @@
 <tr>
 <td><code>rg -n &quot;PartitionsRevoked|PartitionsLost|SetPartitions&quot;</code></td>
 <td>What a consumer does when partitions move</td>
-<td>No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy.</td>
+<td>No hits, and messages run in parallel or are committed in batches: usually duplicates or out-of-order handling at a deploy. A loop that handles and commits one message at a time does not need a revoked handler, and with one, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do"><code>Close()</code> can hang</a>.</td>
 </tr>
 <tr>
 <td>RabbitMQ: <code>rg -n &quot;BasicConsume(Async)?\(&quot; -A 3</code> and check <code>autoAck</code></td>

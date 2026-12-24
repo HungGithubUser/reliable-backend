@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-29
+- Updated: 2026-12-25
 - Tested: Measured with a Toxiproxy and PostgreSQL Testcontainers test project
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html
 - Summary: An EF Core SaveChanges of one row is 1 round trip, but 4 in your own transaction and 7 with two SaveChanges. A new connection takes 4 to 5 without TLS.
@@ -134,7 +135,7 @@ If your code rolls back the whole transaction on any exception and never continu
 
 This is the method the [connection resiliency page](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#transaction-commit-failure-and-the-idempotency-issue) gives for verifying a commit whose outcome is unknown when `EnableRetryOnFailure` is on. It starts a transaction for you, so the `SaveChanges` inside it gets a savepoint too: 4 round trips for what a plain `SaveChanges` does in 2.
 
-You get the `verifySucceeded` check for those 2 extra round trips; whether that is worth it depends on what a duplicate costs you. [EnableRetryOnFailure with an outbox transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) covers what goes wrong there.
+You get the `verifySucceeded` check for those 2 extra round trips. It does not replace a unique key: without one, a late COMMIT [still gave me two rows](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify). [EnableRetryOnFailure with an outbox transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) covers what goes wrong there.
 
 ## 3. A new connection is 4 round trips, and 5 for the first one of a pool
 

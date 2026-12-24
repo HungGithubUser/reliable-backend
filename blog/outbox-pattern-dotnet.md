@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html
 - Summary: Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.
 
@@ -19,7 +19,7 @@ await producer.ProduceAsync("orders", message, ct);
 
 **If the process stops between those two lines, the order exists and nobody else ever hears about it.** The fix is a transactional outbox: write the message into a table in the same database transaction as the order, and let a background relay move it to the broker. Nothing is lost, but a message can arrive twice, so consumers must handle duplicates.
 
-**Which one to choose:** if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. If your team already runs Kafka Connect, [Debezium is usually the better relay](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html). Otherwise build a small one. You need four things:
+**Which one to choose:** if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. With Wolverine on RabbitMQ, [turn on publisher confirms too](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms): they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen. If your team already runs Kafka Connect, [Debezium is usually the better relay](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html). Otherwise build a small one. You need four things:
 
 1. [a table](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#table) for outgoing messages, with a sequence number;
 2. [one transaction](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#write) for the state change and the message, also with EF Core;

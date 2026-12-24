@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-18
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html
 - Summary: Retrying the whole transaction gave the right total for 20 concurrent handlers. Retrying only the write lost 19 updates, even at SERIALIZABLE.
@@ -227,7 +227,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 - **Lock rows in a fixed order.** A retried deadlock still cost one second each time.
 
-- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers and the default settings, but it did with 50 on a slower network. Send that message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries [multiply](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
+- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers and the default settings, but it did with 50 on a slower network. Look at the error inside it. If that is a 40001 or 40P01, send the message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries multiply. If it is a lost connection or a timeout, the database may be down: [check that, and wait instead](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up), or an outage sends healthy messages to the dead letters.
 
 ## The rules behind the results, from the docs and the source
 

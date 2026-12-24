@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1, and again with 7.3.1
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html
 - Summary: Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.
@@ -188,7 +188,7 @@ await channel.QueueDeclareAsync("orders", durable: true, exclusive: false, autoD
 await channel.BasicRejectAsync(ea.DeliveryTag, requeue: true);   // reject, not nack
 ```
 
-This needs a new queue: if `orders` already exists with other arguments, you get the 406 of [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). On an existing quorum queue, set `delayed-retry-type`, `delayed-retry-min` and `delayed-retry-max` by policy instead.
+This needs a new queue: if `orders` already exists with other arguments, you get the 406 of [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). On an existing quorum queue, set `delayed-retry-type`, `delayed-retry-min` and `delayed-retry-max` by policy instead (from RabbitMQ 4.3.1).
 
 On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its delivery limit of 3 and went to the DLQ.
 

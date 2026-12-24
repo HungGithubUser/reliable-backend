@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping","description":"Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping","description":"Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.","url":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -225,7 +225,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
 
 // in the handler, when the error may pass:
 await channel.BasicRejectAsync(ea.DeliveryTag, requeue: true);   // reject, not nack</code></pre>
-<p>This needs a new queue: if <code>orders</code> already exists with other arguments, you get the 406 of <a href="#trap-1-you-cant-add-dead-lettering-to-an-existing">trap 1</a>. On an existing quorum queue, set <code>delayed-retry-type</code>, <code>delayed-retry-min</code> and <code>delayed-retry-max</code> by policy instead.</p>
+<p>This needs a new queue: if <code>orders</code> already exists with other arguments, you get the 406 of <a href="#trap-1-you-cant-add-dead-lettering-to-an-existing">trap 1</a>. On an existing quorum queue, set <code>delayed-retry-type</code>, <code>delayed-retry-min</code> and <code>delayed-retry-max</code> by policy instead (from RabbitMQ 4.3.1).</p>
 <p>On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its delivery limit of 3 and went to the DLQ.</p>
 <p><strong>Do not requeue with nack here.</strong> A nacked message came back every second for the 12 s I watched, and was not in the DLQ by then. With type <code>failed</code> instead of <code>all</code>, it was not delayed at all: 60 times in under a second (4.3.9 and 4.4.2).</p>
 <p><strong>Check your broker version first.</strong> RabbitMQ 4.1.8 accepted these arguments and ignored them: in one run, the message was delivered 4 times within 62 ms and went to the DLQ.</p>

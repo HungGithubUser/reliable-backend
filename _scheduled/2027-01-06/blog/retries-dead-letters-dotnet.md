@@ -396,7 +396,7 @@ The most common dead-letter failure is not technical. Messages pile up in a tabl
 
 ## Blocking retries keep the order, retry topics keep the partition moving
 
-Everything above uses **blocking retries**: the consumer retries in place, and the partition waits. That keeps ordering simple and costs a few seconds of delay per failing message, which is fine when failures are rare and brief.
+Everything above uses **blocking retries**: the consumer retries in place, and every partition that this consumer owns waits. That keeps ordering simple and costs a few seconds of delay per failing message, which is fine when failures are rare and brief.
 
 When a dependency can be down for minutes, blocking retries either stall the partition for minutes or give up too early. The usual answer is **non-blocking retries with retry topics**:
 
@@ -404,7 +404,7 @@ When a dependency can be down for minutes, blocking retries either stall the par
 2. A separate consumer processes the retry topic after a delay.
 3. If it fails again, move it to `orders.retry.10m`, and finally to the dead-letter topic.
 
-Uber's engineering blog described this design in [Building Reliable Reprocessing and Dead Letter Queues with Kafka](https://www.uber.com/blog/reliable-reprocessing/), and frameworks such as Spring Kafka ship it as a feature.
+Uber's engineering blog described this design in [Building Reliable Reprocessing and Dead Letter Queues with Kafka](https://www.uber.com/us/en/blog/reliable-reprocessing/), and frameworks such as Spring Kafka ship it as a feature.
 
 [![Flow: messages that fail move from the main topic to a 1-minute retry topic, a 10-minute retry topic, then the dead-letter topic, and are replayed after the fix](https://hunggithubuser.github.io/reliable-backend/blog/img/retry-topics.svg)](https://hunggithubuser.github.io/reliable-backend/blog/img/retry-topics.svg)
 

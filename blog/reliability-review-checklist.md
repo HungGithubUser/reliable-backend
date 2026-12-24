@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
 - Summary: A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.
 
@@ -107,7 +107,7 @@ Tracing goes deep in one flow. Searching covers the rest of the code quickly, an
 | `rg -n "await .*ProduceAsync" -B 4` inside a `foreach`, then check `LingerMs` | A producer that **awaits every message** | Each message then waits out librdkafka's default `linger.ms` of 5 ms: I measured 170 messages a second instead of 4,000 (about 2,000 when PostgreSQL commits wait for the disk). See [the linger.ms post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html). |
 | `rg -n "(id\|position\|sequence) > @?last\|LastProcessed\|HighWaterMark" -i` | Readers that ask for rows **newer than the last one seen** | Ids are handed out at insert but rows appear at commit, so a row that commits late is skipped forever, with no error. See [the relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html). |
 | `rg -n "pg_notify\|NOTIFY \|LISTEN " -i` | PostgreSQL notifications on the write path | Great for latency, but PostgreSQL serializes the commits of notifying transactions; at 32 concurrent writers that cut throughput 4 to 9 times. See [polling vs LISTEN/NOTIFY](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html). |
-| `rg -n "PartitionsRevoked\|PartitionsLost\|SetPartitions"` | What a consumer does when partitions move | No hits and manual commits or parallel work usually means duplicates or out-of-order handling at every deploy. |
+| `rg -n "PartitionsRevoked\|PartitionsLost\|SetPartitions"` | What a consumer does when partitions move | No hits, and messages run in parallel or are committed in batches: usually duplicates or out-of-order handling at a deploy. A loop that handles and commits one message at a time does not need a revoked handler, and with one, [`Close()` can hang](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do). |
 | RabbitMQ: `rg -n "BasicConsume(Async)?\(" -A 3` and check `autoAck` | Consumers that let the broker forget a message **before** it is handled | With `autoAck: true`, a crash loses every message that was delivered but not finished. See [what a consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html). |
 | RabbitMQ: `rg -n "Received(Async)? \+=" -A 15` | Handlers **without a catch** | A message whose handler throws stays unacknowledged. With prefetch 1 the consumer then stands still. See [when your async handler throws](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html). |
 | RabbitMQ: `rg -n "Basic(Nack\|Reject)(Async)?\("` and check `requeue` | Failed messages that go **straight back** to the queue | A message that always fails can come back without end. See [the delivery limit post](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). |

@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay in .NET: polling vs Debezium, and when each is worth it","description":"Already running Kafka Connect? Debezium is usually the better relay. If not, polling is far less work to run. Latency, WAL retention and failover.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Outbox relay in .NET: polling vs Debezium, and when each is worth it","description":"Already running Kafka Connect? Debezium is usually the better relay. If not, polling is far less work to run. Latency, WAL retention and failover.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -125,7 +125,7 @@
 <h2 id="choose">How to choose</h2>
 <ul>
 <li><strong>Choose Debezium</strong> if you already run Kafka Connect, if several services need the same change stream, if you need very low latency at high write concurrency, or if your outbox write rate is high enough that update-and-delete churn matters.</li>
-<li><strong>Choose a polling relay</strong> if you are a .NET team without Kafka Connect, your write rate is moderate (most services), and you want the relay to be code your team owns. Use the unpublished-rows query, LISTEN/NOTIFY for latency, a dedicated producer with <code>LingerMs = 0</code> or pipelining, and alerts on the oldest unpublished row.</li>
+<li><strong>Choose a polling relay</strong> if you are a .NET team without Kafka Connect, your write rate is moderate (most services), and you want the relay to be code your team owns. Use the unpublished-rows query, LISTEN/NOTIFY for latency, a dedicated producer with <code>LingerMs = 0</code>, and alerts on the oldest unpublished row. Pipelining is faster, but <a href="kafka-outbox-relay-linger-ms-dotnet.html">it can reorder one order's events after an outage</a>, so use it only if your consumers check a per-order version.</li>
 <li><strong>Either way</strong>, make consumers idempotent, keep one aggregate's events in order with the message key, and test what happens when the broker or the relay is down for an hour.</li>
 </ul>
 <h3>What it costs a .NET team</h3>

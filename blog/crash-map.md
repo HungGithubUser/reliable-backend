@@ -52,7 +52,7 @@ The map is a calculation from the rules below. I did not run every combination a
 
 | Rule | Evidence |
 |---|---|
-| Kafka default: the position can be saved before your handler has finished | Test [With_default_settings_the_offset_of_an_unfinished_message_is_committed](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs) · [client settings](https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md) |
+| Kafka default: the position can be saved before your handler has finished | Test [With_default_settings_the_offset_of_an_unfinished_message_is_committed](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs) · [client settings](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) |
 | StoreOffset after the work: only finished messages are saved, but a crash can repeat them | Test [With_manual_offset_store_only_finished_messages_are_committed](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetCommitTests.cs) · [article, also on Commit](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html) |
 | RabbitMQ: a message without an ack comes back; with autoAck it is gone | Two tests in [ConsumerRedeliveryTests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs) · [RabbitMQ documentation](https://www.rabbitmq.com/docs/confirms) |
 | A message ID saved with the work stops the second run | Test [Projector_applies_a_redelivered_message_only_once](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ReliabilityTests.cs) |

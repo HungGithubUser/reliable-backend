@@ -92,7 +92,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -105,7 +105,7 @@
 await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 </code></pre>
 <p><strong>If the process stops between those two lines, the order exists and nobody else ever hears about it.</strong> The fix is a transactional outbox: write the message into a table in the same database transaction as the order, and let a background relay move it to the broker. Nothing is lost, but a message can arrive twice, so consumers must handle duplicates.</p>
-<p><strong>Which one to choose:</strong> if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. If your team already runs Kafka Connect, <a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>. Otherwise build a small one. You need four things:</p>
+<p><strong>Which one to choose:</strong> if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. With Wolverine on RabbitMQ, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms">turn on publisher confirms too</a>: they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen. If your team already runs Kafka Connect, <a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>. Otherwise build a small one. You need four things:</p>
 <ol>
 <li><a href="#table">a table</a> for outgoing messages, with a sequence number;</li>
 <li><a href="#write">one transaction</a> for the state change and the message, also with EF Core;</li>

@@ -348,7 +348,7 @@ The end-to-end test goes further, with Kafka in a container too: it sends the sa
 
 ## When you do not need this
 
-- **Pure Kafka pipelines.** If a consumer reads from Kafka and writes only to Kafka, Kafka transactions (`TransactionalId` plus `SendOffsetsToTransaction`) give you real exactly-once processing. Use them.
+- **Pure Kafka pipelines.** If a consumer reads from Kafka and writes only to Kafka, Kafka transactions (`TransactionalId` plus `SendOffsetsToTransaction`) can give you real exactly-once processing. Use them, and handle rebalances: commit the open transaction in the revoked handler, abort it in the lost handler. When a second consumer joined without these handlers, [11 to 125 messages were written twice](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html#help) in my test.
 - **Your framework does it.** Wolverine, MassTransit and NServiceBus offer inbox or deduplication features. Turn them on, and check whether they store the processed id in the same transaction as your handler's writes, which is the property this article is about. Also check how long they remember an id, and what happens to two copies at the same moment. MassTransit's EF Core inbox [forgets ids after 30 minutes by default](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), and [needs a retry on the endpoint](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html), or the second copy ends in `_error`.
 - **The effect is harmless to repeat.** Cache invalidations, metrics and "refresh this view" signals can usually run twice without anyone caring.
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-19
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html
 - Summary: The EF Core inbox drops copies with the same MessageId for 30 minutes by default. After that, or with a new MessageId, the consumer runs again.
@@ -21,7 +21,7 @@ You put `UseEntityFrameworkOutbox` on a MassTransit receive endpoint, and it com
 
 So set `DuplicateDetectionWindow` to the longest time a copy can still come back, and keep a unique constraint on the business key for the rest. The details are in [what to do](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html#todo).
 
-**Check your own code first.** MassTransit's [outbox sample](https://github.com/MassTransit/Sample-Outbox/blob/master/src/Sample.Worker/Program.cs#L69) sets the window to 30 seconds. If you copied that line, you have 30 seconds, not 30 minutes.
+**Check your own code first.** MassTransit's [outbox sample](https://github.com/MassTransit/Sample-Outbox/blob/1ab8e66ebf96e5733e68c2f4d2201276f38ed9c5/src/Sample.Worker/Program.cs#L69) sets the window to 30 seconds. If you copied that line, you have 30 seconds, not 30 minutes.
 
 I measured the dropped and not dropped cases with MassTransit 8.5.13, RabbitMQ 4.1, PostgreSQL 17 and Npgsql's EF Core provider 10.0. In [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs), each duplicate came after the first copy was finished, and the window was shortened to 3 seconds. Copies that arrive at the same time are in [a separate test](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html).
 

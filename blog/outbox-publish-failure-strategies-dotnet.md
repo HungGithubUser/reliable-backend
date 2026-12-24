@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL + MassTransit (in-memory) test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html
 - Summary: Retry, then park the row, but never count a broker outage as a try. Marking it done lost a message; stopping blocked 3 messages behind a poison one.
@@ -155,6 +155,8 @@ Both matter on a normal stop, such as a deploy. If the cancellation leaves the l
 
 Decide that for your transport and version, by testing it. There may be no exception at all: with MassTransit on RabbitMQ, [a publish without a token was still waiting after 150 seconds with a frozen broker](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html). So give every publish its own timeout, and treat that timeout as a broker failure. The cancellation when your service shuts down is not a failed try either. A circuit breaker that pauses the relay does the same job.
 
+Alert on a row that keeps timing out. With MassTransit 8.5.13, a timeout is also [all you get when a full queue rejects the message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html#todo). The loop above then stops at that row on every pass and never parks it.
+
 ### Leave time between the tries
 
 With a 1-second poll, 3 tries are over about 2 seconds after the first failure. An error that lasts longer than that parks the row, even if it would clear within a minute. Store a `next_attempt_at` on the row and move it further away after each failure. To keep order, end the pass when the first row is not due yet; do not skip it. The rows behind it then wait longer too, so choose the total wait on purpose (my advice, not tested).
@@ -186,7 +188,7 @@ Pair strategy 2 or 3 with an alert on "the oldest unprocessed row is older than 
 Check which strategy it has before you build your own (from docs and source, not tested here):
 
 - **MassTransit 8.5.13, Entity Framework bus outbox (`UseBusOutbox`), on PostgreSQL:** strategy 2, so expect one message that can never be sent to hold up the later ones. [A failed send logs a warning and stops there](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/BusOutboxDeliveryService.cs). The row stays in the table, I found no attempt limit in that code, and the next pass [picks the oldest unlocked outbox first](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs#L29) again. With several instances, another one can send later messages, but only while the first has the bad outbox locked.
-- **CAP:** retry, then stop. By default it [stops after 50 retries](https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#send-retry), and the docs list a crashed broker among the failures it retries. After the first tries it retries once a minute, so an outage of about an hour can use them all up. Failed messages are [deleted after 15 days](https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#data-cleanup) by default. Set `FailedThresholdCallback` to hear about them in time, and retry them from the dashboard.
+- **CAP:** retry, then stop. By default it [stops after 50 retries](https://github.com/dotnetcore/CAP/blob/v10.1.1/docs/content/user-guide/en/cap/messaging.md#send-retry), and the docs list a crashed broker among the failures it retries. After the first tries it retries once a minute, so an outage of about an hour can use them all up. Failed messages are [deleted after 15 days](https://github.com/dotnetcore/CAP/blob/v10.1.1/docs/content/user-guide/en/cap/messaging.md#data-cleanup) by default. Set `FailedThresholdCallback` to hear about them in time, and retry them from the dashboard.
 
 Telling "the broker is down" apart from "this message is bad" is the same problem consumers have. See [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
 

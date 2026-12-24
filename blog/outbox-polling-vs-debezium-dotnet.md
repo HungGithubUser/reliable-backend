@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html
 - Summary: Already running Kafka Connect? Debezium is usually the better relay. If not, polling is far less work to run. Latency, WAL retention and failover.
 
@@ -33,7 +33,7 @@ The polling side comes from running it in [reliable-orders](https://github.com/H
 ## How to choose
 
 - **Choose Debezium** if you already run Kafka Connect, if several services need the same change stream, if you need very low latency at high write concurrency, or if your outbox write rate is high enough that update-and-delete churn matters.
-- **Choose a polling relay** if you are a .NET team without Kafka Connect, your write rate is moderate (most services), and you want the relay to be code your team owns. Use the unpublished-rows query, LISTEN/NOTIFY for latency, a dedicated producer with `LingerMs = 0` or pipelining, and alerts on the oldest unpublished row.
+- **Choose a polling relay** if you are a .NET team without Kafka Connect, your write rate is moderate (most services), and you want the relay to be code your team owns. Use the unpublished-rows query, LISTEN/NOTIFY for latency, a dedicated producer with `LingerMs = 0`, and alerts on the oldest unpublished row. Pipelining is faster, but [it can reorder one order's events after an outage](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html), so use it only if your consumers check a per-order version.
 - **Either way**, make consumers idempotent, keep one aggregate's events in order with the message key, and test what happens when the broker or the relay is down for an hour.
 
 ### What it costs a .NET team

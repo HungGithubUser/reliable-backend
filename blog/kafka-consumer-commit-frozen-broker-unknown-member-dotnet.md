@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html
 - Summary: Commit blocked for the whole freeze. After 60 or 90 s it sometimes threw UnknownMemberId, which does not say whether the offset was saved. .NET test.
@@ -22,7 +22,7 @@ No message was lost, and the consumer recovered by itself in every run. So [make
 
 **Was your broker fine?** Then check for a slow handler first. If the time between two `Consume` calls passes `max.poll.interval.ms` (5 minutes by default), `Commit` throws the same `UnknownMemberId`, and the next `Consume` throws `Local_MaxPollExceeded`. See [max.poll.interval.ms and a slow handler](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
-I tested this with Confluent.Kafka 2.16.0, manual commit and one broker, in five runs. If you commit in the background, no call of yours should block like this; [a smaller check of that](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html#background) is at the end.
+I tested this with Confluent.Kafka 2.16.0, manual commit and one broker, in five runs. If you commit in the background, your loop should not block like this ([a smaller check of that](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html#background) is at the end), but [`Close()` still can](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do).
 
 ## The setup: the broker freezes right before a Commit
 
