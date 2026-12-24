@@ -209,7 +209,7 @@ With [non-blocking retries](https://hunggithubuser.github.io/reliable-backend/bl
 
 Use retry topics only where each message stands alone. Where order matters, park the whole entity, not just the message. reliable-orders does that: while an order has an open dead letter, its later messages are parked behind it and replayed in order, and a test checks it.
 
-I measured that trade in [a test of retry in place, pausing the partition and a retry topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html): with the retry topic, 25 or 26 newer events for the same key were handled before the one that failed.
+I measured that trade in [a test of retry in place, pausing the partition and a retry topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html): with the retry topic, 26 newer events for the same key were handled before the one that failed.
 
 ### Rebalances
 

@@ -142,7 +142,7 @@
 <li><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">Partitions wait after each deploy</a>: <code>Dispose</code> does not leave the group. Without <code>Close()</code> the partition waited 44 to 47 seconds, with it 2 seconds.</li>
 <li><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">New pods get no partitions during a rolling deploy</a>: you cannot switch a running group from the default to cooperative-sticky that way. Stop every old consumer, wait until the group is empty, then start the new ones. A move from cooperative-sticky to <code>group.protocol=consumer</code> needs the same stop; from the default setting, a rolling deploy worked on Kafka 4.1.</li>
 <li><a href="kafka-static-membership-group-instance-id-dotnet.html">Every restart rebalances the group</a>: with static membership (<code>group.instance.id</code>) a restarted consumer caused no rebalance. One that never came back held its partitions for 45 to 48 s at the default session timeout.</li>
-<li><a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">One failing message holds up the others</a>: a message that failed four times held up every partition of its consumer for 8 s with a blocking retry. A retry topic held up nothing, but 25 or 26 newer events for the same key were handled first.</li>
+<li><a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">One failing message holds up the others</a>: a message that failed four times held up every partition of its consumer for 8 s with a blocking retry. A retry topic held up nothing, but 26 newer events for the same key were handled first.</li>
 </ul>
 
 <h2 id="order">Messages arrive out of order</h2>

@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Published: 2027-01-06
 - Tested: Measured with KafkaConsumerRetry.Tests
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html
-- Summary: Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 25 or 26 newer events for the key ran first.
+- Summary: Retrying in place held up everything the consumer owns, up to 8 s. A retry topic delayed nothing, but 26 newer events for the key ran first.
 
 Duong Quang Hung · 6 January 2027 · Measured with [KafkaConsumerRetry.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests)
 
@@ -17,12 +17,12 @@ A Kafka consumer gets a message its handler cannot process right now: the databa
 I measured what each choice costs the messages behind the failing one, and whether each key still sees its events in order. One message fails four times with two seconds between attempts, in a stream of one message every 10 ms:
 
 - **[Retry in place](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#in-place) (sleep in the poll loop):** everything the consumer owns waited, up to 8.0 s. That includes other keys in the same partition and the consumer's other partition. Order kept.
-- **[Pause the partition](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#pause) and keep polling:** the failing partition waited the same 8 s. The consumer's other partition did not: its slowest message took 7 to 8 ms. Order kept.
-- **[Retry topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#retry-topic):** nothing waited; the slowest message anywhere took 9 ms. The price is order: 25 or 26 newer events for the same key were handled before the one that failed.
-- **[Retry topic that parks the key](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#park):** only the failing key waited, up to 7.7 s. Other keys in the same partition took at most 10 ms. Order kept, but the test version is not safe across restarts.
+- **[Pause the partition](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#pause) and keep polling:** the failing partition waited the same 8 s. The consumer's other partition did not: its slowest message took 5 to 9 ms. Order kept.
+- **[Retry topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#retry-topic):** nothing waited; the slowest message anywhere took 11 ms. The price is order: 26 newer events for the same key were handled before the one that failed.
+- **[Retry topic that parks the key](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#park):** only the failing key waited, up to 7.7 s. Other keys in the same partition took at most 14 ms. Order kept, but the test version is not safe across restarts.
 - **[Retry in place for longer than `max.poll.interval.ms`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html#max-poll):** the partition moved to the other consumer and the message was handled twice.
 
-Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from `confluentinc/cp-kafka:7.7.1`, the default assignor and the classic group protocol. Six runs; ranges are over those runs. Unless a sentence says otherwise, the numbers are from [KafkaConsumerRetry.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests).
+Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from `confluentinc/cp-kafka:7.7.1`, the default assignor and the classic group protocol. Six runs on GitHub's machines; ranges are over those runs. Unless a sentence says otherwise, the numbers are from [KafkaConsumerRetry.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerRetry.Tests).
 
 ## The test: one message that fails four times
 
@@ -30,7 +30,7 @@ Testcontainers starts a broker. A topic has three partitions. A producer writes 
 
 The handler rejects one message, `order-0` version 5, the first four times it sees it. Every strategy waits two seconds between attempts, so the fifth attempt succeeds about eight seconds after the message was sent (8.0 to 8.1 s in every run).
 
-The test records every call of the handler with its time. For each message sent during those eight seconds, it computes the delay between sending and handling. Before the failure that delay had a median of 6 to 8 ms and a maximum of 7 to 23 ms.
+The test records every call of the handler with its time. For each message sent during those eight seconds, it computes the delay between sending and handling. Before the failure that delay had a median of 5 to 7 ms and a maximum of 6 to 25 ms.
 
 All consumers run with `EnableAutoOffsetStore = false` and call `StoreOffset` when they are done with a message, so the background commit never covers a message that is still being retried. The [librdkafka configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) recommends exactly that for long-running processing.
 
@@ -38,12 +38,12 @@ All consumers run with `EnableAutoOffsetStore = false` and call `StoreOffset` wh
 
 The table covers messages sent while `order-0` version 5 was being retried, by where they were. Each cell gives the longest delay between sending and handling, and then, where messages waited, how many were more than one second late.
 
-|  | Later events for the same key (26) | Other keys, same partition (234–239) | The same consumer's other partition (260–266) | The other consumer's partition (260–265) | Order per key |
+|  | Later events for the same key (26) | Other keys, same partition (238–241) | The same consumer's other partition (264–268) | The other consumer's partition (264–267) | Order per key |
 |---|---|---|---|---|---|
-| Retry in place | 7.7 s; 22–23 late | **8.0 s**; 207 late | **8.0 s**; 230–231 late | 7–13 ms | kept |
-| Pause the partition | 7.8 s; 23 late | **8.0–8.1 s**; 209–210 late | 7–8 ms | 7–8 ms | kept |
-| Retry topic | 6–7 ms | 7–8 ms | 7–8 ms | 7–9 ms | **25 or 26 newer events handled first** |
-| Retry topic, key parked | 7.7 s; 22–23 late | 8–10 ms | 9–11 ms | 8–13 ms | kept |
+| Retry in place | 7.7 s; 23 late | **8.0 s**; 208 late | **8.0 s**; 231–232 late | 7–9 ms | kept |
+| Pause the partition | 7.7–7.8 s; 23 late | **8.0–8.1 s**; 209–212 late | 5–9 ms | 5–8 ms | kept |
+| Retry topic | 5–10 ms | 6–11 ms | 6–9 ms | 6–8 ms | **26 newer events handled first** |
+| Retry topic, key parked | 7.7 s; 23 late | 6–14 ms | 7–13 ms | 7–12 ms | kept |
 
 In every run of these four strategies, no message was lost and none was handled twice.
 
@@ -60,7 +60,7 @@ consumer.StoreOffset(result);
 
 This is the shortest code. The partition waits, which is what keeps the order. In production, limit the number of attempts and stop on cancellation; this loop does neither.
 
-What is easy to miss is the third column of the table. A consumer has one poll loop for all of its partitions, so the partition that had nothing to do with the failure waited just as long: 230 or 231 of its messages were more than a second late, and the slowest took 8.0 s. Only the partition owned by the other consumer was untouched.
+What is easy to miss is the third column of the table. A consumer has one poll loop for all of its partitions, so the partition that had nothing to do with the failure waited just as long: 231 or 232 of its messages were more than a second late, and the slowest took 8.0 s. Only the partition owned by the other consumer was untouched.
 
 In this test one consumer had two partitions. A consumer with twenty would hold up all twenty in the same way; I did not measure that.
 
@@ -79,7 +79,7 @@ else if (result is not null)
 // call the handler again; on success StoreOffset, remove it and Resume the partition
 ```
 
-The loop keeps calling `Consume`, so the consumer's other partition kept moving: its slowest message took 7 to 8 ms. The paused partition waited as it did with a blocking retry, 8.0 to 8.1 s for the slowest message, and stayed in order.
+The loop keeps calling `Consume`, so the consumer's other partition kept moving: its slowest message took 5 to 9 ms. The paused partition waited as it did with a blocking retry, 8.0 to 8.1 s for the slowest message, and stayed in order.
 
 Three details of `Pause` matter here:
 
@@ -104,12 +104,12 @@ Two details from the test matter if you copy this. The retry consumer runs with 
 
 The main consumer waits for the broker's answer to the publish before it stores the offset. If the publish fails, try it again or stop the consumer: storing the offset of any later message in that partition skips the failed one. The producer in the test has `EnableIdempotence = true`. That is not the default, and without it [a producer retry can write a message twice](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
 
-Nothing waited. The slowest of the roughly 780 to 800 messages sent during the retries took 9 ms. But the failed event was handled 8.0 s after it was sent, by which time versions 6 to 30 or 31 of `order-0` had already been handled.
+Nothing waited. The slowest of the roughly 790 messages sent during the retries took 11 ms. But the failed event was handled 8.0 s after it was sent, by which time versions 6 to 31 of `order-0` had already been handled.
 
 Whether that matters depends on the handler:
 
 - **Every message stands alone** (send this email, call this webhook): it does not matter.
-- **The handler applies state changes:** it does. Version 5 arriving after version 30 or 31 either overwrites newer state or has to be recognised and dropped. Dropping it is only correct when a later event replaces an earlier one completely.
+- **The handler applies state changes:** it does. Version 5 arriving after version 31 either overwrites newer state or has to be recognised and dropped. Dropping it is only correct when a later event replaces an earlier one completely.
 
 ### Retry topic that parks the key: only that key waits
 
@@ -130,7 +130,7 @@ consumer.StoreOffset(result);
 
 While a key has a message in the retry topic, later messages for that key are sent after it without calling the handler. The retry consumer handles them in the order they arrived and takes one off the key's count each time. It retries a failing message in place, because publishing it to the back again would put it behind its own successors. Every message needs a key here: with a null key, `GetValueOrDefault` throws an `ArgumentNullException` before the offset is stored.
 
-The 26 later events for `order-0` waited, up to 7.7 s, and were handled in order after version 5. The other 236 or 237 messages in the same partition took at most 10 ms.
+The 26 later events for `order-0` waited, up to 7.7 s, and were handled in order after version 5. The other 238 or 239 messages in the same partition took at most 14 ms.
 
 The result shows that the idea works and what it buys. It does not show an implementation that is safe across restarts. In the test:
 
@@ -147,7 +147,7 @@ That limits retrying in place. It also limits both retry consumers in this test,
 The last test makes it happen in seconds: `max.poll.interval.ms=10000`, a dependency that is down for 16 s, and a blocking retry every 2 s. (`session.timeout.ms` is set to 6000 as well, because librdkafka [refuses a configuration](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4495) where it is larger than `max.poll.interval.ms`.) The same in all six runs:
 
 - The first consumer called the handler 9 times and succeeded at 16.0 s.
-- The second consumer was given the partition and first called the handler for the same message 12.7 to 12.8 s after the first consumer's first attempt. It failed twice and succeeded at 16.8 s.
+- The second consumer was given the partition and first called the handler for the same message 12.8 s after the first consumer's first attempt. It failed twice and succeeded at 16.8 s.
 - The message was handled twice. It was the only one of the 1500; none was lost.
 - The first consumer learned that it had been removed when it next called `Consume`, which threw `Local_MaxPollExceeded`. By then it had already handled the message.
 

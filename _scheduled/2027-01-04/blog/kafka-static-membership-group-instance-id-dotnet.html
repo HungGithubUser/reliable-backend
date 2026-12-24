@@ -96,12 +96,12 @@
   <h1>Kafka static membership in .NET (group.instance.id), measured: a rolling restart without a rebalance, and the 45–48 s catch</h1>
   <p class="meta">Duong Quang Hung · 4 January 2027 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaStaticMembership.Tests">KafkaStaticMembership.Tests</a></p>
 <p>Restart one consumer of a Kafka consumer group and the whole group rebalances: the consumer leaves, the others are told to give up their partitions, and everything is handed out again. Static membership is the setting meant to stop that: you give each consumer a fixed <code>group.instance.id</code> (<code>GroupInstanceId</code> in Confluent.Kafka). What is it worth during a rolling restart, and what does it cost?</p>
-<p><strong>It helped most when a consumer was killed and restarted. Without it the whole group stopped for 42 seconds; with it the other consumers never paused.</strong> The cost: a consumer that does not come back holds its partitions for 45 to 48 seconds, even after a clean <code>Close</code>. Both times are with the default 45-second session timeout. The static restarts were tested with a 10-second one.</p>
+<p><strong>It helped most when a consumer was killed and restarted. Without it the whole group stopped for 40 to 42 seconds; with it the other consumers never paused.</strong> The cost: a consumer that does not come back holds its partitions for 45 to 48 seconds, even after a clean <code>Close</code>. Both times are with the default 45-second session timeout. The static restarts were tested with a 10-second one.</p>
 <p>In detail, with three consumers on six partitions and each consumer down for two seconds:</p>
 <ul>
 <li><strong>Clean restart, no static membership:</strong> the other two consumers had their partitions revoked and reassigned on every restart, once or twice. The pause that caused was too short to measure. The restarting consumer's partitions went unread for 1.5 to 3.0 seconds.</li>
-<li><strong>Killed and restarted, no static membership:</strong> the whole group stopped reading, for 4 to 7 seconds with a 10-second session timeout and for 42 seconds with the default one.</li>
-<li><strong>Static membership, clean or killed:</strong> the other two consumers got no rebalance event at all and never paused. The restarting consumer's partitions went unread for the 2.1 to 2.2 seconds it was away.</li>
+<li><strong>Killed and restarted, no static membership:</strong> the whole group stopped reading, for 4 to 7 seconds with a 10-second session timeout and for 40 to 42 seconds with the default one.</li>
+<li><strong>Static membership, clean or killed:</strong> the other two consumers got no rebalance event at all and never paused. The restarting consumer's partitions went unread for the 2.1 to 2.3 seconds it was away.</li>
 <li><strong><a href="#catch">The cost</a>:</strong> a static member that does not come back keeps its partitions until its session times out. With the default <code>session.timeout.ms</code> they went unread for 45 to 48 seconds, and calling <code>Close</code> did not shorten that.</li>
 </ul>
 <p>Tested with Confluent.Kafka 2.16.0, .NET 10, Kafka from <code>confluentinc/cp-kafka:7.7.1</code>, the default assignor and the classic group protocol. Unless a separate test is named, the numbers are from <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaStaticMembership.Tests">KafkaStaticMembership.Tests</a>.</p>
@@ -132,8 +132,8 @@
 <p><strong>Raising the timeout has two limits.</strong> Above 5 minutes you must raise <code>MaxPollIntervalMs</code> too, because librdkafka <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4493-L4496">requires it to be at least the session timeout</a>, and the broker allows at most 30 minutes by default (<a href="https://kafka.apache.org/37/configuration/broker-configs/#brokerconfigs_group.max.session.timeout.ms"><code>group.max.session.timeout.ms</code></a>). Neither was tested here.</p>
 
 <h2 id="the-test">The test</h2>
-<p>Testcontainers starts a broker. A topic has six partitions, and a producer writes to every partition in turn, with a one-millisecond pause between messages, for the whole test. Three consumers share one group, two partitions each. In the static rolling restarts a second group of the same kind runs beside it and is never restarted, to show which gaps come from the machine. I added it after the measurements below. In five later runs the longest gaps on the other consumers' partitions were 36 to 246 ms, at most 23 ms above the untouched group's in the same period. Each consumer records the calls to its <code>SetPartitionsAssignedHandler</code> and <code>SetPartitionsRevokedHandler</code>, and the time of every message it consumes.</p>
-<p>From those times the test computes, for each partition, the longest stretch in which no consumer read a message from it. With nothing restarting, that was 26 to 44 ms, which is the resolution of everything below.</p>
+<p>Testcontainers starts a broker. A topic has six partitions, and a producer writes to every partition in turn, with a one-millisecond pause between messages, for the whole test. Three consumers share one group, two partitions each. In the static rolling restarts a second group of the same kind runs beside it and is never restarted, to show which gaps come from the machine. The longest gaps on the other consumers' partitions were at most 9 ms above the untouched group's in the same period. Each consumer records the calls to its <code>SetPartitionsAssignedHandler</code> and <code>SetPartitionsRevokedHandler</code>, and the time of every message it consumes.</p>
+<p>From those times the test computes, for each partition, the longest stretch in which no consumer read a message from it. With nothing restarting, that was 18 to 112 ms, which is the resolution of everything below.</p>
 <p>A restart is: stop one consumer, wait two seconds, start a new one in its place, wait until all six partitions are owned again. A rolling restart does that to each of the three in turn. A consumer stops in one of two ways:</p>
 <ul>
 <li><strong>Close:</strong> <code>consumer.Close()</code> and then <code>Dispose()</code>, as a graceful shutdown does.</li>
@@ -142,14 +142,14 @@
 <p>With static membership, consumer <em>n</em> always starts with <code>GroupInstanceId = "orders-consumer-n"</code>. Without it, the property is left unset; such a member is called dynamic. The rolling restarts run with <code>session.timeout.ms=10000</code> to keep the test short; the tests with the default say so.</p>
 
 <h2 id="rolling-restart-what-the-other-consumers-saw">Rolling restart: what the other consumers saw</h2>
-<p>Per restart, over three runs of three restarts each:</p>
+<p>Per restart, over six runs of three restarts each, on GitHub's machines:</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th></th><th>Rebalance events on the other two consumers</th><th>Longest gap, their partitions</th><th>Longest gap, the restarted consumer's partitions</th></tr></thead>
 <tbody>
-<tr><td>Dynamic, Close</td><td>revoked and assigned once each; twice each in one restart of three</td><td>28–43 ms</td><td>1.5–3.0 s</td></tr>
-<tr><td>Dynamic, no Close</td><td>revoked and assigned once each</td><td><strong>4.0–7.0 s</strong></td><td>8.5–10.1 s</td></tr>
-<tr><td>Static, Close</td><td><strong>none</strong></td><td>26–35 ms</td><td>2.1 s</td></tr>
-<tr><td>Static, no Close</td><td><strong>none</strong></td><td>26–35 ms</td><td>2.1–2.2 s</td></tr>
+<tr><td>Dynamic, Close</td><td>revoked and assigned once each; twice each in one restart of three</td><td>27–66 ms</td><td>1.5–3.0 s</td></tr>
+<tr><td>Dynamic, no Close</td><td>revoked and assigned once each</td><td><strong>4.0–7.1 s</strong></td><td>8.4–10.1 s</td></tr>
+<tr><td>Static, Close</td><td><strong>none</strong></td><td>11–67 ms</td><td>2.1–2.2 s</td></tr>
+<tr><td>Static, no Close</td><td><strong>none</strong></td><td>20–74 ms</td><td>2.1–2.3 s</td></tr>
 </tbody>
 </table></div>
 
@@ -160,33 +160,33 @@
 <li>The other two consumers give up their partitions, as the default assignor has them do, and ask to rejoin.</li>
 <li>The rebalance does not finish until the dead member's session has run out. Meanwhile nobody reads anything.</li>
 </ol>
-<p>That took 4.0 to 7.0 seconds on the partitions of the two healthy consumers, with a 10-second session timeout. With the default <code>session.timeout.ms</code>, which the configuration reference gives as 45000, I ran one restart of this kind three times. The partitions of the two healthy consumers went unread for 42.0 to 42.2 s, and those of the killed one for 45.1 s each time.</p>
+<p>That took 4.0 to 7.1 seconds on the partitions of the two healthy consumers, with a 10-second session timeout. With the default <code>session.timeout.ms</code>, which the configuration reference gives as 45000, I ran one restart of this kind six times. The partitions of the two healthy consumers went unread for 42.0 to 42.1 s in five runs and 39.8 s in the sixth, and those of the killed one for 45.1 s and 44.5 s.</p>
 <p>The same mechanism fits a number I could only infer in <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">the SIGTERM and SIGKILL post</a>, where a consumer restarted after a SIGKILL waited 42.8 seconds for its partition.</p>
 <p>With static membership the same kill and restart caused no rebalance. The replacement came back with the same <code>group.instance.id</code>, the broker gave it the old member's two partitions, and the other consumers saw no event and no gap. This is the case where static membership earned its place in the test: an out-of-memory kill, a node that disappears, or a pod killed after its grace period ran out, followed by a quick restart. It does not protect the message that was in the handler: with the default offset settings <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#sigkill">a SIGKILL lost that message</a>. Store the offset after the handler instead; then the message runs again after the restart, so the handler must be safe to run twice.</p>
 
 <h3>A clean rebalance did not pause the others</h3>
-<p>Without static membership, every restart revoked both partitions from both other consumers and assigned them again. But the longest gap on those partitions was 28 to 43 ms, about the same as with nothing restarting. With all members alive and a revoked handler that does nothing, the rebalance itself was over inside the measurement noise. I found the same when I <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">measured cooperative-sticky rebalancing</a>.</p>
+<p>Without static membership, every restart revoked both partitions from both other consumers and assigned them again. But the longest gap on those partitions was 27 to 66 ms, about the same as with nothing restarting. With all members alive and a revoked handler that does nothing, the rebalance itself was over inside the measurement noise. I found the same when I <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">measured cooperative-sticky rebalancing</a>.</p>
 <p>So on a clean restart, static membership did not buy consumption time in this test. It bought the absence of the events: no revoked handler running on consumers that were not being restarted. What that is worth depends on what the handler does. If it waits for in-flight messages, commits, and throws away per-partition state that has to be rebuilt, every restart of one pod makes every other pod do that work. With static membership none of them did.</p>
 <p>Why some restarts produced two rebalances: consumers learn about a rebalance from the response to their next heartbeat, and heartbeats go out every 3 seconds by default (<code>heartbeat.interval.ms</code>). When the others noticed the leave before the replacement arrived, they rebalanced once for the leave and once for the join: 4 revoked events and 10 revoked partitions instead of 2 and 4. When the replacement arrived first, one rebalance covered both.</p>
 
 <h3>The restarted consumer's partitions wait either way</h3>
-<p>Static membership does not make the restarting consumer's own partitions available sooner. Nobody else reads them while it is away, so they waited the full two seconds plus the time to start, 2.1 to 2.2 s. Without static membership and with a clean close, the others took them over after 1.5 to 3.0 s. Two seconds of downtime puts both in the same range. With a longer restart, static membership is slower: the next section measures what happens to a static member's partitions when it stays away.</p>
+<p>Static membership does not make the restarting consumer's own partitions available sooner. Nobody else reads them while it is away, so they waited the full two seconds plus the time to start, 2.1 to 2.3 s. Without static membership and with a clean close, the others took them over after 1.5 to 3.0 s. Two seconds of downtime puts both in the same range. With a longer restart, static membership is slower: the next section measures what happens to a static member's partitions when it stays away.</p>
 
 <h2 id="catch">The catch: a member that does not come back holds its partitions</h2>
 <p>One of the three consumers stops and is not restarted. How long before the other two own its partitions?</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th></th><th><code>session.timeout.ms</code></th><th>Partitions unread for</th></tr></thead>
 <tbody>
-<tr><td>Dynamic, Close</td><td>10000</td><td>1.0–3.0 s</td></tr>
+<tr><td>Dynamic, Close</td><td>10000</td><td>1.0–3.1 s</td></tr>
 <tr><td>Dynamic, Close, <code>heartbeat.interval.ms=1000</code></td><td>10000</td><td>1.0 s</td></tr>
-<tr><td>Dynamic, no Close</td><td>10000</td><td>12.1–12.2 s</td></tr>
-<tr><td>Static, Close</td><td>10000</td><td>12.0 s</td></tr>
-<tr><td>Static, no Close</td><td>10000</td><td>12.1–12.2 s</td></tr>
+<tr><td>Dynamic, no Close</td><td>10000</td><td>12.0–12.1 s</td></tr>
+<tr><td>Static, Close</td><td>10000</td><td>12.0–12.1 s</td></tr>
+<tr><td>Static, no Close</td><td>10000</td><td>12.1 s</td></tr>
 <tr><td>Static, Close</td><td>default (45000)</td><td><strong>45.0–48.4 s</strong></td></tr>
 </tbody>
 </table></div>
-<p><strong>A dynamic member that closes leaves the group,</strong> and the others have its partitions within one heartbeat interval. The test closed the consumer at three points in the 3-second heartbeat cycle and got 3.0, 2.0 and 1.0 s; with <code>heartbeat.interval.ms=1000</code> it got 1.0 s.</p>
-<p><strong>A static member that closes does not leave.</strong> The <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#static-consumer-groups">librdkafka introduction</a> says so directly: consumers with <code>group.instance.id</code> set "will not send a leave group request on close". The measurement agrees. Close or no Close made no difference, 12.0 against 12.1 to 12.2 s, and both match a dynamic member that was killed. With the default session timeout the partitions sat unread for 45.0 to 48.4 s in eight runs (48 s in seven of them).</p>
+<p><strong>A dynamic member that closes leaves the group,</strong> and the others have its partitions within one heartbeat interval. The test closed the consumer at three points in the 3-second heartbeat cycle and got about 3, 2 and 1 s; with <code>heartbeat.interval.ms=1000</code> it got 1.0 s.</p>
+<p><strong>A static member that closes does not leave.</strong> The <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#static-consumer-groups">librdkafka introduction</a> says so directly: consumers with <code>group.instance.id</code> set "will not send a leave group request on close". The measurement agrees. Close or no Close made no difference, 12.0 to 12.1 s against 12.1 s, and both match a dynamic member that was killed. With the default session timeout the partitions sat unread for 48.0 to 48.1 s in the six runs on GitHub's machines, and for 45.0 to 48.4 s in eight earlier runs on my own (48 s in seven of them).</p>
 <p>The zero to three seconds on top of the session timeout fit the heartbeat cycle: the other consumers learn on their next heartbeat that the member was removed. I did not vary that part.</p>
 <h3>What this means for scaling down and slow deploys</h3>
 <ul>
@@ -213,7 +213,7 @@
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
-<li>One broker on the same machine, three consumers, six partitions, handlers that do nothing. Three runs of each rolling restart; the two default-timeout tests three and eight runs.</li>
+<li>One broker on the same machine, three consumers, six partitions, handlers that do nothing. Six runs of every test on GitHub's machines, plus eight earlier runs on my own of the static member that does not come back at the default timeout.</li>
 <li>The default assignor (<code>range,roundrobin</code>) only. With <a href="kafka-cooperative-sticky-rebalancing-dotnet.html">CooperativeSticky</a> the other consumers keep the partitions that do not move, so the kill-and-restart row may look different. Not tested here.</li>
 <li><code>group.protocol=consumer</code> (KIP-848), where the broker owns the session timeout and fencing works the other way round.</li>
 <li>A downtime longer than the session timeout followed by a rejoin, a changed subscription, and scaling out. The documentation says each of these rebalances a static group; I did not measure them.</li>
