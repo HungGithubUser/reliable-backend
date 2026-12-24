@@ -9,9 +9,15 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claud
 
 Duong Quang Hung · 25 December 2026 · Example code: [ai-workflow-example](https://github.com/HungGithubUser/ai-workflow-example) (19 unit tests, Node 20+)
 
-AI coding agents are fast at the part you can check: writing code and running tests locally. The risky part is what happens outside your machine: pushing a branch, opening a pull request, commenting on it, merging it. Those steps are visible to other people and hard to take back.
+This is a small Claude Code skill for developers who use Jira Cloud and GitHub. You type one command:
 
-**In short:** let the agent run the loop, make it ask before every push, pull request and comment, and keep the merge for yourself. The example repo [ai-workflow-example](https://github.com/HungGithubUser/ai-workflow-example) sets Claude Code up that way, in five files that matter: a skill, a settings file, a Jira script, its tests and a README. Those files guide the agent but cannot guarantee that it never merges. For that you need [a rule in the repository itself](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html#merge).
+```
+/ticket-to-pr DEMO-123
+```
+
+The skill tells Claude to read the ticket, write failing tests, make them pass, open a pull request, and follow CI and review comments. It is told to **ask you before every push, pull request and comment**, and to leave the merge to you.
+
+You can copy it from [ai-workflow-example](https://github.com/HungGithubUser/ai-workflow-example): a skill, a settings file and a Jira script. [Try it](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html#try) has the setup. These files guide the agent but cannot guarantee that it never merges. For that you need [a rule in the repository itself](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html#merge).
 
 I have not run the full loop against a real Jira project and a real PR yet. [Limits](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html#limits) says what is and is not checked.
 
@@ -63,6 +69,26 @@ export function adfToMarkdown(doc) {
 }
 ```
 
+For a made-up issue, the output looks like this:
+
+```markdown
+# DEMO-123: Validate email on signup
+
+- Type: Story
+- Status: To Do
+- Priority: Medium
+- Labels: signup
+
+## Description
+
+Signup accepts any text as an email.
+
+### Acceptance criteria
+
+1. An address without `@` is rejected.
+2. The form shows why.
+```
+
 What it converts:
 
 - **Text:** paragraphs, headings, bullet and ordered lists (nested too), code blocks, bold, italic, code and link marks, and hard breaks.
@@ -72,9 +98,18 @@ What it converts:
 
 Credentials come from `JIRA_BASE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN`. The script reads them at runtime and never prints them. If any is missing it exits with a message, and the skill says to stop and tell the human instead of improvising.
 
+### Why not Atlassian's own tools?
+
+They may suit you better. This is from their docs; I have not compared them in use.
+
+- **[Atlassian's MCP server](https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/)** connects Claude Code to Jira with a browser sign-in, so there is no API token to manage. It can also change things in Jira, within your own permissions. The script here can only read one ticket.
+- **[Claude Agent for Jira](https://support.atlassian.com/jira-software-cloud/docs/set-up-claude-agent-for-jira/)** (beta) starts from Jira and typically ends with a draft pull request. It needs a Jira Cloud admin, an Anthropic account with Managed Agents and a GitHub service account. The skill here runs in your own Claude Code session, where you see the failing tests before the code.
+
 ## The permissions: allow, ask, deny
 
-The skill's rules are instructions, and an instruction can be ignored or misread. `.claude/settings.json` adds a second layer that Claude Code enforces. It has three lists.
+The skill's rules are instructions, and an instruction can be ignored or misread. The ticket and the review comments are also text that someone else may have written, and that text can try to steer the agent ([prompt injection](https://code.claude.com/docs/en/security)). So read the ticket before you start the skill, and read each command before you approve it.
+
+`.claude/settings.json` adds a second layer that Claude Code enforces. It has three lists.
 
 **Allow**, with no prompt once you have trusted the folder: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.
 
@@ -91,7 +126,7 @@ The skill's rules are instructions, and an instruction can be ignored or misread
 ]
 ```
 
-**Ask**, a prompt every time: `git push`, `gh pr create` and `gh pr comment`. These are outward steps. A reply to a review thread has no rule of its own, so the skill's instruction to ask first covers it.
+**Ask**, a prompt every time a command matches: `git push`, `gh pr create` and `gh pr comment`. These are outward steps. Another spelling is not caught: Anthropic's docs give `git -C . push origin main` as one that [this push rule does not stop](https://code.claude.com/docs/en/permissions). A reply to a review thread has no rule of its own, so the skill's instruction to ask first covers it.
 
 **Deny**, never: `gh pr merge` in two spellings, `gh api *merge*`, and force pushes in several forms (`-f`, `--force`). The pattern `git push *+*` denies any `+` in a push command, which also blocks branch names containing `+`.
 
@@ -149,8 +184,10 @@ When checks are green and every comment is addressed, step 10 summarises the cha
 
 - **Only the converter is tested.** It has 19 unit tests (`node --test`), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.
 - Jira Cloud only: API v3 with Basic auth and an API token. Self-hosted Jira differs.
+- **It does not read comments, custom fields or the content of attachments.** If your team keeps acceptance criteria in a field of their own, add that field to the script first, or paste them into the chat.
 - Read-only: the script does not transition tickets or comment on them.
 - Written for GitHub and `gh`. Another host needs a different PR step.
+- **On Windows, install Git Bash first.** The permission rules are `Bash(...)` rules, and they [do not restrict Claude Code's PowerShell tool](https://code.claude.com/docs/en/tools-reference#powershell-tool). With Git Bash installed, the deny rules here turn that tool off by default. If you keep PowerShell on, add matching `PowerShell(...)` rules.
 - The skill is a set of instructions. You still read the diff and the tests.
 
 ## Try it
@@ -158,8 +195,19 @@ When checks are green and every comment is addressed, step 10 summarises the cha
 You need Node 20+, git, Claude Code and the GitHub CLI, signed in as the account the agent will use.
 
 1. Copy `.claude/skills/ticket-to-pr/` and `scripts/jira-ticket.mjs` into your project; the script is required, because the skill calls it. Merge the `permissions` block from `.claude/settings.json` into your own settings; don't overwrite them. Add your own test command to the allow list if it is not `npm test` or `node --test`.
-2. Set the three `JIRA_*` environment variables. Never put them in a file in the repo, and use a token for an account with read access only. Create it without scopes: Atlassian serves tokens with scopes from a different URL (`api.atlassian.com`), which this setup does not handle. Tokens [expire after at most a year](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
-3. Check the script with a key from your own Jira, then run `/ticket-to-pr KEY`.
+
+2. Create a Jira API token, for an account with read access only. Never put it in a file in the repo. Create it without scopes: Atlassian serves tokens with scopes from a different URL (`api.atlassian.com`), which this setup does not handle. Tokens [expire after at most a year](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+
+3. In the terminal where you will start Claude Code, set the variables and check the script with a key from your own Jira (Bash or Zsh):
+
+   ```bash
+   export JIRA_BASE_URL="https://your-site.atlassian.net"
+   export JIRA_EMAIL="you@example.com"
+   export JIRA_API_TOKEN="..."
+   node scripts/jira-ticket.mjs DEMO-123
+   ```
+
+   If it prints your ticket, start Claude Code there and run `/ticket-to-pr` with the same key.
 
 If a team wants this set up for its own repo and CI, I offer paid help: [hunggithubuser.github.io/reliable-backend](https://hunggithubuser.github.io/reliable-backend/en.html).
 

@@ -82,8 +82,11 @@
   <article>
   <h1>Claude Code + Jira: from ticket to pull request, with approval steps</h1>
   <p class="meta">Duong Quang Hung · 25 December 2026 · Example code: <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> (19 unit tests, Node 20+)</p>
-<p>AI coding agents are fast at the part you can check: writing code and running tests locally. The risky part is what happens outside your machine: pushing a branch, opening a pull request, commenting on it, merging it. Those steps are visible to other people and hard to take back.</p>
-<p><strong>In short:</strong> let the agent run the loop, make it ask before every push, pull request and comment, and keep the merge for yourself. The example repo <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> sets Claude Code up that way, in five files that matter: a skill, a settings file, a Jira script, its tests and a README. Those files guide the agent but cannot guarantee that it never merges. For that you need <a href="#merge">a rule in the repository itself</a>.</p>
+<p>This is a small Claude Code skill for developers who use Jira Cloud and GitHub. You type one command:</p>
+<pre><code>/ticket-to-pr DEMO-123
+</code></pre>
+<p>The skill tells Claude to read the ticket, write failing tests, make them pass, open a pull request, and follow CI and review comments. It is told to <strong>ask you before every push, pull request and comment</strong>, and to leave the merge to you.</p>
+<p>You can copy it from <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a>: a skill, a settings file and a Jira script. <a href="#try">Try it</a> has the setup. These files guide the agent but cannot guarantee that it never merges. For that you need <a href="#merge">a rule in the repository itself</a>.</p>
 <p>I have not run the full loop against a real Jira project and a real PR yet. <a href="#limits">Limits</a> says what is and is not checked.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
@@ -129,6 +132,23 @@
   return blocks(doc.content);
 }
 </code></pre>
+<p>For a made-up issue, the output looks like this:</p>
+<pre><code class="language-markdown"># DEMO-123: Validate email on signup
+
+- Type: Story
+- Status: To Do
+- Priority: Medium
+- Labels: signup
+
+## Description
+
+Signup accepts any text as an email.
+
+### Acceptance criteria
+
+1. An address without `@` is rejected.
+2. The form shows why.
+</code></pre>
 <p>What it converts:</p>
 <ul>
 <li><strong>Text:</strong> paragraphs, headings, bullet and ordered lists (nested too), code blocks, bold, italic, code and link marks, and hard breaks.</li>
@@ -137,9 +157,16 @@
 <li><strong>Unknown nodes:</strong> those with children are converted as blocks; unknown leaf nodes become empty.</li>
 </ul>
 <p>Credentials come from <code>JIRA_BASE_URL</code>, <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code>. The script reads them at runtime and never prints them. If any is missing it exits with a message, and the skill says to stop and tell the human instead of improvising.</p>
+<h3>Why not Atlassian's own tools?</h3>
+<p>They may suit you better. This is from their docs; I have not compared them in use.</p>
+<ul>
+<li><strong><a href="https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/">Atlassian's MCP server</a></strong> connects Claude Code to Jira with a browser sign-in, so there is no API token to manage. It can also change things in Jira, within your own permissions. The script here can only read one ticket.</li>
+<li><strong><a href="https://support.atlassian.com/jira-software-cloud/docs/set-up-claude-agent-for-jira/">Claude Agent for Jira</a></strong> (beta) starts from Jira and typically ends with a draft pull request. It needs a Jira Cloud admin, an Anthropic account with Managed Agents and a GitHub service account. The skill here runs in your own Claude Code session, where you see the failing tests before the code.</li>
+</ul>
 
 <h2 id="the-permissions-allow-ask-deny">The permissions: allow, ask, deny</h2>
-<p>The skill's rules are instructions, and an instruction can be ignored or misread. <code>.claude/settings.json</code> adds a second layer that Claude Code enforces. It has three lists.</p>
+<p>The skill's rules are instructions, and an instruction can be ignored or misread. The ticket and the review comments are also text that someone else may have written, and that text can try to steer the agent (<a href="https://code.claude.com/docs/en/security">prompt injection</a>). So read the ticket before you start the skill, and read each command before you approve it.</p>
+<p><code>.claude/settings.json</code> adds a second layer that Claude Code enforces. It has three lists.</p>
 <p><strong>Allow</strong>, with no prompt once you have trusted the folder: commands meant to read, or to work in the local copy (line breaks changed for width). The two test commands run whatever code is in the repo, so they can do as much as that code can.</p>
 <pre><code class="language-json">"allow": [
   "Bash(node scripts/jira-ticket.mjs *)",
@@ -152,7 +179,7 @@
   "Bash(gh api repos/*/pulls/*/reviews)"
 ]
 </code></pre>
-<p><strong>Ask</strong>, a prompt every time: <code>git push</code>, <code>gh pr create</code> and <code>gh pr comment</code>. These are outward steps. A reply to a review thread has no rule of its own, so the skill's instruction to ask first covers it.</p>
+<p><strong>Ask</strong>, a prompt every time a command matches: <code>git push</code>, <code>gh pr create</code> and <code>gh pr comment</code>. These are outward steps. Another spelling is not caught: Anthropic's docs give <code>git -C . push origin main</code> as one that <a href="https://code.claude.com/docs/en/permissions">this push rule does not stop</a>. A reply to a review thread has no rule of its own, so the skill's instruction to ask first covers it.</p>
 <p><strong>Deny</strong>, never: <code>gh pr merge</code> in two spellings, <code>gh api *merge*</code>, and force pushes in several forms (<code>-f</code>, <code>--force</code>). The pattern <code>git push *+*</code> denies any <code>+</code> in a push command, which also blocks branch names containing <code>+</code>.</p>
 <p>Prompting differs by permission mode; check the <a href="https://code.claude.com/docs/en/permissions">permissions docs</a> for yours.</p>
 <h3>These patterns are a guardrail, not a guarantee</h3>
@@ -190,8 +217,10 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
 <ul>
 <li><strong>Only the converter is tested.</strong> It has 19 unit tests (<code>node --test</code>), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.</li>
 <li>Jira Cloud only: API v3 with Basic auth and an API token. Self-hosted Jira differs.</li>
+<li><strong>It does not read comments, custom fields or the content of attachments.</strong> If your team keeps acceptance criteria in a field of their own, add that field to the script first, or paste them into the chat.</li>
 <li>Read-only: the script does not transition tickets or comment on them.</li>
 <li>Written for GitHub and <code>gh</code>. Another host needs a different PR step.</li>
+<li><strong>On Windows, install Git Bash first.</strong> The permission rules are <code>Bash(...)</code> rules, and they <a href="https://code.claude.com/docs/en/tools-reference#powershell-tool">do not restrict Claude Code's PowerShell tool</a>. With Git Bash installed, the deny rules here turn that tool off by default. If you keep PowerShell on, add matching <code>PowerShell(...)</code> rules.</li>
 <li>The skill is a set of instructions. You still read the diff and the tests.</li>
 </ul>
 
@@ -199,8 +228,14 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
 <p>You need Node 20+, git, Claude Code and the GitHub CLI, signed in as the account the agent will use.</p>
 <ol>
 <li>Copy <code>.claude/skills/ticket-to-pr/</code> and <code>scripts/jira-ticket.mjs</code> into your project; the script is required, because the skill calls it. Merge the <code>permissions</code> block from <code>.claude/settings.json</code> into your own settings; don't overwrite them. Add your own test command to the allow list if it is not <code>npm test</code> or <code>node --test</code>.</li>
-<li>Set the three <code>JIRA_*</code> environment variables. Never put them in a file in the repo, and use a token for an account with read access only. Create it without scopes: Atlassian serves tokens with scopes from a different URL (<code>api.atlassian.com</code>), which this setup does not handle. Tokens <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/">expire after at most a year</a>.</li>
-<li>Check the script with a key from your own Jira, then run <code>/ticket-to-pr KEY</code>.</li>
+<li>Create a Jira API token, for an account with read access only. Never put it in a file in the repo. Create it without scopes: Atlassian serves tokens with scopes from a different URL (<code>api.atlassian.com</code>), which this setup does not handle. Tokens <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/">expire after at most a year</a>.</li>
+<li>In the terminal where you will start Claude Code, set the variables and check the script with a key from your own Jira (Bash or Zsh):
+<pre><code class="language-bash">export JIRA_BASE_URL="https://your-site.atlassian.net"
+export JIRA_EMAIL="you@example.com"
+export JIRA_API_TOKEN="..."
+node scripts/jira-ticket.mjs DEMO-123
+</code></pre>
+If it prints your ticket, start Claude Code there and run <code>/ticket-to-pr</code> with the same key.</li>
 </ol>
 <p>If a team wants this set up for its own repo and CI, I offer paid help: <a href="https://hunggithubuser.github.io/reliable-backend/en.html">hunggithubuser.github.io/reliable-backend</a>.</p>
   </article>
