@@ -250,7 +250,7 @@
       <link>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 21:15:00 GMT</pubDate>
-      <description>Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 8 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.</description>
+      <description>Eight .NET workers claiming 400 short jobs from one PostgreSQL table: a naive select-then-update ran each job 5 to 7 times on average; FOR UPDATE ran each once but one at a time, and 2 to 4 of 8 workers never got a job; FOR UPDATE SKIP LOCKED ran each once, 4 to 8 times faster. Tested on PostgreSQL 17.</description>
     </item>
     <item>
       <title>RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck</title>

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html
 - Summary: Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.
 
@@ -25,8 +25,8 @@ The posts use Confluent.Kafka. Every post that makes a measured claim links its 
 
 ## Messages are missing
 
-- [A message was never handled after a crash](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html): with the default settings, the offset can be committed while your handler is still running. Set `EnableAutoOffsetStore = false`, call `StoreOffset` after the handler, and `Seek` back when it fails.
-- [The pod was killed in the middle of a message](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html): with the default settings, a SIGKILL during the handler lost the message. With the offset stored or committed after the handler, the next consumer got it again.
+- [A message was never handled after a crash](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html): with the default settings, the offset can be committed while your handler is still running. Set `EnableAutoOffsetStore = false`, call `StoreOffset` after the handler, and `Seek` back when it fails. Only adding `Commit` after the handler does not help: auto-commit is still on, and the message was lost in 5 of 5 runs.
+- [The pod was killed in the middle of a message](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html): with the default settings, a SIGKILL during the handler lost the message. With the offset stored after the handler, or committed there with `EnableAutoCommit = false`, the next consumer got it again.
 - [A new consumer group does not see the old messages](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html): a group without committed offsets starts at the end of the partition, because `auto.offset.reset` defaults to `latest`. Set `AutoOffsetReset = Earliest` if it must not miss anything.
 - [The order was saved, but its event never reached Kafka](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html): saving and publishing are two writes, and a crash between them loses the event. Write it to an outbox table in the same transaction, and let a relay publish it.
 - [The outbox relay skips a row](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html): a relay that reads "id > last seen id" loses rows that commit late, because sequence order is not commit order in PostgreSQL. Ask for unpublished rows instead.
@@ -40,6 +40,7 @@ The posts use Confluent.Kafka. Every post that makes a measured claim links its 
 
 ## The consumer is stuck or stopped
 
+- [One message keeps failing: when to retry, and when to give up](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html): retry only what a later attempt can fix, wait longer each time, then park the message where someone looks at it, so that the partition can move on.
 - [`Commit` hangs, or throws `UnknownMemberId`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html): `Commit` has no timeout and blocked for the whole broker freeze, up to 90 seconds. After the exception, the offset may or may not be saved.
 - [Some partitions stop, and the producers look healthy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html): one unfinished Kafka transaction holds back every later message on its partition for `read_committed` consumers, until the broker times it out. `read_uncommitted` consumers do not wait, but they also see aborted messages.
 - [The whole service stopped, with exit code 0](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html): one unhandled exception in a `BackgroundService` stops the host. Up to .NET 10 the exit code is still 0, so some supervisors do not restart it.
@@ -64,7 +65,7 @@ The posts use Confluent.Kafka. Every post that makes a measured claim links its 
 
 - [Totals are wrong after a burst](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html): read-modify-write in EF Core lost 19 of 20 reservations. An atomic update lost none.
 - ["The connection pool has been exhausted"](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html): holding a connection across a slow call failed 20 of 30 handlers. Making the call outside the connection served all 30.
-- [Jobs in a PostgreSQL table run more than once](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): with a plain select each job ran 5 to 8 times on average. `FOR UPDATE SKIP LOCKED` ran each once, with all 8 workers busy.
+- [Jobs in a PostgreSQL table run more than once](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): with a plain select each job ran 5 to 7 times on average. `FOR UPDATE SKIP LOCKED` ran each once, with all 8 workers busy.
 - [Which database errors should you retry?](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) Those that Npgsql marks as transient. Retry the whole transaction, never one statement.
 
 More of these are in [EF Core and PostgreSQL reliability in .NET](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
@@ -78,7 +79,7 @@ Names are those of Confluent.Kafka and the .NET host. They do not replace an ide
 | `EnableAutoOffsetStore` (true) | `false`, and `StoreOffset` after the handler. Never store past a message that failed | A crash can skip the message being handled |
 | `AutoOffsetReset` (latest) | `Earliest` for business events | A new group skips what is already in the topic |
 | `MaxPollIntervalMs` (5 minutes) | Above your slowest handler, or pause the whole assignment and keep polling | A slow message is handled twice |
-| `Close()` (not called by `Dispose`) | Call it in a `finally` | The partitions wait for the session timeout, 45 s by default |
+| `Close()` (not called by `Dispose`) | Call it in a `finally`. With `StoreOffset`, [call `Commit()` just before it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do), in its own `try`/`catch`: without that, the last message ran again in a rolling deploy | The partitions wait for the session timeout, 45 s by default |
 | `ShutdownTimeout` (30 s) | Longer than your slowest handler, with a Kubernetes grace period longer than that | A deploy cuts the handler off |
 | `EnableIdempotence` (false) | `true` | The client's own retries can duplicate and reorder |
 | `MessageTimeoutMs` (5 minutes) | What the caller can wait, for example 10 to 30 s in a relay | A frozen broker holds the relay, and its transaction, that long |
@@ -87,7 +88,9 @@ Names are those of Confluent.Kafka and the .NET host. They do not replace an ide
 
 ## Checking your own service
 
-All of these come back to a short list of questions about where a message can be lost, duplicated or stuck: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html). If you would rather have someone go through a service with you, that is what [the reliability review](https://hunggithubuser.github.io/reliable-backend/review.html) is.
+A stuck or slow consumer often throws no error, so watch the consumer lag (how far the group is behind; it does not show lost or duplicated messages) [for each partition](https://www.confluent.io/learn/kafka-issues-production/), not only the total. Lag that grows on one partition while the others keep up points to a stuck message or a busy key. This is general advice, not one of my tests.
+
+All the problems on this page come back to a short list of questions about where a message can be lost, duplicated or stuck: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html). If you would rather have someone go through a service with you, that is what [the reliability review](https://hunggithubuser.github.io/reliable-backend/review.html) is.
 
 A worked example on one Kafka service: [a review in five steps and its seven findings](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), [the fixes for three of them](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html), two with a failing test first, and [tests that break Kafka and PostgreSQL on purpose](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html).
 
