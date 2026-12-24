@@ -27,7 +27,7 @@ Also set `EnableIdempotence = true`: it is off by default in Confluent.Kafka 2.x
 
 The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on ([strategy 1](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html)), or that alerts someone to "resend it by hand".
 
-**Is the broker down, and do you get no exception at all?** That is by design: the producer keeps trying until `MessageTimeoutMs` has passed, [even if all brokers are down](https://github.com/confluentinc/confluent-kafka-dotnet/issues/1025), and the default is 5 minutes. Then `ProduceAsync` fails with [the same `Local_MsgTimedOut`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-local-time-out). This part is from the documentation; I only tested a frozen broker.
+**Is the broker down, and do you get no exception at all?** That is by design: the producer keeps trying until `MessageTimeoutMs` has passed, [even if all brokers are down](https://github.com/confluentinc/confluent-kafka-dotnet/issues/1025), and the default is 5 minutes. Then `ProduceAsync` fails with [the same `Local_MsgTimedOut`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-local-time-out). A separate test agreed: with no broker to connect to, the call failed after 300 seconds, in 5 of 5 runs. The message was not stored, also not when the broker started later.
 
 ## The test: a broker frozen with docker pause
 
@@ -160,9 +160,9 @@ Nothing removes the message from librdkafka's queue. Cancelling stops your wait,
 
 - One broker, one partition, one version pair (Confluent.Kafka 2.16.0, cp-kafka 7.7.1), and default broker settings. A cluster with replicas and `acks=all` can behave differently, for example when the leader moves during the outage.
 - The broker was frozen and then resumed. If it never comes back, or comes back with its data lost, a message that timed out may or may not exist. A relay's retry covers both.
-- Only a frozen broker. With a broker that refuses connections or restarts, the error can be the same, but requests are usually not left in flight, so the "NotPersisted but written" case may not happen. I did not measure that here.
+- Only a frozen broker. In a separate test with a 10-second timeout, 5 runs per case, the status was `NotPersisted` every time. It was right when the broker was already down before the call. It was wrong when the broker was healthy but its answers got lost on the network: the message was already in the topic when the call failed. I did not test a broker that stops while a request is on its way.
 - Each test produced a single message during the freeze. With many messages in flight, batching and ordering add more cases. With idempotence off, retries can also reorder messages, as CONFIGURATION.md notes.
-- I did not test the default timeout running out: the test unpaused after 120 seconds, well before the 5-minute default.
+- I did not test the default timeout running out on a frozen broker: the test unpaused after 120 seconds, well before the 5-minute default.
 
 ## Related cases
 

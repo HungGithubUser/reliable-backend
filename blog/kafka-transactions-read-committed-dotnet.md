@@ -77,7 +77,7 @@ So a test that checks "aborted messages are hidden" can pass because nothing was
 
 - **`KafkaRetriableException`:** repeat the call.
 - **`KafkaTxnRequiresAbortException`:** call `AbortTransaction`, go back to the input from before the transaction, and start again. Aborting without going back lost the input of that transaction.
-- **Any other error from the transaction methods:** [dispose the producer](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-handling-1) and create a new one. If the producer was fenced, look for a second instance with the same id: the new producer fences that one in turn.
+- **Any other error from the transaction methods:** [dispose the producer](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-handling-1) and create a new one. If the producer was fenced, look for a second instance with the same id: the new producer fences that one in turn. Then start again from the group's committed offsets, or send the messages again with the same ids if there is no input topic. In a separate test, the message of a fenced producer never became visible to `read_committed` consumers, in 5 of 5 runs.
 
 I tested one error of each kind, 3 runs each: a commit that timed out on a frozen broker, a message the broker refused, and a fenced producer. One retry is not enough: after the refused message, the next transaction needed an abort too. So repeat the abort and the retry, but with a limit: a message that the broker refuses every time would otherwise keep the loop going for ever.
 

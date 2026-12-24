@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claud
 
 - Author: Duong Quang Hung
 - Published: 2026-12-25
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html
 - Summary: A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.
 
@@ -27,7 +28,7 @@ I have not run the full loop against a real Jira project and a real PR yet. [Lim
 ticket → branch → failing tests → implementation → PR → CI / review loop → human merges
 ```
 
-Everything up to the push happens on your machine, apart from the read-only Jira request. After that, the agent works on the PR but never has the last word: it asks before each push and comment, and it is told never to merge.
+Nothing is changed in GitHub or Jira before the first push: the only Jira request is read-only, and the branch, tests and commits stay on your machine. Claude Code does send what it reads, including the ticket and your code, to the Claude model ([data usage](https://code.claude.com/docs/en/data-usage)), so check that your company allows that. After the push, the agent works on the PR but should never have the last word: it is told to ask before each push and comment, and never to merge.
 
 ## The skill: one file, ten steps
 

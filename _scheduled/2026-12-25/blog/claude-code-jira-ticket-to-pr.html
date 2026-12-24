@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to pull request, with approval steps","description":"A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Claude Code + Jira: from ticket to pull request, with approval steps","description":"A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html","datePublished":"2026-12-25","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -117,7 +117,7 @@
 <h2 id="the-flow-local-until-the-first-push">The flow: local until the first push</h2>
 <pre><code>ticket → branch → failing tests → implementation → PR → CI / review loop → human merges
 </code></pre>
-<p>Everything up to the push happens on your machine, apart from the read-only Jira request. After that, the agent works on the PR but never has the last word: it asks before each push and comment, and it is told never to merge.</p>
+<p>Nothing is changed in GitHub or Jira before the first push: the only Jira request is read-only, and the branch, tests and commits stay on your machine. Claude Code does send what it reads, including the ticket and your code, to the Claude model (<a href="https://code.claude.com/docs/en/data-usage">data usage</a>), so check that your company allows that. After the push, the agent works on the PR but should never have the last word: it is told to ask before each push and comment, and never to merge.</p>
 
 <h2 id="the-skill-one-file-ten-steps">The skill: one file, ten steps</h2>
 <p>The workflow lives in <code>.claude/skills/ticket-to-pr/SKILL.md</code>. It is plain instructions, and you start it with <code>/ticket-to-pr DEMO-123</code>. The rules sit at the top, before the steps (line breaks changed for width):</p>

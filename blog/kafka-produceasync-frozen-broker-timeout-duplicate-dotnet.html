@@ -106,7 +106,7 @@
 <p>So treat a timeout, a cancel, or any error you do not know to be permanent as <em>unknown</em>: keep the row unpublished, send it again with the same message id, and make consumers <a href="idempotent-consumers-dotnet.html">idempotent</a>. A permanent error, such as a message that is too large, is different: sending it again fails again, so <a href="outbox-publish-failure-strategies-dotnet.html">park it after a few tries</a>.</p>
 <p>Also set <code>EnableIdempotence = true</code>: it is off by default in Confluent.Kafka 2.x, and in this test it was the difference between one copy and two after a long freeze. More under <a href="#do">what to do</a>.</p>
 <p>The doubt is fine for an outbox relay, which is at-least-once anyway. It is not fine for code that marks a message as failed and moves on (<a href="outbox-publish-failure-strategies-dotnet.html">strategy 1</a>), or that alerts someone to "resend it by hand".</p>
-<p><strong>Is the broker down, and do you get no exception at all?</strong> That is by design: the producer keeps trying until <code>MessageTimeoutMs</code> has passed, <a href="https://github.com/confluentinc/confluent-kafka-dotnet/issues/1025">even if all brokers are down</a>, and the default is 5 minutes. Then <code>ProduceAsync</code> fails with <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-local-time-out">the same <code>Local_MsgTimedOut</code></a>. This part is from the documentation; I only tested a frozen broker.</p>
+<p><strong>Is the broker down, and do you get no exception at all?</strong> That is by design: the producer keeps trying until <code>MessageTimeoutMs</code> has passed, <a href="https://github.com/confluentinc/confluent-kafka-dotnet/issues/1025">even if all brokers are down</a>, and the default is 5 minutes. Then <code>ProduceAsync</code> fails with <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-local-time-out">the same <code>Local_MsgTimedOut</code></a>. A separate test agreed: with no broker to connect to, the call failed after 300 seconds, in 5 of 5 runs. The message was not stored, also not when the broker started later.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#the-test-a-broker-frozen-with-docker-pause">The test: a broker frozen with docker pause</a></li>
@@ -215,9 +215,9 @@ idempotence on
 <ul>
 <li>One broker, one partition, one version pair (Confluent.Kafka 2.16.0, cp-kafka 7.7.1), and default broker settings. A cluster with replicas and <code>acks=all</code> can behave differently, for example when the leader moves during the outage.</li>
 <li>The broker was frozen and then resumed. If it never comes back, or comes back with its data lost, a message that timed out may or may not exist. A relay's retry covers both.</li>
-<li>Only a frozen broker. With a broker that refuses connections or restarts, the error can be the same, but requests are usually not left in flight, so the "NotPersisted but written" case may not happen. I did not measure that here.</li>
+<li>Only a frozen broker. In a separate test with a 10-second timeout, 5 runs per case, the status was <code>NotPersisted</code> every time. It was right when the broker was already down before the call. It was wrong when the broker was healthy but its answers got lost on the network: the message was already in the topic when the call failed. I did not test a broker that stops while a request is on its way.</li>
 <li>Each test produced a single message during the freeze. With many messages in flight, batching and ordering add more cases. With idempotence off, retries can also reorder messages, as CONFIGURATION.md notes.</li>
-<li>I did not test the default timeout running out: the test unpaused after 120 seconds, well before the 5-minute default.</li>
+<li>I did not test the default timeout running out on a frozen broker: the test unpaused after 120 seconds, well before the 5-minute default.</li>
 </ul>
 
 <h2 id="related-cases">Related cases</h2>
