@@ -206,7 +206,7 @@ Checked on 24 December 2026. I tested only KafkaFlow.
 
 - **.NET:** [KafkaFlow's documentation](https://farfetch.github.io/kafkaflow/docs/guides/consumers) says that by default all messages with the same key go to the same worker, and in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. Unlike the class here, by default it also counts [a message whose handler throws](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs) as done, so handle failures inside the handler.
 
-  In my test, killing the process 12 times lost nothing, in 5 of 5 runs. A rebalance did lose messages, with `CooperativeSticky`, 10 workers, a buffer of 100 and handlers of 500 ms: when a second consumer joined, 185 to 220 of 2,000 messages were never handled, in 10 of 10 runs.
+  In my test, killing the process 12 times lost nothing, in 5 of 5 runs. A rebalance did lose messages, with `CooperativeSticky`, 10 workers, a buffer of 100 and handlers of 500 ms: when a second consumer joined, 185 to 220 of 2,000 messages were never handled, in 10 of 10 runs. The [tests on GitHub](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaFlowConsumer.Tests) send 100 more afterwards and lost 200 to 220 of 2,100.
 
   The full buffers needed more than the 30 seconds that KafkaFlow waits by default. With a buffer of 10, or a timeout of 120 seconds, nothing was lost. So keep the buffer size times your slowest handler time well below `WithWorkerStopTimeout`.
 
