@@ -69,7 +69,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's","description":"Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's","description":"Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -84,6 +84,7 @@
 <li><strong>A second client library:</strong> the default partitioner of Confluent.Kafka and the Java-compatible one disagreed on 839 of the 1,000 keys.</li>
 </ul>
 <p>To add partitions safely, <a href="#safe">stop the producers, drain, add, and wait for the consumers</a>. To share a topic with Java producers, <a href="#java">set <code>Partitioner.Murmur2Random</code></a>.</p>
+<p>If no consumer needs order per key or keeps state per key, you do not have to stop the producers. Still set <code>earliest</code> on the consumers first (step 1 of <a href="#safe">the procedure</a>), or they can skip messages in the new partitions.</p>
 <p>The tests ran on a real broker with Confluent.Kafka 2.16 and the keys <code>order-1</code> to <code>order-1000</code>, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">three tests</a>. The numbers were identical over two runs. Those tests measure where keys land. I ran the safe procedure below in a separate test, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.</p>
 
 <h2 id="adding-partitions-moves-half-the-keys">Adding partitions moves half the keys</h2>
@@ -117,11 +118,12 @@
 <h3>Avoid it: start with enough partitions</h3>
 <p>Create topics with enough partitions for the expected consumer parallelism from the start. Some headroom is cheap; each partition still costs broker resources and rebalance time, so stay within reason.</p>
 <h3>If you must add partitions: stop, drain, add, wait, start</h3>
+<p>You cannot go back: Kafka <a href="https://kafka.apache.org/37/operations/basic-kafka-operations/">does not support reducing the number of partitions</a> of a topic.</p>
 <ol>
 <li><strong>Set <code>auto.offset.reset = earliest</code> on the consumers first.</strong> The new partitions have no committed offset, and librdkafka's default is <code>largest</code>. Messages written there before the group has a position are then skipped without an error. In my test that happened even when the producers waited for step 5: up to 51 messages were lost, in 2 of 3 runs. Check first that the group has a committed offset on every old partition: one without it is read from the start.</li>
 <li><strong>Stop the producers gracefully</strong>, all of them, with a flush, so no retries are pending.</li>
 <li><strong>Drain:</strong> let every consumer group finish: zero lag on every partition, empty retry topics, no work still running. Adding the partitions before the group was drained put 38 of 100 keys out of order.</li>
-<li><strong>Add the partitions.</strong></li>
+<li><strong>Add the partitions</strong>, with <code>CreatePartitionsAsync</code> on the admin client. <code>IncreaseTo</code> is <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Admin/PartitionsSpecification.cs">the new total</a>, not the number to add.</li>
 <li><strong>Wait until the consumer group owns the new partitions.</strong> Consumers also find them only on their metadata refresh, up to 5 minutes later by default: 230 seconds in my test. To shorten that, restart one consumer: the group then had the new partitions in 2 seconds. Do this for every consumer group; I tested one. If you skip this step with <code>earliest</code> set, order is still kept, and the messages in the new partitions only wait. Without <code>earliest</code> they are lost: more than 14,800 of 41,000 messages in each of 3 runs.</li>
 <li><strong>Start the producers again</strong>, all of them restarted, so no old instance keeps the old mapping. With one old instance left, 42 to 51 of 100 keys were out of order.</li>
 </ol>

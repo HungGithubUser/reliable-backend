@@ -186,7 +186,7 @@ A server-side retry works when the request still makes sense on the new state. A
 
 For those, carry the version to the client. HTTP has this built in:
 
-1. Return the stream version as an `ETag`, and require it back as `If-Match` on the update.
+1. Return the stream version as an `ETag`, and require it back as `If-Match` on the update. Without the header, answer [`428 Precondition Required`](https://www.rfc-editor.org/rfc/rfc6585#section-3).
 2. Append with *that* version as the expected version, not with the one you just loaded.
 3. Answer `412 Precondition Failed` when it no longer matches. The client shows "this order was changed by someone else; review the changes" instead of overwriting.
 
@@ -209,9 +209,13 @@ public class Order
 }
 ```
 
-`SaveChangesAsync` then includes the original value in the `WHERE` clause and throws `DbUpdateConcurrencyException` when no row matched. The retry rule is the same: catch it, reload the entity, re-apply the *command* (not the old property values), save again.
+`SaveChangesAsync` then includes the original value in the `WHERE` clause and throws `DbUpdateConcurrencyException` when no row matched. The retry rule is the same: catch it, reload the entity, re-apply the *command* (not the old property values), save again. Use a new `DbContext` for each attempt. In the old one, the same query [does not overwrite the values it already tracks](https://learn.microsoft.com/en-us/ef/core/querying/tracking), so you would decide on the old state again (from the docs, not tested here).
 
-**Marten**, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has `FetchForWriting`, which loads the current state of a stream and appends with an optimistic check against the version it loaded. If you are already on Marten or another event store, use its mechanism; the principle is identical.
+**Marten**, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has `FetchForWriting`, which loads the current state of a stream and appends with an optimistic check against the version it loaded. On a conflict, `SaveChangesAsync` throws a `ConcurrencyException`; load the stream again in a new session and decide again.
+
+Prefer `FetchForWriting` to `Append(streamId, expectedVersion, events)`. The `AppendAsync` in [my example](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#expected-version) takes the version you read. In that Marten call, `expectedVersion` is [the version *after* your events are appended](https://martendb.io/events/appending#appending-with-an-expected-version): the version you read plus the number of new events. Everything here about Marten is from its docs, not tested.
+
+If you use another event store, use its mechanism; the principle is identical.
 
 ## When conflicts are not rare
 

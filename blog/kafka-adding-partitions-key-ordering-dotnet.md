@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html
 - Summary: Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.
@@ -19,6 +19,8 @@ You want to add partitions to a Kafka topic that is in use. Are "all events for 
 - **A second client library:** the default partitioner of Confluent.Kafka and the Java-compatible one disagreed on 839 of the 1,000 keys.
 
 To add partitions safely, [stop the producers, drain, add, and wait for the consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe). To share a topic with Java producers, [set `Partitioner.Murmur2Random`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#java).
+
+If no consumer needs order per key or keeps state per key, you do not have to stop the producers. Still set `earliest` on the consumers first (step 1 of [the procedure](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe)), or they can skip messages in the new partitions.
 
 The tests ran on a real broker with Confluent.Kafka 2.16 and the keys `order-1` to `order-1000`, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs). The numbers were identical over two runs. Those tests measure where keys land. I ran the safe procedure below in a separate test, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.
 
@@ -71,10 +73,12 @@ Create topics with enough partitions for the expected consumer parallelism from 
 
 ### If you must add partitions: stop, drain, add, wait, start
 
+You cannot go back: Kafka [does not support reducing the number of partitions](https://kafka.apache.org/37/operations/basic-kafka-operations/) of a topic.
+
 1. **Set `auto.offset.reset = earliest` on the consumers first.** The new partitions have no committed offset, and librdkafka's default is `largest`. Messages written there before the group has a position are then skipped without an error. In my test that happened even when the producers waited for step 5: up to 51 messages were lost, in 2 of 3 runs. Check first that the group has a committed offset on every old partition: one without it is read from the start.
 2. **Stop the producers gracefully**, all of them, with a flush, so no retries are pending.
 3. **Drain:** let every consumer group finish: zero lag on every partition, empty retry topics, no work still running. Adding the partitions before the group was drained put 38 of 100 keys out of order.
-4. **Add the partitions.**
+4. **Add the partitions**, with `CreatePartitionsAsync` on the admin client. `IncreaseTo` is [the new total](https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Admin/PartitionsSpecification.cs), not the number to add.
 5. **Wait until the consumer group owns the new partitions.** Consumers also find them only on their metadata refresh, up to 5 minutes later by default: 230 seconds in my test. To shorten that, restart one consumer: the group then had the new partitions in 2 seconds. Do this for every consumer group; I tested one. If you skip this step with `earliest` set, order is still kept, and the messages in the new partitions only wait. Without `earliest` they are lost: more than 14,800 of 41,000 messages in each of 3 runs.
 6. **Start the producers again**, all of them restarted, so no old instance keeps the old mapping. With one old instance left, 42 to 51 of 100 keys were out of order.
 

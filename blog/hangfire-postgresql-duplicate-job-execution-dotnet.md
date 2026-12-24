@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/hangf
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html
 - Summary: By default Hangfire.PostgreSql starts an unfinished job again after 30 minutes, even if still running. With sliding invisibility, a slow job ran once.
@@ -40,7 +40,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Make every job idempotent.** Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done under a unique key, such as an order id, in the same transaction as the job's own changes. A check at the start is not enough on its own: two copies running at once can both pass it. For a call to another system, send it the same key. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html); the same pattern works for jobs.
 
-- **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. It does not help with `IsLightweightServer`.
+- **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. It does not help with `IsLightweightServer`.
 
 - **Then lower `InvisibilityTimeout`.** With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
 
@@ -65,6 +65,8 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 - **Do not trust "Succeeded" as "nothing is running" when a job outlives the invisibility timeout.** In scenario 2, the job was Succeeded while a second copy ran for 10 to 13 more seconds.
 
 - **Set retries per job.** The default is 10 retries over 4.3 to 4.7 hours. For a job with a side effect that cannot be made idempotent, `[AutomaticRetry(Attempts = 0)]` stops the retries, as the docs show. That does not stop the crash and shutdown re-runs above.
+
+- **Do not count on `[DisableConcurrentExecution]` for long jobs.** It takes a lock before the job body runs. In Hangfire.PostgreSql that lock is a row with a start time, and another worker that wants it [deletes the row once it is older than `DistributedLockTimeout`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlDistributedLock.cs), 10 minutes by default. So a job that runs longer can still get a second copy next to it. If you use the attribute, set `DistributedLockTimeout` above your longest job. That option is for every Hangfire lock in this storage. So after a crash, a lock can stay that long too, also [the one for scheduled jobs and retries](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/DelayedJobScheduler.cs). The attribute also does not stop a second run after the first has ended. All of this is from the source, not tested.
 
 The same applies to your own background workers: see [BackgroundService exceptions and shutdown](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html).
 
@@ -129,6 +131,8 @@ A was killed 3 seconds into the job, after its side effect. At that moment the j
 - **With sliding on, it starts at the last keep-alive.** The second run started 10.0 s after the kill in both runs.
 
 No warning or error was logged by Hangfire on B. The only trace is the state history: `Processing(a)`, then `Processing(b)`.
+
+**To see whether this happened to one of your jobs**, look at that history. Two Processing states in a row, with nothing between them, mean a second worker took the job without a failure being recorded. After a normal retry there is a Scheduled or Enqueued state in between.
 
 I measured with 10 seconds. The default is 30 minutes, and the SQL above is the same, so with defaults a crashed job should wait up to 30 minutes plus the queue poll interval before it runs again. I did not wait 30 minutes to check.
 

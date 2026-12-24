@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html
 - Summary: A relay that reads "id > last seen id" loses rows that commit late, with no error. Read unpublished rows instead, or use a pg_snapshot_xmin watermark.
@@ -39,6 +39,8 @@ In production the window is the time between a transaction's insert and its comm
 
 `created_at` does not help either. In PostgreSQL, `now()` is the start time of the transaction, so a long transaction writes an *older* timestamp than rows that committed before it.
 
+Two workarounds do not close the hole either (by reasoning, not tested). Reading only rows older than a few seconds fails as soon as one transaction stays open longer than that. Waiting until a missing id appears can wait forever, because [a rolled-back transaction does not give its number back](https://www.postgresql.org/docs/17/functions-sequence.html).
+
 ## Fix 1: ask for unpublished rows, not newer rows
 
 The relay in reliable-orders does not keep a watermark at all. It marks each row when it is published and asks for rows that are not marked:
@@ -63,7 +65,9 @@ update outbox set published_at = now() where id = any(@publishedIds);
 commit;                                 -- a crash before this publishes the batch again
 ```
 
-A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox: you need a published marker for cleanup and monitoring anyway, and a partial index on unpublished rows keeps the query cheap however large the table grows.
+A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox: you need a published marker for cleanup and monitoring anyway, and a partial index on unpublished rows keeps the query cheap however large the table grows: `create index outbox_unpublished_seq on outbox (seq) where published_at is null`.
+
+**Changing an existing "last id" relay?** A new `published_at` column [is null in every old row](https://www.postgresql.org/docs/17/sql-altertable.html), so the relay publishes the whole table again. That does bring back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late. The other way: stop the old relay, then mark only the rows up to its last id as published. Rows above that id were never published, so leave them unmarked. The skipped rows then stay lost, so before you mark, compare the table with what the consumers received (by reasoning, not tested).
 
 Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)).
 

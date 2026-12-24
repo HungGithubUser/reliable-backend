@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html
 - Summary: Confluent.Kafka defaults to latest, so a new group skipped all 10 existing messages and 10 written while it started. With Earliest it got all 30.
@@ -15,7 +15,9 @@ You deploy a new service that consumes an existing Kafka topic, or rename a cons
 
 **The cause is `auto.offset.reset`. In Confluent.Kafka (librdkafka) it [defaults to `largest`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md), also called `latest`: the end of the partition.** In my test a new group skipped all ten messages that existed before it started, and ten more that were written while it was starting. With `AutoOffsetReset.Earliest` it got all of them.
 
-So set `AutoOffsetReset = AutoOffsetReset.Earliest` for business events, and make the handler idempotent. A group that resumes from valid committed offsets is not affected. That also means a later change of the setting does not bring skipped messages back: for that, [reset the group's offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html#reset).
+So set `AutoOffsetReset = AutoOffsetReset.Earliest` for business events, and make the handler idempotent.
+
+**Already set `Earliest`, and still no old messages?** Then the group probably has committed offsets, and the setting is ignored. Check with `kafka-consumer-groups --bootstrap-server $BROKER --describe --group my-group`. A number under `CURRENT-OFFSET` is where the group resumes. A `-`, or no row for the partition, [means nothing is committed](https://github.com/apache/kafka/blob/4.1.0/tools/src/main/java/org/apache/kafka/tools/consumer/group/ConsumerGroupCommand.java), and the setting decides (from the tool's source, not tested). To get skipped messages back, [reset the group's offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html#reset).
 
 I measured this with Confluent.Kafka 2.16 on a real broker, in [one test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetResetTests.cs) run for both settings, three times each, with identical results. The Java consumer defaults to `latest` as well, so none of this is specific to .NET.
 
@@ -47,7 +49,9 @@ The test broker completed the join in under 0.1 s. Kafka brokers by default dela
 - **`latest`** only where old messages are worthless: live dashboards, cache invalidation, notifications that are pointless if late.
 - **`error`** if a missing offset should be a decision instead of a silent default. `Consume` throws one `ConsumeException` (`Local_AutoOffsetReset`) and the partition stops fetching. If you only log it, the partition stays silent and stuck. `Seek` does not help here: it threw `Local_State` in a separate check on 2.16.0. `Assign` with an explicit offset worked with the default assignor, but it replaces the whole assignment, so pass all partitions the consumer owns. With CooperativeSticky it is refused (from the source).
 
-Whatever you choose, make it explicit in configuration, so the choice is visible in review.
+Java examples may use `none` or `by_duration`. Those are [Java client values](https://github.com/apache/kafka/blob/4.1.0/clients/src/main/java/org/apache/kafka/clients/consumer/ConsumerConfig.java); [librdkafka 2.16.0 does not list them](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) (from the docs, not tested). Use `error` instead of `none`. To start from a point in time, set the group's offsets as shown below.
+
+Whatever you choose, make it explicit in the `ConsumerConfig`, so the choice is visible in review: `AutoOffsetReset = AutoOffsetReset.Earliest`, next to `GroupId`.
 
 ### A new or renamed group: set its offsets before the first start
 
@@ -64,14 +68,14 @@ kafka-consumer-groups --bootstrap-server $BROKER --group new-group \
 
 To read skipped messages again, rewind the group to a time, with its consumers stopped. The time is UTC, also when your machine is in another time zone, unless you add an offset such as `+07:00`. Everything after that time comes again (tested on Kafka 3.7).
 
-Run the command with `--dry-run` instead of `--execute` first, and check the new offsets. A time that is too late moves the group forward, and it skips messages: with a time after the last message, the group went to the end of the partition.
-
-The tool refuses while a consumer is running, or was killed less than its session timeout ago (45 seconds by default). It then prints an error and changes nothing, but still ends with exit code 0. So a script must read the output:
-
 ```bash
 kafka-consumer-groups --bootstrap-server $BROKER --group my-group --topic my-topic \
   --reset-offsets --to-datetime 2026-12-23T08:00:00.000 --execute
 ```
+
+Run the command with `--dry-run` instead of `--execute` first, and check the new offsets. A time that is too late moves the group forward, and it skips messages: with a time after the last message, the group went to the end of the partition.
+
+The tool refuses while a consumer is running, or was killed less than its session timeout ago (45 seconds by default). It then prints an error and changes nothing, but still ends with exit code 0. So a script must read the output.
 
 ### Adding partitions has the same gap
 

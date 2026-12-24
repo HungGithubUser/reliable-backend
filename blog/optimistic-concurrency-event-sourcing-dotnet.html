@@ -228,7 +228,7 @@ public void A_paid_order_cannot_be_cancelled()
 <p>A server-side retry works when the request still makes sense on the new state. A different kind of conflict needs the user: someone edits an order's delivery address in a form they opened ten minutes ago, while a colleague changed the same address in the meantime. Silently re-running the edit would overwrite the colleague's change, which is exactly the lost update we set out to prevent.</p>
 <p>For those, carry the version to the client. HTTP has this built in:</p>
 <ol>
-<li id="if-match">Return the stream version as an <code>ETag</code>, and require it back as <code>If-Match</code> on the update.</li>
+<li id="if-match">Return the stream version as an <code>ETag</code>, and require it back as <code>If-Match</code> on the update. Without the header, answer <a href="https://www.rfc-editor.org/rfc/rfc6585#section-3"><code>428 Precondition Required</code></a>.</li>
 <li>Append with <em>that</em> version as the expected version, not with the one you just loaded.</li>
 <li>Answer <code>412 Precondition Failed</code> when it no longer matches. The client shows "this order was changed by someone else; review the changes" instead of overwriting.</li>
 </ol>
@@ -246,8 +246,10 @@ public void A_paid_order_cannot_be_cancelled()
     public uint Version { get; set; }   // mapped to PostgreSQL&#39;s xmin by Npgsql
 }
 </code></pre>
-<p><code>SaveChangesAsync</code> then includes the original value in the <code>WHERE</code> clause and throws <code>DbUpdateConcurrencyException</code> when no row matched. The retry rule is the same: catch it, reload the entity, re-apply the <em>command</em> (not the old property values), save again.</p>
-<p><strong>Marten</strong>, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has <code>FetchForWriting</code>, which loads the current state of a stream and appends with an optimistic check against the version it loaded. If you are already on Marten or another event store, use its mechanism; the principle is identical.</p>
+<p><code>SaveChangesAsync</code> then includes the original value in the <code>WHERE</code> clause and throws <code>DbUpdateConcurrencyException</code> when no row matched. The retry rule is the same: catch it, reload the entity, re-apply the <em>command</em> (not the old property values), save again. Use a new <code>DbContext</code> for each attempt. In the old one, the same query <a href="https://learn.microsoft.com/en-us/ef/core/querying/tracking">does not overwrite the values it already tracks</a>, so you would decide on the old state again (from the docs, not tested here).</p>
+<p><strong>Marten</strong>, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has <code>FetchForWriting</code>, which loads the current state of a stream and appends with an optimistic check against the version it loaded. On a conflict, <code>SaveChangesAsync</code> throws a <code>ConcurrencyException</code>; load the stream again in a new session and decide again.</p>
+<p>Prefer <code>FetchForWriting</code> to <code>Append(streamId, expectedVersion, events)</code>. The <code>AppendAsync</code> in <a href="#expected-version">my example</a> takes the version you read. In that Marten call, <code>expectedVersion</code> is <a href="https://martendb.io/events/appending#appending-with-an-expected-version">the version <em>after</em> your events are appended</a>: the version you read plus the number of new events. Everything here about Marten is from its docs, not tested.</p>
+<p>If you use another event store, use its mechanism; the principle is identical.</p>
 
 <h2 id="hot-stream">When conflicts are not rare</h2>
 <p>When commands keep running out of attempts, the model is telling you something:</p>
