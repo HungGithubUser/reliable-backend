@@ -74,7 +74,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"When an outbox publish fails: mark it done, stop, or retry and park (tested)","description":"Retry, then park the row, but never count a broker outage as a try. Marking it done lost a message; stopping blocked 3 messages behind a poison one.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"When an outbox publish fails: mark it done, stop, or retry and park (tested)","description":"Retry, then park the row, but never count a broker outage as a try. Marking it done lost a message; stopping blocked 3 messages behind a poison one.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -197,13 +197,15 @@ RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothin
     break;            // keep order; retry next pass
 }</code></pre>
 <h3>Which exceptions mean "the broker is down"</h3>
-<p>Decide that for your transport and version, by testing it. The cancellation when your service shuts down is not a failed try either. A circuit breaker that pauses the relay does the same job.</p>
+<p>Decide that for your transport and version, by testing it. There may be no exception at all: with MassTransit on RabbitMQ, <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">a publish without a token was still waiting after 150 seconds with a frozen broker</a>. So give every publish its own timeout, and treat that timeout as a broker failure. The cancellation when your service shuts down is not a failed try either. A circuit breaker that pauses the relay does the same job.</p>
+<h3>Leave time between the tries</h3>
+<p>With a 1-second poll, 3 tries are over about 2 seconds after the first failure. An error that lasts longer than that parks the row, even if it would clear within a minute. Store a <code>next_attempt_at</code> on the row and move it further away after each failure. To keep order, end the pass when the first row is not due yet; do not skip it. The rows behind it then wait longer too, so choose the total wait on purpose (my advice, not tested).</p>
 <p>If you use a time limit instead of a count, measure it from the row's first failure, not from when it was created. Otherwise a backlog after an outage parks at once.</p>
 <h3>Consumers see parked messages out of order</h3>
 <p>Consumers see 4, 5 and 6 without 3, and if 3 is replayed later, it arrives after 6. So consumers need version or sequence checks, or must tolerate stale events. A gentler variant holds back only later messages <em>for the same aggregate</em> as the parked one. That keeps per-aggregate order without blocking the whole outbox.</p>
 <h3>Parked rows need an alert and a replay</h3>
 <ul>
-<li>Treat them like dead-lettered messages: an alert when one appears, and a way to replay it after the fix.</li>
+<li>Treat them like dead-lettered messages: an alert when one appears, and a way to replay it after the fix. The replay must set <code>attempts</code> back to 0 as well as clear <code>parked</code>. Otherwise the first new failure parks the row again.</li>
 <li>Clear the <code>error</code> column when a retried row finally succeeds (the test does), or alert on <code>parked</code> only. Otherwise rows that recovered look like failures.</li>
 <li>The relay query must skip parked rows. A partial index with the same predicate, for example <code>ON outbox (seq) WHERE processed_on IS NULL AND NOT parked</code>, keeps it cheap.</li>
 </ul>
@@ -214,6 +216,12 @@ RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothin
 <li><strong>Strategy 3</strong> is the better default for most services, but only with broker failures excluded from the attempt count.</li>
 <li><strong>Strategy 2</strong> fits when consumers depend on strict order and someone can react quickly. Pair strategy 2 or 3 with an alert on "the oldest unprocessed row is older than N minutes".</li>
 <li><strong>Strategy 1</strong> is only safe with monitoring and a replay path, because a transient failure loses the message.</li>
+</ul>
+<h3>If you use a library</h3>
+<p>Check which strategy it has before you build your own (from docs and source, not tested here):</p>
+<ul>
+<li><strong>MassTransit 8.5.13, Entity Framework outbox:</strong> <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/BusOutboxDeliveryService.cs">a failed send logs a warning and stops there</a>. The row stays in the table, and I found no attempt limit in that code. The next pass <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs#L29">picks the oldest unlocked outbox first</a> again. That is strategy 2, so expect one message that can never be sent to hold up the later ones. With several instances, another one can send later messages, but only while the first has the bad outbox locked. This is about the bus outbox (<code>UseBusOutbox</code>), on PostgreSQL.</li>
+<li><strong>CAP:</strong> retry, then stop. By default it <a href="https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#send-retry">stops after 50 retries</a>, and the docs list a crashed broker among the failures it retries. After the first tries it retries once a minute, so an outage of about an hour can use them all up. Failed messages are <a href="https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#data-cleanup">deleted after 15 days</a> by default. Set <code>FailedThresholdCallback</code> to hear about them in time, and retry them from the dashboard.</li>
 </ul>
 <p>Telling "the broker is down" apart from "this message is bad" is the same problem consumers have. See <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>.</p>
 

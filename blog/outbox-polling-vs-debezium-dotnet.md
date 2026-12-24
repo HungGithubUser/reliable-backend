@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 Duong Quang Hung · 16 December 2026 · PostgreSQL, Debezium 3.x docs, Confluent.Kafka · Code: [OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs)
 
-Something must read the outbox rows your transactions wrote and publish them to the broker. In .NET you have two real options:
+Something must read the outbox rows your transactions wrote and publish them to the broker. In .NET there are two usual options (a third, [reading the WAL from your own service](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html#npgsql), is further down):
 
 - A **polling relay** is a background service in your app that queries the outbox table.
 - **Debezium** is a Kafka Connect connector that reads PostgreSQL's write-ahead log (WAL) and turns outbox inserts into Kafka messages.
@@ -42,6 +42,15 @@ The technical comparison is close. The deciding factor is usually operational.
 
 Debezium means a Kafka Connect cluster (or Debezium Server, which runs it standalone), its configuration and offset storage, connector upgrades and JVM tuning, plus someone on call who understands replication slots. Its embedded engine is a Java library, so a .NET service cannot host it in-process the way a Java service can.
 
+**You can read the WAL without Java.** Npgsql has [a logical replication client](https://www.npgsql.org/doc/replication.html) that streams inserts from a publication and a replication slot into your C# code. The rest is your work:
+
+- Set `wal_level = logical` and create the publication and the slot. Rows from before the slot are not sent.
+- Publish to Kafka, and confirm the position (`SetReplicationStatus`) only after Kafka has the message. The sample in the docs confirms each message at once; copied as it is, it can lose events.
+- Reconnect after an error, and expect duplicates: what you did not confirm is sent again. [Only one receiver can read a slot at a time](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html).
+- Change the code that reads the columns when the outbox table changes.
+
+The slot keeps WAL while your service is down, just as with Debezium. Consider this only if polling with LISTEN/NOTIFY is not enough and you do not want to run Debezium (from the docs, not tested).
+
 A polling relay is about 150 lines of C# without comments ([OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs)) in your own repository, deployed with the service, visible in your traces and logs, and testable with Testcontainers like the rest of your code. When it breaks, the person who gets paged can read it.
 
 ## Where a polling relay fails
@@ -63,6 +72,8 @@ The **Outbox Event Router**, a single message transform (SMT), then turns each i
 - puts the row's `id` in a message header named `id`, which your consumers can use for deduplication;
 - filters out `DELETE` operations on the outbox table, so deleting the rows does not produce messages.
 
+Look at one real message before you point a .NET consumer at the topic. A JSON payload, also from a `jsonb` column, [can arrive escaped](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html#expanding-escaped-json-string-as-json), as a string and not as an object. To get real JSON, set `table.expand.json.payload` to `true` and use Kafka Connect's `JsonConverter`. Set `value.converter.schemas.enable` to `false` too, because [by default](https://github.com/apache/kafka/blob/4.1.0/connect/json/src/main/java/org/apache/kafka/connect/json/JsonConverterConfig.java) the converter puts a schema around the value (from the docs and source, not tested).
+
 ### The outbox table can stay empty
 
 Because deletes are filtered out, you can insert the outbox row and delete it again in the same transaction, or soon after. The WAL still carries the insert, and Debezium still publishes it. With polling, a row must live until the relay has seen it.
@@ -72,7 +83,7 @@ The WAL is then the only copy of the message. If you lose the slot before Debezi
 ## Where Debezium fails
 
 - **A stopped connector fills the database's disk.** The docs are explicit: replication slots retain all WAL entries Debezium needs, even during Debezium outages. A connector that is stopped over a weekend keeps PostgreSQL from recycling WAL, and the database's disk is what fills, not Kafka's. Alert on slot lag (`pg_replication_slots`). On PostgreSQL 13 and later, consider `max_slot_wal_keep_size`: it invalidates the slot instead of filling the disk, and you must then recover the missed events yourself.
-- **A quiet outbox in a busy database.** If the outbox sees little traffic while other tables see a lot, the slot's confirmed position can lag and WAL piles up. Debezium's heartbeat settings exist for this and are off by default; check them if your outbox is low-volume.
+- **A quiet outbox in a busy database.** If the outbox sees little traffic while other tables see a lot, the slot's confirmed position can lag and WAL piles up. Debezium's heartbeats are off by default. [The docs give two fixes](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space): if the busy tables are in the same database, set `heartbeat.interval.ms`. If the traffic is in another database on the same server, also set `heartbeat.action.query` to an SQL statement that writes to a small heartbeat table in your own database. Create that table yourself and [add it to the publication](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html#switching-from-polling-to-debezium-later).
 - **The initial snapshot can republish old events.** The default `snapshot.mode` is `initial`: on first start the connector reads the existing rows of captured tables. `no_data` skips the snapshot; the docs say to use it only when everything you need is still in the WAL.
 - **A failover can lose the slot.** Logical replication slots historically lived only on the primary, so a failover lost the slot and its position. PostgreSQL 17 added failover slots. Debezium supports them with `slot.failover=true`, plus `synchronized_standby_slots` on the primary and `sync_replication_slots` with [the other settings PostgreSQL lists](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html) on the standby. On older versions, plan what happens after a failover before you need to.
 - **Duplicates still happen.** Kafka Connect records its position periodically, so after a crash some events are read again. Your consumers must be idempotent either way; Debezium just gives you the `id` header to deduplicate on.
