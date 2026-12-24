@@ -110,7 +110,7 @@
 <thead><tr><th>Your situation</th><th>Use</th></tr></thead>
 <tbody>
 <tr><td>You can add partitions, and consumers to match</td><td>The normal loop. Add partitions with care: <a href="kafka-adding-partitions-key-ordering-dotnet.html">keys move to other partitions</a></td></tr>
-<tr><td>The handler mostly waits (database, HTTP), and each key must stay in order</td><td>Per-key parallelism: <a href="#what-it-does-not-do">a library</a>, or the class in this post</td></tr>
+<tr><td>The handler mostly waits (database, HTTP), and each key must stay in order</td><td>Per-key parallelism: <a href="#libraries">a library</a>, or the class in this post</td></tr>
 <tr><td>Most messages have the same key</td><td>Not this: one key still runs one message at a time. Make the handler faster</td></tr>
 <tr><td>Order does not matter at all</td><td>Kafka&#39;s share groups are made for this, but <a href="https://docs.confluent.io/platform/current/clients/share-consumers.html">Confluent&#39;s documentation</a> (December 2026) says that only the Java clients have them. In .NET, the offset rule below still applies</td></tr>
 </tbody>
@@ -135,6 +135,7 @@ async Task RunAfterAsync(Task previous, ConsumeResult&lt;string, string&gt; resu
     lock (_gate) state.InFlight.Remove(offset);
 }
 </code></pre>
+<p><code>Task.Run</code> makes sure the handler never starts on the thread that holds the lock. A continuation (not shown) removes the key from the dictionary once its tail completes, so the dictionary holds only keys with work in progress.</p>
 <p>Different keys have different tails, so they run in parallel. A <code>SemaphoreSlim</code> caps the number of messages in flight. That is also the backpressure: when no slot is free, the loop takes no new message. A message that waits for an earlier one of its key holds a slot too, so one hot key can fill all slots and stall the other keys.</p>
 <h3 id="slots-full">All slots busy: pause, but keep calling Consume</h3>
 <p>When all slots have been busy for about 5 seconds, the loop pauses its partitions and calls <code>Consume</code> again:</p>
@@ -165,12 +166,6 @@ if (paused) { consumer.Resume(consumer.Assignment); paused = false; }
 <li><strong>Do not pause too soon.</strong> A pause drops what the client has fetched ahead. Pausing after 100 ms made a backlog with a 200 ms handler five times slower. If your handlers often take longer than 5 seconds, lower <code>QueuedMaxMessagesKbytes</code>, so that less is fetched twice.</li>
 <li><strong>A pause survives a rebalance.</strong> A partition that is paused when it is taken away stays paused when it comes back. So call <code>Resume</code> in the revoked and lost handlers, as <a href="#rebalance">below</a>. In the assigned handler it throws for a partition the client has never had.</li>
 </ul>
-<p>Two small details of the task chain matter:</p>
-<ul>
-<li><code>Task.Run</code> makes sure the handler never starts on the thread that holds the lock.</li>
-<li>A continuation removes the key from the dictionary once its tail completes, so the dictionary holds only keys with work in progress.</li>
-</ul>
-
 <h2 id="offsets">Offsets: commit the lowest message still running</h2>
 <p>This is where most hand-rolled parallel consumers lose messages. Messages finish out of order, so &quot;commit the offset of the message that just finished&quot; is wrong. If message 10 is slow and 11 finishes first, committing 12 tells Kafka that 10 is done. If the process dies now, 10 is never processed. Nobody gets an error.</p>
 <p>The rule that is always safe: per partition, commit <strong>the lowest offset still in flight</strong>, or the offset after the last dispatched message if nothing is in flight.</p>
@@ -214,7 +209,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
 <p>&quot;Lost&quot; is different from &quot;revoked&quot;: this instance is already out of the group, because it missed its session timeout. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.</p>
 <h3>The test: a second instance joins in the middle of the work</h3>
 <p>Over three runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 764 of the messages.</p>
-<p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. (My first version did not wait for that, and on the slower GitHub runner A finished everything before B had joined.) Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
+<p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
 
 <h3 id="rolling-deploy">In a rolling deploy, keep calling Consume while you stop</h3>
 <p>In a rolling deploy, a new instance often joins while the old one finishes its last messages. My first version waited for its tasks at shutdown without calling <code>Consume</code>. The rebalance then had to wait too, <code>Close()</code> left the group before the last offsets were committed, and the broker refused them. In my test, 32 to 56 of 180 messages ran a second time. Nothing was lost, and every key stayed in order.</p>
@@ -233,13 +228,21 @@ while (_stopping.Elapsed &lt; _drainTimeout &amp;&amp; pending.Any(t =&gt; !t.Is
 consumer.Close();
 </code></pre>
 <p>The revoked handler now runs inside <code>Consume</code>, while this instance is still in the group, so its offsets are committed. In 6 stops where the new instance joined half a second after the stop signal, 6 to 12 of 180 messages ran twice, about as many as when nobody joined (10 and 11). In 4 stops where it joined 1 to 3 seconds before the signal, it was 0 to 11. Those are finished messages behind a queued one that did not start.</p>
-<p><strong>In a consumer with a revoked handler, do not call <code>Commit()</code> before <code>Close()</code> instead.</strong> It also brings the duplicates down, but <code>Close()</code> can then hang. The class itself never hung in my tests, but a variant did: with a <code>SetLogHandler</code> and without its <code>SetOffsetsCommittedHandler</code>. When an instance joined during the stop, <code>Close()</code> did not return within about 50 seconds in 6 of 6 stops with <code>Commit()</code> first, in 4 of 6 without it, and in 0 of 6 with the loop above. A small gap stays: a rebalance that starts between the last <code>Consume</code> and <code>Close()</code>. I did not hit it. For a simple loop without a revoked handler, <code>Commit()</code> before <code>Close()</code> is the right fix: see <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">Kafka consumer shutdown in .NET</a>.</p>
+<p>A small gap stays: a rebalance that starts between the last <code>Consume</code> and <code>Close()</code>. I did not hit it.</p>
+<p><strong>Do not replace this loop with a <code>Commit()</code> before <code>Close()</code>.</strong> That also brings the duplicates down, but with a revoked handler <code>Close()</code> can then hang. The class itself never hung in my tests, but a variant did: with a <code>SetLogHandler</code> and without its <code>SetOffsetsCommittedHandler</code>. When an instance joined during the stop, <code>Close()</code> did not return within about 50 seconds in 6 of 6 stops with <code>Commit()</code> first, in 4 of 6 without it, and in 0 of 6 with the loop above.</p>
+<p>For a simple loop without a revoked handler, <code>Commit()</code> before <code>Close()</code> is the right fix: see <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">Kafka consumer shutdown in .NET</a>.</p>
 <h2 id="what-it-does-not-do">What it does not do</h2>
 <ul>
 <li><strong>Retries are the handler&#39;s job.</strong> An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts, so finished messages behind it in the partition run again after the restart. Put retries, backoff and dead-lettering inside the handler, as in <a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>, including parking later messages of a key whose earlier message was dead-lettered.</li>
 <li><strong>The drain timeout is a promise you choose.</strong> If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below <code>max.poll.interval.ms</code>, a few seconds below the host's <code>ShutdownTimeout</code> and the Kubernetes grace period (all three are 30 s by default, so change one), and long enough for the longest queue of one key, not only for your slowest normal handler.</li>
 <li><strong>Hot keys stay serial.</strong> One key with most of the traffic still runs one message at a time; parallelism comes from many keys.</li>
-<li><strong>It is a building block.</strong> In reliable-orders the read-model projector is fast enough serially, so the API does not use it. For a production system, look at a library first (checked on 24 December 2026, none of them tested by me). In .NET, <a href="https://farfetch.github.io/kafkaflow/docs/guides/consumers">KafkaFlow&#39;s documentation</a> says that by default all messages with the same key go to the same worker, and in <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs">its source</a> (4.2.0, March 2026) an offset waits until all earlier ones are done. Unlike the class here, by default it also counts <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs">a message whose handler throws</a> as done, so handle failures inside the handler. In Java, Confluent&#39;s <a href="https://github.com/confluentinc/parallel-consumer">parallel-consumer</a> takes the same key-ordered approach, but its README says that it is no longer maintained and points to <a href="https://github.com/astubbs/parallel-consumer">an active fork</a> by one of its original creators.</li>
+<li><strong>It is a building block.</strong> In reliable-orders the read-model projector is fast enough serially, so the API does not use it.</li>
+</ul>
+<h3 id="libraries">For production, look at a library first</h3>
+<p>Checked on 24 December 2026, none of them tested by me.</p>
+<ul>
+<li><strong>.NET:</strong> <a href="https://farfetch.github.io/kafkaflow/docs/guides/consumers">KafkaFlow&#39;s documentation</a> says that by default all messages with the same key go to the same worker, and in <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs">its source</a> (4.2.0, March 2026) an offset waits until all earlier ones are done. Unlike the class here, by default it also counts <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs">a message whose handler throws</a> as done, so handle failures inside the handler.</li>
+<li><strong>Java:</strong> Confluent&#39;s <a href="https://github.com/confluentinc/parallel-consumer">parallel-consumer</a> takes the same key-ordered approach, but its README says that it is no longer maintained and points to <a href="https://github.com/astubbs/parallel-consumer">an active fork</a> by one of its original creators.</li>
 </ul>
 
 <h2 id="checklist">Checklist</h2>

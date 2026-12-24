@@ -16,7 +16,7 @@ An order is saved, and a message about it has to reach RabbitMQ. Then RabbitMQ g
 I measured it for the three sending modes of [Wolverine](https://wolverinefx.net/) (WolverineFx, MIT, from JasperFx), with WolverineFx 7.1.1, PostgreSQL 17 and RabbitMQ 4.1. For 200 orders placed during the outage:
 
 - **Durable outbox:** all 200 orders committed, and all 200 messages were delivered after the broker came back (after 3.8 s in one run, 5.1 s in the other). No duplicates.
-- **Durable outbox, broker frozen and then killed** (a separate test, 50 orders)**:** with the default settings, all 50 messages sent during the freeze were lost. With publisher confirms on, none were. So [turn confirms on](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#what-to-do), but know that a save can then hang: here, one took almost 4 minutes.
+- **Durable outbox, broker frozen and then killed** (a separate test, 50 orders)**:** with the default settings, all 50 messages sent during the freeze were lost. With publisher confirms on, none were. So [turn confirms on](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms), but know that a save can then hang: here, one took almost 4 minutes.
 - **Buffered sending, no outbox:** 100 of the 200 messages were lost, with no exception and no log line about them.
 - **Inline sending, no outbox:** no exception either. 2 of 200 messages were lost in both runs. A single order sent on its own was lost.
 - **Process killed after the commit and before the send, with the outbox:** another node sent all 200, but with the default settings that took 69 to 79 seconds.
@@ -48,7 +48,7 @@ Wolverine 7 also needs the package `WolverineFx.RuntimeCompilation`, unless you 
 
 Then publish through `IDbContextOutbox<T>`, as in [the test setup](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#setup), or from a handler with [the transactional middleware](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#what-to-do).
 
-A transactional outbox stores each outgoing message in your database, in the same transaction as your data. A background agent sends it afterwards. Wolverine has one built in. I built one by hand in [the outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), and tested [MassTransit's publish during a broker outage](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html). This is the same question for Wolverine.
+A transactional outbox stores each outgoing message in your database, in the same transaction as your data. A background agent sends it afterwards. Wolverine has one built in. I built one by hand in [the outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), and tested [MassTransit's publish during a broker outage](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html).
 
 ## What the Wolverine docs say about each mode
 
@@ -63,7 +63,7 @@ One host, one message type, one RabbitMQ queue. Each "request" inserts one order
 
 ### With the outbox
 
-Both the order and the message go through `IDbContextOutbox<T>`, so they are in one transaction. The test project also references the package `WolverineFx.RuntimeCompilation` and calls `opts.UseRuntimeCompilation()`. Wolverine 7 needs it to generate handler code at runtime, unless you generate that code in advance.
+Both the order and the message go through `IDbContextOutbox<T>`, so they are in one transaction. The test project also references the package `WolverineFx.RuntimeCompilation` and calls `opts.UseRuntimeCompilation()`.
 
 ```
 builder.UseWolverine(opts =>
@@ -191,9 +191,7 @@ With `HealthCheckPollingTime` 10 seconds and `StaleNodeEjectionThreshold` 2, nod
 
 ### The settings that control crash recovery
 
-The main one is `opts.Durability.StaleNodeTimeout`, together with `HealthCheckPollingTime` and `StaleNodeEjectionThreshold`. With the defaults the first messages went out after 59 to 70 s, and the last after 69 to 79 s.
-
-You can lower the timeout, but the docs warn about a node that is only paused (a long GC, a frozen VM). It gets ejected while alive and its work is recovered by others, which can mean duplicates. They suggest setting it "comfortably above the longest pause you've seen".
+The main one is `opts.Durability.StaleNodeTimeout`, together with `HealthCheckPollingTime` and `StaleNodeEjectionThreshold`. You can lower the timeout, but the docs warn about a node that is only paused (a long GC, a frozen VM). It gets ejected while alive and its work is recovered by others, which can mean duplicates. They suggest setting it "comfortably above the longest pause you've seen".
 
 There is also `OutboxStaleTime` (1 hour by default since 7.0), a backstop for rows a live node owns and has lost track of. It did not play a part here.
 
@@ -203,7 +201,7 @@ With `.BufferedInMemory()` and no message storage, all 200 calls returned in 0.1
 
 That is `BufferedSendingAgent.EnqueueForRetryAsync`: when more than `MaximumEnvelopeRetryStorage` envelopes wait, it removes the extra ones from the front of the list. It does not log them. The test collected 429 error log lines in each run, mostly failed channel and send attempts, but no line said that 100 messages were dropped.
 
-The docs position Buffered as giving up delivery guarantees for throughput, and name an unexpected shutdown as one way to lose messages. What they don't spell out is that a broker outage alone, with more than 100 messages waiting, drops the oldest, without a log line. Here the application kept running. A 20-second outage was enough.
+The docs position Buffered as giving up delivery guarantees for throughput, and name an unexpected shutdown as one way to lose messages. What they don't spell out is that a broker outage alone, with more than 100 messages waiting, drops the oldest. Here the application kept running, and a 20-second outage was enough.
 
 ## 6. Inline: no exception either, and the result depends on traffic
 
@@ -234,11 +232,20 @@ The same test showed one more loss. A message that Inline had sent before the ou
 - **Do not count on Inline or Buffered to tell you about a lost message.** Neither threw with the default settings; Inline does with `UseSyncRetryBlock = true` ([section 6](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#inline)). A broker restart can also lose Inline messages that are already in a classic queue. Buffered dropped the oldest messages beyond 100 without a log line. Inline logged each discard at Information level, among more than a thousand error lines in the 200-order run. If you use them, keep them for messages you can afford to lose, as the docs suggest.
 - **Know your crash recovery time.** With the defaults, the first messages committed by a node that died were sent by another node after 59 to 70 s, and all of them after 69 to 79 s. If that is too long, tune `StaleNodeTimeout`, keeping it above your longest pause.
 - **Make consumers idempotent anyway.** I saw no duplicates, but an outbox sends at least once. A node that is ejected while alive, or a send that succeeds just before the delete fails, can send a message twice. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
-- **Turn on publisher confirms** (the broker acknowledges each publish), or the outbox can still lose messages. The code is in [the set-up to copy](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#setup-to-copy). They are off by default, except under `DurabilityMode.ServerlessWithOutbox`. Without them, the outbox deletes the row once the publish call returns, not once the broker has the message.  
-  I tested that separately: I froze the broker, placed 50 orders, then killed and restarted the broker. Without confirms, all 50 messages were lost and the outbox table was empty. With confirms, all 50 arrived. Both in 5 of 5 runs of [this test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Wolverine.Tests/WolverineOutboxPublisherConfirmsTests.cs).  
-  **The price: a save can hang.** With confirms on, `SaveChangesAndFlushMessagesAsync` also waits for the broker's answer. On the frozen broker, the first order was saved, but the call took almost 4 minutes to return, until the client dropped the dead connection. The next 49 orders, placed after that, took under a second each. Orders placed during those minutes would probably have hung too; I did not test that. Without confirms, no call waited.  
-  So do not let a user wait for this call without a time limit. The cancellation token does not help: in 7.1.1 it covers the save, not the send. `.WaitAsync(timeout)` on the call ends your wait, not the send (from the source, not tested). When it times out, the order may already be saved. [RabbitMQ publisher confirms in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) shows what an unconfirmed publish hides.
-- **Watch the outbox table.** In this test it held the whole backlog during the outage, and it is the place to see that messages are waiting. The query is below.
+
+### Turn on publisher confirms
+
+With confirms, the broker acknowledges each publish. Without them, the outbox can still lose messages. The code is in [the set-up to copy](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#setup-to-copy). They are off by default, except under `DurabilityMode.ServerlessWithOutbox`. Without them, the outbox deletes the row once the publish call returns, not once the broker has the message.
+
+I tested that separately: I froze the broker, placed 50 orders, then killed and restarted the broker. Without confirms, all 50 messages were lost and the outbox table was empty. With confirms, all 50 arrived. Both in 5 of 5 runs of [this test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Wolverine.Tests/WolverineOutboxPublisherConfirmsTests.cs).
+
+**The price: a save can hang.** With confirms on, `SaveChangesAndFlushMessagesAsync` also waits for the broker's answer. On the frozen broker, the first order was saved, but the call took almost 4 minutes to return, until the client dropped the dead connection. The next 49 orders, placed after that, took under a second each. Orders placed during those minutes would probably have hung too; I did not test that. Without confirms, no call waited.
+
+So do not let a user wait for this call without a time limit. The cancellation token does not help: in 7.1.1 it covers the save, not the send. `.WaitAsync(timeout)` on the call ends your wait, not the send (from the source, not tested). When it times out, the order may already be saved. [RabbitMQ publisher confirms in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) shows what an unconfirmed publish hides.
+
+### Watch the outbox table
+
+In the 20-second outage this table held the whole backlog, and it is the place to see that messages are waiting.
 
 ```
 select owner_id, count(*) from wolverine.wolverine_outgoing_envelopes group by owner_id;

@@ -46,13 +46,11 @@ With a `uint` marked `[Timestamp]` (or `IsRowVersion()` in the model), Npgsql [m
 
 The final quantity is **80**, every reservation applied. But it took **84 and 86 conflicts** (two runs) to apply 20 updates, and 151 to 159 in three separate runs on a server with durable commits, which the linked test does not use. Each conflict costs a failed `UPDATE` plus a new `SELECT`.
 
-### Your traffic will see fewer conflicts
+The linked test uses the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. A slower commit gives the other handlers more time to read a version that is about to change.
 
-PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. A slower commit gives the other handlers more time to read a version that is about to change.
+### More handlers on one row, many more conflicts
 
-The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row it grows faster than the number of handlers. The loop below, which waits between attempts, had 29 to 35 conflicts with 20 handlers, 119 to 133 with 50, and 371 to 388 with 100.
-
-As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order that only receives messages about itself. It gets costly for hot rows such as a popular product's stock, a counter or a balance.
+The test makes this burst on purpose: the barrier forces the first round to collide completely (19 conflicts), and the later retries run unsynchronised, so how often they collide again depends on timing. With more handlers on one row, conflicts grow faster than the number of handlers. The loop below, which waits between attempts, had 29 to 35 conflicts with 20 handlers, 119 to 133 with 50, and 371 to 388 with 100.
 
 ### Retry the read and the decision, with a limit
 
@@ -115,9 +113,9 @@ Under PostgreSQL's default [READ COMMITTED isolation](https://www.postgresql.org
 
 ### It can still run twice
 
-The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. So write the message id to a table with a unique key in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. I tested the timeout case by freezing PostgreSQL as the update was sent: one message took two units, without an error, in 3 of 3 runs, with the atomic update and with the token. With the message id in the same transaction it took one, also when the freeze hit the `COMMIT`.
+The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. I tested the timeout case by freezing PostgreSQL as the update was sent: one message took two units, without an error, in 3 of 3 runs, with the atomic update and with the token.
 
-The atomic update and the message id in one transaction (these steps ran in that test). `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
+So write the message id to a table in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. In the same test the message then took one unit, also when the freeze hit the `COMMIT`. The code below ran in that test. `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
 
 ```csharp
 await using var outer = await factory.CreateDbContextAsync(ct);
@@ -167,6 +165,8 @@ Two other options also ended at the right stock of 80 in a separate test, 3 of 3
 - **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka.
 
 ## Which one to use
+
+As a rule of thumb, a token with retries suits rows that rarely see contention, such as an order that only receives messages about itself. It gets costly for hot rows such as a popular product's stock, a counter or a balance: use the atomic update there.
 
 | Approach (20 concurrent handlers, 1 row) | Final quantity | Conflicts |
 |---|---|---|

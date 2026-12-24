@@ -97,7 +97,7 @@ new ProducerConfig
 
 With it, the producer numbers each message per partition and the broker rejects anything out of sequence, so retries cannot reorder or duplicate within a partition. librdkafka (the library underneath `Confluent.Kafka`) also caps in-flight requests at 5 per connection.
 
-Without idempotence, the old advice was `MaxInFlight = 1`, which preserves order at a large throughput cost. There is little reason to run a producer without it. Measured: [what producer retries without idempotence did to 50 messages after a frozen broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
+The old advice was `MaxInFlight = 1`, which preserves order at a large throughput cost. There is little reason to run a producer without idempotence. Measured: [what producer retries without idempotence did to 50 messages after a frozen broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
 
 Idempotence covers the retries librdkafka makes by itself. A message that your own code sends again after a timeout is a new message to the broker and can land behind newer ones. The version check below covers that.
 
@@ -186,17 +186,20 @@ var worker = workers[(int)((uint)key.GetHashCode() % workers.Length)];   // the 
 await worker.Writer.WriteAsync(result, ct);
 ```
 
-The hard part is offsets. Workers finish out of order across keys, so you can only commit up to the lowest offset that *every* earlier message has finished. The sketch above leaves that out, so **do not use it as it is: it loses messages**. With the default settings the client commits every 5 seconds and again in `Close()`, including messages that still wait in a channel. Measured:
+The hard part is offsets. Workers finish out of order across keys, so you may only commit **the lowest offset still being handled**: every message before it is done. The sketch above leaves that out, so **do not use it as it is: it loses messages**. With the default settings the client commits every 5 seconds and again in `Close()`, including messages that still wait in a channel. Measured:
 
 - **Killed, with a handler of 100 ms:** three kills lost 373 to 811 of 6,000 messages per run.
 - **Killed, with a handler of 0 to 10 ms:** it depends on the moment. A random kill lost nothing in 8 of 9 cases. A kill right after a commit lost 92 to 230 messages in 8 of 9.
 - **A normal stop** that calls `Close()` without waiting for the workers lost messages in all 18 stops.
-- **A stop that waits for the workers** before `Close()` still lost one message in 17 of 18 stops: the token cancels `WriteAsync(result, ct)` while that message waits for a place in the channel. Without the token there, 18 stops lost nothing. But then a handler that throws is a trap: its worker ends, its channel fills up, and `WriteAsync` waits for ever. In 3 of 3 runs the program did not stop within 60 seconds, and 102 messages were lost. Full channels also take time: with a handler of 200 ms the program was not done after 10 seconds, when `docker stop` kills it, and 53 to 200 messages were lost per stop.
+- **A stop that waits for the workers** before `Close()` still lost one message in 17 of 18 stops: the token cancels `WriteAsync(result, ct)` while that message waits for a place in the channel.
+- **The same stop without that token** lost nothing in 18 stops, but has two traps. If a handler throws, its worker ends, its channel fills up, and `WriteAsync` waits for ever: in 3 of 3 runs the program did not stop within 60 seconds, and 102 messages were lost. And full channels take time: with a handler of 200 ms the program was not done after 10 seconds, when `docker stop` kills it, and 53 to 200 messages were lost per stop.
 - **The simple loop above** lost nothing in 9 kills.
 
-In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. And when each worker simply stored the offset of the message it had finished, killing the process three times lost 20 to 181 of 6,000 messages. In .NET, [KafkaFlow](https://farfetch.github.io/kafkaflow/docs/guides/consumers) has this bookkeeping built in: in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, [a message whose handler throws also counts as done](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs), so handle failures inside the handler. I have not tested it.
+In a test the sketch kept all 100 keys in order, as long as no partition moved. When a second instance joined while messages waited in the channels, 17 of 100 keys were out of order in 1 of 3 runs. Storing the offset of each finished message does not repair the sketch: killing the process three times then lost 20 to 181 of 6,000 messages.
 
-First check whether more partitions and more consumer instances would give you the same throughput with the simple loop. Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests that bookkeeping.
+**First check whether more partitions and more consumer instances would give you the same throughput with the simple loop.** Usually they would. If not, [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) builds and tests the offset bookkeeping.
+
+[KafkaFlow](https://farfetch.github.io/kafkaflow/docs/guides/consumers), a .NET library, has that bookkeeping built in: in [its source](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/PartitionOffsets.cs) (4.2.0, March 2026) an offset waits until all earlier ones are done. By default, [a message whose handler throws also counts as done](https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerWorker.cs), so handle failures inside the handler. I have not tested it.
 
 Kafka's newer share groups are not a way around this. They let more consumers than partitions share the work, but [records can be delivered out of order](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), also for one key. And Confluent.Kafka 2.16.0 has no share consumer: librdkafka has only [a preview in its C API](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#share-consumers-queues-for-kafka), not recommended for production.
 
@@ -210,13 +213,11 @@ Use retry topics only where each message stands alone. Where order matters, park
 
 When a consumer instance joins or leaves the group, partitions move. With the loop above, a planned rebalance waits: instance A gives partition 3 away only at its next `Consume`, after the message it is handling, and until then the whole group waits. In my test, with a 60-second handler, a new instance waited until that handler was done in 3 of 3 runs, and a third consumer with another partition stood still too.
 
-Two instances can still handle the same message, and the same key, at the same time in three cases. I measured all three:
+Two instances can still handle the same message, and the same key, at the same time: instance B starts from the last committed offset while A is still finishing. That happens in three cases, and I measured all three:
 
 - the handler runs longer than `max.poll.interval.ms` ([5 minutes by default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html));
 - A loses contact with the broker for longer than the session timeout, 45 seconds by default, counted from its last heartbeat. In 3 of 3 runs B started the message about 43 seconds after the cut, while A's handler was still running;
 - your handlers run in the background while the loop keeps calling `Consume`.
-
-Then instance B starts from the last committed offset while A is still finishing.
 
 [Idempotency](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) makes the duplicate harmless; the version check below makes the overlap harmless. Cooperative rebalancing (`PartitionAssignmentStrategy = CooperativeSticky`) moves only the partitions that change owner, but a running group [cannot be switched to it with a rolling deploy](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html). Nor can it move from there to the newer `group.protocol=consumer` that way.
 
@@ -247,13 +248,13 @@ This is an upsert, not a plain `update`, and the opening story shows why. `Order
 
 **Is the table already in use? Add the column as `not null default 0`, then replace the consumers. The steps, tested:**
 
-**If the table is already in use**, add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right.
+Add the column as `version int not null default 0`. With a nullable column the old rows have no version, the comparison is never true, and PostgreSQL ignores every new event for them without an error. In my test all 200 orders stayed at their old status. With `not null default 0` all 200 ended right.
 
 That step does not need a stop. Add the column first, then replace the consumers one by one: with live events, nothing was lost in 3 of 3 runs. In the other order the new write fails with 42703 until the column is there, and a consumer that skips failed events loses them. Set a short `lock_timeout`, such as 1 second, and try again if it runs out. The `alter table` waits for every open transaction that has used the table, and the consumers wait behind it: 8 seconds in my test, until that transaction ended.
 
-**If you already added a nullable column**, give it `default 0`, run `update order_summaries set version = 0 where version is null`, and then make it `not null`. The consumers can keep running: stopping them first gave the same result. My table had only 200 rows. On a large table, do the `update` in batches, and plan the last step for a quiet moment: PostgreSQL then reads the whole table, and nobody else can use it meanwhile (from its documentation, not measured). Use a `lock_timeout` here too. Without the default, the last step failed while an old consumer still added new orders. New events then work again, but the events that were ignored before the repair stay lost: all 200 orders kept the old status until their next event.
+**If you already added a nullable column**, give it `default 0`, run `update order_summaries set version = 0 where version is null`, and then make it `not null`. The consumers can keep running: stopping them first gave the same result. My table had only 200 rows. On a large table, do the `update` in batches, and plan the last step for a quiet moment: PostgreSQL then reads the whole table, and nobody else can use it meanwhile (from its documentation, not measured). Use a `lock_timeout` here too. Without the default, the last step failed while an old consumer still added new orders.
 
-To get them back, read the topic again from the beginning, if it still holds all events. With a new consumer group that repaired all 200 orders. On the way every order first went back to an older status, so let nothing act on the table until the consumer has caught up. A consumer that skips messages it has already handled will skip these too.
+After this repair new events work again, but the events that were ignored before the repair stay lost: all 200 orders kept the old status until their next event. To get them back, read the topic again from the beginning, if it still holds all events. With a new consumer group that repaired all 200 orders. On the way every order first went back to an older status, so let nothing act on the table until the consumer has caught up. A consumer that skips messages it has already handled will skip these too.
 
 A row at version 0 accepts any event, also an old one that is delivered again. When I sent the first event of 200 orders once more, all 200 went back to Placed and stayed there until their next event. With the real versions filled in, none changed.
 

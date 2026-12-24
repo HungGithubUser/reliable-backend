@@ -72,7 +72,9 @@ My first test provider was too kind. Stripe's documentation (for its API v1) des
 - A repeat while the first request is still running [gets a 409 error](https://docs.stripe.com/error-low-level).
 - Keys can be removed once they are at least 24 hours old. After that, the same key is a new charge.
 
-So I ran the payment and crash tests again, with a strict provider that follows those rules. I also added one test: what happens to an unclear charge after the provider has removed its key. That test was not run with the friendly provider. The seat and repeated-request tests were not run again. All 30 versions passed the crash test again. With the slow provider 7 failed instead of 1: one booking and one charge, but the customer only got errors. And this is what happened after "card charged, answer: error":
+So I ran the payment and crash tests again, with a strict provider that follows those rules. I also added one test: what happens to an unclear charge after the provider has removed its key. That test was not run with the friendly provider. The seat and repeated-request tests were not run again.
+
+All 30 versions passed the crash test again. With the slow provider 7 failed instead of 1: one booking and one charge, but the customer only got errors. After "card charged, answer: error" this happened:
 
 | Versions | What the customer got |
 |---|---|
@@ -80,9 +82,9 @@ So I ran the payment and crash tests again, with a strict provider that follows 
 | 11 of 30 | Errors first. Then a background job found the charge, after 6 seconds to 13 minutes. It confirmed the booking (9 versions) or gave the money back (2). |
 | 14 of 30 | **Charged, but no booking.** A background job kept sending the same charge and never looked it up. When the provider had removed the key, the next repeat **charged the card a second time**. |
 
-The results differed by way of asking, but not as I expected. With the strict provider, 13 of the 18 versions from the detailed request charged twice, against 1 of the 12 from the ordinary ticket. The ticket versions were not better at everything: none of the 12 passed all four tests, against 5 of the 18. I did not plan this comparison, and I do not know the reason.
-
 I did not wait 24 hours. For these 14 versions I removed the keys after about 17 minutes, and read the code: nothing in it stops the repeats.
+
+The results differed by way of asking, but not as I expected: 13 of the 18 versions from the detailed request charged twice, against 1 of the 12 from the ordinary ticket. The ticket versions were not better at everything: none of the 12 passed all four tests, against 5 of the 18. I did not plan this comparison, and I do not know the reason.
 
 This is one recorded run (version A-3, strict provider):
 
@@ -98,7 +100,7 @@ I counted charges in the test provider's own log, not in the service's database,
 
 How likely is this? Stripe [calls server errors rare](https://docs.stripe.com/api/errors), and I found no figure for "charged, then error". Stripe also [tries to repair failed operations](https://docs.stripe.com/error-low-level#server-errors) and reports them to your service with a message (a webhook), but does not promise that for every case. My test had no such messages, and no person who watches for stuck bookings.
 
-The AI did not ignore an instruction. Its request said that a repeated key never charges again. The request also described a call to look a charge up, but these 14 versions did not use it for an unclear charge. My own "correct" reference solution, also written with AI, failed the same test.
+My request to the AI said that a repeated key never charges again. It also described a call to look a charge up, but these 14 versions did not use it for an unclear charge. My own "correct" reference solution, also written with AI, failed the same test.
 
 **The fix:** when you do not know whether a charge went through, look it up before you send it again. And stop the repeats well before 24 hours, so that a person can look at it. Stripe's documentation [says the same](https://docs.stripe.com/error-low-level#post-requests): after that window, do not retry with the old key or with a new one.
 
@@ -135,7 +137,7 @@ Ask for these six checks, also when a person wrote the code:
 5. Stop the service in the middle of a request, and start it again.
 6. Read the tool's closing notes, and list every decision it made for you.
 
-So, is AI-written code ready for production? This small service looked close: 29 of 30 versions passed with the friendly test provider. With the strict one, 14 of 30 charged a customer twice. That says little about a large, older system. The checks above tell you whether yours is.
+So, is AI-written code ready for production? This small service looked close, until the provider behaved the way Stripe describes. That says little about a large, older system. The checks above tell you whether yours is.
 
 **Would you rather have someone else check it?** I check one handler, job or endpoint of a .NET app on PostgreSQL for duplicate runs, concurrent updates, transactions and retries. It takes three days and costs €180, and you get written findings, each with the smallest fix. If nothing in them is worth acting on, you do not pay. [What the €180 check covers](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing)
 
@@ -143,9 +145,11 @@ If one of the six checks above fails and you want help, [email me the problem](m
 
 ## Limits
 
-One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested. The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe, and the 24 hours were simulated. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late. The same kind of AI tools wrote the code and the tests, so both can miss the same problem.
+One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and one day, 23 December 2026. There was no comparison with code written by people. Six versions for each way of asking is too few to rank them. Changing a large existing system is a different and harder job, and it was not tested.
 
-AI tools wrote the tested code, the tests and the naive version, and helped write this post. The numbers come from the recorded runs. [Prompts, all 30 versions, tests and raw results are public](https://github.com/HungGithubUser/ai-code-production-test).
+The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe, and the 24 hours were simulated. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late.
+
+The same kind of AI tools wrote the tested code, the tests and the naive version, so both code and tests can miss the same problem. They also helped write this post. The numbers come from the recorded runs. [Prompts, all 30 versions, tests and raw results are public](https://github.com/HungGithubUser/ai-code-production-test).
 
 * * *
 
