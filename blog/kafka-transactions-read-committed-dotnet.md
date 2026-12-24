@@ -20,7 +20,7 @@ Transactions cover Kafka only: messages written to Kafka and consumer offsets. I
 
 The stall and the visible aborted messages can affect you if any producer of your topics sets a `TransactionalId`, even if your own service does not. [What helps](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html#help): a stable `TransactionalId`, short transactions, a deliberate `transaction.timeout.ms`, and an alert on offsets that stop moving.
 
-I tested both cases with Confluent.Kafka 2.16 on a real broker (Confluent Platform 7.7), in [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaTransactionTests.cs). The hung-transaction test ran three times, the abort test twice after a fix described below.
+I tested both cases on a real broker. The hung-transaction test ran three times, the abort test twice after a fix described below.
 
 ## An unfinished transaction holds back the whole partition
 
@@ -39,7 +39,7 @@ Across three runs, the plain messages reached the read_committed consumer 15.0, 
 
 ### Why: read_committed stops at the oldest open transaction
 
-The broker serves read_committed consumers only up to the last stable offset: the first offset of the oldest transaction on the partition that is still open. The consumer delivers in offset order, so it cannot skip past the undecided message. One open transaction therefore blocks every message behind it on that partition, from every producer.
+The broker serves read_committed consumers only up to the last stable offset: the first offset of the oldest transaction on the partition that is still open. The consumer delivers in offset order, so it cannot skip past the undecided message to the ones behind it, whoever wrote them.
 
 The few seconds beyond the 10-second timeout fit the broker's periodic check for timed-out transactions (`transaction.abort.timed.out.transaction.cleanup.interval.ms`, 10 seconds by default). I measured the delay, not the cause.
 
@@ -71,9 +71,24 @@ So a test that checks "aborted messages are hidden" can pass because nothing was
 - **A stable `TransactionalId` per producer instance**, the same across restarts. A producer that crashed or hung, and is restarted with the same id, clears its open transaction on `InitTransactions` instead of leaving it to the timeout. I tested this with a killed and a frozen producer and the default 60-second timeout, 3 runs each: with the same id, the blocked messages arrived within a second of the restart. With a random id per start they waited for the timeout, about 60 seconds after the hung write. The frozen producer, woken later, could not commit any more (`Local_Fenced`). In autoscaled deployments a stable per-instance id needs something like StatefulSet ordinals.
 - **Keep transactions short**, and never wait on external calls inside one. It lowers the odds of a hang, but if nobody restarts a hung producer, only the timeout ends its transaction.
 - **Choose `transaction.timeout.ms` deliberately**: it is normally how long one stuck producer can stop every read_committed consumer of the partitions it wrote to.
-- **If a partition stays blocked long after the timeout**, look for a hanging transaction, one the broker no longer times out. [KIP-890](https://cwiki.apache.org/confluence/display/KAFKA/KIP-890%3A+Transactions+Server-Side+Defense) describes how it happens. In short: a message of a transaction reaches the broker after that transaction has ended, and opens a new one that nobody will end. Kafka 3.6 added a check against it; on Kafka 3.7 the check refused such a late message in 3 of 3 tries. With the check switched off I could make a hanging transaction, and `kafka-transactions.sh` cleared it (both commands also need `--bootstrap-server`). `find-hanging --topic my-topic` (or `--broker-id`) prints the partition and the start offset. `abort --topic my-topic --partition 0 --start-offset N` then let the `read_committed` consumers go on at once. Abort only what `find-hanging` lists. By default `find-hanging` only lists transactions older than 15 minutes; `--max-transaction-timeout` takes another limit, in minutes.
-- **Handle the three kinds of errors.** On `KafkaRetriableException`, repeat the call. On `KafkaTxnRequiresAbortException`, call `AbortTransaction`, go back to the input from before the transaction, and start again. On any other error from the transaction methods, [dispose the producer](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-handling-1) and create a new one. I tested one error of each kind, 3 runs each: a commit that timed out on a frozen broker, a message the broker refused, and a fenced producer. Aborting without going back lost the input of that transaction. One retry is not enough: after the refused message, the next transaction needed an abort too. So repeat the abort and the retry, but with a limit. A message that the broker refuses every time would otherwise keep the loop going for ever. And if the producer was fenced, look for a second instance with the same id: the new producer fences that one in turn.
 - **Alert on committed offsets that stop moving**, or on a partition whose last stable offset stands still, while its high watermark is ahead, for longer than your longest transaction. In .NET, set `StatisticsIntervalMs` and a `SetStatisticsHandler` on the consumer, and compare [`hi_offset` with `ls_offset`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/STATISTICS.md) per partition (from the docs, not tested).
+
+### Handle the three kinds of errors
+
+- **`KafkaRetriableException`:** repeat the call.
+- **`KafkaTxnRequiresAbortException`:** call `AbortTransaction`, go back to the input from before the transaction, and start again. Aborting without going back lost the input of that transaction.
+- **Any other error from the transaction methods:** [dispose the producer](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#error-handling-1) and create a new one. If the producer was fenced, look for a second instance with the same id: the new producer fences that one in turn.
+
+I tested one error of each kind, 3 runs each: a commit that timed out on a frozen broker, a message the broker refused, and a fenced producer. One retry is not enough: after the refused message, the next transaction needed an abort too. So repeat the abort and the retry, but with a limit: a message that the broker refuses every time would otherwise keep the loop going for ever.
+
+### If a partition stays blocked long after the timeout
+
+Look for a hanging transaction, one the broker no longer times out. [KIP-890](https://cwiki.apache.org/confluence/display/KAFKA/KIP-890%3A+Transactions+Server-Side+Defense) describes how it happens. In short: a message of a transaction reaches the broker after that transaction has ended, and opens a new one that nobody will end. Kafka 3.6 added a check against it; on Kafka 3.7 the check refused such a late message in 3 of 3 tries.
+
+With the check switched off I could make a hanging transaction, and two commands of `kafka-transactions.sh` cleared it (both also need `--bootstrap-server`):
+
+- `find-hanging --topic my-topic` (or `--broker-id`) prints the partition and the start offset. By default it only lists transactions older than 15 minutes; `--max-transaction-timeout` takes another limit, in minutes.
+- `abort --topic my-topic --partition 0 --start-offset N` then let the `read_committed` consumers go on at once. Abort only what `find-hanging` lists.
 
 ### If you read from Kafka and write to Kafka
 

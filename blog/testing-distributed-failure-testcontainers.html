@@ -135,7 +135,7 @@ thrown an unhandled exception, and the IHost instance is stopping.
 <li>A message cannot be processed. Does it block the partition forever, or crash the consumer?</li>
 <li>Two requests race. Do both win?</li>
 </ul>
-<p>A design that answers one of these questions is a hypothesis until a test breaks the thing it protects against. The tests have to break <strong>real</strong> components, because the failures live in the behaviour of real clients: how <code>librdkafka</code> behaves when a broker stops answering, what Npgsql does when a transaction holds row locks, how a <code>BackgroundService</code> exception propagates. A fake publisher that throws on command tells you that your <code>catch</code> block runs. It does not tell you what your service does when the broker goes quiet for thirty seconds.</p>
+<p>A design that answers one of these questions is a hypothesis until a test breaks the thing it protects against. The tests have to break <strong>real</strong> components, because the failures live in the behaviour of real clients: how <code>librdkafka</code> behaves when a broker stops answering, what Npgsql does when a transaction holds row locks, how a <code>BackgroundService</code> exception propagates. A fake publisher that throws on command only tells you that your <code>catch</code> block runs, not what your service does when the broker goes quiet for thirty seconds.</p>
 <h2 id="three-layers-of-failure-tests">Three layers of failure tests</h2>
 <p>Not every failure test needs containers. In reliable-orders, the tests fall into three layers:</p>
 <div style="overflow-x:auto"><table>
@@ -183,7 +183,7 @@ public async Task Two_writers_on_the_same_version_cannot_both_win()
     Assert.Equal(2, version);
 }
 </code></pre>
-<p>The third layer is the subject of this article. It is slower and needs more care. It is also the only layer that catches bugs like the one above, which lived in the wiring between components rather than in any single one.</p>
+<p>The third layer is the subject of this article. It is slower, but it is the only one that catches bugs like the one above, which lived in the wiring between components.</p>
 <h2 id="the-setup-real-infrastructure-started-by-the-test">The setup: real infrastructure, started by the test</h2>
 <p><a href="https://dotnet.testcontainers.org/">Testcontainers</a> starts Docker containers from test code and throws them away afterwards. The shared fixture in reliable-orders starts PostgreSQL and Kafka once per test run (simplified here; the real one can also reuse running services through environment variables, and it turns on <a href="#durability">PostgreSQL's crash safety</a>):</p>
 <pre><code class="language-csharp">public sealed class Infrastructure : IAsyncLifetime
@@ -362,8 +362,8 @@ public async Task Messages_published_twice_are_applied_once()
 }
 </code></pre>
 <p>It compares the consumer group&#39;s committed offsets with the end of each partition (the high watermark). Because the consumer commits only after its database transaction commits, &quot;committed offset reached the end&quot; means &quot;every message was handled&quot;. Only then are the negative assertions meaningful: two processed-message rows, not four, and no order row.</p>
-<p>The second trap: <strong>a result that looks the same whether the event was applied once or twice proves nothing.</strong> My first version ended with "the status is still <code>Paid</code>". Applying both events again also ends in <code>Paid</code>. When I made the consumer ignore the result of its duplicate check, that test stayed green. So the test now deletes the order row before it publishes the duplicates: a second <code>OrderPlaced</code> that is applied would bring the row back. With the same broken consumer it fails in three runs of three. (Corrected on 23 December 2026.)</p>
 <p>This helper is worth having in any Kafka test suite. The alternative, <code>Task.Delay(5000)</code> followed by the assertions, is slow when the system is fast and wrong when it is slow.</p>
+<p>The second trap: <strong>a result that looks the same whether the event was applied once or twice proves nothing.</strong> My first version ended with "the status is still <code>Paid</code>". Applying both events again also ends in <code>Paid</code>, so that test stayed green when I made the consumer ignore the result of its duplicate check. The test now deletes the order row before it publishes the duplicates: a second <code>OrderPlaced</code> that is applied would bring the row back. With the same broken consumer it fails in three runs of three. (Corrected on 23 December 2026.)</p>
 <h2 id="fault-3">Fault 3: a message that cannot be processed</h2>
 <p>The retries article claimed that a poison message is retried a few times, parked in a dead-letter table, and does not block the messages behind it. The test produces a broken message straight to the topic, bypassing the outbox, the way a buggy producer in another service would. It then places an order with the <strong>same key</strong>, so it lands on the same partition, right behind the poison message:</p>
 <pre><code class="language-csharp">[Fact]
@@ -388,7 +388,7 @@ public async Task A_message_that_cannot_be_parsed_is_parked_and_the_partition_ke
 <p>If the consumer retried forever, the order would never appear and the test would time out. If it skipped the message silently, the dead-letter assertion would fail. This one passed on the first run.</p>
 <p>The repository has gone further since: it also parks later messages of the <em>same</em> order, to keep them in sequence. Its version of this test therefore uses a different order behind the poison message.</p>
 <h3>The bug: a message without headers</h3>
-<p>The variant from the opening is the same test, with a message that has <strong>no headers at all</strong>. That is not an exotic case. A producer written by another team, a manual test message from a CLI tool, or a connector that does not copy headers can all produce one. The consumer read the headers before entering its error handling, <code>GetLastBytes</code> threw, and the host stopped.</p>
+<p>The variant from the opening is the same test, with a message that has <strong>no headers at all</strong>. That is not an exotic case. A producer written by another team, a manual test message from a CLI tool, or a connector that does not copy headers can all produce one.</p>
 <p>The fix is to treat &quot;cannot identify this message&quot; as one more kind of poison message, inside the same error handling:</p>
 <pre><code class="language-csharp">// Read the headers inside the error handling: a message we cannot even identify is a poison
 // message too. Throwing here would stop the whole service (BackgroundServiceExceptionBehavior.StopHost).
@@ -403,7 +403,7 @@ if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var pr
 <pre><code class="language-csharp">private static Guid IdFromPosition(TopicPartitionOffset position) =&gt;
     new(MD5.HashData(Encoding.UTF8.GetBytes($&quot;{position.Topic}/{position.Partition.Value}/{position.Offset.Value}&quot;)));
 </code></pre>
-<p>The test now passes, and it will keep the bug from coming back. The bug was not in the retry loop that everybody looks at, but in the two lines of plumbing just before it.</p>
+<p>The test now passes, and it will keep the bug from coming back.</p>
 <h2 id="writing-assertions-for-an-asynchronous-system">Writing assertions for an asynchronous system</h2>
 <p>These habits separate failure tests that teams trust from ones they learn to re-run until green.</p>
 <p><strong>Poll for the outcome, with a deadline.</strong> The read model is eventually consistent, so tests wait for the state they expect instead of sleeping for a fixed time:</p>
@@ -420,8 +420,7 @@ if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var pr
 </code></pre>
 <p>A generous deadline costs nothing when the test passes, because the loop returns as soon as the condition holds. It only adds time to a failing test.</p>
 <ul>
-<li><strong>Prove the system worked before you break it.</strong> The warm-up order in the broker test makes &quot;nothing arrived&quot; mean something.</li>
-<li><strong>Before asserting that something did not happen, prove that the opportunity happened.</strong> Check that the duplicates are in the topic, and that the consumer has read past them.</li>
+<li><strong>Before asserting that something did not happen, prove that it could have.</strong> That is what the warm-up order in the broker test does, and the check that the consumer has read past the duplicates.</li>
 <li><strong>Assert on durable state, not on logs.</strong> Rows in <code>outbox</code>, <code>processed_messages</code> and <code>dead_letters</code> are the system&#39;s own record of what it did. Log assertions are brittle and say nothing about whether the effect was committed.</li>
 <li><strong>Use unique ids everywhere.</strong> Every test uses fresh order ids, topics and consumer groups, so tests never depend on running order or on a clean database.</li>
 </ul>

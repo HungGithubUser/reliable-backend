@@ -17,11 +17,11 @@ This is the **lost update**. Event sourcing does not prevent it by itself: an ap
 - **[Append with the version you read](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#expected-version).** A unique constraint on `(stream_id, version)` lets only one of the two writers append the next version.
 - **[When you lose, reload and decide again](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#retry).** Never send the old events again with a new version number.
 
-The code below is C# on PostgreSQL, without a framework. [EF Core and Marten](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#ef-marten) have the same check built in. This is the fifth topic in a series on reliable message processing in .NET. The [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) and [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html) posts build on the events this check protects.
+The code below is C# on PostgreSQL, without a framework. [EF Core and Marten](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#ef-marten) have the same check built in. Other posts in this series build on the events this check protects: [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) and [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html).
 
 ## Why event sourcing does not save you by itself
 
-Events are only ever appended, never overwritten, so it is easy to think nothing gets lost. That is half true. Nothing is overwritten, but both requests append an event, `OrderPaid` and `OrderCancelled`, and the stream now says that an order was cancelled after being paid, which your domain says is impossible.
+Events are only ever appended, never overwritten, so it is easy to think nothing gets lost. But the stream now holds both `OrderPaid` and `OrderCancelled`, which your domain says is impossible.
 
 The problem was never the overwrite. It was that each request made a **decision based on a state that was no longer current** by the time it wrote. Something has to reject the second one.
 
@@ -155,7 +155,7 @@ public static OrderEvent[] Cancel(OrderState s, Guid id, string reason, DateTime
 };
 ```
 
-The customer gets a clear answer ("this order is paid; request a refund") instead of a silently contradictory history. The retry needs no special conflict-resolution code: the business rules already know what to do with a Paid order. The concurrency check only has to make sure they are asked about the *current* state.
+The customer gets a clear answer ("this order is paid; request a refund") instead of a silently contradictory history. The retry needs no special conflict-resolution code: the business rules already know what to do with a Paid order, as long as they are asked about the *current* state.
 
 ### Keep the decision pure, or the retry repeats its side effects
 
@@ -174,7 +174,9 @@ public void A_paid_order_cannot_be_cancelled()
 
 ### Idempotent commands make retries free
 
-Look again at the `Cancel` decider: cancelling an order that is already cancelled returns *no events*, not an error. `Pay` does the same for an order that was already paid with the same `paymentId`. A second payment with another id is not a retry: it is rejected with an error, because it needs a refund or an alert. Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times and one `OrderPaid` event in the stream.
+Look again at the `Cancel` decider: cancelling an order that is already cancelled returns *no events*, not an error. `Pay` does the same for an order that was already paid with the same `paymentId`. A second payment with another id is not a retry: it is rejected with an error, because it needs a refund or an alert.
+
+Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times, and the stream gets one `OrderPaid`.
 
 ### Bound the retries
 
@@ -213,7 +215,7 @@ public class Order
 
 **Marten**, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has `FetchForWriting`, which loads the current state of a stream and appends with an optimistic check against the version it loaded. On a conflict, `SaveChangesAsync` throws a `ConcurrencyException`; load the stream again in a new session and decide again.
 
-Prefer `FetchForWriting` to `Append(streamId, expectedVersion, events)`. The `AppendAsync` in [my example](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#expected-version) takes the version you read. In that Marten call, `expectedVersion` is [the version *after* your events are appended](https://martendb.io/events/appending#appending-with-an-expected-version): the version you read plus the number of new events. Everything here about Marten is from its docs, not tested.
+Prefer `FetchForWriting` to `Append(streamId, expectedVersion, events)`. [My example](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html#expected-version) takes the version you read, but in `Append`, `expectedVersion` is [the version *after* your events are appended](https://martendb.io/events/appending#appending-with-an-expected-version): the version you read plus the number of new events. Everything here about Marten is from its docs, not tested.
 
 If you use another event store, use its mechanism; the principle is identical.
 

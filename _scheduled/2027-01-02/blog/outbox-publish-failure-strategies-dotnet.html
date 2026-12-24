@@ -174,6 +174,7 @@ RetryThenPark,          poison:    2,2,5,5,5,5,5,5   (3 failed publishes, 1 row 
 <p>Commit the rows that did go out, as here. A relay that rolls the whole pass back sends the rows before the poison message again on every pass.</p>
 
 <h2 id="park">3. Retry, then park: the rest flows</h2>
+<p>Do not use this first version as it is: the <a href="#outage">next section</a> shows why, and has the corrected one.</p>
 <pre><code class="language-csharp">catch (Exception ex)
 {
     if (attempts + 1 &gt;= MaxAttempts)
@@ -186,13 +187,12 @@ RetryThenPark,          poison:    2,2,5,5,5,5,5,5   (3 failed publishes, 1 row 
 }</code></pre>
 <p>A transient failure behaves like strategy 2. A poison message blocks the relay for a bounded number of passes, then is parked, and the rest flows.</p>
 <p>A real poison message of this kind is a row too large for the broker: <a href="kafka-message-size-too-large-dotnet.html">Kafka 'Message size too large' in .NET, measured</a>, with a relay that parks the row on that error.</p>
-<p>Do not use this version as it is: the next section shows why.</p>
 
 <h3 id="outage">The catch: a broker outage parks innocent messages</h3>
 <p>During an outage, every publish fails, so the message at the head of the queue collects attempts it did nothing to deserve:</p>
 <pre><code>RetryThenPark, outage (6 passes):                  delivered 3,4,5,6; messages 1 and 2 parked
 RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothing parked</code></pre>
-<p>The first message was parked after 3 failed passes and each further one after 2 more, because the pass that parks a row also gives the next row its first failed attempt. With a 1-second poll and publishes that fail at once, a 10-minute outage would park roughly 300 healthy messages, all of which then need a manual replay and arrive out of order.</p>
+<p>With a 1-second poll and publishes that fail at once, a 10-minute outage would park roughly 300 healthy messages. All of them then need a manual replay and arrive out of order. (The first message is parked after 3 failed passes and each further one after 2 more, because the pass that parks a row also gives the next row its first failed attempt.)</p>
 <p>The second line is the fix: do not count broker-level failures as attempts. In the test, a <code>TimeoutException</code> means "wait and retry the same row", and only other exceptions count toward parking. The same variant still parked the poison message after 3 tries.</p>
 <p>The corrected version (the shutdown filter is not in the test):</p>
 <pre><code class="language-csharp">catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -227,13 +227,14 @@ RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothin
 <p>This is my judgement, not a measurement:</p>
 <ul>
 <li><strong>Strategy 3</strong> is the better default for most services, but only with broker failures excluded from the attempt count.</li>
-<li><strong>Strategy 2</strong> fits when consumers depend on strict order and someone can react quickly. Pair strategy 2 or 3 with an alert on "the oldest unprocessed row is older than N minutes".</li>
-<li><strong>Strategy 1</strong> is only safe with monitoring and a replay path, because a transient failure loses the message.</li>
+<li><strong>Strategy 2</strong> fits when consumers depend on strict order and someone can react quickly.</li>
+<li><strong>Strategy 1</strong> is only safe with monitoring and a replay path.</li>
 </ul>
+<p>Pair strategy 2 or 3 with an alert on "the oldest unprocessed row is older than N minutes".</p>
 <h3>If you use a library</h3>
 <p>Check which strategy it has before you build your own (from docs and source, not tested here):</p>
 <ul>
-<li><strong>MassTransit 8.5.13, Entity Framework outbox:</strong> <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/BusOutboxDeliveryService.cs">a failed send logs a warning and stops there</a>. The row stays in the table, and I found no attempt limit in that code. The next pass <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs#L29">picks the oldest unlocked outbox first</a> again. That is strategy 2, so expect one message that can never be sent to hold up the later ones. With several instances, another one can send later messages, but only while the first has the bad outbox locked. This is about the bus outbox (<code>UseBusOutbox</code>), on PostgreSQL.</li>
+<li><strong>MassTransit 8.5.13, Entity Framework bus outbox (<code>UseBusOutbox</code>), on PostgreSQL:</strong> strategy 2, so expect one message that can never be sent to hold up the later ones. <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/BusOutboxDeliveryService.cs">A failed send logs a warning and stops there</a>. The row stays in the table, I found no attempt limit in that code, and the next pass <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs#L29">picks the oldest unlocked outbox first</a> again. With several instances, another one can send later messages, but only while the first has the bad outbox locked.</li>
 <li><strong>CAP:</strong> retry, then stop. By default it <a href="https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#send-retry">stops after 50 retries</a>, and the docs list a crashed broker among the failures it retries. After the first tries it retries once a minute, so an outage of about an hour can use them all up. Failed messages are <a href="https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#data-cleanup">deleted after 15 days</a> by default. Set <code>FailedThresholdCallback</code> to hear about them in time, and retry them from the dashboard.</li>
 </ul>
 <p>Telling "the broker is down" apart from "this message is bad" is the same problem consumers have. See <a href="retries-dead-letters-dotnet.html">retries and dead letters</a>.</p>
@@ -246,7 +247,7 @@ RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothin
 <li><strong>Locks during publishing.</strong> The relay holds its transaction while publishing. See the caveat about locks and broker outages in <a href="eshop-modular-monoliths-outbox-review.html">the review</a>.</li>
 </ul>
 <p>More on the pattern: <a href="outbox-pattern-dotnet.html">the transactional outbox in .NET</a> and <a href="../checklist.html?utm_source=blog&amp;utm_campaign=outboxfail">the .NET message processing reliability checklist</a>.</p>
-<p>Follow-up, measured on a real broker: <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>. A publish without a token waited 150+ seconds, and a cancelled publish was sometimes delivered.</p>
+<p>Follow-up, measured on a real broker: <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">MassTransit Publish when RabbitMQ goes away</a>. A cancelled publish was sometimes delivered.</p>
 <p>How one library handles a publish failure, measured: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine durable outbox under a RabbitMQ outage and a crash</a>.</p>
 <p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
 <p>Correction, 23 December 2026: the estimate for a 10-minute outage was "roughly 200" parked messages. By the tested code it is roughly 300: after the first, a message is parked every 2 failed passes, not every 3.</p>

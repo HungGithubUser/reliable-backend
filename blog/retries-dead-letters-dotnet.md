@@ -70,7 +70,7 @@ static bool IsTransient(Exception? ex) => ex switch
 - **Polly is missing here.** If your handler calls HTTP through a Polly pipeline or the standard handler below, add `TimeoutRejectedException` and `BrokenCircuitException`: [Polly's timeout is not a `TimeoutException`](https://learn.microsoft.com/dotnet/core/resilience/http-resilience#add-custom-resilience-handlers), so this code would call both permanent.
 - **The default is `false` on purpose.** An exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.
 
-The consumer in reliable-orders uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception gets a fixed number of attempts. One case needs more care, a message that is always too slow: see [below](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
+The consumer in reliable-orders uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception, also a permanent one, gets five attempts. That is less strict than the table: a permanent error holds up the partition for about three seconds before it is parked. One case needs more care, a message that is always too slow: see [below](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
 
 ## Question 2: how long to wait
 
@@ -111,7 +111,7 @@ Two details make this work in practice:
 
 ### Add jitter, because your instances fail at the same moment
 
-If fifty instances all fail together (because the same database failed over), they all wait 200 ms, all retry together, all fail together, all wait 400 ms, and keep arriving as one synchronized wave. Backoff spreads the waves out in time but does not flatten them. Jitter randomizes each delay so the retries spread across the window:
+If fifty instances fail together, because the same database failed over, they all wait 200 ms, all retry, all wait 400 ms, and keep arriving as one wave. Backoff spreads the waves out in time but does not flatten them. Jitter randomizes each delay so the retries spread across the window:
 
 ```csharp
 // "Full jitter": a random delay between zero and the exponential ceiling.
@@ -135,9 +135,9 @@ builder.Services.AddHttpClient<PaymentsClient>()
     .AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
 ```
 
-The option in this sample is marked experimental, so the build fails with `EXTEXP0001` until you add `<NoWarn>$(NoWarn);EXTEXP0001</NoWarn>` to the project file.
+Note the option. By default the standard handler also retries `POST`, `PUT` and `DELETE`, so a payment or refund whose response was lost can be executed twice. Either disable retries for unsafe methods, as above, or keep them and send an idempotency key the provider honours. The option is marked experimental, so the build fails with `EXTEXP0001` until you add `<NoWarn>$(NoWarn);EXTEXP0001</NoWarn>` to the project file.
 
-Note the option. By default the standard handler also retries `POST`, `PUT` and `DELETE`, so a payment or refund whose response was lost can be executed twice. Either disable retries for unsafe methods, as above, or keep them and send an idempotency key the provider honours. And if the consumer around this call already retries the whole message, the HTTP client should not retry as well, or a refund can be attempted dozens of times. The defaults are in the [.NET HTTP resilience docs](https://learn.microsoft.com/dotnet/core/resilience/http-resilience).
+If the consumer around this call already retries the whole message, the HTTP client should not retry as well, or a refund can be attempted dozens of times. The defaults are in the [.NET HTTP resilience docs](https://learn.microsoft.com/dotnet/core/resilience/http-resilience).
 
 For anything else, Polly v8 expresses the same policy as a pipeline:
 
@@ -208,15 +208,15 @@ while (true)
 }
 ```
 
-**Be careful what you count as an outage here.** A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a `select 1`. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers `select 1`. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries. reliable-orders parks such a message after 15 minutes of timeouts (`Kafka:ParkSlowMessageAfter`). If the database is overloaded for that long, healthy messages are parked too, so replay those afterwards.
-
-Such a limit can be longer than `max.poll.interval.ms`. The message then comes again after it was parked, and the waiting starts from zero. So before you handle a message, check whether its id is already an open dead letter. The check by key [below](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters) does not cover a message without a key.
-
 Afterwards the consumer commits the offset, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. (Which offset gets committed, and why a failure must be followed by a `Seek` rather than the next message: [Kafka consumer offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
 
-If the dead-letter table is in PostgreSQL, replace NUL characters in every text you send to it: payload, key, type and error, and also the key in a lookup. Store an empty text for a missing payload. A `text not null` column accepts neither, and a statement that always fails blocks the partition. Replacing characters damages a binary payload, so read that as `byte[]` and keep it in a `bytea` column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.
+**Be careful what you count as an outage here.** A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a `select 1`. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers `select 1`. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries. reliable-orders parks such a message after 15 minutes of timeouts (`Kafka:ParkSlowMessageAfter`). If the database is overloaded for that long, healthy messages are parked too, so replay those afterwards.
 
 **Kafka sets a time limit of its own.** If one message keeps the loop away from `Consume` for longer than `max.poll.interval.ms`, 5 minutes by default, the group gives the partition to another instance, which starts the same message again, and this consumer's next commit or `Consume` throws: catch that, or the loop and the host stop. For longer waits, [pause the assignment and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
+
+The limit for a message that is always too slow can be longer than this interval. The message then comes again after it was parked, and the waiting starts from zero. So before you handle a message, check whether its id is already an open dead letter. The check by key [below](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#dead-letters) does not cover a message without a key.
+
+If the dead-letter table is in PostgreSQL, replace NUL characters in every text you send to it: payload, key, type and error, and also the key in a lookup. Store an empty text for a missing payload. A `text not null` column accepts neither, and a statement that always fails blocks the partition. Replacing characters damages a binary payload, so read that as `byte[]` and keep it in a `bytea` column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.
 
 ## Timeouts, retry budgets and circuit breakers
 
@@ -305,7 +305,7 @@ When the breaker rejects a call, the handler throws `BrokenCircuitException`. Cl
 
 Using RabbitMQ? The setup in .NET, delayed retries with a TTL queue, and two traps I confirmed on a real broker are in [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html).
 
-A dead-letter store is where messages go when retrying has stopped making sense. The name suggests a place where messages die. In a well-run system it is a holding area for work that a human or a fix will bring back.
+A dead-letter store is where messages go when retrying has stopped making sense: a holding area for work that a human or a fix will bring back.
 
 ### What to store
 
@@ -366,7 +366,7 @@ if (message.Key is { } key && await HasOpenDeadLettersAsync(key, ct))
 
 The SQL of `ParkBehindOpenAsync` is in [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs).
 
-A test proves it on a real broker: a malformed `OrderPaid` arrives first, then the same order's `OrderPlaced` and another order's `OrderPlaced`. The other order is applied. The first one is not applied at all, because applying `OrderPlaced` while its earlier message is parked is exactly the reordering we wanted to avoid.
+A test proves it on a real broker: a malformed `OrderPaid` arrives first, then the same order's `OrderPlaced` and another order's `OrderPlaced`. The other order is applied. The first order's `OrderPlaced` is not, because its earlier message is parked.
 
 ### Build the replay path too
 

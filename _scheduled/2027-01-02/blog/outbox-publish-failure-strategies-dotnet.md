@@ -98,6 +98,8 @@ Commit the rows that did go out, as here. A relay that rolls the whole pass back
 
 ## 3. Retry, then park: the rest flows
 
+Do not use this first version as it is: the [next section](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html#outage) shows why, and has the corrected one.
+
 ```csharp
 catch (Exception ex)
 {
@@ -115,8 +117,6 @@ A transient failure behaves like strategy 2. A poison message blocks the relay f
 
 A real poison message of this kind is a row too large for the broker: [Kafka 'Message size too large' in .NET, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html), with a relay that parks the row on that error.
 
-Do not use this version as it is: the next section shows why.
-
 ### The catch: a broker outage parks innocent messages
 
 During an outage, every publish fails, so the message at the head of the queue collects attempts it did nothing to deserve:
@@ -126,7 +126,7 @@ RetryThenPark, outage (6 passes):                  delivered 3,4,5,6; messages 1
 RetryThenParkMessageErrorsOnly, outage (6 passes): delivered 1,2,3,4,5,6; nothing parked
 ```
 
-The first message was parked after 3 failed passes and each further one after 2 more, because the pass that parks a row also gives the next row its first failed attempt. With a 1-second poll and publishes that fail at once, a 10-minute outage would park roughly 300 healthy messages, all of which then need a manual replay and arrive out of order.
+With a 1-second poll and publishes that fail at once, a 10-minute outage would park roughly 300 healthy messages. All of them then need a manual replay and arrive out of order. (The first message is parked after 3 failed passes and each further one after 2 more, because the pass that parks a row also gives the next row its first failed attempt.)
 
 The second line is the fix: do not count broker-level failures as attempts. In the test, a `TimeoutException` means "wait and retry the same row", and only other exceptions count toward parking. The same variant still parked the poison message after 3 tries.
 
@@ -174,14 +174,16 @@ Consumers see 4, 5 and 6 without 3, and if 3 is replayed later, it arrives after
 This is my judgement, not a measurement:
 
 - **Strategy 3** is the better default for most services, but only with broker failures excluded from the attempt count.
-- **Strategy 2** fits when consumers depend on strict order and someone can react quickly. Pair strategy 2 or 3 with an alert on "the oldest unprocessed row is older than N minutes".
-- **Strategy 1** is only safe with monitoring and a replay path, because a transient failure loses the message.
+- **Strategy 2** fits when consumers depend on strict order and someone can react quickly.
+- **Strategy 1** is only safe with monitoring and a replay path.
+
+Pair strategy 2 or 3 with an alert on "the oldest unprocessed row is older than N minutes".
 
 ### If you use a library
 
 Check which strategy it has before you build your own (from docs and source, not tested here):
 
-- **MassTransit 8.5.13, Entity Framework outbox:** [a failed send logs a warning and stops there](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/BusOutboxDeliveryService.cs). The row stays in the table, and I found no attempt limit in that code. The next pass [picks the oldest unlocked outbox first](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs#L29) again. That is strategy 2, so expect one message that can never be sent to hold up the later ones. With several instances, another one can send later messages, but only while the first has the bad outbox locked. This is about the bus outbox (`UseBusOutbox`), on PostgreSQL.
+- **MassTransit 8.5.13, Entity Framework bus outbox (`UseBusOutbox`), on PostgreSQL:** strategy 2, so expect one message that can never be sent to hold up the later ones. [A failed send logs a warning and stops there](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/BusOutboxDeliveryService.cs). The row stays in the table, I found no attempt limit in that code, and the next pass [picks the oldest unlocked outbox first](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Persistence/MassTransit.EntityFrameworkCoreIntegration/EntityFrameworkCoreIntegration/PostgresLockStatementFormatter.cs#L29) again. With several instances, another one can send later messages, but only while the first has the bad outbox locked.
 - **CAP:** retry, then stop. By default it [stops after 50 retries](https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#send-retry), and the docs list a crashed broker among the failures it retries. After the first tries it retries once a minute, so an outage of about an hour can use them all up. Failed messages are [deleted after 15 days](https://github.com/dotnetcore/CAP/blob/master/docs/content/user-guide/en/cap/messaging.md#data-cleanup) by default. Set `FailedThresholdCallback` to hear about them in time, and retry them from the dashboard.
 
 Telling "the broker is down" apart from "this message is bad" is the same problem consumers have. See [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
@@ -195,7 +197,7 @@ Telling "the broker is down" apart from "this message is bad" is the same proble
 
 More on the pattern: [the transactional outbox in .NET](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) and [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
-Follow-up, measured on a real broker: [MassTransit Publish when RabbitMQ goes away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html). A publish without a token waited 150+ seconds, and a cancelled publish was sometimes delivered.
+Follow-up, measured on a real broker: [MassTransit Publish when RabbitMQ goes away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html). A cancelled publish was sometimes delivered.
 
 How one library handles a publish failure, measured: [Wolverine durable outbox under a RabbitMQ outage and a crash](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html).
 

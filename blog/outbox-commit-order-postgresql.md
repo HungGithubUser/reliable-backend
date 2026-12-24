@@ -65,9 +65,12 @@ update outbox set published_at = now() where id = any(@publishedIds);
 commit;                                 -- a crash before this publishes the batch again
 ```
 
-A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox: you need a published marker for cleanup and monitoring anyway, and a partial index on unpublished rows keeps the query cheap however large the table grows: `create index outbox_unpublished_seq on outbox (seq) where published_at is null`.
+A row that commits late is simply picked up by the next poll (test `Asking_for_unpublished_rows_instead_of_newer_rows_loses_nothing`). This is the simplest fix, and the one I would choose for an outbox, because you need a published marker for cleanup and monitoring anyway. A partial index keeps the query cheap however large the table grows: `create index outbox_unpublished_seq on outbox (seq) where published_at is null`.
 
-**Changing an existing "last id" relay?** A new `published_at` column [is null in every old row](https://www.postgresql.org/docs/17/sql-altertable.html), so the relay publishes the whole table again. That does bring back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late. The other way: stop the old relay, then mark only the rows up to its last id as published. Rows above that id were never published, so leave them unmarked. The skipped rows then stay lost, so before you mark, compare the table with what the consumers received (by reasoning, not tested).
+**Changing an existing "last id" relay?** A new `published_at` column [is null in every old row](https://www.postgresql.org/docs/17/sql-altertable.html). Two ways to deal with that (by reasoning, not tested):
+
+- **Let the relay publish the whole table again.** That brings back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late.
+- **Stop the old relay, then mark only the rows up to its last id as published.** Rows above that id were never published, so leave them unmarked. The skipped rows stay lost, so before you mark, compare the table with what the consumers received.
 
 Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)).
 

@@ -40,7 +40,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Make every job idempotent.** Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done under a unique key, such as an order id, in the same transaction as the job's own changes. A check at the start is not enough on its own: two copies running at once can both pass it. For a call to another system, send it the same key. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html); the same pattern works for jobs.
 
-- **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. It does not help with `IsLightweightServer`.
+- **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with `IsLightweightServer`.
 
 - **Then lower `InvisibilityTimeout`.** With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
 
@@ -58,7 +58,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **If you keep sliding off, keep the timeout far above your longest job.** Otherwise you get two copies at once, or more with more idle workers. A job that honours its token is worse off: it is restarted and cancelled forever.
 
-- **Take a `CancellationToken` and pass it on.** On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one has no way to hear about the shutdown; `BackgroundJobServerOptions.ShutdownTimeout` is 15 s by default. A job that ends within that time is fine: it ran once. If it needs longer, the process exits, and the job waits as long as after a crash. I tested this with sliding on and a 40-second `InvisibilityTimeout`, 3 runs each. The second run started about 37 seconds after the shutdown signal, the same as after a `SIGKILL`.
+- **Take a `CancellationToken` and pass it on.** On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one does not hear about the shutdown. If it ends within `BackgroundJobServerOptions.ShutdownTimeout`, 15 s by default, that is fine: it ran once. If it needs longer, the process exits, and the job waits as long as after a crash: the second run started about 37 seconds after the shutdown signal, the same as after a `SIGKILL` (sliding on, a 40-second `InvisibilityTimeout`, 3 runs each).
 
 - **Keep `InvisibilityTimeout` well above `ShutdownTimeout`.** The keep-alive stops at the shutdown signal, not when the process ends. With a shorter timeout, another server could start the job while the first copy is still finishing (by reasoning, not tested).
 
@@ -66,7 +66,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Set retries per job.** The default is 10 retries over 4.3 to 4.7 hours. For a job with a side effect that cannot be made idempotent, `[AutomaticRetry(Attempts = 0)]` stops the retries, as the docs show. That does not stop the crash and shutdown re-runs above.
 
-- **Do not count on `[DisableConcurrentExecution]` for long jobs.** It takes a lock before the job body runs. In Hangfire.PostgreSql that lock is a row with a start time, and another worker that wants it [deletes the row once it is older than `DistributedLockTimeout`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlDistributedLock.cs), 10 minutes by default. So a job that runs longer can still get a second copy next to it. If you use the attribute, set `DistributedLockTimeout` above your longest job. That option is for every Hangfire lock in this storage. So after a crash, a lock can stay that long too, also [the one for scheduled jobs and retries](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/DelayedJobScheduler.cs). The attribute also does not stop a second run after the first has ended. All of this is from the source, not tested.
+- **Do not count on `[DisableConcurrentExecution]` for long jobs.** It takes a lock before the job body runs. In Hangfire.PostgreSql that lock is a row with a start time, and another worker that wants it [deletes the row once it is older than `DistributedLockTimeout`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlDistributedLock.cs), 10 minutes by default. So a longer job can still get a second copy next to it, unless you set `DistributedLockTimeout` above your longest job. The price: that option is for every Hangfire lock in this storage, so after a crash a lock can stay that long too, also [the one for scheduled jobs and retries](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/DelayedJobScheduler.cs). And the attribute does not stop a second run after the first has ended. All of this is from the source, not tested.
 
 The same applies to your own background workers: see [BackgroundService exceptions and shutdown](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html).
 
@@ -172,7 +172,7 @@ Long job: UseSlidingInvisibilityTimeout=False, InvisibilityTimeout 10.0 s, job h
     Processing(b) 73.2 s
 ```
 
-The test stops watching once 70 s have passed after B started; its last check ended 78.7 s and 74.2 s after B started (78.8 s and 74.3 s after the enqueue).
+The test stops watching once 70 s have passed after B started; its last check ended 78.7 s and 74.2 s after B started.
 
 ### With sliding on: one run
 
@@ -188,7 +188,7 @@ With the default 30 minutes, the same SQL means a job that runs longer than 30 m
 
 Hangfire logged: "Worker stop requested while processing background job '1'. It will be re-queued." After the stop, the job was still in the Processing state, but its queue row had `fetchedat` set back to NULL. So the 30-minute timeout did not matter. While no server was up, nothing ran. When the app started again, the job ran again within 0.1 s of the restart, from the start, and succeeded. Two side effects.
 
-So a deploy that stops a job halfway runs it again. That is what the docs promise, and it is the right behaviour. It just means the job body runs twice.
+So a deploy that stops a job halfway runs it again, as the docs promise.
 
 `StopAsync()` returned after 0.5 s, and the job's token was cancelled 0.5 s after `StopAsync()` was called, in both runs. That matches the source: the hosted service ([`BackgroundJobServerHostedService.cs`](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.NetCore/BackgroundJobServerHostedService.cs)) calls `SendStop()`, which cancels the "stopped" token after `StopTimeout`, 500 ms by default ([`BackgroundProcessingServer.cs`](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/BackgroundProcessingServer.cs), [`BackgroundProcessingServerOptions.cs`](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/BackgroundProcessingServerOptions.cs)). The job's token is linked to that one.
 

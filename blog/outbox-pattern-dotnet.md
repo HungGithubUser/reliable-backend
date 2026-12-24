@@ -39,7 +39,7 @@ The code comes from a small open-source service, [reliable-orders](https://githu
 
 ## The three bugs it prevents
 
-1. **The save succeeds, the publish fails.** The broker is down for a minute, the pod restarts during a deploy, or the network blips. Billing, email and the warehouse never hear about the order. Nobody notices until a customer calls.
+1. **The save succeeds, the publish fails.** The broker is down for a minute, the pod restarts during a deploy, or the network blips. Nobody notices until a customer calls.
 2. **You flip the order: publish first, then save.** Now the save fails (a constraint, a deadlock, a timeout) and the rest of the system acts on an order that does not exist.
 3. **You wrap both in a retry.** The publish succeeded but the acknowledgement was lost, so the retry sends it again. Downstream, the customer is charged twice.
 
@@ -159,13 +159,12 @@ The small helpers are left out here. The complete relay is [OutboxRelay.cs](http
 
 These details matter:
 
-- **One relay at a time.** `FOR UPDATE SKIP LOCKED` lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It does not keep the order: two relays can publish events of the same order in parallel.
-- **Two relays are normal.** Several replicas, or one rolling deploy, already give you two. So the relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch.
-- **Stop at the first failure.** If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again.
+- **One relay at a time.** Several replicas, or one rolling deploy, already give you two. `FOR UPDATE SKIP LOCKED` keeps them from publishing the same rows, but it does not keep the order: two relays can publish events of the same order in parallel. So the relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch.
+- **Stop at the first failure.** If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again. Consumers that skip duplicates do not notice, but if message 3 can never be sent, it happens on every pass. This is the simple version; to avoid the repeats, [commit the rows that did go out](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html#stop).
 - **Decide what happens to a message that can never be published.** The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. [Stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) compares the choices.
 - **Mark after publishing, never before.** If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.
 - **A sequence number is insert order, not commit order.** For one order that is still the right order here: its transactions insert the event first, and the unique `(stream_id, version)` makes a second writer wait there until the first has committed. Without such a constraint, two writers to one order can take their numbers in either order.
-- **Ask for unpublished rows, never for rows newer than the last one.** Ids are handed out at insert but rows appear at commit, so a relay that remembers the highest id it published skips rows that commit late, silently. Details and tests: [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
+- **Ask for unpublished rows, never for rows newer than the last one.** Ids are handed out at insert, but rows appear at commit, so a relay that asks for newer rows skips the ones that commit late: [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 
 ### When the broker is down
 
@@ -183,7 +182,7 @@ new ProducerConfig
 }
 ```
 
-The message key is the order id, so all events of one order land on the same partition, in order. `LingerMs = 0` looks like a detail; the next section shows it is the biggest number in this article.
+The message key is the order id, so all events of one order land on the same partition, in order. Do not leave out `LingerMs = 0`: [it made this relay more than 10 times faster](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#throughput).
 
 `Acks.All` waits only for the replicas that are in sync at that moment. Set `min.insync.replicas` to 2 on a topic with 3 replicas: [the default is 1](https://kafka.apache.org/39/generated/topic_config.html), so one broker's copy can be enough to mark the row as published.
 
@@ -201,7 +200,7 @@ I drained a backlog of 10,000 outbox rows into a real Kafka broker with `acks=al
 | Pipelined, batch of 500 | 5 | 20,000–29,000 msg/s |
 
 - **Set `LingerMs = 0` if your relay awaits each message.** Otherwise librdkafka waits 5 ms for a second message that never comes. That one line was more than 10 times faster and changes nothing about ordering ([the details](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
-- **Pipelining is faster again, but it can reorder after an outage.** It queues the whole batch and then awaits all delivery reports. If Kafka is unreachable for longer than `message.timeout.ms`, message N of an order can time out while N+1 still gets through, and N is then published after it. So it is off by default in the repo (`Kafka:PipelinedPublish`). Turn it on when one relay is too slow and your consumers check a per-order version.
+- **Pipelining is faster again, but it can reorder after an outage.** It queues the whole batch and then awaits all delivery reports. If Kafka is unreachable for longer than `message.timeout.ms`, message N of an order can time out while N+1 still gets through. So it is off by default in the repo (`Kafka:PipelinedPublish`). Turn it on when one relay is too slow and your consumers check a per-order version.
 
 ### Latency: poll, or let PostgreSQL wake the relay
 
@@ -226,7 +225,7 @@ await tx.CommitAsync(ct);
 return true;
 ```
 
-Turn off auto-commit, and commit the Kafka offset only **after** that transaction committed. A crash at any point then means "process again", which the claim row turns into a no-op. It never means "lost". What to do with a side effect outside your database, or a message that keeps failing: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
+Turn off auto-commit, and commit the Kafka offset only **after** that transaction committed. A crash at any point then means "process again", never "lost", and the claim row turns the repeat into a no-op. What to do with a side effect outside your database, or a message that keeps failing: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 
 ## Testing it for real
 

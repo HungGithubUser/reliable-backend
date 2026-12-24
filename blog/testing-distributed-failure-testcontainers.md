@@ -44,7 +44,7 @@ Reliability is a claim about what happens when a component is **not** healthy:
 - A message cannot be processed. Does it block the partition forever, or crash the consumer?
 - Two requests race. Do both win?
 
-A design that answers one of these questions is a hypothesis until a test breaks the thing it protects against. The tests have to break **real** components, because the failures live in the behaviour of real clients: how `librdkafka` behaves when a broker stops answering, what Npgsql does when a transaction holds row locks, how a `BackgroundService` exception propagates. A fake publisher that throws on command tells you that your `catch` block runs. It does not tell you what your service does when the broker goes quiet for thirty seconds.
+A design that answers one of these questions is a hypothesis until a test breaks the thing it protects against. The tests have to break **real** components, because the failures live in the behaviour of real clients: how `librdkafka` behaves when a broker stops answering, what Npgsql does when a transaction holds row locks, how a `BackgroundService` exception propagates. A fake publisher that throws on command only tells you that your `catch` block runs, not what your service does when the broker goes quiet for thirty seconds.
 
 ## Three layers of failure tests
 
@@ -76,7 +76,7 @@ public async Task Two_writers_on_the_same_version_cannot_both_win()
 }
 ```
 
-The third layer is the subject of this article. It is slower and needs more care. It is also the only layer that catches bugs like the one above, which lived in the wiring between components rather than in any single one.
+The third layer is the subject of this article. It is slower, but it is the only one that catches bugs like the one above, which lived in the wiring between components.
 
 ## The setup: real infrastructure, started by the test
 
@@ -285,9 +285,9 @@ private async Task WaitForConsumerToCatchUpAsync()
 
 It compares the consumer group's committed offsets with the end of each partition (the high watermark). Because the consumer commits only after its database transaction commits, "committed offset reached the end" means "every message was handled". Only then are the negative assertions meaningful: two processed-message rows, not four, and no order row.
 
-The second trap: **a result that looks the same whether the event was applied once or twice proves nothing.** My first version ended with "the status is still `Paid`". Applying both events again also ends in `Paid`. When I made the consumer ignore the result of its duplicate check, that test stayed green. So the test now deletes the order row before it publishes the duplicates: a second `OrderPlaced` that is applied would bring the row back. With the same broken consumer it fails in three runs of three. (Corrected on 23 December 2026.)
-
 This helper is worth having in any Kafka test suite. The alternative, `Task.Delay(5000)` followed by the assertions, is slow when the system is fast and wrong when it is slow.
+
+The second trap: **a result that looks the same whether the event was applied once or twice proves nothing.** My first version ended with "the status is still `Paid`". Applying both events again also ends in `Paid`, so that test stayed green when I made the consumer ignore the result of its duplicate check. The test now deletes the order row before it publishes the duplicates: a second `OrderPlaced` that is applied would bring the row back. With the same broken consumer it fails in three runs of three. (Corrected on 23 December 2026.)
 
 ## Fault 3: a message that cannot be processed
 
@@ -320,7 +320,7 @@ The repository has gone further since: it also parks later messages of the *same
 
 ### The bug: a message without headers
 
-The variant from the opening is the same test, with a message that has **no headers at all**. That is not an exotic case. A producer written by another team, a manual test message from a CLI tool, or a connector that does not copy headers can all produce one. The consumer read the headers before entering its error handling, `GetLastBytes` threw, and the host stopped.
+The variant from the opening is the same test, with a message that has **no headers at all**. That is not an exotic case. A producer written by another team, a manual test message from a CLI tool, or a connector that does not copy headers can all produce one.
 
 The fix is to treat "cannot identify this message" as one more kind of poison message, inside the same error handling:
 
@@ -342,7 +342,7 @@ private static Guid IdFromPosition(TopicPartitionOffset position) =>
     new(MD5.HashData(Encoding.UTF8.GetBytes($"{position.Topic}/{position.Partition.Value}/{position.Offset.Value}")));
 ```
 
-The test now passes, and it will keep the bug from coming back. The bug was not in the retry loop that everybody looks at, but in the two lines of plumbing just before it.
+The test now passes, and it will keep the bug from coming back.
 
 ## Writing assertions for an asynchronous system
 
@@ -365,8 +365,7 @@ private async Task<OrderSummary> EventuallyAsync(Guid id, Func<OrderSummary, boo
 
 A generous deadline costs nothing when the test passes, because the loop returns as soon as the condition holds. It only adds time to a failing test.
 
-- **Prove the system worked before you break it.** The warm-up order in the broker test makes "nothing arrived" mean something.
-- **Before asserting that something did not happen, prove that the opportunity happened.** Check that the duplicates are in the topic, and that the consumer has read past them.
+- **Before asserting that something did not happen, prove that it could have.** That is what the warm-up order in the broker test does, and the check that the consumer has read past the duplicates.
 - **Assert on durable state, not on logs.** Rows in `outbox`, `processed_messages` and `dead_letters` are the system's own record of what it did. Log assertions are brittle and say nothing about whether the effect was committed.
 - **Use unique ids everywhere.** Every test uses fresh order ids, topics and consumer groups, so tests never depend on running order or on a clean database.
 

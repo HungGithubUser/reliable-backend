@@ -106,7 +106,7 @@
 <li><strong><a href="#expected-version">Append with the version you read</a>.</strong> A unique constraint on <code>(stream_id, version)</code> lets only one of the two writers append the next version.</li>
 <li><strong><a href="#retry">When you lose, reload and decide again</a>.</strong> Never send the old events again with a new version number.</li>
 </ul>
-<p>The code below is C# on PostgreSQL, without a framework. <a href="#ef-marten">EF Core and Marten</a> have the same check built in. This is the fifth topic in a series on reliable message processing in .NET. The <a href="outbox-pattern-dotnet.html">outbox</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>, <a href="retries-dead-letters-dotnet.html">retries</a> and <a href="kafka-ordering-dotnet.html">ordering</a> posts build on the events this check protects.</p>
+<p>The code below is C# on PostgreSQL, without a framework. <a href="#ef-marten">EF Core and Marten</a> have the same check built in. Other posts in this series build on the events this check protects: <a href="outbox-pattern-dotnet.html">outbox</a>, <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>, <a href="retries-dead-letters-dotnet.html">retries</a> and <a href="kafka-ordering-dotnet.html">ordering</a>.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#why-event-sourcing-does-not-save-you-by-itself">Why event sourcing does not save you by itself</a></li>
@@ -120,7 +120,7 @@
 </ol></details></nav>
 
 <h2 id="why-event-sourcing-does-not-save-you-by-itself">Why event sourcing does not save you by itself</h2>
-<p>Events are only ever appended, never overwritten, so it is easy to think nothing gets lost. That is half true. Nothing is overwritten, but both requests append an event, <code>OrderPaid</code> and <code>OrderCancelled</code>, and the stream now says that an order was cancelled after being paid, which your domain says is impossible.</p>
+<p>Events are only ever appended, never overwritten, so it is easy to think nothing gets lost. But the stream now holds both <code>OrderPaid</code> and <code>OrderCancelled</code>, which your domain says is impossible.</p>
 <p>The problem was never the overwrite. It was that each request made a <strong>decision based on a state that was no longer current</strong> by the time it wrote. Something has to reject the second one.</p>
 
 <h2 id="pessimistic-or-optimistic">Pessimistic or optimistic?</h2>
@@ -221,7 +221,7 @@ private async Task HandleAsync(Guid id, Func&lt;OrderState, OrderEvent[]&gt; dec
     _ =&gt; throw new DomainException($&quot;Order {id} does not exist&quot;),
 };
 </code></pre>
-<p>The customer gets a clear answer ("this order is paid; request a refund") instead of a silently contradictory history. The retry needs no special conflict-resolution code: the business rules already know what to do with a Paid order. The concurrency check only has to make sure they are asked about the <em>current</em> state.</p>
+<p>The customer gets a clear answer ("this order is paid; request a refund") instead of a silently contradictory history. The retry needs no special conflict-resolution code: the business rules already know what to do with a Paid order, as long as they are asked about the <em>current</em> state.</p>
 <h3>Keep the decision pure, or the retry repeats its side effects</h3>
 <p>This retry is only safe because <code>decide</code> is a <strong>pure function</strong>: state in, events out, no side effects. If it had sent an email or called a payment provider before returning its events, the retry would do that twice. Let side effects happen downstream of the committed events: through the outbox and an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a>, where duplicates are already handled.</p>
 <p>Pure deciders are also the easiest code in the system to test. The reliable-orders decider tests need no database, no mocks and no setup beyond a list of past events:</p>
@@ -233,7 +233,8 @@ public void A_paid_order_cannot_be_cancelled()
 }
 </code></pre>
 <h3>Idempotent commands make retries free</h3>
-<p>Look again at the <code>Cancel</code> decider: cancelling an order that is already cancelled returns <em>no events</em>, not an error. <code>Pay</code> does the same for an order that was already paid with the same <code>paymentId</code>. A second payment with another id is not a retry: it is rejected with an error, because it needs a refund or an alert. Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times and one <code>OrderPaid</code> event in the stream.</p>
+<p>Look again at the <code>Cancel</code> decider: cancelling an order that is already cancelled returns <em>no events</em>, not an error. <code>Pay</code> does the same for an order that was already paid with the same <code>paymentId</code>. A second payment with another id is not a retry: it is rejected with an error, because it needs a refund or an alert.</p>
+<p>Returning no events makes two kinds of retry harmless: the server's concurrency retry, and the client's retry after a timeout. A mobile app that sends "pay" twice because the first response was lost gets a success both times, and the stream gets one <code>OrderPaid</code>.</p>
 <h3>Bound the retries</h3>
 <p>The loop gives up after three attempts. If a stream is contended so heavily that three attempts are not enough, retrying harder will not help. That is <a href="#hot-stream">a design signal</a>.</p>
 
@@ -261,7 +262,7 @@ public void A_paid_order_cannot_be_cancelled()
 </code></pre>
 <p><code>SaveChangesAsync</code> then includes the original value in the <code>WHERE</code> clause and throws <code>DbUpdateConcurrencyException</code> when no row matched. The retry rule is the same: catch it, reload the entity, re-apply the <em>command</em> (not the old property values), save again. Use a new <code>DbContext</code> for each attempt. In the old one, the same query <a href="https://learn.microsoft.com/en-us/ef/core/querying/tracking">does not overwrite the values it already tracks</a>, so you would decide on the old state again (from the docs, not tested here).</p>
 <p><strong>Marten</strong>, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has <code>FetchForWriting</code>, which loads the current state of a stream and appends with an optimistic check against the version it loaded. On a conflict, <code>SaveChangesAsync</code> throws a <code>ConcurrencyException</code>; load the stream again in a new session and decide again.</p>
-<p>Prefer <code>FetchForWriting</code> to <code>Append(streamId, expectedVersion, events)</code>. The <code>AppendAsync</code> in <a href="#expected-version">my example</a> takes the version you read. In that Marten call, <code>expectedVersion</code> is <a href="https://martendb.io/events/appending#appending-with-an-expected-version">the version <em>after</em> your events are appended</a>: the version you read plus the number of new events. Everything here about Marten is from its docs, not tested.</p>
+<p>Prefer <code>FetchForWriting</code> to <code>Append(streamId, expectedVersion, events)</code>. <a href="#expected-version">My example</a> takes the version you read, but in <code>Append</code>, <code>expectedVersion</code> is <a href="https://martendb.io/events/appending#appending-with-an-expected-version">the version <em>after</em> your events are appended</a>: the version you read plus the number of new events. Everything here about Marten is from its docs, not tested.</p>
 <p>If you use another event store, use its mechanism; the principle is identical.</p>
 
 <h2 id="hot-stream">When conflicts are not rare</h2>
