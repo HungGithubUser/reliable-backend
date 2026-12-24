@@ -6,9 +6,9 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Published: 2026-12-15
 - Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html
-- Summary: Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.
+- Summary: Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.
 
-Duong Quang Hung · 15 December 2026 (updated 16 December 2026: measured relay throughput) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+Duong Quang Hung · 15 December 2026 (corrected 23 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#corrections)) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 Most event-driven .NET services I have worked on had this code somewhere. It works in every demo, and in production it loses messages:
 
@@ -19,7 +19,7 @@ await producer.ProduceAsync("orders", message, ct);
 
 **If the process stops between those two lines, the order exists and nobody else ever hears about it.** The fix is a transactional outbox: write the message into a table in the same database transaction as the order, and let a background relay move it to the broker. Nothing is lost, but a message can arrive twice, so consumers must handle duplicates.
 
-If you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship instead of writing your own. To build one, you need four things:
+**Which one to choose:** if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. If your team already runs Kafka Connect, [Debezium is usually the better relay](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html). Otherwise build a small one. You need four things:
 
 1. [a table](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#table) for outgoing messages, with a sequence number;
 2. [one transaction](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#write) for the state change and the message, also with EF Core;
@@ -27,6 +27,15 @@ If you already use Wolverine, MassTransit or NServiceBus, turn on the outbox the
 4. [consumers](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#consumer) that apply each message once.
 
 The code comes from a small open-source service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), which runs the whole flow with tests against real PostgreSQL and Kafka. The samples here are shortened.
+
+**Already have an outbox?** Check it for these four mistakes:
+
+| What the relay does | What goes wrong | Tested in |
+|---|---|---|
+| Marks a row as processed when the publish failed | A failure that happened once loses the message | [publish failures](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) |
+| Asks for rows newer than the last id it published | A row that commits late is never published | [commit order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) |
+| Orders by `created_at` | Events of one transaction can be swapped | [OutboxOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OutboxOrderTests.cs) |
+| Runs on several instances with only `SKIP LOCKED` | Events of one order can be published out of order | [RelayConcurrencyTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayConcurrencyTests.cs) (order kept with the fix); [why, in step 3](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#relay) |
 
 ## The three bugs it prevents
 
@@ -146,9 +155,12 @@ protected override async Task ExecuteAsync(CancellationToken ct)
 }
 ```
 
+The small helpers are left out here. The complete relay is [OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs). To run its tests, clone the repo and run `dotnet test tests/Orders.Tests`. It needs Docker and the .NET 10 SDK, starts PostgreSQL and Kafka itself, and takes about 11 minutes in CI.
+
 These details matter:
 
-- **One relay at a time.** `FOR UPDATE SKIP LOCKED` lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It is a safety net, not a scaling strategy: two relays can publish events of the same order in parallel, which breaks per-order ordering. Several replicas, or one rolling deploy, already give you two relays. So the repo's relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch.
+- **One relay at a time.** `FOR UPDATE SKIP LOCKED` lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It does not keep the order: two relays can publish events of the same order in parallel.
+- **Two relays are normal.** Several replicas, or one rolling deploy, already give you two. So the relay first calls `pg_try_advisory_xact_lock` in the same transaction, and a replica that does not get the lock skips the batch.
 - **Stop at the first failure.** If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again.
 - **Decide what happens to a message that can never be published.** The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. [Stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) compares the choices.
 - **Mark after publishing, never before.** If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.

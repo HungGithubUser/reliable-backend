@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" width="860" height="330" font-family="system-ui, sans-serif" font-size="15" fill="#1f2937">
+<title>Delayed retry with a wait queue in RabbitMQ</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+<rect width="860" height="330" fill="#fff"/>
+<g fill="#f4f8fc" stroke="#475569" stroke-width="1.5"><rect x="30" y="50" width="190" height="70" rx="8"/><rect x="335" y="50" width="190" height="70" rx="8"/><rect x="335" y="220" width="190" height="70" rx="8"/><rect x="640" y="50" width="190" height="70" rx="8" fill="#fff7e6"/></g>
+<g text-anchor="middle"><text x="125" y="81" font-weight="700">work</text><text x="125" y="103">work queue</text><text x="430" y="81" font-weight="700">consumer</text><text x="430" y="103">reads the x-death count</text><text x="430" y="251" font-weight="700">work.wait-1s</text><text x="430" y="273">TTL 1,000 ms</text><text x="735" y="81" font-weight="700">parking queue</text><text x="735" y="103">for a person to look at</text></g>
+<g fill="none" stroke="#475569" stroke-width="2" marker-end="url(#a)"><path d="M220 85H333"/><path d="M430 120V218"/><path d="M335 255H125V122"/><path d="M525 85H638"/></g>
+<g font-size="14"><text x="277" y="74" text-anchor="middle">delivers</text><text x="444" y="160">nack, requeue: false</text><text x="444" y="180">(through work.retry)</text><text x="140" y="180">after 1 s, back</text><text x="140" y="200">(through work.main)</text><text x="581" y="74" text-anchor="middle">too many tries</text></g>
+</svg>

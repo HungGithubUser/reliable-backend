@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html
 - Summary: Don't hold a connection during a slow call: 20 of 30 handlers failed on a pool of 10. With the call made before opening the connection, all 30 succeeded.
@@ -19,15 +19,43 @@ A consumer that processes messages in parallel works fine in testing. Then, unde
 - **[Slow call before opening the connection](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#outside):** all 30 succeeded in 5 seconds, with the same pool.
 - **[Only 10 handlers at a time](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#limit):** no errors, but 15 seconds.
 
-If the error also comes when there is little load, look for a leak first: a connection that is never disposed never goes back to the pool, and none of the fixes below help. Look for a connection opened without `await using`. In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.
+**Does the error also come when there is little load?** Then [look for a leak first](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#which): a connection that is never disposed never goes back to the pool, and no other fix on this page helps.
 
 I measured the three cases in the list with Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ConnectionPoolTests.cs) that each ran twice with identical results. The handlers are concurrent tasks standing in for a consumer with 30-way parallelism. The code below is illustrative: in the tests the database work is a `select 1` and the slow call is a delay.
+
+## Is it a leak or a slow call?
+
+| When the error comes | Likely cause | What to do |
+|---|---|---|
+| Only under load, and it goes away afterwards | Connections are held during slow work | [Move the slow call out](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#outside), or [limit concurrency](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#limit) |
+| Also with little load, and it does not recover by itself | A leak: a connection is never disposed | Find the connection opened without `await using` |
+
+**No other fix on this page helps against a leak.** In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.
+
+**With EF Core** you rarely open a connection yourself. EF [generally opens one just before each operation and closes it right afterwards](https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#connection-pooling-considerations). So look at the exceptions: a transaction you keep open across a slow call, and code that opens a connection by hand. In [one Stack Overflow case](https://stackoverflow.com/questions/76588191), middleware opened a connection to check that the database exists, and never closed it.
+
+### See how many connections are in use
+
+Use the `dotnet-counters` tool:
+
+```
+dotnet tool install -g dotnet-counters
+dotnet counters monitor --counters Npgsql -p <PID>
+```
+
+Npgsql 10 splits [`db.client.connection.count`](https://www.npgsql.org/doc/diagnostics/metrics.html) into `state=used` and `state=idle`. **If `used` stays up after the traffic has stopped, look for a leak.**
+
+**PostgreSQL itself does not show every leak.** In [`pg_stat_activity`](https://www.postgresql.org/docs/17/monitoring-stats.html) a leaked connection with no open transaction is `idle`, just like a healthy pooled one. With a transaction left open, it is `idle in transaction`. Many sessions in that state under load are handlers doing something else while they hold a transaction.
 
 ## The setup: 30 handlers, 10 connections
 
 The pool has `Maximum Pool Size=10` (Npgsql's error message calls it `Max Pool Size`, but a connection string with that spelling is refused) and `Timeout=3` ([the defaults](https://www.npgsql.org/doc/connection-string-parameters.html) are 100 and 15 seconds). Each handler needs the database briefly, for one query inside a transaction. The slow call stands in for an HTTP API, a payment provider or a file upload. The only difference between the tests is where that call happens.
 
 Before each measured run the pool is warmed up to ten open connections, so the numbers show waiting for the pool and not [opening connections](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#timeout).
+
+![30 requests, 10 connections, a 5-second slow call. Holding the connection during the call: 10 finish and 20 fail after 3 seconds. Taking it only when needed: all 30 succeed in 5 seconds.](https://hunggithubuser.github.io/reliable-backend/blog/img/thirty-requests-ten-connections.svg)
+
+The two main tests side by side.
 
 ## Holding the connection across the slow call: 20 of 30 fail after 3 seconds
 

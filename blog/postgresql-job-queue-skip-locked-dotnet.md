@@ -4,10 +4,10 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html
-- Summary: With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 8 times on average.
+- Summary: With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 7 times. C# worker included.
 
 Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs)
 
@@ -21,11 +21,21 @@ select id from jobs where not done order by id limit 1 for update skip locked;
 
 Keep that transaction open until the job is done. Eight workers, 400 jobs of 5 ms each, three ways to claim:
 
-- **Select, then update:** nearly every job ran eight times (5 to 7 times on average with durable commits).
-- **`FOR UPDATE`:** each job ran once, but one at a time, in 3.20 s. Three of the eight workers never got a job.
-- **`FOR UPDATE SKIP LOCKED`:** each job ran once, with every worker busy, in 0.40 s. With durable commits it was 4 to 8 times faster than `FOR UPDATE`, depending on the run.
+| Claim | Times the 400 jobs ran | Time | Result |
+|---|---|---|---|
+| Select, then update | 1,967 to 2,799 | - | Wrong: each job ran 5 to 7 times on average |
+| `FOR UPDATE` | 400 | 3.28 to 4.58 s | Right but slow: one job at a time, and 2 to 4 workers never got one |
+| **`FOR UPDATE SKIP LOCKED`** | 400 | 0.42 to 1.07 s | **Right and fast: 4 to 8 times faster** |
+
+These are six runs with commits that wait for the disk. The sections below show runs without that wait, so their numbers differ.
 
 I measured this with Npgsql on real PostgreSQL 17, in [one test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs) with three variants. No worker crashed and no job failed in it. For those cases, and for jobs that take minutes, read [what to know before using it](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html#before-using).
+
+**When to use a table as the queue:**
+
+- **A few kinds of jobs, and PostgreSQL is already there:** use a table with `SKIP LOCKED`.
+- **You want schedules, retries and a dashboard:** use a library such as Hangfire, and know [when it runs a job twice](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html).
+- **Several services need the same message, or you expect very many workers:** use a broker. A [Microsoft article](https://techcommunity.microsoft.com/blog/adforpostgresql/potential-consequences-of-using-postgres-as-a-job-queue/4514332) calls a table fine for simple jobs under 100 concurrent workers, as a rough guide. I tested eight.
 
 ## The setup
 
@@ -100,6 +110,34 @@ jobs per worker: 50 each
 
 The speed-up is eight times because there were eight workers, the jobs did no database work, and commits did not wait for the disk. With durable commits it was 4 to 8 times, depending on the run. With real jobs, it grows with the number of workers only while the jobs are independent of each other and the database keeps up.
 
+## The worker in C#
+
+This is the loop from the test, without its counters. `db` is an `NpgsqlDataSource`:
+
+```csharp
+while (true)
+{
+    await using var conn = await db.OpenConnectionAsync();
+    await using var tx = await conn.BeginTransactionAsync();
+
+    await using var pick = new NpgsqlCommand(
+        "select id from jobs where not done order by id limit 1 for update skip locked", conn, tx);
+    var id = await pick.ExecuteScalarAsync();
+    if (id is null) return;          // the test stops here; a real worker waits and asks again
+
+    await Task.Delay(Work);          // the job itself, inside the transaction
+
+    await using var mark = new NpgsqlCommand("update jobs set done = true where id = @id", conn, tx);
+    mark.Parameters.AddWithValue("id", id);
+    await mark.ExecuteNonQueryAsync();
+    await tx.CommitAsync();
+}
+```
+
+If the job throws, the transaction is rolled back and the job is free again. The exception also ends this loop, so a real worker catches it, logs it, waits a moment and goes on.
+
+Use this for short jobs. For long ones, [claim with a lease](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html#lease).
+
 ## Things to know before using it
 
 ### "Once" means once per committed claim
@@ -144,6 +182,26 @@ Two common versions of this query go wrong:
 **Make the lease longer than your longest job, or renew it while working.** A slow worker whose lease runs out sees its job taken over and run twice, and if every run outlasts the lease, the job can repeat forever (with 1.5 seconds of work on a 1-second lease and two workers, it ran 12 times in 12 seconds).
 
 Finish in the same transaction as the job's own changes, require that `locked_until` is still the value you set, and roll back on zero rows: another worker has taken the job. I tested this with a job that a second worker had taken over. With this finish the job's changes were saved once, in 9 of 9 runs. With `where id = @id` alone, or with zero rows ignored, they were saved twice. If you renew, use the same condition and keep the new `locked_until` for the finish. Effects outside the database can still happen twice.
+
+That finish in C#:
+
+```csharp
+// lockedUntil is the value the claim returned
+await using var tx = await conn.BeginTransactionAsync();
+await SaveResult(conn, tx, jobId);          // the job's own changes
+
+await using var finish = new NpgsqlCommand(
+    "update jobs set done = true where id = $1 and locked_until = $2", conn, tx)
+{
+    Parameters = { new() { Value = jobId }, new() { Value = lockedUntil } }
+};
+if (await finish.ExecuteNonQueryAsync() == 0)
+{
+    await tx.RollbackAsync();               // another worker has the job: save nothing
+    return;                                 // in a loop, use continue
+}
+await tx.CommitAsync();
+```
 
 ### Order is only roughly kept
 

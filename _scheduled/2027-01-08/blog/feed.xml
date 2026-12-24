@@ -435,7 +435,7 @@
       <description>An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: 170 msg/s with the default, about 4,000 with linger.ms=0, 12,000 to 46,000 pipelined, and the ordering catch that comes with pipelining.</description>
     </item>
     <item>
-      <title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+</title>
+      <title>RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html</guid>
       <pubDate>Wed, 16 Dec 2026 07:00:00 GMT</pubDate>

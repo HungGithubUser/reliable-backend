@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outbox pattern in .NET without a framework: Npgsql and Kafka</title>
-<meta name="description" content="Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.">
+<title>Outbox pattern in .NET, tested on PostgreSQL and Kafka</title>
+<meta name="description" content="Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Outbox pattern in .NET without a framework: Npgsql and Kafka">
-<meta property="og:description" content="Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.">
+<meta property="og:title" content="Outbox pattern in .NET, tested on PostgreSQL and Kafka">
+<meta property="og:description" content="Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -79,20 +79,20 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Save the order and its message in one transaction and let a relay publish it. A transactional outbox in ASP.NET Core, with tests on PostgreSQL and Kafka.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 December 2026: measured relay throughput) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (corrected 23 December 2026: <a href="#corrections">what changed</a>) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>Most event-driven .NET services I have worked on had this code somewhere. It works in every demo, and in production it loses messages:</p>
 <pre><code class="language-csharp">await db.SaveChangesAsync(ct);
 await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 </code></pre>
 <p><strong>If the process stops between those two lines, the order exists and nobody else ever hears about it.</strong> The fix is a transactional outbox: write the message into a table in the same database transaction as the order, and let a background relay move it to the broker. Nothing is lost, but a message can arrive twice, so consumers must handle duplicates.</p>
-<p>If you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship instead of writing your own. To build one, you need four things:</p>
+<p><strong>Which one to choose:</strong> if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. If your team already runs Kafka Connect, <a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>. Otherwise build a small one. You need four things:</p>
 <ol>
 <li><a href="#table">a table</a> for outgoing messages, with a sequence number;</li>
 <li><a href="#write">one transaction</a> for the state change and the message, also with EF Core;</li>
@@ -100,6 +100,17 @@ await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 <li><a href="#consumer">consumers</a> that apply each message once.</li>
 </ol>
 <p>The code comes from a small open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, which runs the whole flow with tests against real PostgreSQL and Kafka. The samples here are shortened.</p>
+
+<p><strong>Already have an outbox?</strong> Check it for these four mistakes:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>What the relay does</th><th>What goes wrong</th><th>Tested in</th></tr></thead>
+<tbody>
+<tr><td>Marks a row as processed when the publish failed</td><td>A failure that happened once loses the message</td><td><a href="outbox-publish-failure-strategies-dotnet.html">publish failures</a></td></tr>
+<tr><td>Asks for rows newer than the last id it published</td><td>A row that commits late is never published</td><td><a href="outbox-commit-order-postgresql.html">commit order</a></td></tr>
+<tr><td>Orders by <code>created_at</code></td><td>Events of one transaction can be swapped</td><td><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OutboxOrderTests.cs">OutboxOrderTests.cs</a></td></tr>
+<tr><td>Runs on several instances with only <code>SKIP LOCKED</code></td><td>Events of one order can be published out of order</td><td><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayConcurrencyTests.cs">RelayConcurrencyTests.cs</a> (order kept with the fix); <a href="#relay">why, in step 3</a></td></tr>
+</tbody>
+</table></div>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#bugs">The three bugs it prevents</a></li>
@@ -214,9 +225,11 @@ protected override async Task ExecuteAsync(CancellationToken ct)
         await Task.Delay(200, ct);                   // nothing to do: poll again
     }
 }</code></pre>
+<p>The small helpers are left out here. The complete relay is <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a>. To run its tests, clone the repo and run <code>dotnet test tests/Orders.Tests</code>. It needs Docker and the .NET 10 SDK, starts PostgreSQL and Kafka itself, and takes about 11 minutes in CI.</p>
 <p>These details matter:</p>
 <ul>
-<li><strong>One relay at a time.</strong> <code>FOR UPDATE SKIP LOCKED</code> lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It is a safety net, not a scaling strategy: two relays can publish events of the same order in parallel, which breaks per-order ordering. Several replicas, or one rolling deploy, already give you two relays. So the repo&#39;s relay first calls <code>pg_try_advisory_xact_lock</code> in the same transaction, and a replica that does not get the lock skips the batch.</li>
+<li><strong>One relay at a time.</strong> <code>FOR UPDATE SKIP LOCKED</code> lets a second relay instance skip the rows the first one is busy with, instead of publishing them twice or waiting. It does not keep the order: two relays can publish events of the same order in parallel.</li>
+<li><strong>Two relays are normal.</strong> Several replicas, or one rolling deploy, already give you two. So the relay first calls <code>pg_try_advisory_xact_lock</code> in the same transaction, and a replica that does not get the lock skips the batch.</li>
 <li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again.</li>
 <li><strong>Decide what happens to a message that can never be published.</strong> The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. <a href="outbox-publish-failure-strategies-dotnet.html">Stop, or retry and park</a> compares the choices.</li>
 <li><strong>Mark after publishing, never before.</strong> If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.</li>
@@ -299,7 +312,7 @@ return true;
 
 <p>Related: <a href="outbox-publish-failure-strategies-dotnet.html">when an outbox publish fails: mark it done, stop, or retry and park</a>, tested against a transient failure, a poison message and a broker outage.</p>
 <p>Measured with Wolverine: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">its durable outbox delivered 200 of 200 through a RabbitMQ outage</a>, and what its Inline and Buffered modes lost.</p>
-<p>Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction; the table now has a <code>seq</code> identity column and the relay orders by it. The producer settings now include <code>MessageTimeoutMs</code>: without it, a publish to an unreachable broker hangs for 5 minutes with the relay&#39;s transaction open.</p>
+<p id="corrections">Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction; the table now has a <code>seq</code> identity column and the relay orders by it. The producer settings now include <code>MessageTimeoutMs</code>: without it, a publish to an unreachable broker hangs for 5 minutes with the relay&#39;s transaction open.</p>
 <p>Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code> by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers are lower than in the first version because the machine was busier.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/outbox-pattern-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-outbox-pattern-dotnet#free" data-goatcounter-click="free/freelook-outbox-pattern-dotnet">How it works</a></aside>

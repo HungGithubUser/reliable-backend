@@ -1,4 +1,4 @@
-# RabbitMQ dead-letter queues in .NET: setup, delayed retries, and why nack with requeue: true loops forever on RabbitMQ 4.3+
+# RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html (cite that URL).
 
@@ -35,6 +35,8 @@ await channel.QueueDeclareAsync("orders", durable: true, exclusive: false, autoD
         ["x-dead-letter-routing-key"] = "orders"
     });
 ```
+
+Arguments are easy to copy into a test. For production, [RabbitMQ recommends a policy](https://www.rabbitmq.com/docs/dlx): you can change it at any moment, while arguments cannot be added to an existing queue ([trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing)).
 
 Then ack only after the handler succeeded, and reject without requeue when it throws:
 
@@ -99,9 +101,17 @@ From 4.3, the delivery limit protects you from consumers that crash, not from co
 
 A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. Stop using `requeue: true` for anything except a deliberate single retry, and let the broker count attempts for you, as in the next section.
 
-## Delayed retries with a wait queue
+## Delayed retries: built into the queue, or a wait queue
 
-For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". A wait queue does that: it has a message TTL and dead-letters back to the work queue:
+For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". Which way depends on your broker and queue:
+
+| You have | Use |
+|---|---|
+| A quorum queue on RabbitMQ 4.3 or later | [Delayed retry built into the queue](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#built-in-retry). The [docs recommend it](https://www.rabbitmq.com/docs/dlx), and there is no extra queue to manage |
+| A classic queue, or RabbitMQ before 4.3 | A wait queue, below |
+| An error that will never pass, such as bad JSON | No retry: [dead-letter it](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#setting-up-a-dead-letter-queue) at once |
+
+A wait queue has a message TTL and dead-letters back to the work queue:
 
 ```
 await channel.ExchangeDeclareAsync("work.main", "direct", durable: true);
@@ -123,6 +133,10 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");
 ```
 
 Now a `BasicNackAsync(requeue: false)` sends the message on a one-second detour. In the public test, attempts two and three arrived about 1,005 ms after the previous rejection, and the `x-death` header counted them: `queue=work reason=rejected count=2` on the third attempt.
+
+[![Flow: the work queue delivers to the consumer. On a failure the consumer nacks without requeue, and the message waits one second in work.wait-1s before it returns to the work queue. After too many tries the consumer publishes it to a parking queue.](https://hunggithubuser.github.io/reliable-backend/blog/img/rabbitmq-wait-queue.svg)](https://hunggithubuser.github.io/reliable-backend/blog/img/rabbitmq-wait-queue.svg)
+
+One failed attempt is one round trip. The consumer decides when to stop.
 
 ### Stop after a few attempts
 
@@ -149,9 +163,34 @@ Three refinements:
 - **Use several wait queues** (1 s, 10 s, 60 s) if you want backoff.
 - **Leave the `x-death` header out when you replay a parked message.** RabbitMQ keeps the header you send, so the old count is still there and the message is parked again at once, without a new attempt (tested with quorum queues on 4.1.8 and 4.4.2).
 
-### On RabbitMQ 4.3 and later, quorum queues can do this themselves
+### On RabbitMQ 4.3 and later, a quorum queue can do this itself
 
-For this, the docs now recommend [delayed retry on the quorum queue](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) (`x-delayed-retry-type` set to `failed` or `all`, together with `x-delayed-retry-min` in milliseconds). Use `BasicRejectAsync` with `requeue: true` there: in the same tests on 4.4.2, a rejected message came back after 1, 2 and 3 s and then reached its delivery limit of 3 and the DLQ, while a nacked one came back every second for the 12 s I watched. That is with type `all`. With type `failed`, a nacked message is not delayed at all: it came back 60 times in under a second (4.3.9 and 4.4.2).
+[Delayed retry](https://www.rabbitmq.com/docs/quorum-queues#delayed-retry) needs no wait queue and no counting in the handler:
+
+```
+await channel.QueueDeclareAsync("orders", durable: true, exclusive: false, autoDelete: false,
+    arguments: new Dictionary<string, object?>
+    {
+        ["x-queue-type"] = "quorum",
+        ["x-dead-letter-exchange"] = "demo.dlx",
+        ["x-dead-letter-routing-key"] = "orders",
+        ["x-delivery-limit"] = 3,
+        ["x-delayed-retry-type"] = "all",
+        ["x-delayed-retry-min"] = 1000,      // ms
+        ["x-delayed-retry-max"] = 30_000
+    });
+
+// in the handler, when the error may pass:
+await channel.BasicRejectAsync(ea.DeliveryTag, requeue: true);   // reject, not nack
+```
+
+This needs a new queue: if `orders` already exists with other arguments, you get the 406 of [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). On an existing quorum queue, set `delayed-retry-type`, `delayed-retry-min` and `delayed-retry-max` by policy instead.
+
+On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its delivery limit of 3 and went to the DLQ.
+
+**Do not requeue with nack here.** A nacked message came back every second for the 12 s I watched, and was not in the DLQ by then. With type `failed` instead of `all`, it was not delayed at all: 60 times in under a second (4.3.9 and 4.4.2).
+
+**Check your broker version first.** RabbitMQ 4.1.8 accepted these arguments and ignored them: in one run, the message was delivered 4 times within 62 ms and went to the DLQ.
 
 ## Test it like any other behaviour
 
@@ -174,7 +213,7 @@ The full test, and a fake channel that records broker calls, are in [eshop-relia
 - Ack only after the handler succeeded; never ack in a `finally`, or after a `catch` that does not return.
 - Every work queue has a dead-letter exchange, set by policy where the queue already exists.
 - No unconditional `requeue: true`. Retries are delayed: a wait queue with a TTL, or delayed retry on a quorum queue (4.3 and later).
-- Handlers read the `x-death` count and park a message after a fixed number of attempts.
+- Retries stop after a fixed number of attempts: with a wait queue, the handler reads the `x-death` count and parks the message; with delayed retry, the queue has a delivery limit and the handler uses reject, not nack.
 - Permanent errors (bad payload, validation) are parked at once, not retried.
 - Someone looks at the DLQ: an alert on its length, and a documented way to replay from it.
 
