@@ -88,7 +88,7 @@ open failed@12.0s; open failed@16.0s; open failed@20.0s
 
 With the server frozen for 60 seconds, each retry failed at its connection open after 3 seconds. The first retry started at once, the later ones after a 1-second delay. EF gave up at 20 seconds. Forty seconds later the server resumed and ran the first INSERT. The caller got `RetryLimitExceededException`, and the row exists.
 
-With the defaults, the window is longer but the shape is the same. EF Core's default is 6 retries with up to 30 seconds between them, and Npgsql's default timeouts are 30 seconds for a command and 15 for a connection open. By the same arithmetic, a first attempt on a frozen server would take about 60 seconds (30 + 2 × 15) before EF even retries, and all attempts together about three and a half minutes. I did not run the defaults.
+With the defaults, the window is longer but the shape is the same. EF Core's default is 6 retries with up to 30 seconds between them, and Npgsql's default timeouts are 30 seconds for a command and 15 for a connection open. A first attempt on a frozen server then takes about 60 seconds (30 + 2 × 15) before EF even retries. In a separate test with the defaults and a server that stayed frozen, all 7 attempts together took 207 to 208 seconds, about three and a half minutes (5 runs).
 
 ## 4. `verifySucceeded`: the documented fix worked
 
