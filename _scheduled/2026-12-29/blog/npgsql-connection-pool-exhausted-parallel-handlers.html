@@ -124,13 +124,13 @@
 <tr><td>Also with little load, and it does not recover by itself</td><td>A leak: a connection is never disposed</td><td>Find the connection opened without <code>await using</code></td></tr>
 </tbody>
 </table></div>
-<p><strong>No other fix on this page helps against a leak.</strong> In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.</p>
+<p>In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.</p>
 <p><strong>With EF Core</strong> you rarely open a connection yourself. EF <a href="https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#connection-pooling-considerations">generally opens one just before each operation and closes it right afterwards</a>. So look at the exceptions: a transaction you keep open across a slow call, and code that opens a connection by hand. In <a href="https://stackoverflow.com/questions/76588191">one Stack Overflow case</a>, middleware opened a connection to check that the database exists, and never closed it.</p>
 <h3 id="see">See how many connections are in use</h3>
 <p>Use the <code>dotnet-counters</code> tool:</p>
 <pre><code>dotnet tool install -g dotnet-counters
 dotnet counters monitor --counters Npgsql -p &lt;PID&gt;</code></pre>
-<p>Npgsql 10 splits <a href="https://www.npgsql.org/doc/diagnostics/metrics.html"><code>db.client.connection.count</code></a> into <code>state=used</code> and <code>state=idle</code>. <strong>If <code>used</code> stays up after the traffic has stopped, look for a leak.</strong></p>
+<p>Npgsql 10 splits <a href="https://www.npgsql.org/doc/diagnostics/metrics.html"><code>db.client.connection.count</code></a> into <code>state=used</code> and <code>state=idle</code>. <strong>If <code>used</code> stays up after the traffic has stopped, look for a leak.</strong> In a separate test (not in the linked file), I leaked 5 connections from a pool of 5. Npgsql still counted all 5 as <code>used</code> after a healthy pool beside it had closed its idle connections, and the next open failed with the pool error.</p>
 <p><strong>PostgreSQL itself does not show every leak.</strong> In <a href="https://www.postgresql.org/docs/17/monitoring-stats.html"><code>pg_stat_activity</code></a> a leaked connection with no open transaction is <code>idle</code>, just like a healthy pooled one. With a transaction left open, it is <code>idle in transaction</code>. Many sessions in that state under load are handlers doing something else while they hold a transaction.</p>
 
 <h2 id="the-setup-30-handlers-10-connections">The setup: 30 handlers, 10 connections</h2>
@@ -177,7 +177,7 @@ finally { limit.Release(); }</code></pre>
 <p>This is the right fix when a handler genuinely needs one connection (never two) the whole time and nothing else in the process shares the pool. In message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.</p>
 
 <h2 id="raising-max-pool-size-works-until-postgresql">Raising <code>Max Pool Size</code> works until PostgreSQL is full</h2>
-<p>The limit is the sum over all instances, plus migrations, admin tools and other clients. When it reaches PostgreSQL's <code>max_connections</code> (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.</p>
+<p>Add up the pools of all instances, plus migrations, admin tools and other clients. When that reaches PostgreSQL's <code>max_connections</code> (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.</p>
 
 <h2 id="timeout"><code>Timeout</code> also covers opening connections</h2>
 <p>The first version of these tests did not warm the pool, and even handlers that held nothing failed. In a debug run, ten connections opened at once from cold all failed after about 3.3 seconds with <em>"The operation has timed out"</em>; with thirty, after a warmer start, the first opens took 1.3 seconds. That is this Docker-on-Windows environment, not a typical connection setup time.</p>
@@ -191,11 +191,15 @@ finally { limit.Release(); }</code></pre>
 <li><input aria-hidden="true" disabled="" type="checkbox"> You know whether your retry policy retries pool-exhausted errors (they are flagged transient), and it backs off.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> <code>Timeout</code> leaves room for opening connections at startup.</li>
 </ul>
-<p>Related: <a href="npgsql-transient-errors-retries-dotnet.html">which Npgsql errors are transient</a> and <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">lost updates in parallel message handlers</a>. All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=npgsqlpool">the .NET message processing reliability checklist</a>.</p>
-<p>Workers that claim jobs from a table hold a connection for as long as each job runs. How to claim without duplicates or waiting: <a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue, measured</a>.</p>
-<p>Measured: <a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">Npgsql through PgBouncer transaction pooling: leaked SETs, two lock holders and prepared statements</a>.</p>
-<p>Related, measured: <a href="npgsql-connection-pool-after-postgresql-restart.html">what the pool does after a PostgreSQL restart</a>.</p>
-<p>Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
+<p>Related:</p>
+<ul>
+<li><a href="npgsql-transient-errors-retries-dotnet.html">Which Npgsql errors are transient</a></li>
+<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Lost updates in parallel message handlers</a></li>
+<li><a href="postgresql-job-queue-skip-locked-dotnet.html">PostgreSQL as a job queue</a>: workers that hold a connection for as long as each job runs</li>
+<li><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">Npgsql through PgBouncer transaction pooling</a>: leaked SETs, two lock holders and prepared statements</li>
+<li><a href="npgsql-connection-pool-after-postgresql-restart.html">What the pool does after a PostgreSQL restart</a></li>
+</ul>
+<p>All 40 checks: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=npgsqlpool">the .NET message processing reliability checklist</a>. Part of the <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability guide</a>.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/npgsql-connection-pool-exhausted-parallel-handlers">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-npgsql-connection-pool-exhau#free" data-goatcounter-click="free/freelook-npgsql-connection-pool-exhau">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-npgsql-connection-pool-exhausted-parallel-handlers"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-npgsql-connection-pool-exhausted-parallel-handlers-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

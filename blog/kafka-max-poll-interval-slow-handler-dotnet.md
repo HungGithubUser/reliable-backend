@@ -73,7 +73,8 @@ Y's handler is instant in the test, so Y processed and committed order-1 while X
 
 ### The errors come late, and they can stop your consumer
 
-- **X's commit fails with `UnknownMemberId`**, because X is no longer a member. Only its next `Consume` reports why, with `Local_MaxPollExceeded`. Both are exceptions. The test catches them; a loop that does not, ends here. The texts to search your log for, from [librdkafka's source](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_cgrp.c#L5753): the warning `Application maximum poll interval (300000ms) exceeded by`, logged when the interval expires, and the description of the error code, `Local: Maximum application poll interval (max.poll.interval.ms) exceeded`. My test did not capture the warning.
+- **X's commit fails with `UnknownMemberId`**, because X is no longer a member. Only its next `Consume` reports why, with `Local_MaxPollExceeded`. Both are exceptions. The test catches them; a loop that does not, ends here.
+- **Search your log for two texts**, from [librdkafka's source](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_cgrp.c#L5753): the warning `Application maximum poll interval (300000ms) exceeded by`, logged when the interval expires, and the error description `Local: Maximum application poll interval (max.poll.interval.ms) exceeded`. My test did not capture the warning.
 - **X's partitions-lost callback ran at 13.2 s**, inside its next `Consume`, not when the interval expired at about 7 s. Callbacks only run on the polling thread, so they cannot be used to stop a handler that is still running. Confluent.Kafka calls the revoked handler instead when no lost handler is set, so a revoked handler that commits will see that commit fail too.
 - **X's return causes a second pause.** When X called `Consume` again, it rejoined, which triggered another rebalance at 15.1 s, for the whole group with the default eager assignor. In some runs the partition went back to X, in others it stayed with Y. Each slow message would repeat this.
 
@@ -140,7 +141,7 @@ order-1 was delivered once, every message exactly once, no rebalance in the log,
 
 I ran the longer loop above separately, on Kafka 3.7 with the eager and the cooperative-sticky assignor. A second consumer left the group during the 12-second handler, and two messages failed once. No message was skipped, and every handler that failed ran again.
 
-The one-second wait before pausing comes from a measurement. An earlier version of the test paused and resumed on every message, and after the slow message each of the remaining four took about 0.5 s to arrive. Pausing only for slow handlers removed it. The likely cause is the fetch that has to complete after a resume (librdkafka's `fetch.wait.max.ms` defaults to 500 ms); I measured the delay, not the cause.
+The one-second wait before pausing comes from a measurement. When an earlier version of the test paused on every message, each of the four after the slow one took about 0.5 s to arrive. Pausing only for slow handlers removed that delay. The likely cause is the fetch that has to complete after a resume (librdkafka's `fetch.wait.max.ms` defaults to 500 ms); I measured the delay, not the cause.
 
 ## The near miss: pausing only the message's partition skips messages
 
@@ -172,10 +173,7 @@ The simpler fix is to set `max.poll.interval.ms` above the slowest handler you e
 
 Polling while you work avoids that trade-off for slow handlers: they keep the partition. But then nothing takes the partition from a hung handler any more, so put a timeout on the handler itself.
 
-Whichever you choose:
-
-- Give every external call in a handler its own timeout, well below the interval.
-- Keep handlers [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), because a rebalance for any other reason (a deploy, a crashed instance) also redelivers whatever was not committed yet.
+Whichever you choose, give every external call in a handler its own timeout, well below the interval.
 
 ## Checklist
 

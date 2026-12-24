@@ -30,7 +30,7 @@ I measured the three cases in the list with Npgsql against real PostgreSQL 17, i
 | Only under load, and it goes away afterwards | Connections are held during slow work | [Move the slow call out](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#outside), or [limit concurrency](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html#limit) |
 | Also with little load, and it does not recover by itself | A leak: a connection is never disposed | Find the connection opened without `await using` |
 
-**No other fix on this page helps against a leak.** In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.
+In a separate test I leaked one connection per message, one message at a time. A pool of 10 was exhausted after 10 messages, also with the slow call moved out or a limit of 10 handlers. A pool of 20 only lasted until 20.
 
 **With EF Core** you rarely open a connection yourself. EF [generally opens one just before each operation and closes it right afterwards](https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#connection-pooling-considerations). So look at the exceptions: a transaction you keep open across a slow call, and code that opens a connection by hand. In [one Stack Overflow case](https://stackoverflow.com/questions/76588191), middleware opened a connection to check that the database exists, and never closed it.
 
@@ -43,7 +43,7 @@ dotnet tool install -g dotnet-counters
 dotnet counters monitor --counters Npgsql -p <PID>
 ```
 
-Npgsql 10 splits [`db.client.connection.count`](https://www.npgsql.org/doc/diagnostics/metrics.html) into `state=used` and `state=idle`. **If `used` stays up after the traffic has stopped, look for a leak.**
+Npgsql 10 splits [`db.client.connection.count`](https://www.npgsql.org/doc/diagnostics/metrics.html) into `state=used` and `state=idle`. **If `used` stays up after the traffic has stopped, look for a leak.** In a separate test (not in the linked file), I leaked 5 connections from a pool of 5. Npgsql still counted all 5 as `used` after a healthy pool beside it had closed its idle connections, and the next open failed with the pool error.
 
 **PostgreSQL itself does not show every leak.** In [`pg_stat_activity`](https://www.postgresql.org/docs/17/monitoring-stats.html) a leaked connection with no open transaction is `idle`, just like a healthy pooled one. With a transaction left open, it is `idle in transaction`. Many sessions in that state under load are handlers doing something else while they hold a transaction.
 
@@ -117,7 +117,7 @@ This is the right fix when a handler genuinely needs one connection (never two) 
 
 ## Raising `Max Pool Size` works until PostgreSQL is full
 
-The limit is the sum over all instances, plus migrations, admin tools and other clients. When it reaches PostgreSQL's `max_connections` (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.
+Add up the pools of all instances, plus migrations, admin tools and other clients. When that reaches PostgreSQL's `max_connections` (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.
 
 ## `Timeout` also covers opening connections
 
@@ -133,15 +133,15 @@ Npgsql's `Timeout` applies whether the wait is for a free pooled connection or f
 - [ ]  You know whether your retry policy retries pool-exhausted errors (they are flagged transient), and it backs off.
 - [ ]  `Timeout` leaves room for opening connections at startup.
 
-Related: [which Npgsql errors are transient](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) and [lost updates in parallel message handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html). All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
+Related:
 
-Workers that claim jobs from a table hold a connection for as long as each job runs. How to claim without duplicates or waiting: [PostgreSQL as a job queue, measured](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html).
+- [Which Npgsql errors are transient](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html)
+- [Lost updates in parallel message handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html)
+- [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html): workers that hold a connection for as long as each job runs
+- [Npgsql through PgBouncer transaction pooling](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html): leaked SETs, two lock holders and prepared statements
+- [What the pool does after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html)
 
-Measured: [Npgsql through PgBouncer transaction pooling: leaked SETs, two lock holders and prepared statements](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html).
-
-Related, measured: [what the pool does after a PostgreSQL restart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html).
-
-Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
+All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html). Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
 
 * * *
 

@@ -38,7 +38,7 @@ The polling side comes from running it in [reliable-orders](https://github.com/H
 
 ### What it costs a .NET team
 
-The technical comparison is close. The deciding factor is usually operational.
+The deciding factor is usually operational, not technical.
 
 Debezium means a Kafka Connect cluster (or Debezium Server, which runs it standalone), its configuration and offset storage, connector upgrades and JVM tuning, plus someone on call who understands replication slots. Its embedded engine is a Java library, so a .NET service cannot host it in-process the way a Java service can.
 
@@ -82,7 +82,7 @@ The WAL is then the only copy of the message. If you lose the slot before Debezi
 
 ## Where Debezium fails
 
-- **A stopped connector fills the database's disk.** The docs are explicit: replication slots retain all WAL entries Debezium needs, even during Debezium outages. A connector that is stopped over a weekend keeps PostgreSQL from recycling WAL, and the database's disk is what fills, not Kafka's. Alert on slot lag (`pg_replication_slots`). On PostgreSQL 13 and later, consider `max_slot_wal_keep_size`: it invalidates the slot instead of filling the disk, and you must then recover the missed events yourself.
+- **A stopped connector fills the database's disk.** The docs say that replication slots retain all WAL entries Debezium needs, even during Debezium outages. While a connector is stopped, for example over a weekend, it is the database's disk that fills, not Kafka's. Alert on slot lag (`pg_replication_slots`). On PostgreSQL 13 and later, consider `max_slot_wal_keep_size`: it invalidates the slot instead of filling the disk, and you must then recover the missed events yourself.
 - **A quiet outbox in a busy database.** If the outbox sees little traffic while other tables see a lot, the slot's confirmed position can lag and WAL piles up. Debezium's heartbeats are off by default. [The docs give two fixes](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space): if the busy tables are in the same database, set `heartbeat.interval.ms`. If the traffic is in another database on the same server, also set `heartbeat.action.query` to an SQL statement that writes to a small heartbeat table in your own database. Create that table yourself and [add it to the publication](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html#switching-from-polling-to-debezium-later).
 - **The initial snapshot can republish old events.** The default `snapshot.mode` is `initial`: on first start the connector reads the existing rows of captured tables. `no_data` skips the snapshot; the docs say to use it only when everything you need is still in the WAL.
 - **A failover can lose the slot.** Logical replication slots historically lived only on the primary, so a failover lost the slot and its position. PostgreSQL 17 added failover slots. Debezium supports them with `slot.failover=true`, plus `synchronized_standby_slots` on the primary and `sync_replication_slots` with [the other settings PostgreSQL lists](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html) on the standby. On older versions, plan what happens after a failover before you need to.
@@ -92,7 +92,9 @@ The WAL is then the only copy of the message. If you lose the slot before Debezi
 
 Both read the same outbox table. Debezium can take it over if the columns match what the Outbox Event Router expects (or you configure its field names), and if the topic, key, payload and `id` header match what your consumers read today.
 
-Create the publication first, for the outbox table only (`create publication dbz_publication for table outbox`), then the replication slot. If you use a heartbeat table (`heartbeat.action.query`), [add that table to the publication too](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space). If you let Debezium create it, set `publication.autocreate.mode` to `filtered` and list the outbox table with its schema in `table.include.list` (`public.outbox`). The default, `all_tables`, publishes every table, and PostgreSQL then [refuses updates and deletes](https://www.postgresql.org/docs/17/logical-replication-publication.html) on any table without a primary key or another replica identity. With Debezium 3.8 and PostgreSQL 17, updates and deletes on such a table failed with SQLSTATE 55000 in 3 of 3 runs.
+Create the publication first, for the outbox table only (`create publication dbz_publication for table outbox`), then the replication slot. If you use a [heartbeat table](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-wal-disk-space), add it to the publication too.
+
+If you let Debezium create the publication, set `publication.autocreate.mode` to `filtered` and list the outbox table with its schema in `table.include.list` (`public.outbox`). The default, `all_tables`, publishes every table, and PostgreSQL then [refuses updates and deletes](https://www.postgresql.org/docs/17/logical-replication-publication.html) on any table without a primary key or another replica identity. With Debezium 3.8 and PostgreSQL 17, updates and deletes on such a table failed with SQLSTATE 55000 in 3 of 3 runs.
 
 Stop the polling relay only after it has published every row older than the slot: with `no_data`, Debezium starts at the slot and never sees those rows. Expect duplicates while both run, and a router warning for each row the relay marks as published.
 

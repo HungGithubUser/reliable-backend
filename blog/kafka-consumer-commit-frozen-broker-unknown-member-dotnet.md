@@ -130,7 +130,7 @@ In every run all 10 messages were processed at least once and the group's commit
 
 ### Why a normal return was followed by a 45-second stall
 
-When `Commit` threw, processing started again 0.1 s after the unpause or sooner. When it returned normally, the first message came 45.1 s after the unpause. At that moment the broker log shows the old member being removed:
+At the moment the first message came, 45.1 s after the unpause, the broker log shows the old member being removed:
 
 ```
 INFO [GroupCoordinator 1]: Member consumer-a-... in group g has failed, removing it from the group
@@ -176,7 +176,7 @@ In the two runs where A's `Commit` threw, B got the partition right at the unpau
 
   During a rebalance, `Commit` can also throw a `KafkaException` with `Local_State`. [Confluent's docs](https://docs.confluent.io/kafka-clients/dotnet/current/overview.html) say you can ignore it with at-least-once processing (from the docs, not tested).
 
-- **Watch for it, because your code is barely told.** A health check that only looks at whether the process is alive will not see a thread stuck in `Commit`. The clearest signals were the partitions-lost handler, which ran late, and a `SESSTMOUT` warning in librdkafka's log. Send that log to your logger (`SetLogHandler`) and alert on `SESSTMOUT`. It is logged by default; the COMMIT, COORD and HEARTBEAT lines above appear only because the test sets `Debug = "cgrp"`. Also track the time since the last processed message per partition.
+- **Watch for it, because your code is barely told.** The clearest signals were a `SESSTMOUT` warning in librdkafka's log and the partitions-lost handler, which ran late. Send librdkafka's log to your logger (`SetLogHandler`) and alert on `SESSTMOUT`. It is logged by default; the COMMIT, COORD and HEARTBEAT lines above appear only because the test sets `Debug = "cgrp"`. Also track the time since the last processed message per partition: a health check that only looks at whether the process is alive will not see a thread stuck in `Commit`.
 
 - **Run more than one broker in production.** With one broker, the group coordinator goes down with it, and no other consumer can take over until it is back. With several, the coordinator is still one broker at a time; if it freezes, the group waits until coordination moves to another broker.
 

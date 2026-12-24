@@ -99,7 +99,7 @@ From 4.3, the delivery limit protects you from consumers that crash, not from co
 
 ### What to do instead
 
-A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. Stop using `requeue: true` for anything except a deliberate single retry, and let the broker count attempts for you, as in the next section.
+A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. Use `requeue: true` only for a deliberate single retry, or in a reject (not a nack) with [the built-in delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#built-in-retry), and let the broker count attempts for you, as in the next section.
 
 ## Delayed retries: built into the queue, or a wait queue
 
@@ -140,7 +140,11 @@ One failed attempt is one round trip. The consumer decides when to stop.
 
 ### Stop after a few attempts
 
-Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with `mandatory: true` and [confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html), and ack the original only after that succeeded: without mandatory, a publish to a missing queue is confirmed too. I tried both in a separate test on RabbitMQ 4.1 with RabbitMQ.Client 7.3.1, with the parking queue missing. With `mandatory: true` the publish threw `PublishReturnException`, and the message was parked as soon as the queue existed. With `mandatory: false` it was confirmed, the consumer acked, and the message was in no queue. When that publish throws, nack without requeue, as the handler in that test did: the message then takes another round through the wait queue.
+Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with `mandatory: true` and [confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html), and ack the original only after that succeeded. If the publish throws, nack without requeue, as the handler in the test below did: the message then takes another round through the wait queue.
+
+Without mandatory, a publish to a missing queue is confirmed too. I tried both in a separate test on RabbitMQ 4.1 with RabbitMQ.Client 7.3.1, with the parking queue missing. With `mandatory: true` the publish threw `PublishReturnException`, and the message was parked as soon as the queue existed. With `mandatory: false` the consumer acked, and the message was in no queue.
+
+This reads the count from the `x-death` header:
 
 ```
 static long RejectedCount(IReadOnlyBasicProperties props, string queue)
@@ -155,7 +159,7 @@ static long RejectedCount(IReadOnlyBasicProperties props, string queue)
 }
 ```
 
-Note that header strings arrive as `byte[]` in RabbitMQ.Client, not `string`. That one costs an hour the first time.
+Header strings arrive as `byte[]` in RabbitMQ.Client, not `string`.
 
 Three refinements:
 
@@ -217,13 +221,12 @@ The full test, and a fake channel that records broker calls, are in [eshop-relia
 - Permanent errors (bad payload, validation) are parked at once, not retried.
 - Someone looks at the DLQ: an alert on its length, and a documented way to replay from it.
 
-That covers messages a consumer cannot handle. The publishing side, making sure the broker took the message at all, is in [RabbitMQ publisher confirms in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html).
+More:
 
-What a consumer crash does to messages that were delivered but not acknowledged, with manual acks and with autoAck: [what a RabbitMQ consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html).
-
-All RabbitMQ articles on this site, grouped by where messages go missing: [RabbitMQ in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html).
-
-Related, measured: [how MassTransit retry and redelivery route a poison message to the _error queue](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html).
+- The publishing side, making sure the broker took the message at all: [RabbitMQ publisher confirms in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html).
+- Messages delivered but not acknowledged, with manual acks and with autoAck: [what a RabbitMQ consumer crash redelivers](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html).
+- [How MassTransit retry and redelivery route a poison message to the _error queue](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html).
+- All RabbitMQ articles, grouped by where messages go missing: [RabbitMQ in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html).
 
 * * *
 

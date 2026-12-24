@@ -157,7 +157,7 @@ in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is non
 <h3>What counts depends on the RabbitMQ version</h3>
 <p>From 4.3, the delivery limit protects you from consumers that crash, not from consumers that nack with requeue in a loop. A <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">follow-up test</a> on 17 December 2026 showed that <code>BasicReject</code> with requeue is still counted on 4.4.2, and that nack with requeue was counted on 4.1.8. The RabbitMQ docs describe the 4.3 change and recommend reject over nack.</p>
 <h3>What to do instead</h3>
-<p>A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. Stop using <code>requeue: true</code> for anything except a deliberate single retry, and let the broker count attempts for you, as in the next section.</p>
+<p>A message that can never succeed (bad JSON, a validation error, a bug) will burn CPU and fill your logs until someone notices. Use <code>requeue: true</code> only for a deliberate single retry, or in a reject (not a nack) with <a href="#built-in-retry">the built-in delayed retry</a>, and let the broker count attempts for you, as in the next section.</p>
 
 <h2 id="delayed-retries">Delayed retries: built into the queue, or a wait queue</h2>
 <p>For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". Which way depends on your broker and queue:</p>
@@ -189,7 +189,9 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
 <p>Now a <code>BasicNackAsync(requeue: false)</code> sends the message on a one-second detour. In the public test, attempts two and three arrived about 1,005 ms after the previous rejection, and the <code>x-death</code> header counted them: <code>queue=work reason=rejected count=2</code> on the third attempt.</p>
 <figure class="wide"><a href="img/rabbitmq-wait-queue.svg" title="Open full size"><img src="img/rabbitmq-wait-queue.svg" alt="Flow: the work queue delivers to the consumer. On a failure the consumer nacks without requeue, and the message waits one second in work.wait-1s before it returns to the work queue. After too many tries the consumer publishes it to a parking queue." loading="lazy" width="860" height="330"></a><figcaption>One failed attempt is one round trip. The consumer decides when to stop.</figcaption></figure>
 <h3>Stop after a few attempts</h3>
-<p>Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with <code>mandatory: true</code> and <a href="rabbitmq-publisher-confirms-dotnet.html">confirms</a>, and ack the original only after that succeeded: without mandatory, a publish to a missing queue is confirmed too. I tried both in a separate test on RabbitMQ 4.1 with RabbitMQ.Client 7.3.1, with the parking queue missing. With <code>mandatory: true</code> the publish threw <code>PublishReturnException</code>, and the message was parked as soon as the queue existed. With <code>mandatory: false</code> it was confirmed, the consumer acked, and the message was in no queue. When that publish throws, nack without requeue, as the handler in that test did: the message then takes another round through the wait queue.</p>
+<p>Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with <code>mandatory: true</code> and <a href="rabbitmq-publisher-confirms-dotnet.html">confirms</a>, and ack the original only after that succeeded. If the publish throws, nack without requeue, as the handler in the test below did: the message then takes another round through the wait queue.</p>
+<p>Without mandatory, a publish to a missing queue is confirmed too. I tried both in a separate test on RabbitMQ 4.1 with RabbitMQ.Client 7.3.1, with the parking queue missing. With <code>mandatory: true</code> the publish threw <code>PublishReturnException</code>, and the message was parked as soon as the queue existed. With <code>mandatory: false</code> the consumer acked, and the message was in no queue.</p>
+<p>This reads the count from the <code>x-death</code> header:</p>
 <pre><code>static long RejectedCount(IReadOnlyBasicProperties props, string queue)
 {
     if (props.Headers?.TryGetValue("x-death", out var raw) != true || raw is not IList&lt;object&gt; deaths)
@@ -200,7 +202,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
                  &amp;&amp; Encoding.UTF8.GetString((byte[])d["reason"]!) == "rejected")
         .Sum(d =&gt; (long)d["count"]!);
 }</code></pre>
-<p>Note that header strings arrive as <code>byte[]</code> in RabbitMQ.Client, not <code>string</code>. That one costs an hour the first time.</p>
+<p>Header strings arrive as <code>byte[]</code> in RabbitMQ.Client, not <code>string</code>.</p>
 <p>Three refinements:</p>
 <ul>
 <li><strong>Classify errors first.</strong> A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>, with Kafka examples; the decisions are the same for RabbitMQ.</li>
@@ -248,10 +250,13 @@ Assert.Contains(calls, c =&gt; c is "BasicNackAsync" or "BasicRejectAsync");</co
 <li>Permanent errors (bad payload, validation) are parked at once, not retried.</li>
 <li>Someone looks at the DLQ: an alert on its length, and a documented way to replay from it.</li>
 </ul>
-<p>That covers messages a consumer cannot handle. The publishing side, making sure the broker took the message at all, is in <a href="rabbitmq-publisher-confirms-dotnet.html">RabbitMQ publisher confirms in .NET</a>.</p>
-<p>What a consumer crash does to messages that were delivered but not acknowledged, with manual acks and with autoAck: <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>.</p>
-<p>All RabbitMQ articles on this site, grouped by where messages go missing: <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>.</p>
-<p>Related, measured: <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">how MassTransit retry and redelivery route a poison message to the _error queue</a>.</p>
+<p>More:</p>
+<ul>
+<li>The publishing side, making sure the broker took the message at all: <a href="rabbitmq-publisher-confirms-dotnet.html">RabbitMQ publisher confirms in .NET</a>.</li>
+<li>Messages delivered but not acknowledged, with manual acks and with autoAck: <a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">what a RabbitMQ consumer crash redelivers</a>.</li>
+<li><a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">How MassTransit retry and redelivery route a poison message to the _error queue</a>.</li>
+<li>All RabbitMQ articles, grouped by where messages go missing: <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>.</li>
+</ul>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/rabbitmq-dead-letter-queue-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-rabbitmq-dead-letter-queue-d#free" data-goatcounter-click="free/freelook-rabbitmq-dead-letter-queue-d">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-rabbitmq-dead-letter-queue-dotnet"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-rabbitmq-dead-letter-queue-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

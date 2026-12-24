@@ -152,7 +152,8 @@ while (!stoppingToken.IsCancellationRequested)
 <p>Y's handler is instant in the test, so Y processed and committed order-1 while X was still four seconds from finishing it. The log shows every message reached Y, so nothing was lost. But if the handler sends an email, charges a card or calls a non-idempotent API, that happened twice.</p>
 <h3>The errors come late, and they can stop your consumer</h3>
 <ul>
-<li><strong>X's commit fails with <code>UnknownMemberId</code></strong>, because X is no longer a member. Only its next <code>Consume</code> reports why, with <code>Local_MaxPollExceeded</code>. Both are exceptions. The test catches them; a loop that does not, ends here. The texts to search your log for, from <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_cgrp.c#L5753">librdkafka's source</a>: the warning <code>Application maximum poll interval (300000ms) exceeded by</code>, logged when the interval expires, and the description of the error code, <code>Local: Maximum application poll interval (max.poll.interval.ms) exceeded</code>. My test did not capture the warning.</li>
+<li><strong>X's commit fails with <code>UnknownMemberId</code></strong>, because X is no longer a member. Only its next <code>Consume</code> reports why, with <code>Local_MaxPollExceeded</code>. Both are exceptions. The test catches them; a loop that does not, ends here.</li>
+<li><strong>Search your log for two texts</strong>, from <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_cgrp.c#L5753">librdkafka's source</a>: the warning <code>Application maximum poll interval (300000ms) exceeded by</code>, logged when the interval expires, and the error description <code>Local: Maximum application poll interval (max.poll.interval.ms) exceeded</code>. My test did not capture the warning.</li>
 <li><strong>X's partitions-lost callback ran at 13.2 s</strong>, inside its next <code>Consume</code>, not when the interval expired at about 7 s. Callbacks only run on the polling thread, so they cannot be used to stop a handler that is still running. Confluent.Kafka calls the revoked handler instead when no lost handler is set, so a revoked handler that commits will see that commit fail too.</li>
 <li><strong>X's return causes a second pause.</strong> When X called <code>Consume</code> again, it rejoined, which triggered another rebalance at 15.1 s, for the whole group with the default eager assignor. In some runs the partition went back to X, in others it stayed with Y. Each slow message would repeat this.</li>
 </ul>
@@ -209,7 +210,7 @@ static void PollUntilDone(IConsumer&lt;string, string&gt; consumer, Task handler
  pause whole assignment: 20 deliveries, 20 of 20 handled, no errors</code></pre>
 <p>order-1 was delivered once, every message exactly once, no rebalance in the log, and no consume or commit errors, in every run. Messages on the paused partitions simply wait.</p>
 <p>I ran the longer loop above separately, on Kafka 3.7 with the eager and the cooperative-sticky assignor. A second consumer left the group during the 12-second handler, and two messages failed once. No message was skipped, and every handler that failed ran again.</p>
-<p>The one-second wait before pausing comes from a measurement. An earlier version of the test paused and resumed on every message, and after the slow message each of the remaining four took about 0.5 s to arrive. Pausing only for slow handlers removed it. The likely cause is the fetch that has to complete after a resume (librdkafka's <code>fetch.wait.max.ms</code> defaults to 500 ms); I measured the delay, not the cause. A later test adds a piece: <code>Pause</code> discards the messages the client has already fetched for the partition, and <code>Resume</code> fetches them again (<a href="kafka-consumer-memory-queued-max-messages-dotnet.html">measured in the post on consumer memory</a>).</p>
+<p>The one-second wait before pausing comes from a measurement. When an earlier version of the test paused on every message, each of the four after the slow one took about 0.5 s to arrive. Pausing only for slow handlers removed that delay. The likely cause is the fetch that has to complete after a resume (librdkafka's <code>fetch.wait.max.ms</code> defaults to 500 ms); I measured the delay, not the cause. A later test adds a piece: <code>Pause</code> discards the messages the client has already fetched for the partition, and <code>Resume</code> fetches them again (<a href="kafka-consumer-memory-queued-max-messages-dotnet.html">measured in the post on consumer memory</a>).</p>
 
 <h2 id="near-miss">The near miss: pausing only the message's partition skips messages</h2>
 <p>The obvious version, <code>consumer.Pause([result.TopicPartition])</code>, is what I wrote first, and a one-partition test cannot tell the difference. With two partitions per consumer it can:</p>
@@ -233,11 +234,7 @@ static void PollUntilDone(IConsumer&lt;string, string&gt; consumer, Task handler
 <h2 id="raise">Or raise the limit, and know the cost</h2>
 <p>The simpler fix is to set <code>max.poll.interval.ms</code> above the slowest handler you expect. That is also <a href="https://github.com/confluentinc/confluent-kafka-dotnet/issues/785">the advice of librdkafka's author</a>. It works, but the same setting is also how long a truly stuck handler, a deadlock or a hung HTTP call without a timeout, keeps its partitions before the group notices. With a high value, a hang stops those partitions for that long. A rebalance also waits for the slow handler, up to this limit.</p>
 <p>Polling while you work avoids that trade-off for slow handlers: they keep the partition. But then nothing takes the partition from a hung handler any more, so put a timeout on the handler itself.</p>
-<p>Whichever you choose:</p>
-<ul>
-<li>Give every external call in a handler its own timeout, well below the interval.</li>
-<li>Keep handlers <a href="idempotent-consumers-dotnet.html">idempotent</a>, because a rebalance for any other reason (a deploy, a crashed instance) also redelivers whatever was not committed yet.</li>
-</ul>
+<p>Whichever you choose, give every external call in a handler its own timeout, well below the interval.</p>
 
 <h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">

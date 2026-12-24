@@ -50,7 +50,7 @@ Before reading any code in detail, list every flow where a change in one place m
 3. **The hand-off.** How the rest of the world finds out: a published message, a webhook, a call to another API.
 4. **The side effects downstream.** What consumers do with it, especially anything that costs money or cannot be undone: charging, refunding, e-mailing, shipping.
 
-Also note how many instances run each component in production, and how many could. One of the two serious findings in my service needs two instances, and a rolling deploy is enough.
+Also note how many instances run each component in production, and how many could. A rolling deploy already gives you two.
 
 One finished entry, for placing an order in reliable-orders:
 
@@ -88,7 +88,7 @@ Two answers were fine and three became findings. All three are [fixed now](https
 
 ## Step 3: search the codebase (half a day)
 
-Tracing finds the deep problems in one flow. Searching covers the rest of the code quickly, and sometimes finds a serious one too. Run these with `rg` (ripgrep) or your IDE's find-in-files. Not every hit is a bug; every hit deserves a look.
+Tracing goes deep in one flow. Searching covers the rest of the code quickly, and in my service it led to both serious findings. Run these with `rg` (ripgrep) or your IDE's find-in-files. Not every hit is a bug; every hit deserves a look.
 
 | Search | What it finds | Why it matters |
 |---|---|---|
@@ -120,7 +120,7 @@ Tracing finds the deep problems in one flow. Searching covers the rest of the co
 
 ## Step 4: break the scariest thing (one day)
 
-Pick the one or two findings with the highest impact and reproduce them with a failing test. The test ends discussions about likelihood, shows that the fix works, and stays behind as a regression test. The [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) has the techniques: real containers, a fault injected on purpose, an assertion on what should have happened.
+Pick the one or two findings with the highest impact and reproduce them with a failing test. A failing test convinces a team and its product owner more than a page of reasoning. It also shows that the fix works, and stays behind as a regression test. The [testing article](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) has the techniques: real containers, a fault injected on purpose, an assertion on what should have happened.
 
 For the consumer finding in my service, the reproduction is ten lines: start the app with its own PostgreSQL and Kafka, stop PostgreSQL, publish one valid message, wait fifteen seconds, assert that the host is still running.
 
@@ -183,11 +183,10 @@ That shape is common in systems built by competent teams: the patterns get imple
 
 ## Doing it yourself
 
-The steps above and the [free checklist PDF](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks, one per line, grouped as in this series) are enough. Three suggestions:
+The steps above and the [free checklist PDF](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks, one per line, grouped as in this series) are enough. Two suggestions:
 
 - **Timebox it to a week** and keep the written report short. A review that takes a month will be finished after the next incident.
 - **Have someone review a service they did not build.** The author knows what the code is supposed to do, and reads that instead of what it does. I wrote the service above, and needed a deliberate review to see its two worst problems.
-- **Reproduce the top finding.** One failing test convinces a team, and its product owner, more than a page of reasoning.
 
 An outside review is worth it when the flows move money, when the team that built them has moved on, before scaling out or migrating brokers, or after an incident nobody fully explained.
 
@@ -197,7 +196,7 @@ The full checklist is the [free PDF](https://hunggithubuser.github.io/reliable-b
 
 - [ ]  Every flow is mapped: trigger, state change, hand-off, downstream side effects, and the number of instances of each component.
 - [ ]  One high-value message is traced end to end, asking at every hop: crash, retry, slow, down, two.
-- [ ]  The codebase is searched for dual writes, auto-commit, catch blocks in consumers, hand-written retries, unsafe HTTP retries, unkeyed messages, producer settings, producers that await every message, parallel consumers, rebalance handling, per-replica workers, check-then-insert deduplication, missing concurrency checks, "newer than last seen" readers and NOTIFY on the write path.
+- [ ]  The codebase is searched for dual writes, auto-commit, catch blocks in consumers, hand-written retries, unsafe HTTP retries, unkeyed messages, producer settings, producers that await every message, parallel consumers, rebalance handling, per-replica workers, check-then-insert deduplication, processed ids kept in a cache, missing concurrency checks, "newer than last seen" readers and NOTIFY on the write path. With RabbitMQ, also for `autoAck`, handlers without a catch, failed messages that are requeued, and publishers without confirms.
 - [ ]  The highest-impact findings are reproduced with a test against real infrastructure.
 - [ ]  Findings are rated by cost and how routine the trigger is, and written up with where, what, impact, evidence, fix and effort.
 - [ ]  The report lists what is already good, so fixes do not undo it.
