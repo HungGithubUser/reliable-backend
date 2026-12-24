@@ -41,6 +41,19 @@
   footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
   .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
   .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
 </style>
 </head>
 <body>
@@ -53,7 +66,7 @@
 
   <h2>Dịch vụ</h2>
   <div class="offers">
-    <div class="offer"><b>Review và sửa lỗi hệ thống</b>Dữ liệu bị mất hoặc bị trùng, truy vấn chậm, lỗi production khó tái hiện: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. <a href="sample-review.html">Xem báo cáo mẫu</a> (tiếng Anh).<div class="price">400.000–500.000 VND/giờ hoặc trọn gói</div></div>
+    <div class="offer"><b>Review và sửa lỗi hệ thống</b>Dữ liệu bị mất hoặc bị trùng, truy vấn chậm, lỗi production khó tái hiện: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. <a href="sample-review.html" data-goatcounter-click="sample/index">Xem báo cáo mẫu</a> (tiếng Anh).<div class="price">400.000–500.000 VND/giờ hoặc trọn gói</div></div>
     <div class="offer"><b>Tích hợp hệ thống và AI</b>Kết nối API, webhook, hàng đợi message (Kafka), tích hợp OpenAI / Claude vào sản phẩm có sẵn.<div class="price">Từ 3.000.000 VND cho một tích hợp nhỏ</div></div>
     <div class="offer"><b>Xây dựng API và microservice</b>ASP.NET Core, PostgreSQL / SQL Server, triển khai trên AWS hoặc Docker. Có test và tài liệu bàn giao.<div class="price">Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 15 phút</div></div>
   </div>

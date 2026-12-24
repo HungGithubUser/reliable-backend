@@ -68,6 +68,19 @@
   .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds · Reliable Backend","description":"A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.","url":"https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html","datePublished":"2026-12-15","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
@@ -77,7 +90,7 @@
   <article>
   <h1>Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds</h1>
   <p class="meta">Duong Quang Hung · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, reviewed at <a href="https://github.com/HungGithubUser/reliable-orders/tree/2e1b41102d9a2c3b64c98c071bfb2b315b9e6f44">2e1b411</a>, first fixed in <a href="https://github.com/HungGithubUser/reliable-orders/commit/a0305a69fb3a52e2177eb4f03a9471334006bd07">a0305a6</a></p>
-<p>A fifteen-second database outage stopped this .NET Kafka service, and two replicas could publish one order&#39;s events out of order. Those were the two High findings in the <a href="../sample-review.html">report</a> from the <a href="reliability-review-checklist.html">previous article</a>, which reviewed my own example service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. This article fixes them, and the most urgent Medium one:</p>
+<p>A fifteen-second database outage stopped this .NET Kafka service, and two replicas could publish one order&#39;s events out of order. Those were the two High findings in the <a href="../sample-review.html" data-goatcounter-click="sample/fixing-reliability-review-findings">report</a> from the <a href="reliability-review-checklist.html">previous article</a>, which reviewed my own example service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. This article fixes them, and the most urgent Medium one:</p>
 <ul>
 <li><strong><a href="#f1">F1, the outage</a>:</strong> retry for as long as the database is away, and dead-letter only bad messages. After an unexpected error, <code>Seek</code> back, so no message is skipped.</li>
 <li><strong><a href="#f2">F2, the order of events</a>:</strong> let one relay publish at a time, with a PostgreSQL advisory lock.</li>
@@ -288,7 +301,7 @@ MessageTimeoutMs = 30_000,  // give up on a hanging broker after 30 s instead of
 </code></pre>
 <p>The existing frozen-broker test from the <a href="testing-distributed-failure-testcontainers.html">testing article</a> covers the behaviour around it: requests are still accepted while the broker hangs, and messages are delivered once it recovers. The structural part of the finding, publishing one message at a time inside the transaction, was left for later. It limits throughput, not correctness.</p>
 <h2 id="what-was-deliberately-not-fixed">What was deliberately not fixed</h2>
-<p>A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client&#39;s monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them. (All four have been <a href="../sample-review.html#update">fixed since</a>, so today&#39;s code differs from these samples.)</p>
+<p>A fix sprint has a budget, and spending it on low-severity findings while High ones wait is a common mistake. Of the seven findings, these three were fixed. F4 (no lag or backlog alerts) depends on the client&#39;s monitoring stack. F5 (dead-letter replay), F6 (table cleanup) and F7 (commit per message) are real, but none loses data or stops the service. The report stays the backlog for them. (All four have been <a href="../sample-review.html#update" data-goatcounter-click="sample/fixing-reliability-review-findings">fixed since</a>, so today&#39;s code differs from these samples.)</p>
 <h2 id="checklist">Checklist</h2>
 <ul>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Every fix of a serious finding starts with a test that fails for the reason in the finding, and the failure message says so.</li>
@@ -301,15 +314,15 @@ MessageTimeoutMs = 30_000,  // give up on a hanging broker after 30 s instead of
 <li><input aria-hidden="true" disabled="" type="checkbox"> Findings that were not fixed stay visible in the backlog, with their severity.</li>
 </ul>
 <p>The first version of the fixes, with the eighteen tests, is <a href="https://github.com/HungGithubUser/reliable-orders/tree/a0305a69fb3a52e2177eb4f03a9471334006bd07">commit a0305a6</a>. The corrected code, with more tests, is on the main branch of <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
-<p><em>After a review, I can implement the fixes too, at €40/hour, starting with the High findings. <a href="../sample-review.html">See the sample report</a>, or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-fixing-reliability-review-findings-review">email me</a>.</em></p>
+<p><em>After a review, I can implement the fixes too, at €40/hour, starting with the High findings. <a href="../sample-review.html" data-goatcounter-click="sample/fixing-reliability-review-findings">See the sample report</a>, or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-fixing-reliability-review-findings-review">email me</a>.</em></p>
 
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-fixing-reliability-review-fi#free" data-goatcounter-click="free/freelook-fixing-reliability-review-fi">How it works</a></aside>
-<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Have findings like these and no time to fix them? I offer a one-week <a href="../review.html"><b>message-processing reliability review</b></a>: a written report with prioritised fixes, €450 fixed, and no fee if it finds nothing worth fixing. <a href="../sample-review.html">See a sample report</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-fixing-reliability-review-findings-review2">Email me</a> · <a href="../en.html">Services</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a senior .NET backend engineer in Ho Chi Minh City. At Thoughtworks he led a five-person backend team building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Have findings like these and no time to fix them? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-fixing-reliability-review-findings"><b>message-processing reliability review</b></a>: a written report with prioritised fixes, €450 fixed, and no fee if it finds nothing worth fixing. <a href="../sample-review.html" data-goatcounter-click="sample/fixing-reliability-review-findings">See a sample report</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-fixing-reliability-review-findings-review2">Email me</a> · <a href="../en.html">Services</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>
     <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
-    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#">Tell me what was missing or what to write next</a>.</div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/fixing-reliability-review-findings/mail">Tell me what was missing or what to write next</a>.</div>
   </section>
 <style>
   .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }

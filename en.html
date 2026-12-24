@@ -46,6 +46,19 @@
   /* fix-site */
   @media (max-width:480px) { .cta2 { margin:10px 0 0; } }
   /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
 </style>
 </head>
 <body>
@@ -59,7 +72,7 @@
 
   <h2>What I can do for you</h2>
   <div class="offers">
-    <div class="offer"><b>Message-processing reliability review</b>Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how one .NET service publishes and consumes them, and you get a written report with the fixes in order of priority.<div class="price">€450 fixed · no useful findings, no fee · <a href="review.html">How it works</a> · <a href="sample-review.html">See a sample report</a></div></div>
+    <div class="offer"><b>Message-processing reliability review</b>Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how one .NET service publishes and consumes them, and you get a written report with the fixes in order of priority.<div class="price">€450 fixed · no useful findings, no fee · <a href="review.html" data-goatcounter-click="review/link-en">How it works</a> · <a href="sample-review.html" data-goatcounter-click="sample/en">See a sample report</a></div></div>
     <div class="offer"><b>One bug fixed</b>Tell me what goes wrong and, if you know, how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing.<div class="price">$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (5 days) · $300 across two services (7 days) · <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/home-en">Order on Upwork</a></div></div>
     <div class="offer"><b>PostgreSQL help for .NET teams</b>Updates that vanish, rows written twice, connection pool errors: I find the cause in your code and SQL and give you the smallest fix.<div class="price">one bug from $60, reviews €180 or €450 · <a href="postgresql.html" data-goatcounter-click="postgresql/home-en">How it works</a></div></div>
     <div class="offer"><b>Part-time backend capacity</b>An extra senior .NET developer for 15–20 hours a week, without hiring. Ask me for the first possible start date. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.<div class="price">€40/hour · monthly · <a href="mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&amp;body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A" data-goatcounter-click="capacity/home-en">Ask if I am available</a></div></div>
@@ -72,7 +85,7 @@
     <li><b>Car booking &amp; cancellation</b> (Ascenda, travel/loyalty platform): traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL; reduced the flight payment error rate.</li>
     <li><b>Monolith to microservices</b> (Ansarada, Australian SaaS).</li>
     <li><b>Open source:</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>: outbox with a LISTEN/NOTIFY relay, idempotent and per-key parallel Kafka consumers, dead-letter parking and replay, Testcontainers tests.</li>
-    <li><b>Constructed example, not client work:</b> <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix">rails-payment-webhook-bugfix</a>: a Rails payment webhook that credits an order twice, with the failing test and the fix.</li>
+    <li><b>Constructed example, not client work:</b> <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-en">rails-payment-webhook-bugfix</a>: a Rails payment webhook that credits an order twice, with the failing test and the fix.</li>
   </ul>
   <p class="stack">C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · Kubernetes · Testcontainers</p>
 

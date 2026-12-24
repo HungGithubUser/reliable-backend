@@ -61,6 +61,19 @@
   .topics li { margin:9px 0; }
   .tech { display:inline-block; font-size:.8rem; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 6px; margin-right:6px; background:#fff; white-space:nowrap; }
   .when { color:var(--muted); font-size:.8rem; white-space:nowrap; }
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
 </style>
 </head>
 <body>

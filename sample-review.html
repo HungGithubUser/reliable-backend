@@ -51,6 +51,19 @@
   .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
 </style>
 </head>
 <body>
@@ -204,7 +217,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 
   <h2>Want this for your system?</h2>
   <p>One week, €450 fixed, report and walkthrough included. If the report contains nothing worth acting on, you do not pay.</p>
-  <p><a class="cta" href="review.html" style="margin-right:10px">How the review works and what it costs</a> or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/sample-review-review">email me about a review</a>. I reply to every email within one working day.</p>
+  <p><a class="cta" href="review.html" style="margin-right:10px" data-goatcounter-click="review/link-sample-review">How the review works and what it costs</a> or <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/sample-review-review">email me about a review</a>. I reply to every email within one working day.</p>
 
   <footer>Dương Quang Hưng · Reliable Backend · <a href="en.html">Services</a> · <a href="blog/">Blog</a> · <a href="checklist.html">Free checklist</a></footer>
 </main>
