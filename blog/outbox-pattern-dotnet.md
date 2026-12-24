@@ -187,6 +187,8 @@ The message key is the order id, so all events of one order land on the same par
 
 `Acks.All` waits only for the replicas that are in sync at that moment. Set `min.insync.replicas` to 2 on a topic with 3 replicas: [the default is 1](https://kafka.apache.org/39/generated/topic_config.html), so one broker's copy can be enough to mark the row as published.
 
+With idempotence on, a rare error can be fatal (`Error.IsFatal`), and that producer [cannot send any more](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors) (from the docs, not tested). Create a new producer then, or the relay fails on every pass until a restart.
+
 ## How fast is this relay? Measured
 
 I drained a backlog of 10,000 outbox rows into a real Kafka broker with `acks=all`, six times per setting. Kafka and PostgreSQL ran in local Docker containers, so the network round trip was well under a millisecond ([RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs)):
@@ -245,7 +247,7 @@ Published rows need archiving or deleting on a schedule. The repo's [OutboxClean
 - [ ]  The relay publishes in order, stops at the first failure, and marks rows only after publishing.
 - [ ]  A relay that awaits each message sets `linger.ms=0`; a pipelined relay has consumers that tolerate reordering after a broker timeout.
 - [ ]  The relay backs off while the broker is down, and an alert fires if the oldest unpublished row is older than a few minutes.
-- [ ]  Producers use `Acks = Acks.All` and `EnableIdempotence = true`, the topic has `min.insync.replicas` of at least 2, and the message key is the entity id.
+- [ ]  Producers use `Acks = Acks.All` and `EnableIdempotence = true`, the topic has 3 replicas and `min.insync.replicas` of 2 (with only 2 replicas, losing one broker stops publishing to its partitions), and the message key is the entity id.
 - [ ]  Only one relay publishes a given key at a time.
 - [ ]  Published rows are cleaned up on a schedule.
 - [ ]  Consumers are idempotent, because the relay delivers at least once.

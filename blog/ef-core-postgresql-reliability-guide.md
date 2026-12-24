@@ -50,7 +50,7 @@ The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a li
 
 | Setting (default) | Set it to | Otherwise |
 |---|---|---|
-| `EnableRetryOnFailure` (off) | On, once inserts have a key that the caller chooses and your own transactions run inside the strategy | Off: a restart fails requests. On without the key: a retry can insert twice |
+| `EnableRetryOnFailure` (off) | On, once inserts have a key that the caller chooses and your own transactions run inside the strategy | Off: a restart fails requests. On without the key: a retry can insert twice. On also has a cost: a call to a frozen server can take about three and a half minutes with the defaults (calculated, not run), and EF [buffers each result](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), so streaming a large query no longer saves memory (from the docs) |
 | Concurrency token (none) | `[Timestamp]` on a `uint` property (PostgreSQL's xmin), for entities that concurrent handlers modify | The last writer silently wins |
 | `Maximum Pool Size` (100) | Small enough that pool × instances, plus other clients, stays below `max_connections` (also 100) | PostgreSQL refuses new connections |
 | `Command Timeout` (30 s) and `Timeout` (15 s) | Choose them together: a frozen server costs the first plus twice the second | A request waits a full minute |

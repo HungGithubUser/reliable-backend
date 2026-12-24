@@ -126,7 +126,7 @@
 <p>They do not replace an idempotent handler.</p>
 <div style="overflow-x:auto"><table>
 <tr><th>Setting (default)</th><th>Set it to</th><th>Otherwise</th></tr>
-<tr><td>Publisher confirms and tracking, in <code>CreateChannelOptions</code> (off)</td><td>Both on. Await the publishes in batches if you need speed</td><td>A rejected publish looks like a success</td></tr>
+<tr><td>Publisher confirms and tracking, in <code>CreateChannelOptions</code> (off)</td><td>Both on, and a <code>CancellationToken</code> with a timeout on each publish: the client sets none, so a broker with a <a href="https://www.rabbitmq.com/docs/alarms">memory or disk alarm</a> can hold the caller until the alarm ends (from the docs and the client source, not tested). Treat a timeout as "maybe stored". Await the publishes in batches if you need speed</td><td>A rejected publish looks like a success</td></tr>
 <tr><td><code>mandatory</code> on a publish (<code>false</code> unless you pass it)</td><td><code>true</code>, or an alternate exchange</td><td>A message that no queue is bound for is confirmed and dropped</td></tr>
 <tr><td><code>Persistent</code> in <code>BasicProperties</code> (off)</td><td><code>true</code>, on a durable queue. Quorum queues <a href="https://www.rabbitmq.com/docs/quorum-queues">store every message on disk</a> anyway</td><td>A broker restart <a href="https://www.rabbitmq.com/docs/queues">discards the message</a>, also from a durable classic queue (from the docs, not in my tests)</td></tr>
 <tr><td><code>autoAck</code></td><td><code>false</code>, and ack after the work is committed</td><td>A crash loses what the consumer had received</td></tr>
