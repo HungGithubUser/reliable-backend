@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html
 - Summary: Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.
@@ -18,7 +18,9 @@ You save an order and its [outbox](https://hunggithubuser.github.io/reliable-bac
 
 **The fix: [start every attempt with an empty change tracker](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#fix)**, best with a new `DbContext` inside the retried block. That gave 1 order and 1 message.
 
-I tested this with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17, in [one test class](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs), several times with identical results. The failure is real, not mocked: an EF Core interceptor terminates the context's own PostgreSQL backend just before the first outbox insert, so the connection dies in the middle of the transaction, as in a database failover.
+**Often simpler:** if one `SaveChanges` can write the order and the message, [drop the explicit transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#refused). EF Core then retries that call as a unit, and you need no strategy code. Keep the transaction, inside the strategy, if it also holds a second `SaveChanges`, raw SQL, or [`ExecuteUpdate` or `ExecuteDelete`](https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete#transactions): those are not part of that one call.
+
+I tested the two failures and the fix with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17, in [one test class](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs), several times with identical results. The failure is real, not mocked: an EF Core interceptor terminates the context's own PostgreSQL backend just before the first outbox insert, so the connection dies in the middle of the transaction, as in a database failover.
 
 ## The loud one: an explicit transaction is refused
 
@@ -34,6 +36,8 @@ support user-initiated transactions. Use the execution strategy returned by
 'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a
 retriable unit.
 ```
+
+Did you never turn on retries? With Aspire, `AddNpgsqlDbContext` [does it for you](https://github.com/dotnet/aspire/blob/v13.1.0/src/Components/Aspire.Npgsql.EntityFrameworkCore.PostgreSQL/AspireEFPostgreSqlExtensions.cs#L83-L86), unless you set `DisableRetry` (from the 13.1.0 source, not tested).
 
 A retrying strategy can retry a `SaveChanges` that runs on its own, but it cannot replay the statements that ran earlier in your transaction, so it refuses to run inside one. The fix, from the message and from Microsoft's [connection resiliency docs](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), is to hand the whole transaction to the strategy as a delegate. On a transient failure, the strategy runs the delegate again from the top.
 
@@ -134,7 +138,7 @@ Nothing was written, and the exception is not transient, so the strategy stops t
 If the connection drops while the commit is in flight, nobody knows whether it committed. By default the strategy assumes it did not, and runs the block again. The docs list the options:
 
 - keys that make a duplicate insert fail;
-- `ExecuteInTransactionAsync` with a `verifySucceeded` check;
+- `ExecuteInTransactionAsync` with a `verifySucceeded` check. The docs' example for this reuses one context. That works because it has a single `SaveChanges`, called with `acceptAllChangesOnSuccess: false`, so the entities stay ready for a retry. Call `ChangeTracker.AcceptAllChanges()` after it succeeds, and keep a unique key: without one, [I still got two rows](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify);
 - a transactions table.
 
 The keys must be stable across attempts, generated outside the delegate (for example from the incoming message id). A `Guid.NewGuid()` inside the delegate, as in the first, wrong version, gives every attempt a new key, and the duplicate goes in without an error. I tested that with a new `DbContext` per attempt: cut during or after the commit, it left 2 orders and 2 messages in 3 of 3 runs each, and the call reported success.
