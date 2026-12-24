@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/testi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html
 - Summary: Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.
 
@@ -217,7 +217,7 @@ A **stopped** broker refuses connections. Clients notice immediately, log an err
 
 A **paused** container is frozen by the kernel: its sockets stay open, but nothing answers. To the client this looks like a broker under extreme load, or a network that silently drops packets, and it is the nastier case in production. Requests do not fail; they **hang** until a timeout fires, and the default timeouts are long: `librdkafka` waits up to five minutes (`message.timeout.ms`) before it gives up on a produced message. Code that awaits a produce call inside an HTTP request will hang with it.
 
-Pausing also keeps the container's mapped ports, so the broker comes back at the same address. A stop and start does not guarantee that: in my checks the container got a new host port every time. To test a restart, bind a fixed host port.
+Pausing also keeps the container's mapped ports, so the broker comes back at the same address. A stop and start does not guarantee that: in my checks the container got a new host port every time. To test a restart, bind a fixed host port. For PostgreSQL that is `new PostgreSqlBuilder("postgres:17-alpine").WithPortBinding(port, 5432).Build()`, with a `port` that is free on the machine.
 
 ## Fault 2: the same message, published twice
 
@@ -379,7 +379,7 @@ The four tests above cover the claims of this series. A real service usually has
 | Broker unreachable (connections refused) | `StopAsync` on the container | Requests still succeed; relay backs off; delivery after restart (use a fixed port) |
 | Broker hangs | `PauseAsync` / `UnpauseAsync` | Requests do not hang; nothing lost |
 | Database unavailable | `PauseAsync` on the PostgreSQL container | Requests fail within the timeout you set (Npgsql's defaults take about a minute); consumer does not commit offsets for unprocessed messages |
-| Slow or lossy network | A [Toxiproxy](https://github.com/Shopify/toxiproxy) container between the service and a dependency, adding latency or cutting connections | Timeouts fire where you expect; no duplicate side effects |
+| Slow or lossy network | A [Toxiproxy](https://github.com/Shopify/toxiproxy) container between the service and a dependency, adding latency or cutting connections. There is a [Testcontainers module](https://dotnet.testcontainers.org/modules/toxiproxy/) for it. With Kafka, pointing `BootstrapServers` at the proxy is not enough: the broker [advertises its own address](https://github.com/testcontainers/testcontainers-dotnet/blob/4.17.0/src/Testcontainers.Kafka/ConfluentConfiguration.cs#L60-L82), and the client then connects to that one, past the proxy (from the source, not tested) | Timeouts fire where you expect; no duplicate side effects |
 | Crash between steps | Put the database in the state the crash would leave (as in fault 2) | At-least-once delivery, exactly-once effect |
 | Consumer rebalance | Start a second consumer instance in the same group mid-stream | No message skipped; per-key order kept |
 | Concurrent commands | `Task.WhenAll` of two conflicting HTTP calls | Exactly one wins; the other gets a conflict |
@@ -390,7 +390,7 @@ Start with the failures that have already hurt you, or that would hurt most: usu
 
 Testcontainers needs a Docker daemon and nothing else: no shared test environment and no services to keep running. The hosted Ubuntu runners on GitHub Actions and Azure Pipelines have Docker installed, so `dotnet test` works unchanged. Three tips from running these suites:
 
-- **Pull images once.** Pinned versions plus the CI cache keep the first minute of each run from being spent downloading Kafka.
+- **Count on the image download.** A GitHub-hosted runner is normally [a new virtual machine](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners), so expect it to download the Kafka image again, unless you set up caching for Docker images yourself. Pinning the version does not change that.
 - **Give eventual assertions generous deadlines.** Shared CI runners are slower and noisier than a laptop. A 60-second deadline on a test that normally finishes in two seconds costs nothing on a pass.
 - **Docker without the SDK works too.** If a machine has Docker but no .NET SDK, run the tests inside the official SDK image and pass the Docker socket through: `docker run --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test`. Testcontainers inside the container starts its siblings on the host's daemon. A variant of this command ran the tests for this article.
 

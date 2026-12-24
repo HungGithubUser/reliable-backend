@@ -69,7 +69,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved","description":"Commit blocked for the whole freeze. After 60 or 90 s it sometimes threw UnknownMemberId, which does not say whether the offset was saved. .NET test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Confluent.Kafka Commit when the broker freezes: it blocked for the whole outage, and UnknownMemberId does not say whether the offset was saved","description":"Commit blocked for the whole freeze. After 60 or 90 s it sometimes threw UnknownMemberId, which does not say whether the offset was saved. .NET test.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -84,6 +84,7 @@
 <li><strong>60 or 90 seconds:</strong> <code>Commit</code> sometimes returned normally, and then the group stalled for another 45 seconds. Sometimes it threw <code>UnknownMemberId</code>. That exception does not say whether the offset was saved: in some runs it was, in others the message was processed again.</li>
 </ul>
 <p>No message was lost, and the consumer recovered by itself in every run. So <a href="#do">make the handler idempotent</a>, treat a failed <code>Commit</code> as "unknown", and go on consuming.</p>
+<p><strong>Was your broker fine?</strong> Then check for a slow handler first. If the time between two <code>Consume</code> calls passes <code>max.poll.interval.ms</code> (5 minutes by default), <code>Commit</code> throws the same <code>UnknownMemberId</code>, and the next <code>Consume</code> throws <code>Local_MaxPollExceeded</code>. See <a href="kafka-max-poll-interval-slow-handler-dotnet.html">max.poll.interval.ms and a slow handler</a>.</p>
 <p>I tested this with Confluent.Kafka 2.16.0, manual commit and one broker, in five runs. If you commit in the background, no call of yours should block like this; <a href="#background">a smaller check of that</a> is at the end.</p>
 
 <h2 id="the-setup-the-broker-freezes-right-before-a-commit">The setup: the broker freezes right before a Commit</h2>
@@ -189,7 +190,17 @@ t+90.1 s  COMMIT: OffsetCommit for 1 partition(s) ...: manual: returned: Broker:
 <h2 id="do">What to do</h2>
 <ul>
 <li><strong>Make the handler idempotent.</strong> Record processed message IDs in the same transaction as the handler's writes. Use a unique constraint or an insert-if-absent rather than check-then-insert, because the two copies can run at the same time. I tested that in <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
-<li><strong>Treat a <code>KafkaException</code> from <code>Commit</code> as "unknown", not "failed".</strong> Log it and carry on with the next <code>Consume</code>, unless <code>e.Error.IsFatal</code>. Do not reprocess the message yourself, do not undo its work, and do not crash the consumer. After <code>UnknownMemberId</code> the consumer has lost its partitions, so drop any batched work for them.</li>
+<li><strong>Treat a <code>KafkaException</code> from <code>Commit</code> as "unknown", not "failed".</strong> Log it and carry on with the next <code>Consume</code>, unless <code>e.Error.IsFatal</code>. Do not reprocess the message yourself, do not undo its work, and do not crash the consumer. After <code>UnknownMemberId</code> the consumer has lost its partitions, so drop any batched work for them. Adapted from the test, which also catches fatal errors:
+<pre><code class="language-csharp">try
+{
+    consumer.Commit(result);
+}
+catch (KafkaException e) when (!e.Error.IsFatal)
+{
+    // unknown: the offset may or may not be saved
+    Console.WriteLine($"Commit of {result.TopicPartitionOffset}: {e.Error.Code}");
+}</code></pre>
+During a rebalance, <code>Commit</code> can also throw a <code>KafkaException</code> with <code>Local_State</code>. <a href="https://docs.confluent.io/kafka-clients/dotnet/current/overview.html">Confluent's docs</a> say you can ignore it with at-least-once processing (from the docs, not tested).</li>
 <li><strong>Watch for it, because your code is barely told.</strong> A health check that only looks at whether the process is alive will not see a thread stuck in <code>Commit</code>. The clearest signals were the partitions-lost handler, which ran late, and a <code>SESSTMOUT</code> warning in librdkafka's log. Send that log to your logger (<code>SetLogHandler</code>) and alert on <code>SESSTMOUT</code>. It is logged by default; the COMMIT, COORD and HEARTBEAT lines above appear only because the test sets <code>Debug = "cgrp"</code>. Also track the time since the last processed message per partition.</li>
 <li><strong>Run more than one broker in production.</strong> With one broker, the group coordinator goes down with it, and no other consumer can take over until it is back. With several, the coordinator is still one broker at a time; if it freezes, the group waits until coordination moves to another broker.</li>
 </ul>

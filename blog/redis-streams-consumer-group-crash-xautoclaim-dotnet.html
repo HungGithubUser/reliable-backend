@@ -74,7 +74,7 @@
   @media print { .code button { display:none; } .code pre { padding-top:14px; } }
   /* end fix-site */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice","description":"A crashed consumer's message stays pending until your code claims it with XAUTOCLAIM. A handler slower than min-idle-time can have its message run twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice","description":"A crashed consumer's message stays pending until your code claims it with XAUTOCLAIM. A handler slower than min-idle-time can have its message run twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -122,7 +122,8 @@
 
 <h2 id="todo">What to do</h2>
 <ul>
-<li><strong>Run a claim loop.</strong> Without <code>XAUTOCLAIM</code> or <code>XCLAIM</code>, a crashed consumer's messages stay in its PEL until that same consumer name reads them again. In the test, the claim came as soon as the min-idle-time had passed, plus the polling interval.</li>
+<li><strong>Run a claim loop.</strong> Without <code>XAUTOCLAIM</code>, <code>XCLAIM</code> or the <code>CLAIM</code> option in the next point, a crashed consumer's messages stay in its PEL until that same consumer name reads them again. In the test, the claim came as soon as the min-idle-time had passed, plus the polling interval. <code>XAUTOCLAIM</code> needs Redis 6.2.</li>
+<li><strong>On Redis 8.4 or later you do not need a separate loop.</strong> Pass <code>claimMinIdleTime</code> to <code>StreamReadGroupAsync</code>, and the same read returns new messages and the ones a crashed consumer left behind, with their delivery count. I <a href="#poison">checked that too</a>. You still need the dead-letter step and an idempotent handler.</li>
 <li><strong>Pick the min-idle-time from your slowest handler, not your average one.</strong> With a min-idle-time of 1 second, a 3-second handler lost its message at about 1 second, every time.</li>
 <li><strong>Count the whole batch.</strong> The idle clock of every message in a batch starts when the batch is read, not when its handler starts. In a small check outside the test, a consumer read 5 messages at once and worked 400 ms on each: with a min-idle-time of 1 second, the last 3 ran twice. Read fewer at a time, or multiply.</li>
 <li><strong>Build your own dead-letter step.</strong> Redis has none. Read the count with <code>XPENDING</code> for that ID after the claim, treat <code>int.MinValue</code> as "over the limit" in StackExchange.Redis, and do the copy and the <code>XACK</code> in one transaction. (Redis does not roll back, and on a cluster both keys need the same hash tag.) <a href="#poison">The code is below</a>. See also <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</li>
@@ -132,13 +133,14 @@
 <li><strong>If you renew claims during long work, do it carefully.</strong> It kept the claimer away in the test, but it has <a href="#renew">catches</a>.</li>
 <li><strong>Use stable consumer names</strong> and read with <code>0</code> on start-up, so a restarted consumer finishes its own pending messages first.</li>
 <li><strong>Never delete a consumer that has pending messages.</strong> <code>XGROUP DELCONSUMER</code> removes its PEL too: the docs say those messages "will become unclaimable" (<a href="https://redis.io/docs/latest/commands/xgroup-delconsumer/">XGROUP DELCONSUMER</a>). Claim them first.</li>
-<li><strong>Watch the PEL.</strong> <code>XPENDING</code> shows each pending message's owner, idle time and delivery count. A growing count or a large idle time is the only signal you get.</li>
+<li><strong>Watch the PEL.</strong> <code>XPENDING</code> shows each pending message's owner, idle time and delivery count. A growing count or a large idle time means messages are read but not acked. It does not show messages that nobody has read yet. For those, watch <code>lag</code> in <a href="https://redis.io/docs/latest/commands/xinfo-groups/"><code>XINFO GROUPS</code></a> (Redis 7.0 or later, <code>StreamGroupInfo.Lag</code> in StackExchange.Redis). It is null after unread messages were trimmed or deleted, or when the group was created at an ID in the middle of the stream, until the group has read the last message. So do not treat null as 0 (from the docs, not tested).</li>
 <li><strong>Check persistence.</strong> The image I tested starts with <code>appendonly no</code> and periodic snapshots, so a crash of Redis itself loses everything since the last snapshot. With AOF and the default <code>appendfsync everysec</code>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/">you can lose about one second</a>.</li>
 <li><strong>Keep the Redis server's clock steady.</strong> Idle time is measured with the server's wall clock, so a forward jump makes pending messages look older and lets the claim loop take them early.</li>
 </ul>
 
 <h3 id="loop">The recovery loop, as a starting point</h3>
 <p>This loop only takes over messages that others left behind. New messages still need their own loop, with <code>XREADGROUP</code> and <code>&gt;</code>. This is not the tested code of the numbered sections. I ran it in a separate check with a good, a bad and another good message: both good ones were handled once, and the bad one 4 times before it went to <code>orders:dead</code>. A Redis outage throws out of <code>StreamAutoClaimAsync</code> and ends the loop, so the host has to start it again.</p>
+<p>The loop also ignores <code>r.DeletedIds</code>. Those are messages that were trimmed or deleted while they were still pending. Since Redis 7.0, <code>XAUTOCLAIM</code> <a href="https://redis.io/docs/latest/commands/xautoclaim/">removes them from the PEL</a> and returns only their IDs, so nobody can process them any more. Log them and check them by hand: the work may be done, half done or not done at all (from the docs, not tested).</p>
 <pre><code class="language-csharp">const int maxDeliveries = 5;
 RedisValue cursor = "0-0";
 while (!ct.IsCancellationRequested)
@@ -191,13 +193,7 @@ Clock check CrashBeforeAck_StaysInPel_UntilXAutoClaim: Redis server clock moved 
 <h2 id="claim">2. <code>XAUTOCLAIM</code> gets it back, right after the min-idle-time</h2>
 <p>The recovery worker C called <code>XAUTOCLAIM</code> every 100 ms with a min-idle-time of 3000 ms. The first 30 calls returned nothing. The 31st, at 3090 to 3097 ms, returned the message.</p>
 <p>After the claim, <code>XPENDING</code> showed C as the owner, delivery count 2, idle 0 ms. C did the side effect and called <code>XACK</code>, which returned 1. The PEL was empty after that. The side effect ran twice: once in A before the crash, once in C. That is at-least-once delivery, as expected.</p>
-<p>The recovery loop is the plain one from the StackExchange.Redis API. It is simplified: production code should page with <code>NextStartId</code>, and not stop the batch at the first failure.</p>
-<pre><code>var r = await db.StreamAutoClaimAsync("orders", "g", "C", minIdleTimeInMs: 3000, startAtId: "0-0", count: 10);
-foreach (var entry in r.ClaimedEntries)
-{
-    await Handle(entry);
-    await db.StreamAcknowledgeAsync("orders", "g", entry.Id);
-}</code></pre>
+<p>For your own code, start from <a href="#loop">the recovery loop above</a>. It also pages through the PEL and survives a handler that fails.</p>
 
 <h2 id="poison">3. A poison message is claimed forever, and there is no dead-letter</h2>
 <p>For the poison message, three workers took turns: claim, side effect, crash. After each claim the delivery count went up by one: 2, 3, 4, up to 26 after 25 claims. Nothing stopped it. After 26 side effects, the message was still in the stream (length 1) and in the PEL, owned by the last worker. The only key in the database was the stream itself. Redis created no dead-letter stream.</p>

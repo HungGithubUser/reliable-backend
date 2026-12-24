@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html
 - Summary: Commit blocked for the whole freeze. After 60 or 90 s it sometimes threw UnknownMemberId, which does not say whether the offset was saved. .NET test.
@@ -19,6 +19,8 @@ Most Kafka consumers in .NET follow the same loop: consume a message, handle it,
 - **60 or 90 seconds:** `Commit` sometimes returned normally, and then the group stalled for another 45 seconds. Sometimes it threw `UnknownMemberId`. That exception does not say whether the offset was saved: in some runs it was, in others the message was processed again.
 
 No message was lost, and the consumer recovered by itself in every run. So [make the handler idempotent](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html#do), treat a failed `Commit` as "unknown", and go on consuming.
+
+**Was your broker fine?** Then check for a slow handler first. If the time between two `Consume` calls passes `max.poll.interval.ms` (5 minutes by default), `Commit` throws the same `UnknownMemberId`, and the next `Consume` throws `Local_MaxPollExceeded`. See [max.poll.interval.ms and a slow handler](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
 I tested this with Confluent.Kafka 2.16.0, manual commit and one broker, in five runs. If you commit in the background, no call of yours should block like this; [a smaller check of that](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html#background) is at the end.
 
@@ -157,8 +159,25 @@ In the two runs where A's `Commit` threw, B got the partition right at the unpau
 ## What to do
 
 - **Make the handler idempotent.** Record processed message IDs in the same transaction as the handler's writes. Use a unique constraint or an insert-if-absent rather than check-then-insert, because the two copies can run at the same time. I tested that in [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
-- **Treat a `KafkaException` from `Commit` as "unknown", not "failed".** Log it and carry on with the next `Consume`, unless `e.Error.IsFatal`. Do not reprocess the message yourself, do not undo its work, and do not crash the consumer. After `UnknownMemberId` the consumer has lost its partitions, so drop any batched work for them.
+
+- **Treat a `KafkaException` from `Commit` as "unknown", not "failed".** Log it and carry on with the next `Consume`, unless `e.Error.IsFatal`. Do not reprocess the message yourself, do not undo its work, and do not crash the consumer. After `UnknownMemberId` the consumer has lost its partitions, so drop any batched work for them. Adapted from the test, which also catches fatal errors:
+
+  ```csharp
+  try
+  {
+      consumer.Commit(result);
+  }
+  catch (KafkaException e) when (!e.Error.IsFatal)
+  {
+      // unknown: the offset may or may not be saved
+      Console.WriteLine($"Commit of {result.TopicPartitionOffset}: {e.Error.Code}");
+  }
+  ```
+
+  During a rebalance, `Commit` can also throw a `KafkaException` with `Local_State`. [Confluent's docs](https://docs.confluent.io/kafka-clients/dotnet/current/overview.html) say you can ignore it with at-least-once processing (from the docs, not tested).
+
 - **Watch for it, because your code is barely told.** A health check that only looks at whether the process is alive will not see a thread stuck in `Commit`. The clearest signals were the partitions-lost handler, which ran late, and a `SESSTMOUT` warning in librdkafka's log. Send that log to your logger (`SetLogHandler`) and alert on `SESSTMOUT`. It is logged by default; the COMMIT, COORD and HEARTBEAT lines above appear only because the test sets `Debug = "cgrp"`. Also track the time since the last processed message per partition.
+
 - **Run more than one broker in production.** With one broker, the group coordinator goes down with it, and no other consumer can take over until it is back. With several, the coordinator is still one broker at a time; if it freezes, the group waits until coordination moves to another broker.
 
 ### Consider committing in the background

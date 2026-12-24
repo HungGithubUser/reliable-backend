@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/httpc
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Tested: Measured with an HttpClient test against Kestrel
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html
 - Summary: With the defaults, one POST to a 12 s server created 3 orders and the caller got a timeout. What DisableForUnsafeHttpMethods and an idempotency key fix.
@@ -21,7 +21,7 @@ You add `AddStandardResilienceHandler()` to an `HttpClient`, and every call gets
 Two ways out:
 
 - **Send an idempotency key that the server enforces as unique when it commits.** One order, and in two of three tests the caller got the real result.
-- **Turn retries off for POST** with `o.Retry.DisableForUnsafeHttpMethods()`. One order, but the caller still sees a failure for an order that exists.
+- **Turn retries off for POST** with `o.Retry.DisableForUnsafeHttpMethods()`. One order, but the caller still sees a failure for an order that exists. With Aspire, a handler is already there: see [what to do](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html#what-to-do).
 
 I measured this with Microsoft.Extensions.Http.Resilience 11.1.0 (Polly 8.7.0) on .NET 10, against a real ASP.NET Core server on a localhost port. The two ways out ran with shorter timeouts, not with the defaults.
 
@@ -47,7 +47,8 @@ I measured this with Microsoft.Extensions.Http.Resilience 11.1.0 (Polly 8.7.0) o
 
 ## What to do
 
-- **Decide per client whether POST may be retried.** For a client that creates things, either send an idempotency key, or call `o.Retry.DisableForUnsafeHttpMethods()` (or `DisableFor(HttpMethod.Post, ...)`). In 11.1.0 you also need to suppress `EXTEXP0001` for those two methods.
+- **Decide per client whether POST may be retried.** For a client that creates things, either send an idempotency key, or call `o.Retry.DisableForUnsafeHttpMethods()` (or `DisableFor(HttpMethod.Post, ...)`). `DisableForUnsafeHttpMethods` also stops retries for PUT and DELETE, which [HTTP defines as idempotent](https://www.rfc-editor.org/rfc/rfc9110.html#name-idempotent-methods); with `DisableFor` you choose the methods. In 11.1.0 both methods fail the build with `EXTEXP0001` until you add `<NoWarn>$(NoWarn);EXTEXP0001</NoWarn>` to a `PropertyGroup` in the project file.
+- **With Aspire, change the handler that is already there.** The template's `AddServiceDefaults()` [adds the standard handler to every client](https://github.com/dotnet/aspire/blob/release/13.5/src/Aspire.ProjectTemplates/templates/aspire-servicedefaults/Extensions.cs). Another `AddStandardResilienceHandler` on your client [adds a second handler](https://github.com/dotnet/extensions/blob/v11.1.0/src/Libraries/Microsoft.Extensions.Http.Resilience/Resilience/ResilienceHttpClientBuilderExtensions.Resilience.cs), and the first one still retries your POST. Turn the retries off in the `ServiceDefaults` project, or call `RemoveAllResilienceHandlers()` on your client before you add your own (also `EXTEXP0001`). This is from the docs and the source, not tested.
 - **Prefer an idempotency key over turning retries off.** Without retries you get one order and a caller that thinks it failed. With a key you get one order and, often, the real result. The key only helps if the server checks it, so for someone else's API, read their docs first.
 - **Make the key unique where you commit.** Use a unique constraint on the key, in the same transaction as the order. A "have I seen this key?" check at the start is not enough on its own: it let a second order through here. Work before the commit still runs twice, so pass payment calls the same key. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) for the same pattern on the message side.
 - **Create the key once per business operation, not per attempt.** In the test, a header set on the request before `SendAsync` arrived with every retry: the server matched it on the second and third POST. A `DelegatingHandler` added below the resilience handler runs once per attempt, on that same request object. If it overwrites the header with a new GUID each time, the key dedupes nothing: in a test, one call then made two orders (503 once) or four (503 always, slow server), on a server that dedupes correctly. Set the key only if the header is absent, or add the handler before `AddStandardResilienceHandler`: both gave one order. But a key made in a handler is still new for every `SendAsync` call. If your code or your user may try again later, create the key with the operation and set the header yourself.
