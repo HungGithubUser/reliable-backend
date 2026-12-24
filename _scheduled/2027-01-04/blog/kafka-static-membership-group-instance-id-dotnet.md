@@ -46,7 +46,7 @@ With this, a consumer can "leave and rejoin a group within the configured `sessi
 
 ## The test
 
-Testcontainers starts a broker. A topic has six partitions, and a producer writes to every partition in turn, with a one-millisecond pause between messages, for the whole test. Three consumers share one group, two partitions each. Each consumer records the calls to its `SetPartitionsAssignedHandler` and `SetPartitionsRevokedHandler`, and the time of every message it consumes.
+Testcontainers starts a broker. A topic has six partitions, and a producer writes to every partition in turn, with a one-millisecond pause between messages, for the whole test. Three consumers share one group, two partitions each. In the static rolling restarts a second group of the same kind runs beside it and is never restarted, to show which gaps come from the machine. I added it after the measurements below. In five later runs the longest gaps on the other consumers' partitions were 36 to 246 ms, at most 23 ms above the untouched group's in the same period. Each consumer records the calls to its `SetPartitionsAssignedHandler` and `SetPartitionsRevokedHandler`, and the time of every message it consumes.
 
 From those times the test computes, for each partition, the longest stretch in which no consumer read a message from it. With nothing restarting, that was 26 to 44 ms, which is the resolution of everything below.
 

@@ -199,7 +199,7 @@ Redelivery on RabbitMQ needs the `rabbitmq_delayed_message_exchange` plugin. The
 
 ### The runs
 
-The final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs) ran twice, and the whole class took about 2 minutes each time. Earlier versions with the same configuration ran five more times with the same call counts and error queue contents (apart from the no-plugin case, which an earlier version watched for only 12 s), except one early run where a bus left running by a failed case added two calls to another case. That was a bug in the test, fixed since.
+The numbers here come from two runs of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs); the whole class took about 2 minutes each time. I have since made its checks less sensitive to a busy computer, and that version passed five of five runs. Earlier versions with the same configuration ran five more times with the same call counts and error queue contents (apart from the no-plugin case, which an earlier version watched for only 12 s), except one early run where a bus left running by a failed case added two calls to another case. That was a bug in the test, fixed since.
 
 ## What this test does not cover
 

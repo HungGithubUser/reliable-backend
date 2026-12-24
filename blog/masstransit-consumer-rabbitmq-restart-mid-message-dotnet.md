@@ -73,7 +73,7 @@ Both messages start at the same time. MassTransit's default prefetch is the larg
 
 Observers record whether `Consume` returned or threw, and whether the whole receive, including the ack, succeeded. `rabbitmqctl list_queues` shows the queue during the work, after things settle, and after the bus stops. `rabbitmqctl list_connections`, before and after, shows whether the connection was replaced.
 
-The three runs per scenario are with the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs). The restart and the 20-second freeze also ran three times with an earlier version, without the queue checks, with the same results. One heartbeat run, as the test prints it (shortened):
+The numbers here come from three runs per scenario of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs). I have since made its waits less sensitive to a busy computer. That version passed five of five runs, some with longer times. The restart and the 20-second freeze also ran three times with an earlier version, without the queue checks, with the same results. One heartbeat run, as the test prints it (shortened):
 
 ```
 BrokerFrozenFor40sWith5sHeartbeat (work 30 s):
@@ -122,7 +122,7 @@ The queue check is what shows the broker processed it. After the unfreeze, the q
 
 ## 3. Frozen for 40 seconds, 5-second heartbeat: the same duplicates as a restart
 
-This is the case where the heartbeat matters. RabbitMQ's docs say a peer is considered unreachable after two missed heartbeats. In RabbitMQ.Client 7.3.0 (the version MassTransit.RabbitMQ 8.5.13 brings in), the missed-heartbeat check runs once per heartbeat interval, and the client closes the connection when the missed count goes above 2. With a 5-second heartbeat that is 10 to 15 seconds after the broker stops answering.
+This is the case where the heartbeat matters. RabbitMQ's docs say a peer is considered unreachable after two missed heartbeats. In RabbitMQ.Client 7.3.0 (the version MassTransit.RabbitMQ 8.5.13 brings in), the missed-heartbeat check runs once per heartbeat interval, and the client closes the connection when the missed count goes above 2. With a 5-second heartbeat that is about 10 to 15 seconds after the broker stops answering.
 
 In the test, the broker was frozen at 1.2 to 1.8 seconds. MassTransit logged the channel shutdown at 15.3 seconds in all three runs, 13.5 to 14.1 seconds into the freeze, with reply code 0. That matches the client closing the connection itself: on missed heartbeats RabbitMQ.Client closes with initiator Library, code 0, "End of stream".
 
