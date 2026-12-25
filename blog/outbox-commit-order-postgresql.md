@@ -73,7 +73,7 @@ A row that commits late is simply picked up by the next poll (test `Asking_for_u
 - **Let the relay publish the whole table again.** That brings back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late.
 - **Stop the old relay, then mark only the rows up to its last id as published.** Rows above that id were never published, so leave them unmarked. The skipped rows stay lost, so before you mark, compare the table with what the consumers received.
 
-Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)).
+Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)). The lock needs a time limit for a machine that vanishes, or no relay publishes for about two hours with Linux defaults: [how to set it per transaction](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#alternatives).
 
 ### Rows that commit late are published late
 

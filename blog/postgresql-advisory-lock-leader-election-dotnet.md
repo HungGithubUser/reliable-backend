@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html
 - Summary: Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.
@@ -180,10 +180,11 @@ While a writer still hangs, the next try has to wait for it too. End that writer
 
 ## Alternatives
 
-- **Transaction-level locks.** `pg_try_advisory_xact_lock` is released when the transaction ends, so it cannot leak through the pool. Taken at the start of each batch's transaction, it lets one relay at a time run a batch, with no long-lived leader. Three conditions apply:
+- **Transaction-level locks.** `pg_try_advisory_xact_lock` is released when the transaction ends, so it cannot leak through the pool. Taken at the start of each batch's transaction, it lets one relay at a time run a batch, with no long-lived leader. Four conditions apply:
   - Call it inside an explicit transaction. In autocommit mode the lock is released as soon as that single statement finishes.
   - Take it before selecting the pending rows, under READ COMMITTED. Under REPEATABLE READ the snapshot can predate the previous holder's commit, so the next relay may publish the same batch again.
   - The transaction stays open across the broker publish. If the session dies meanwhile, the lock is free before the publish is done.
+  - If the machine [vanishes silently](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#silent) during the publish, PostgreSQL keeps this lock too. You can set the limits for this transaction only, without rights on the server: `set_config('tcp_keepalives_idle', '10', true)`, the same for `tcp_keepalives_interval` (5) and `tcp_keepalives_count` (4), and `tcp_user_timeout` (30000) for a machine that vanished before it acknowledged the last answer. [Another relay then took over](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs) after about 31 seconds. Behind PgBouncer, these settings only watch the pooler, so set its own `tcp_keepidle`, `tcp_keepintvl`, `tcp_keepcnt` and `tcp_user_timeout` as well.
 - **A library.** [DistributedLock.Postgres](https://github.com/madelson/DistributedLock/blob/master/docs/DistributedLock.Postgres.md) takes the same advisory locks and manages the connection for you. Watch the handle's [`HandleLostToken`](https://github.com/madelson/DistributedLock/blob/master/src/DistributedLock.Core/IDistributedSynchronizationHandle.cs), which reports a lost connection, and stop working when it is cancelled. If you give it a connection string, your writes go through other connections, so they still need the [fence](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#fence) above (from its docs, not tested).
 - **Row locks.** Claiming outbox rows with `FOR UPDATE SKIP LOCKED` lets several relays run at once without a leader (see [PostgreSQL as a job queue](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html)). The price is that order is only roughly kept, which matters for an outbox; see [sequence ids and commit order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 

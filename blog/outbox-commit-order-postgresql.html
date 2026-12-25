@@ -135,7 +135,7 @@ commit;                                 -- a crash before this publishes the bat
 <li><strong>Let the relay publish the whole table again.</strong> That brings back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late.</li>
 <li><strong>Stop the old relay, then mark only the rows up to its last id as published.</strong> Rows above that id were never published, so leave them unmarked. The skipped rows stay lost, so before you mark, compare the table with what the consumers received.</li>
 </ul>
-<p>Run one relay at a time. <code>skip locked</code> stops two relays publishing the same row twice, but they can still publish one order&#39;s events out of order (<a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay with an advisory lock</a>).</p>
+<p>Run one relay at a time. <code>skip locked</code> stops two relays publishing the same row twice, but they can still publish one order&#39;s events out of order (<a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay with an advisory lock</a>). The lock needs a time limit for a machine that vanishes, or no relay publishes for about two hours with Linux defaults: <a href="postgresql-advisory-lock-leader-election-dotnet.html#alternatives">how to set it per transaction</a>.</p>
 <h3>Rows that commit late are published late</h3>
 <p>So the outbox is not read in strict <code>seq</code> order (<code>seq</code> is an identity column, handed out at insert). For messages about <em>different</em> orders that does not matter. For messages about the <em>same</em> order it would, and in reliable-orders it cannot happen:</p>
 <ul>

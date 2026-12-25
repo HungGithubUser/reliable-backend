@@ -53,7 +53,7 @@ Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. A
 
 ## Leaving MassTransit v8: what happens to waiting messages
 
-**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs:
+**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs ([the tests are on GitHub](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)):
 
 | Left behind by v8 | After the switch to Wolverine |
 |---|---|

@@ -113,7 +113,7 @@ Tested with two replicas, with `OrderPlaced` held back. How often it happens oth
 
 **Fix**
 
-Run one active relay: take a PostgreSQL advisory lock (`pg_try_advisory_xact_lock`) at the start of each batch and skip the batch if another instance holds it. If one relay is not enough, partition the outbox by key (`(hashtext(stream_id::text) & 1) = n`), one relay per partition.
+Run one active relay: take a PostgreSQL advisory lock (`pg_try_advisory_xact_lock`) at the start of each batch and skip the batch if another instance holds it. If one relay is not enough, partition the outbox by key (`(hashtext(stream_id::text) & 1) = n`), one relay per partition. In the same transaction, set `tcp_keepalives_*` and `tcp_user_timeout`: otherwise a machine that vanishes can keep the lock for about two hours (added on 25 December 2026).
 
 **Effort**
 
@@ -252,8 +252,9 @@ A client also gets a 30-minute walkthrough call. If you want the fixes done, I i
 **Since this report: all seven findings are fixed.**
 
 - **F1, F2:** fixed, each with a test that failed before the fix. **F3:** fixed with one setting, the timeout tested above. [How, and why those fixes](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). The F1 fix was later extended to outages longer than five minutes.
+- **Found later, a gap in the F2 fix:** this report missed it, and my own second review found it on 25 December 2026. If the machine of the active relay vanished without closing its connection, PostgreSQL kept the lock, and no replica published: for about two hours with Linux defaults. Fixed the same day: in [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs), another replica takes over after about 31 seconds.
 - **F3, the throughput part** (16 December): fixed by `linger.ms=0`, with an opt-in pipelined relay ([measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html)).
-- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). Added on 25 December: consumer lag per partition, and a check that reports when messages wait and the consumer has not moved for 5 minutes, or when Kafka does not answer. The repo has no alert rules: those belong in your monitoring.
+- **F4:** a monitor exports outbox age and open dead letters as metrics and drives `/health/ready` ([README](https://github.com/HungGithubUser/reliable-orders#is-it-healthy-health-checks-and-metrics)). Added on 25 December: consumer lag per partition, and a check that reports when messages wait and the consumer has not moved for 5 minutes, or when Kafka does not answer. Its limit: on a topic with transactional producers, which this service does not use, it can call a consumer stuck that has read everything. The repo has no alert rules: those belong in your monitoring.
 - **F5** (16 December): replay and skip endpoints and per-order parking ([details](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html)). A dead letter now keeps its key and, since 25 December, its topic, partition and offset.
 - **F6:** a cleanup job deletes old outbox rows (16 December) and processed-message ids.
 - **F7:** fixed as recommended.
