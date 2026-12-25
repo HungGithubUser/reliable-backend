@@ -115,7 +115,9 @@ Some numbers may not reach 0:
 - **The queue,** because another team keeps publishing, **or the delayed messages,** because one is scheduled for next week. Wolverine handled both kinds once in the test, so you can switch.
 - **`OutboxMessage`.** Do not switch. Rows with an `OutboxId` wait for the outbox delivery, so check that it runs. Rows with an `InboxMessageId` belong to a message that a consumer has not finished; look for that message in the queue or in `_error`.
 
-**4. Stop every v8 instance that consumes from this queue, count `OutboxMessage` once more, then start Wolverine.** v8 can write a row between your last check and the stop. If the count is not 0, first start v8 once more with the outbox delivery but without consumers, until it is 0. Both consuming at once was not tested. A normal rolling update in Kubernetes does exactly that, so scale v8 to 0 and wait until its pods are gone before you deploy.
+**4. Stop every v8 instance that consumes from this queue, count `OutboxMessage` once more, then start Wolverine.** A v8 process that is killed can leave rows behind, also when your last count was 0. If the count is not 0, do not start Wolverine yet: start v8 again **with its consumers** and its outbox delivery, and go back to step 3. In the test, v8 without consumers did not send these rows. With consumers it sent them all within 8 seconds.
+
+A normal rolling update in Kubernetes lets both consume at once. In the test that lost nothing and handled nothing twice, as long as v8 stopped normally. But failed messages ended in two places, `orders_error` and `wolverine_dead_letters`, and when v8 was killed, Wolverine could handle an order that v8 had already handled. So scale v8 to 0 and wait until its pods are gone before you deploy.
 
 **5. Send one message and follow it.** Check its result in your own tables, and check that `wolverine_dead_letters` is empty. Then start the publishers. Leave the exchanges that MassTransit made: services on v8 still publish through them.
 
