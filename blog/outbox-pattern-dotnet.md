@@ -98,7 +98,7 @@ If anything throws before `CommitAsync`, PostgreSQL rolls back both inserts. The
 
 Add the outbox row to the same `DbContext` as the change and call `SaveChanges` once: [one call is one transaction](https://learn.microsoft.com/en-us/ef/core/saving/transactions). Two traps:
 
-- **Keep `seq` as the primary key.** EF Core inserts the rows of one `SaveChanges` in key order, not in the order you added them. With a version 7 UUID as the key, 196 to 199 of 200 saves with 5 rows each were numbered in the wrong order; with `seq`, none ([the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs), EF Core 10 on PostgreSQL 17).
+- **Keep `seq` as the primary key.** EF Core inserts the rows of one `SaveChanges` in key order, not in the order you added them. With a version 7 UUID as the key, 193 to 200 of 200 saves with 5 rows each were numbered in the wrong order; with `seq`, none ([the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs), EF Core 10 on PostgreSQL 17).
 - **`EnableRetryOnFailure` with your own transaction** can write a message for an order that does not exist: [how to retry it safely](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
 
 ## Step 3: the relay

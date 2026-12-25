@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL + PgBouncer Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html
 - Summary: Session advisory locks, SET and LISTEN break, mostly without an error. With max_prepared_statements=0, prepared commands failed or got wrong results.
@@ -29,7 +29,7 @@ You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. Wha
 | `SET statement_timeout` | Another instance inherited it; its 2-second query was cancelled after 1.2 s | Silent, then an error somewhere else |
 | Npgsql default reset on close | One instance's reset wiped another instance's setting and released its advisory lock | Silent |
 | Explicit `Prepare()`, `max_prepared_statements=0` | 42P05 "already exists"; with a pool of 2, an instance got another instance's query result | Loud, and silent |
-| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05; in one run a 4th got another instance's result every time | Both |
+| Automatic preparation, `max_prepared_statements=0` | 3 of 8 connections failed every command with 42P05; in 1 of 3 runs, and in 28 of 40 later ones, a 4th got another instance's result | Both |
 | Prepared statements, `max_prepared_statements=200` | All correct; after a migration, some [can fail until `RECONNECT`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do) | Works |
 | `LISTEN` | The notification never arrived | Silent |
 | `pg_advisory_xact_lock` | Worked: the second instance waited, then got it | Works |
@@ -148,7 +148,7 @@ Npgsql's automatic preparation (`Max Auto Prepare=10;Auto Prepare Min Usages=2`)
 
 Each worker ran 150 commands, and the counts are whole workers, except one extra error in run 2: 450 errors is 3 of the 8 connections failing every command, and the 150 wrong results in run 1 are one more connection getting another instance's result on every command. The test asserts only that fewer than 1,200 succeeded with 0, and all 1,200 with 200.
 
-The wrong results appeared in one run of three. That is the problem with them: a test run can pass while production returns another tenant's row.
+The wrong results appeared in one run of three. They are not rare: in 40 more runs on GitHub's machines (25 December 2026) they appeared in 28, with 131 to 164 wrong results each. But 12 runs had none. That is the problem with them: a test run can pass while production returns another tenant's row.
 
 ### The fix: a non-zero `max_prepared_statements`
 

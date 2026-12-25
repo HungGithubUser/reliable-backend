@@ -185,7 +185,7 @@ await tx.CommitAsync(ct);
 <h3 id="ef-core">With EF Core</h3>
 <p>Add the outbox row to the same <code>DbContext</code> as the change and call <code>SaveChanges</code> once: <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions">one call is one transaction</a>. Two traps:</p>
 <ul>
-<li><strong>Keep <code>seq</code> as the primary key.</strong> EF Core inserts the rows of one <code>SaveChanges</code> in key order, not in the order you added them. With a version 7 UUID as the key, 196 to 199 of 200 saves with 5 rows each were numbered in the wrong order; with <code>seq</code>, none (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs">the test</a>, EF Core 10 on PostgreSQL 17).</li>
+<li><strong>Keep <code>seq</code> as the primary key.</strong> EF Core inserts the rows of one <code>SaveChanges</code> in key order, not in the order you added them. With a version 7 UUID as the key, 193 to 200 of 200 saves with 5 rows each were numbered in the wrong order; with <code>seq</code>, none (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs">the test</a>, EF Core 10 on PostgreSQL 17).</li>
 <li><strong><code>EnableRetryOnFailure</code> with your own transaction</strong> can write a message for an order that does not exist: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">how to retry it safely</a>.</li>
 </ul>
 

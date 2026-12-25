@@ -24,7 +24,7 @@ To use less, lower `queued.max.messages.kbytes`, and with a fast handler lower `
 - **[`queued.max.messages.kbytes=4096`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html#lower)** brought the growth down to 14 to 17 MB. A handler that takes no time then read 12.7 to 39.7 MB/s instead of 280 to 300 MB/s, until [`fetch.queue.backoff.ms`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html#backoff) was lowered as well (240 to 256 MB/s at 10 ms).
 - **[`Pause` drops the queue](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html#pause):** the memory came back, and after `Resume` the same 65 MB was fetched from the broker a second time.
 
-Tested with Confluent.Kafka 2.16.0 (librdkafka 2.16.0), .NET 10 in the Linux SDK container (x64, glibc), one broker from `confluentinc/cp-kafka:7.7.1`. The settings are librdkafka's, so this is about Confluent.Kafka 2.x; the 4.x prerelease is built on a different client. Eight runs; ranges are over those runs, except for two control rows in the table on lowering the limit, which were added for the last three. MB means 1024 × 1024 bytes. All numbers are from [KafkaConsumerMemory.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests).
+Tested with Confluent.Kafka 2.16.0 (librdkafka 2.16.0), .NET 10 in the Linux SDK container (x64, glibc), one broker from `confluentinc/cp-kafka:7.7.1`. The settings are librdkafka's, so this is about Confluent.Kafka 2.x; the 4.x prerelease is built on a different client. Eight runs on one machine; ranges are over those runs, except for two control rows in the table on lowering the limit, which were added for the last three. On 25 December 2026 I repeated the cases with larger fetches 25 times or more on GitHub's machines. Two of them can end much higher or lower than in the eight runs, and the text says where. MB means 1024 × 1024 bytes. All numbers are from [KafkaConsumerMemory.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaConsumerMemory.Tests).
 
 ## The test: a slow handler on a full topic
 
@@ -54,7 +54,7 @@ Whichever is reached first stops the fetching: the kilobyte limit "has higher pr
 | 3 consumers in one process, 1 partition each | 189.8 MB | **275–279 MB** | 8.6 MB |
 | 100-byte messages, 3 partitions | 11.2 MB (117,543–117,861 messages) | 54 MB | 1.7 MB |
 | 100-byte messages, 1 partition | 10.0–10.4 MB (104,990–108,700 messages) | 49–51 MB | 1.7 MB |
-| `max.partition.fetch.bytes` = 16 MB, 3 partitions | 105.6 MB | **152–153 MB** | 3.3 MB |
+| `max.partition.fetch.bytes` = 16 MB, 3 partitions | 105.6 MB (75.3 MB in 1 of 26 later runs) | **152–153 MB** (111 MB in that run) | 3.3 MB |
 
 Each consumer was watched for ten seconds, in which its handler got through fewer than 1,900 messages per consumer instance. The peak is the highest of the samples.
 
@@ -92,7 +92,9 @@ librdkafka [multiplies the setting by 1,000](https://github.com/confluentinc/lib
 
 The reference says as much: the value "may be overshot by fetch.message.max.bytes", which is the per-partition fetch size, also known as `max.partition.fetch.bytes`, 1 MB by default. With three partitions that is up to 3 MB.
 
-The last row raises it to 16 MB per partition, as a service might do for large messages. One response for three partitions can then carry 48 MB. The queue reached 105.6 MB in every run, and the process grew by 152 to 153 MB.
+The last row raises it to 16 MB per partition, as a service might do for large messages. One response for three partitions can then carry 48 MB. The queue reached 105.6 MB in the eight runs, and the process grew by 152 to 153 MB.
+
+It is not always that number. In 26 runs on GitHub's machines it was 105.4 to 106.2 MB in 25, and 75.3 MB in one. The sizes explain both. One partition's share of a response was about 15 MB. Four shares are 60 MB, still under the limit, so the client fetches again. The last response then brings one, two or three shares, and the queue ends at five to seven of them: 75 to 105 MB. I worked this out from the sizes; I did not log the responses. For a memory limit, count the most: the queue limit plus one full response.
 
 The total a broker returns in one response is bounded by `fetch.max.bytes`, 50 MB by default, so a consumer with fifty partitions on one broker could overshoot by a similar amount without changing any setting. I measured three partitions and one broker, not that case.
 
@@ -103,7 +105,7 @@ The total a broker returns in one response is bounded by `fetch.max.bytes`, 50 M
 | `queued.max.messages.kbytes=4096`, 1,000-byte messages | 6.4 MB | 14–17 MB |
 | the same, with `fetch.max.bytes` = 50 MB set explicitly (three runs) | 6.4 MB | 14–15 MB |
 | the same, with `max.partition.fetch.bytes` = 16 MB and `fetch.max.bytes` not set (three runs) | 7.4 MB | 17 MB |
-| the same, with `max.partition.fetch.bytes` = 16 MB and `fetch.max.bytes` = 50 MB set explicitly | 14.9 MB | 27–28 MB |
+| the same, with `max.partition.fetch.bytes` = 16 MB and `fetch.max.bytes` = 50 MB set explicitly | 14.9 MB (**45.1 MB** in 1 of 25 later runs) | 27–28 MB (**70 MB** in that run) |
 | `queued.min.messages=10000`, 100-byte messages | 3.4 MB (36,131–36,132 messages) | 20 MB |
 
 With a 3.9 MB limit (4,096,000 bytes) the queue held 6.4 MB: the limit plus the fetch that crossed it. When the application has not set `fetch.max.bytes`, the client [lowers it to the queue limit](https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_conf.c#L4536-L4556).
@@ -114,9 +116,9 @@ The next three rows change the two fetch settings one at a time, then together:
 
 - **`fetch.max.bytes` set to 50 MB**, with a partition's fetch still at 1 MB, changed nothing: 6.4 MB again.
 - **`max.partition.fetch.bytes` raised to 16 MB**, with `fetch.max.bytes` left unset, added 1 MB: 7.4 MB.
-- **Both together** held 14.9 MB, in all eight runs. I have no explanation for that number: it is more than either setting gave alone, and far less than the limit plus one 48 MB response.
+- **Both together** held 14.9 MB in the eight runs. That is one partition's share of a response, and it is already over the limit. But the first response can carry all three partitions: in 1 of 25 runs on GitHub's machines the queue held 45.1 MB, and the process grew by 70 MB.
 
-Neither setting alone moved the queue much and the two together more than doubled it, so if you lower the queue limit, do not raise both.
+Neither setting alone moved the queue much. The two together more than doubled it, and once made it seven times as large. So if you lower the queue limit, do not raise both. If you must, plan for the limit plus one full response, here about 50 MB, not for the 14.9 MB.
 
 ### For small messages, lower `queued.min.messages`
 
@@ -181,7 +183,7 @@ Start from a budget. For each consumer instance in the process, the queue can ho
 What the process needed on top of the queued bytes:
 
 - **At the default limits** the process grew by roughly 500 bytes per queued message on top of the payload. With messages of 1 KB or more, that is about 100 MB per consumer instance that is behind; more if the fetch sizes were raised, or with many partitions, several brokers or compressed messages.
-- **At lowered limits** a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, two to three times the queue itself. Take the growth for a lowered limit from the tables.
+- **At lowered limits** a fixed part dominates and that figure under-predicts: the 6.4 MB queue came with 14 to 17 MB of growth, two to three times the queue itself. Take the growth for a lowered limit from the tables. If you raised both fetch settings, use the highest number there (70 MB), not the usual one.
 
 The managed heap needs its own room: in a container with a memory limit, the .NET GC by default [lets the heap grow to 75% of that limit](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector#heap-hard-limit-percent), and this queue comes on top. If the two do not fit together, lower the percentage with `System.GC.HeapHardLimitPercent` in `runtimeconfig.json`, or with the environment variable `DOTNET_GCHeapHardLimitPercent`. The variable takes a hexadecimal value: `32` means 50%. I did not test this setting here.
 

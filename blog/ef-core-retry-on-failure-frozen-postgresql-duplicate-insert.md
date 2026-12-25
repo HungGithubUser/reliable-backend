@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html
 - Summary: When PostgreSQL froze in SaveChanges, the retry saved a row with a database-generated key twice, with no error. Fix: a client key plus verifySucceeded.
@@ -115,7 +115,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -> success, 1 row
 
 The commit timed out at 9 seconds, and EF called `verifySucceeded`. Its connection open waited until the server resumed at 12 seconds, only just inside its 3-second timeout. The query then found the row, and EF reported success without running the INSERT again. One row, and the caller was told the truth.
 
-Had that open timed out, EF would have retried the check: it runs `verifySucceeded` through the same retrying strategy. The docs warn about exactly this: the context used for the check needs an execution strategy, because the connection is likely to fail again.
+If that open times out, EF retries the check: it runs `verifySucceeded` through the same retrying strategy. That happened in 1 of 40 later runs on GitHub's machines (25 December 2026). The second check found the row, and there was still one row. The docs warn about exactly this: the context used for the check needs an execution strategy, because the connection is likely to fail again.
 
 ### What `verifySucceeded` needs from you
 

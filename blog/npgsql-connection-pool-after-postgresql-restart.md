@@ -38,7 +38,7 @@ Each scenario opens 10 connections, uses them, and closes them, so the pool hold
 | Restart, then `NpgsqlConnection.ClearPool` | 0 |  |
 | Restart, `Connection Idle Lifetime=2;Connection Pruning Interval=1` | 1 right away, 0 after 3 s | `PostgresException` 57P01 |
 | Restart, `Connection Lifetime=2` | 1 right away, 0 after 3 s | `PostgresException` 57P01 |
-| Restart, `Keepalive=1` | 1 right away, 0 after 3 s | `PostgresException` 57P01 |
+| Restart, `Keepalive=1` | 1 right away (0 if the restart takes longer than the 1 s), 0 after 3 s | `PostgresException` 57P01 |
 | Restart, `Tcp Keepalive=true`, after 3 s | 1 | `PostgresException` 57P01 |
 | EF Core, no retry strategy | 1 | `InvalidOperationException` <- `PostgresException` 57P01 |
 | EF Core, `EnableRetryOnFailure()` | **0** (1 hidden retry) |  |
@@ -87,7 +87,7 @@ From the [connection string parameters](https://www.npgsql.org/doc/connection-st
 
 I set the lifetimes and `Keepalive` to 1 or 2 seconds. Idle lifetime and keepalive act on timers in the background; connection lifetime is checked by age when an idle connection is taken from the pool.
 
-**Requests right after the restart:** these came 0.5 to 0.8 seconds after the connections were last used. No setting had acted yet in my five local runs, and the first request failed as before. It is a race, though: on a GitHub Actions runner the 1-second keepalive ping got there first once, and no request failed. The test now accepts either outcome for these cases.
+**Requests right after the restart:** these came 0.5 to 0.8 seconds after the connections were last used. No setting had acted yet in my five local runs, and the first request failed as before. It is a race, though, and the length of the restart decides it. In 40 runs on GitHub's machines (25 December 2026) the 1-second keepalive ping got there first in the 34 runs where the restart took 1.2 seconds or more, and no request failed. In the 6 runs with a restart of 0.5 seconds or less, the first request failed. The test accepts either outcome.
 
 **Requests 3 seconds later:** idle lifetime, connection lifetime and keepalive had each removed the dead connections, and all 20 succeeded.
 
@@ -121,7 +121,9 @@ A third test sends one request every 100 milliseconds, starting 1 second before 
 | EF Core, no retry | 35 to 36 | 4 to 6 | 5 to 13 ms |
 | EF Core, `EnableRetryOnFailure()` | 24 to 27 | **0** | 1034 to 1104 ms |
 
-Without retries, the failures were one 57P01 (the request that found the dead pooled connection) followed by 3 to 5 failed opens: `NpgsqlException` wrapping a `SocketException`, while nothing listened on the port. Once, in an earlier version of the test, one open got 57P03, `cannot_connect_now`, instead: the server was listening but still starting. In the five final runs, 57P03 showed up only once, in the EF retry case below. All of these were transient, and none took longer than 13 milliseconds. The failures stopped by the time the server accepted connections again.
+Without retries, the failures were one 57P01 (the request that found the dead pooled connection) followed by 3 to 5 failed opens: `NpgsqlException` wrapping a `SocketException`, while nothing listened on the port. Once, in an earlier version of the test, one open got 57P03, `cannot_connect_now`, instead: the server was listening but still starting. In the five final runs, 57P03 showed up only once, in the EF retry case below. All of these were transient, and none took longer than 13 milliseconds. In these five runs the failures stopped by the time the server accepted connections again.
+
+**Added on 25 December 2026:** with Npgsql 10.0.2 that is not certain. In 1 of 20 later runs on GitHub's machines, 29 more requests failed with `ObjectDisposedException` after the server was back, until the test ended. It looks like the bug described at the top of this page. In 20 runs with 10.0.4 it did not happen.
 
 With `EnableRetryOnFailure()`, no request failed. The interceptor saw 2 failures in each run: the 57P01, then one failed open (a `SocketException`, or 57P03 in one run). EF's first retry is immediate and hits the server while it is down; the second waits about a second, and by then the server was back. So the slowest request took about a second, and fewer requests went out in the same time.
 

@@ -136,7 +136,7 @@ In the test, every handler succeeded, in both runs and at both levels, and the f
 | Serializable, run 1 | 63 | 19 + 24 | 1 / 1 / 12 / 6 | 4.37 s |
 | Serializable, run 2 | 60 | 19 + 21 | 1 / 2 / 13 / 4 | 4.22 s |
 
-The first 19 failures in every run are forced by the barrier, as in section 1. The rest, 19 to 24, depend on how many handlers retry at the same moment.
+The first 19 failures in every run are forced by the barrier, as in section 1. The rest, 19 to 24 here and 17 to 27 in 40 later runs on GitHub's machines (25 December 2026), depend on how many handlers retry at the same moment.
 
 ### Almost all of the 4 seconds was waiting
 
@@ -153,7 +153,7 @@ The database work is a small part of that. Without retries, the burst at repeata
 
 ### How close it came to the limit
 
-The worst handler used 4 of its 7 attempts. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. In a separate test with more handlers, some did wait those out and then failed with `RetryLimitExceededException` after about a minute: 3 of 200 handlers in one of three runs. A slower network makes it much worse. With 5 ms added in each direction, 20 handlers all succeeded but needed up to 59 seconds, and 11 to 15 of 50 failed.
+The worst handler used 4 of its 7 attempts. In the 40 later runs, each at both levels, a handler needed a fifth attempt in 2 of 80 cases; none gave up. With durable commits it took 40 to 48 retries, and in one of six runs a handler needed a fifth attempt and the run took 12 seconds. The next delays would have been about 7, 15 and 30 seconds. In a separate test with more handlers, some did wait those out and then failed with `RetryLimitExceededException` after about a minute: 3 of 200 handlers in one of three runs. A slower network makes it much worse. With 5 ms added in each direction, 20 handlers all succeeded but needed up to 59 seconds, and 11 to 15 of 50 failed.
 
 ### Compared with a concurrency token
 
