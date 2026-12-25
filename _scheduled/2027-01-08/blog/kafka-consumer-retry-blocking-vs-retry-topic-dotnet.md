@@ -47,7 +47,7 @@ The table covers messages sent while `order-0` version 5 was being retried, by w
 
 In every run of these four strategies, no message was lost and none was handled twice.
 
-The snippets below are shortened. The code in the test differs slightly: it publishes to the same partition number of the retry topic, and every loop polls with `Consume` and a 50 ms timeout.
+The snippets below are shortened. The code in the test differs slightly: it publishes to the same partition number of the retry topic, and every loop polls with `Consume` and a 50 ms timeout. In a `BackgroundService` on .NET 8 or 9, make `await Task.Yield();` the first line of `ExecuteAsync`: without it, a blocking loop [holds up the start of the host](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks).
 
 ### Retry in place: every partition of the consumer waits
 
@@ -160,7 +160,7 @@ So blocking retries need a total that stays well under `max.poll.interval.ms`, a
 - **Messages that stand alone:** a retry topic. Nothing waits, and the order it gives up was not needed.
 - **Order matters per key and one key must not hold up the rest of its partition:** parking the key, with the parked set stored where every instance and every restart can see it. That is a real piece of infrastructure to build and test, so check first whether pausing the partition is good enough.
 
-None of these says what to do with a message that never succeeds. That needs an attempt limit and a dead-letter topic in every variant; see [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
+None of these says what to do with a message that never succeeds. That needs an attempt limit and a dead-letter topic in every variant. **Do not count an outage against that limit.** While the database or the API is down, every message fails, so a fixed number of attempts dead-letters healthy messages: [6 of them in a 20-second outage](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html#f1), in another test. Wait until it is back, with an alert on consumer lag, and pause the partition if that can take minutes. The code is in [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up).
 
 ## What this test does not cover
 
@@ -178,7 +178,7 @@ None of these says what to do with a message that never succeeds. That needs an 
 - [ ]  Offsets are stored after the message is handled or safely published elsewhere (`EnableAutoOffsetStore = false`).
 - [ ]  With a retry topic, the handler is safe when an older event arrives after a newer one for the same key, or the key is parked.
 - [ ]  The handler is idempotent: every variant can deliver a message twice after a crash or a rebalance.
-- [ ]  A message that never succeeds ends in a dead-letter topic after a fixed number of attempts, with an alert.
+- [ ]  A message that keeps failing while its database and APIs work ends in a dead-letter topic after a fixed number of attempts, with an alert. An outage does not use up those attempts.
 
 More: [retries, backoff and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), [ordering with Kafka in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html), [a slow Kafka handler and max.poll.interval.ms](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html) and [Kafka in .NET, tested: where messages get lost, duplicated or stuck](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).
 

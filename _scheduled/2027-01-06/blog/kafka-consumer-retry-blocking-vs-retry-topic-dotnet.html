@@ -120,7 +120,7 @@
 </tbody>
 </table></div>
 <p>In every run of these four strategies, no message was lost and none was handled twice.</p>
-<p>The snippets below are shortened. The code in the test differs slightly: it publishes to the same partition number of the retry topic, and every loop polls with <code>Consume</code> and a 50 ms timeout.</p>
+<p>The snippets below are shortened. The code in the test differs slightly: it publishes to the same partition number of the retry topic, and every loop polls with <code>Consume</code> and a 50 ms timeout. In a <code>BackgroundService</code> on .NET 8 or 9, make <code>await Task.Yield();</code> the first line of <code>ExecuteAsync</code>: without it, a blocking loop <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks">holds up the start of the host</a>.</p>
 
 <h3 id="in-place">Retry in place: every partition of the consumer waits</h3>
 <pre><code>var result = consumer.Consume(stoppingToken);
@@ -207,7 +207,7 @@ consumer.StoreOffset(result);</code></pre>
 <li><strong>Messages that stand alone:</strong> a retry topic. Nothing waits, and the order it gives up was not needed.</li>
 <li><strong>Order matters per key and one key must not hold up the rest of its partition:</strong> parking the key, with the parked set stored where every instance and every restart can see it. That is a real piece of infrastructure to build and test, so check first whether pausing the partition is good enough.</li>
 </ul>
-<p>None of these says what to do with a message that never succeeds. That needs an attempt limit and a dead-letter topic in every variant; see <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</p>
+<p>None of these says what to do with a message that never succeeds. That needs an attempt limit and a dead-letter topic in every variant. <strong>Do not count an outage against that limit.</strong> While the database or the API is down, every message fails, so a fixed number of attempts dead-letters healthy messages: <a href="fixing-reliability-review-findings.html#f1">6 of them in a 20-second outage</a>, in another test. Wait until it is back, with an alert on consumer lag, and pause the partition if that can take minutes. The code is in <a href="retries-dead-letters-dotnet.html#give-up">retries, backoff and dead letters</a>.</p>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
@@ -226,7 +226,7 @@ consumer.StoreOffset(result);</code></pre>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Offsets are stored after the message is handled or safely published elsewhere (<code>EnableAutoOffsetStore = false</code>).</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> With a retry topic, the handler is safe when an older event arrives after a newer one for the same key, or the key is parked.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The handler is idempotent: every variant can deliver a message twice after a crash or a rebalance.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> A message that never succeeds ends in a dead-letter topic after a fixed number of attempts, with an alert.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A message that keeps failing while its database and APIs work ends in a dead-letter topic after a fixed number of attempts, with an alert. An outage does not use up those attempts.</li>
 </ul>
 <p>More: <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters in .NET</a>, <a href="kafka-ordering-dotnet.html">ordering with Kafka in .NET</a>, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow Kafka handler and max.poll.interval.ms</a> and <a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a>.</p>
   </article>
