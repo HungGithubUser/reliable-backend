@@ -463,11 +463,11 @@
       <description>Kafka promises order, with conditions. Where messages get reordered between your database and your consumer, the .NET partitioner default that surprises Java teams, and how to design so that order matters less.</description>
     </item>
     <item>
-      <title>Retries, backoff and dead letters in .NET: failing without losing messages</title>
+      <title>A message keeps failing in .NET: retry it, park it, replay it safely</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html</guid>
       <pubDate>Tue, 15 Dec 2026 06:45:00 GMT</pubDate>
-      <description>A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with.</description>
+      <description>One Kafka message blocks your .NET consumer, or the dead-letter queue is full: which errors to retry, when to park, how to replay in order. One C# file.</description>
     </item>
     <item>
       <title>Idempotent consumers in .NET: making at-least-once delivery safe</title>

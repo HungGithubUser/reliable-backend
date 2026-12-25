@@ -58,7 +58,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## The consumer is stuck, slow or keeps failing
 
-- Any broker[Retries, backoff and dead letters: failing without losing messages](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) 15 Dec 2026
+- Any broker[A message keeps failing in .NET: retry it, park it, replay it safely](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) 15 Dec 2026
 - RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 - RabbitMQ[Consumer timeout: RabbitMQ 4.1 acted after 60 s and closed the whole channel](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) 17 Dec 2026
 - RabbitMQ[Dead-letter queues: setup, delayed retries, and the nack that keeps looping](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html) 16 Dec 2026

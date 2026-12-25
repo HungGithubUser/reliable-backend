@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Retries, backoff and dead letters in .NET message consumers</title>
-<meta name="description" content="Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.">
+<meta name="description" content="One Kafka message blocks your .NET consumer, or the dead-letter queue is full: which errors to retry, when to park, how to replay in order. One C# file.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Retries, backoff and dead letters in .NET message consumers">
-<meta property="og:description" content="Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.">
+<meta property="og:description" content="One Kafka message blocks your .NET consumer, or the dead-letter queue is full: which errors to retry, when to park, how to replay in order. One C# file.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -91,228 +91,547 @@
     main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
   }
   /* end fix-layout */
+  details.more { margin:16px 0; border:1px solid var(--line); border-radius:10px; background:#fff; padding:0 16px; } details.more > summary { cursor:pointer; font-weight:600; padding:10px 0; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Retries, backoff and dead letters in .NET: failing without losing messages · Reliable Backend","description":"Retry only what a later attempt can fix, wait longer each time, and retry at one layer. Three layers with 3 retries each turn one request into 64 calls.","url":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A message keeps failing in .NET: retry it, park it, replay it safely · Reliable Backend","description":"One Kafka message blocks your .NET consumer, or the dead-letter queue is full: which errors to retry, when to park, how to replay in order. One C# file.","url":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Retries, backoff and dead letters in .NET: failing without losing messages</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16 December 2026: per-entity parking and replay with code; timeouts, retry budgets and circuit breaker defaults) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
-<p>Picture a database that has a bad two minutes. Every service that talks to it starts seeing timeouts, and every one of them retries, immediately, three times. Each retry is one more query against a database that is already struggling, so the bad two minutes become a bad twenty. Nobody wrote a bug. Everybody wrote a retry.</p>
-<p>So when a message fails in your .NET consumer, should you retry it, how long do you wait, and when do you give up? The short answer:</p>
-<ul>
-<li><strong><a href="#classify">Retry only what a later attempt can fix</a>:</strong> a timeout, a deadlock, a broker electing a leader. Not a payload that cannot be deserialized, and not a bug.</li>
-<li><strong><a href="#wait">Wait longer after each failure</a></strong>, up to a cap, and with a random part when you run more than one instance.</li>
-<li><strong><a href="#give-up">Retry at one layer, with a limit</a>.</strong> Three layers with 3 retries each turn one request into 64 calls.</li>
-<li><strong><a href="#dead-letters">Then park the message</a></strong> in a dead-letter store that somebody watches and can replay.</li>
-</ul>
-<p><strong>Which one do you need?</strong> For a Kafka consumer:</p>
-<div style="overflow-x:auto"><table>
-<thead><tr><th>What is going on</th><th>What to do with the message</th></tr></thead>
-<tbody>
-<tr><td>A database or an API is down, and order matters</td><td><a href="#give-up">Wait and retry in place</a>, with an alert on consumer lag. For waits near 5 minutes, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">pause and keep polling</a>.</td></tr>
-<tr><td>A database or an API is down, and each message stands alone</td><td>Move it to <a href="#blocking-retries-keep-the-order-retry-topics-keep">a retry topic</a>. The other messages do not wait.</td></tr>
-<tr><td>One message always fails, and the others do not depend on it</td><td><a href="#dead-letters">Dead-letter it</a> after a few attempts and go on.</td></tr>
-<tr><td>One message always fails, and later messages of the same order depend on it</td><td>Dead-letter it, and <a href="#dead-letters">park the later messages of that order</a> behind it.</td></tr>
-</tbody>
-</table></div>
-<p>The examples use Kafka and PostgreSQL, from the example service <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>; the HTTP defaults are those of <code>Microsoft.Extensions.Http.Resilience</code> 10.x. This is the third article in a series. The <a href="outbox-pattern-dotnet.html">outbox</a> made publishing safe, and <a href="idempotent-consumers-dotnet.html">idempotent consumers</a> made duplicates harmless.</p>
+  <h1>A message keeps failing in .NET: retry it, park it, replay it safely</h1>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: <a href="#corrections">what changed</a>) · 16 minutes to read, plus the code</p>
+<p><strong>First ask whether the database still answers. If it does not, wait: the message is fine, so do not park it. If it does, try the message a few times, then move it to a dead-letter table and go on with the next one. Hold back later messages of the same order. After the fix, replay them in order.</strong></p>
+<p><strong>This page is for you if</strong> one bad message blocks your .NET consumer right now (<a href="#blocked">start here</a>), or your dead-letter queue is full and nobody knows what to do with it (<a href="#full">start here</a>). To build it properly, take <a href="code/retries.cs" download>one C# file</a>, start it with <a href="#run">three commands</a>, and break it on purpose.</p>
+<figure style="max-width:480px;margin-left:auto;margin-right:auto"><a href="img/retry-or-park.svg" title="Open full size"><img src="img/retry-or-park.svg" alt="A message fails. If the database does not answer, wait without a limit, keep polling Kafka and park nothing. If it answers, try broken data once, an unknown error 3 times, and a timeout or deadlock 10 times. Then park the message and alert its owner. Other orders go on. Later messages of the same order are parked behind it. A person fixes the cause or skips the message, and then this order is replayed in order." width="480" height="610"></a><figcaption>The numbers of tries are the ones in the example. Change them to fit your system.</figcaption></figure>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
-<li><a href="#classify">Question 1: can a later attempt succeed?</a></li>
-<li><a href="#wait">Question 2: how long to wait</a></li>
-<li><a href="#give-up">Question 3: when to give up</a></li>
-<li><a href="#timeouts-retry-budgets-and-circuit-breakers">Timeouts, retry budgets and circuit breakers</a></li>
-<li><a href="#dead-letters">Dead letters: a parking lot, not a graveyard</a></li>
-<li><a href="#blocking-retries-keep-the-order-retry-topics-keep">Blocking retries keep the order, retry topics keep the partition moving</a></li>
-<li><a href="#test-it-by-breaking-things-on-purpose">Test it by breaking things on purpose</a></li>
-<li><a href="#checklist">Checklist</a></li>
+<li><a href="#blocked">Your queue is blocked now: four steps</a></li>
+<li><a href="#run">Run the example and break it</a></li>
+<li><a href="#classify">Which errors to retry</a></li>
+<li><a href="#wait">How long to wait, and how to wait without losing the partition</a></li>
+<li><a href="#give-up">When to stop trying</a></li>
+<li><a href="#dead-letters">Park and replay without mixing up the order</a></li>
+<li><a href="#full">Your dead-letter queue is already full</a></li>
+<li><a href="#alerts">What to alert on</a></li>
+<li><a href="#test-it-by-breaking-things-on-purpose">What the tests did</a></li>
+<li><a href="#timeouts-retry-budgets-and-circuit-breakers">If your handler calls an API: timeouts, budgets, circuit breakers</a></li>
+<li><a href="#blocking-retries-keep-the-order-retry-topics-keep">Or use a retry topic</a></li>
+<li><a href="#checklist">Checklist, and what this example does not do</a></li>
 </ol></details></nav>
 
-<h2 id="classify">Question 1: can a later attempt succeed?</h2>
-<p>A failure is worth retrying only if a later attempt could succeed without anything else changing. That splits errors into two families:</p>
+<h2 id="blocked">Your queue is blocked now: four steps</h2>
+<p>These commands are for Kafka in the example's container. Use your own broker, group and topic names.</p>
+<p><strong>1. Find the message.</strong> A partition is stuck when <code>LAG</code> grows and <code>CURRENT-OFFSET</code> stays the same. That offset is the message to look at.</p>
+<pre><code class="language-bash">docker exec retries-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group order-service
+</code></pre>
+<p><strong>2. Save it before you do anything else.</strong> Kafka deletes it when the topic's retention time ends. Here the partition is 0 and the offset is 17:</p>
+<pre><code class="language-bash">docker exec retries-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic orders --partition 0 --offset 17 --max-messages 1 --property print.key=true --property print.headers=true &gt; message-17.txt
+</code></pre>
+<p><strong>3. Decide whose fault it is.</strong> Read the error in your log. If the database or an API is down, repair that and skip nothing. If other messages of the same type fail too, you probably have a bug or a bad deployment: roll back. Only when this one message is the problem, go on.</p>
+<p><strong>4. Step over it.</strong> Stop every instance of the consumer first: the tool refuses to move a group that is running. Then move this one partition forward by one message, and start the consumer again.</p>
+<pre><code class="language-bash">docker exec retries-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group order-service --topic orders:0 --reset-offsets --shift-by 1 --execute
+</code></pre>
+<p>It must print <code>NEW-OFFSET</code> 18, one more than the message you saved. If it answers that assignments can only be reset when the group is inactive, a consumer is still running, or one was killed less than a minute ago.</p>
+<p>You now owe somebody that message. Later messages of the same order are applied without it, so check that order by hand. The rest of this page shows how to avoid doing this by hand.</p>
+<p>On another broker: <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ</a>, <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">MassTransit</a>. Azure Service Bus moves a message to its dead-letter queue by itself, <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues">after 10 deliveries by default</a>, and never cleans that queue up.</p>
+
+<h2 id="run">Run the example and break it</h2>
+<p>You need Docker and the .NET 10 SDK. Put <a href="code/retries.cs" download>retries.cs</a> into a new, empty folder. There is no project file: <a href="https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps">.NET 10 runs a single C# file</a>. If the folder has a project file, <code>dotnet run</code> starts that project instead.</p>
+<pre><code class="language-bash">docker run -d --name retries-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17-alpine
+docker run -d --name retries-kafka -p 9092:9092 apache/kafka:3.9.1
+dotnet run retries.cs
+</code></pre>
+<p>In a second terminal, place order A. Then change it twice. The first change comes from a producer that sends the amount as text, <code>"20"</code>, and the consumer cannot read that. Then place order B:</p>
+<pre><code class="language-bash">curl -X POST "http://localhost:5000/demo/A/placed?amount=10"
+curl -X POST "http://localhost:5000/demo/A/changed?amount=20&amp;asText=true"
+curl -X POST "http://localhost:5000/demo/A/changed?amount=30"
+curl -X POST "http://localhost:5000/demo/B/placed?amount=10"
+</code></pre>
+<p>After a few seconds, the first terminal shows what happened to each:</p>
+<pre><code class="language-text">Applied A, offset 0
+Parked A, offset 1: The JSON value could not be converted to Handler+OrderEvent. Path: $.amount ...
+Parked behind an open dead letter: A, offset 2
+Applied B, offset 3
+</code></pre>
+<p>Order B did not wait. The change to 30 did, because it belongs to the same order. <strong>Look at what is parked, and try a replay before you fix anything:</strong></p>
+<pre><code class="language-bash">curl "http://localhost:5000/dead-letters"
+curl -X POST "http://localhost:5000/dead-letters/replay?key=A"
+</code></pre>
+<p>The replay answers <code>"replayed":0</code> and changes nothing. Now fix the bug. Stop the program with Ctrl+C. In the class <code>Handler</code>, replace <code>new() { PropertyNameCaseInsensitive = true }</code> with <code>JsonSerializerOptions.Web</code>, which also reads numbers that were sent as text. Start it again and replay:</p>
+<pre><code class="language-bash">curl -X POST "http://localhost:5000/dead-letters/replay?key=A"
+docker exec retries-db psql -U postgres -c "select * from orders order by id"
+</code></pre>
+<p>Order A has the amount 30: both changes were applied, in the right order.</p>
+<p><strong>Now an outage.</strong> Stop the database and send an order:</p>
+<pre><code class="language-bash">docker stop retries-db
+curl -X POST "http://localhost:5000/demo/C/placed?amount=10"
+</code></pre>
+<p>The log says <code>Database down</code>, again and again. Leave it for a while, and then start the database:</p>
+<pre><code class="language-bash">docker start retries-db
+</code></pre>
+<p>Within about half a minute the log says <code>Applied C</code>. Nothing was parked. To clean up: <code>docker rm -f retries-db retries-kafka</code>.</p>
+<details class="more"><summary>The start of the file: set-up, tables and endpoints</summary>
+<pre><code class="language-csharp">#:sdk Microsoft.NET.Sdk.Web
+#:package Npgsql@10.0.3
+#:package Confluent.Kafka@2.16.0
+#:property PublishAot=false
+
+using System.Text;
+using System.Text.Json;
+using Confluent.Kafka;
+using Confluent.Kafka.Admin;
+using Npgsql;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddSimpleConsole(o =&gt; o.SingleLine = true).AddFilter(&quot;Microsoft&quot;, LogLevel.Warning);
+// 5 seconds per query, so that a frozen database becomes an error. The keepalives free a lock when its machine vanishes.
+builder.Services.AddSingleton(_ =&gt; NpgsqlDataSource.Create(&quot;Host=localhost;Username=postgres;Password=postgres;Timeout=5;Command Timeout=5;&quot; +
+    &quot;Options=-c tcp_keepalives_idle=10 -c tcp_keepalives_interval=5 -c tcp_keepalives_count=4 -c tcp_user_timeout=30000&quot;));
+builder.Services.AddSingleton&lt;Inbox&gt;();
+builder.Services.AddHostedService&lt;OrderConsumer&gt;();
+var app = builder.Build();
+
+// Created at start-up to keep this sample in one file. In your service, use a migration.
+await using (var create = app.Services.GetRequiredService&lt;NpgsqlDataSource&gt;().CreateCommand(&quot;&quot;&quot;
+    create table if not exists orders (id text primary key, amount numeric not null);
+
+    create table if not exists processed_messages (message_id text primary key);
+
+    create table if not exists dead_letters (
+        seq         bigint generated always as identity primary key,  -- the order in which a replay applies them
+        message_id  text        not null unique,                      -- the same message is parked only once
+        key         text        not null,                             -- the Kafka key: here, the order id
+        payload     bytea       not null,                             -- the exact bytes, also when they are not text
+        headers     text        not null,
+        topic       text        not null,
+        partition   int         not null,
+        &quot;offset&quot;    bigint      not null,
+        failed      boolean     not null,                             -- false: it only waits behind one that failed
+        error       text        not null,
+        parked_at   timestamptz not null default now(),
+        resolved_at timestamptz null,                                 -- null: still open
+        resolution  text        null                                  -- 'replayed' or 'skipped'
+    );
+    create index if not exists dead_letters_open on dead_letters using hash (key) where resolved_at is null;
+    create index if not exists dead_letters_failed on dead_letters (parked_at) where failed and resolved_at is null;
+    &quot;&quot;&quot;)) await create.ExecuteNonQueryAsync();
+
+app.MapGet(&quot;/dead-letters&quot;, (Inbox inbox, CancellationToken ct) =&gt; inbox.OpenAsync(ct));
+app.MapPost(&quot;/dead-letters/replay&quot;, (string? key, Inbox inbox, CancellationToken ct) =&gt; inbox.ReplayAsync(key, ct));
+app.MapPost(&quot;/dead-letters/skip&quot;, (string id, Inbox inbox, CancellationToken ct) =&gt; inbox.SkipAsync(id, ct));
+
+// Only for playing: sends one message. amount=oops makes broken JSON, asText=true sends the number as text.
+var producer = new ProducerBuilder&lt;string, string&gt;(new ProducerConfig { BootstrapServers = &quot;localhost:9092&quot;, LingerMs = 0 }).Build();
+app.MapPost(&quot;/demo/{order}/{type}&quot;, async (string order, string type, string amount, bool? asText) =&gt;
+{
+    var value = $$&quot;&quot;&quot;{&quot;type&quot;:&quot;{{type}}&quot;,&quot;orderId&quot;:&quot;{{order}}&quot;,&quot;amount&quot;:{{(asText == true ? $&quot;\&quot;{amount}\&quot;&quot; : amount)}}}&quot;&quot;&quot;;
+    var headers = new Headers { { &quot;message-id&quot;, Encoding.UTF8.GetBytes(Guid.CreateVersion7().ToString()) } };
+    await producer.ProduceAsync(&quot;orders&quot;, new Message&lt;string, string&gt; { Key = order, Value = value, Headers = headers });
+    return value;
+});
+
+app.Run();
+</code></pre>
+</details>
+
+<h2 id="classify">Which errors to retry</h2>
+<p>Retry an error only if a later attempt can work without anybody changing anything. That gives three groups, and a fourth case that is not about the message at all:</p>
 <div style="overflow-x:auto"><table>
-<thead>
-<tr>
-<th>Transient: retry</th>
-<th>Permanent: do not retry</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Timeouts, connection resets</td>
-<td>Payload cannot be deserialized</td>
-</tr>
-<tr>
-<td>HTTP 503, 429 (respect <code>Retry-After</code>), 502/504</td>
-<td>HTTP 400, 401, 403, 404, 422</td>
-</tr>
-<tr>
-<td>Database deadlock, serialization failure, failover</td>
-<td>Constraint violation from bad data</td>
-</tr>
-<tr>
-<td>Kafka leader election, broker not available</td>
-<td>A referenced entity that will never exist</td>
-</tr>
-<tr>
-<td>Optimistic concurrency conflict (reload, then retry)</td>
-<td>A bug in your handler</td>
-</tr>
-</tbody></table></div>
-<p>Retrying a permanent failure is not harmless. It delays every message behind it and fills your logs with noise that hides the real problem. A message that fails to deserialize will fail on attempt five exactly as it did on attempt one.</p>
-<p>In code, the classification belongs in one place, not scattered through <code>catch</code> blocks:</p>
-<pre><code class="language-csharp">static bool IsTransient(Exception? ex) =&gt; ex switch
+<thead><tr><th>What failed</th><th>Examples</th><th>Tries</th></tr></thead>
+<tbody>
+<tr><td>The data is wrong</td><td>broken JSON, an unknown type, a missing value, HTTP 400, 401, 403, 404 or 422</td><td>1</td></tr>
+<tr><td>You do not know</td><td>any other exception: usually a bug, sometimes two messages that raced each other</td><td>3, within a second</td></tr>
+<tr><td>It may work later</td><td>a timeout, a deadlock, a dropped connection, HTTP 408, 429, 502, 503 or 504</td><td>10, over one to two minutes</td></tr>
+<tr><td>The database does not answer</td><td>a restart, a failover, a wrong password</td><td>no limit, and never parked</td></tr>
+</tbody>
+</table></div>
+<p>All of this is in one small class, below your handler:</p>
+<pre><code class="language-csharp">static class Handler   // your code goes here
 {
-    TimeoutException =&gt; true,
-    NpgsqlException { IsTransient: true } =&gt; true,
-    PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } =&gt; true,   // statement_timeout on the server: Npgsql does not call it transient
-    HttpRequestException { StatusCode: null } =&gt; true,             // connection-level failure
-    HttpRequestException { StatusCode: { } status } =&gt; (int)status is 408 or 429 or 502 or 503 or 504,
-    KafkaException k =&gt; k.Error.Code is ErrorCode.Local_Transport or ErrorCode.Local_TimedOut
-        or ErrorCode.Local_MsgTimedOut   // ProduceAsync gave up on the broker; the message may still arrive
-        or ErrorCode.Local_AllBrokersDown or ErrorCode.LeaderNotAvailable
-        or ErrorCode.NotLeaderForPartition or ErrorCode.RequestTimedOut,
-    _ =&gt; ex?.InnerException is { } inner &amp;&amp; IsTransient(inner),   // wrapped errors; anything unknown is permanent
-};
-</code></pre>
-<ul>
-<li><strong>Wrapped errors:</strong> the last line looks at the inner exception. An <code>HttpClient</code> timeout arrives as a <code>TaskCanceledException</code> with a <code>TimeoutException</code> inside, and EF Core wraps database errors in <code>DbUpdateException</code>.</li>
-<li><strong>A concurrency conflict</strong> returns <code>false</code> here. Handle it where the state is loaded: reload and decide again, do not repeat the same write.</li>
-<li><strong>Npgsql</strong> marks deadlocks, serialization failures and connection drops with <code>IsTransient</code>, so you do not have to maintain a list of SQLSTATE codes.</li>
-<li><strong>Kafka:</strong> "not fatal" is not the same as "transient". A message that is too large, or a topic you are not authorized for, will fail forever, so list the codes that really are temporary.</li>
-<li><strong>HTTP:</strong> a plain <code>500</code> is excluded. It is as often a bug as a blip, so retry it only for services you know.</li>
-<li><strong>Polly is missing here.</strong> If your handler calls HTTP through a Polly pipeline or the standard handler below, add <code>TimeoutRejectedException</code> and <code>BrokenCircuitException</code>: <a href="https://learn.microsoft.com/dotnet/core/resilience/http-resilience#add-custom-resilience-handlers">Polly's timeout is not a <code>TimeoutException</code></a>, so this code would call both permanent.</li>
-<li><strong>The default is <code>false</code> on purpose.</strong> An exception you have not thought about is more likely to be a bug than a blip, and bugs should surface quickly, not after a minute of retries.</li>
-</ul>
-<p>The consumer in reliable-orders uses a small version of this: a database or network outage is retried for as long as it lasts and never dead-lettered, and every other exception, also a permanent one, gets five attempts. That is less strict than the table: a permanent error holds up the partition for about three seconds before it is parked. One case needs more care, a message that is always too slow: see <a href="#give-up">below</a>.</p>
+    static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    record OrderEvent(string Type, string OrderId, decimal Amount);
 
-<h2 id="wait">Question 2: how long to wait</h2>
-<h3>Immediate retries add load to a struggling dependency</h3>
-<p>A retry without a delay is useful only for the narrowest failures, like a connection taken from a pool that the server already closed. For anything caused by load or an outage, an immediate retry arrives while the cause is still there, and adds to it.</p>
-<h3>Double the delay, up to a cap</h3>
-<p>The standard answer is exponential backoff: double the delay after each failed attempt, up to a cap. The outbox relay in reliable-orders does this while the broker is down (simplified here):</p>
-<pre><code class="language-csharp">var delay = TimeSpan.FromMilliseconds(200);
-while (!ct.IsCancellationRequested)
-{
-    try
+    public static async Task HandleAsync(Incoming message, NpgsqlConnection conn, CancellationToken ct)
     {
-        var published = await PublishBatchAsync(BatchSize, ct);
-        delay = TimeSpan.FromMilliseconds(200);
-        if (published &gt; 0) continue; // drain quickly while there is a backlog
-    }
-    catch (Exception ex) when (!ct.IsCancellationRequested)
-    {
-        log.LogWarning(ex, &quot;Outbox relay failed, retrying in {Delay}&quot;, delay);
-        await Task.Delay(delay, ct);
-        delay = TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds * 2, 10_000));
-        continue;
-    }
-
-    await Task.Delay(delay, ct);
-}
-</code></pre>
-<p>Two details make this work in practice:</p>
-<ul>
-<li>The delay <strong>resets after a success</strong>, so one bad minute does not leave the relay slow for the rest of the day.</li>
-<li>It is <strong>capped</strong> at ten seconds. Without a cap, a delay that starts at 200 ms passes 13 minutes after a dozen doublings and 3 hours after sixteen, so after a long outage the relay would still be asleep when the broker is back.</li>
-</ul>
-<h3>Add jitter, because your instances fail at the same moment</h3>
-<p>If fifty instances fail together, because the same database failed over, they all wait 200 ms, all retry, all wait 400 ms, and keep arriving as one wave. Backoff spreads the waves out in time but does not flatten them. Jitter randomizes each delay so the retries spread across the window:</p>
-<pre><code class="language-csharp">// &quot;Full jitter&quot;: a random delay between zero and the exponential ceiling.
-static TimeSpan Backoff(int attempt, TimeSpan baseDelay, TimeSpan cap)
-{
-    var ceiling = Math.Min(cap.TotalMilliseconds, baseDelay.TotalMilliseconds * Math.Pow(2, attempt));
-    return TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * ceiling);
-}
-</code></pre>
-<p>It feels wrong to sometimes retry <em>sooner</em> than plain backoff would, but across a fleet the spikes become a steady trickle, and total completion time usually improves. Marc Brooker's <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">Exponential Backoff And Jitter</a> on the AWS Architecture Blog shows this with simulations. The relay and the consumer in reliable-orders use plain exponential backoff because the example runs a single instance. In a fleet, add jitter.</p>
-<h3>For HTTP calls, use the built-in handler, and mind <code>POST</code></h3>
-<p>For outgoing HTTP calls, <code>Microsoft.Extensions.Http.Resilience</code> gives you retries with exponential backoff and jitter, a circuit breaker and timeouts in one line:</p>
-<pre><code class="language-csharp">using Microsoft.Extensions.Http.Resilience;   // for DisableForUnsafeHttpMethods
-
-builder.Services.AddHttpClient&lt;PaymentsClient&gt;()
-    .AddStandardResilienceHandler(o =&gt; o.Retry.DisableForUnsafeHttpMethods());
-</code></pre>
-<p>Note the option. By default the standard handler also retries <code>POST</code>, <code>PUT</code> and <code>DELETE</code>, so a payment or refund whose response was lost can be executed twice. Either disable retries for unsafe methods, as above, or keep them and send an idempotency key the provider honours. The option is marked experimental, so the build fails with <code>EXTEXP0001</code> until you add <code>&lt;NoWarn&gt;$(NoWarn);EXTEXP0001&lt;/NoWarn&gt;</code> to the project file.</p>
-<p>If the consumer around this call already retries the whole message, the HTTP client should not retry as well, or a refund can be attempted dozens of times. The defaults are in the <a href="https://learn.microsoft.com/dotnet/core/resilience/http-resilience">.NET HTTP resilience docs</a>.</p>
-<p>For anything else, Polly v8 expresses the same policy as a pipeline:</p>
-<pre><code class="language-csharp">var pipeline = new ResiliencePipelineBuilder()
-    .AddRetry(new RetryStrategyOptions
-    {
-        ShouldHandle = new PredicateBuilder().Handle&lt;Exception&gt;(IsTransient),
-        BackoffType = DelayBackoffType.Exponential,
-        UseJitter = true,
-        MaxRetryAttempts = 4,
-        Delay = TimeSpan.FromMilliseconds(200),
-    })
-    .Build();
-
-await pipeline.ExecuteAsync(async token =&gt; await HandleAsync(message, token), ct);
-</code></pre>
-<p>Hand-written loops are fine for a background service with one obvious failure mode, like the relay. When you need classification, jitter, timeouts and circuit breaking together, use the library.</p>
-
-<h2 id="give-up">Question 3: when to give up</h2>
-<h3>Retries multiply, so retry at one layer only</h3>
-<p>Service A calls B, which calls C. Each layer retries three times. When C goes down, a single user request becomes 4 × 4 × 4 = 64 calls to C. Add a load balancer that also retries, and the number grows again. Each layer's policy looks modest; together they send the most load to the service that is already failing.</p>
-<p>The rule that prevents this: <strong>retry at one layer only</strong>, usually the one closest to the user or the one that owns the unit of work. Inner layers fail fast and report. In a message-driven system, that layer is typically the consumer: the handler does not retry its own database calls, the consumer retries the whole message.</p>
-<p><strong>Using a messaging framework? Look up its default first.</strong> NServiceBus, for example, does 5 immediate retries and 3 delayed ones: <a href="https://docs.particular.net/nservicebus/recoverability/">up to 24 attempts per message</a> on one instance. If the handler also calls an API through <a href="#wait">the standard HTTP handler</a>, with its default of 3 retries, that is up to 24 × 4 = 96 calls for one message. For MassTransit, see <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">what I measured with a poison message</a>.</p>
-<h3>Bound attempts, and bound time</h3>
-<p>A Kafka partition is processed in order, so a consumer stuck retrying one message processes none of the thousands queued behind it. So limit the total time as well as the number of attempts.</p>
-<p>For a failure that is not an outage, the reliable-orders consumer allows five attempts with exponential backoff, a little over three seconds in total, and then stops. A database or network outage is different: it is not the message's fault, so the consumer waits until it ends, at most 30 s at a time, and never dead-letters the message for it. The alert for that case is consumer lag. The loop, shortened:</p>
-<pre><code class="language-csharp">int attempts = 0, outageRetries = 0;
-while (true)
-{
-    try
-    {
-        var applied = await projector.HandleAsync(messageId, type, message.Value, ct);
-        if (!applied) log.LogInformation(&quot;Skipped duplicate message {MessageId}&quot;, messageId);
-        return;
-    }
-    catch (Exception ex) when (IsTransient(ex) &amp;&amp; !ct.IsCancellationRequested)
-    {
-        // An outage is not the message&#39;s fault: wait for it to end, never dead-letter.
-        outageRetries++;
-        var delay = TimeSpan.FromMilliseconds(Math.Min(200 * Math.Pow(2, Math.Min(outageRetries, 8)), 30_000));
-        log.LogWarning(ex, &quot;Dependency unavailable, retrying in {Delay}&quot;, delay);
-        await Task.Delay(delay, ct);
-    }
-    catch (Exception ex) when (!ct.IsCancellationRequested)
-    {
-        if (++attempts &lt; MaxAttempts)
+        var e = JsonSerializer.Deserialize&lt;OrderEvent&gt;(message.Payload, Json) ?? throw new JsonException(&quot;the payload is null&quot;);
+        var sql = e.Type switch
         {
-            log.LogWarning(ex, &quot;Attempt {Attempt} failed for {MessageId}&quot;, attempts, messageId);
-            await Task.Delay(TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempts)), ct);
-            continue;
+            &quot;placed&quot; =&gt; &quot;insert into orders (id, amount) values ($1, $2)&quot;,
+            &quot;changed&quot; =&gt; &quot;update orders set amount = $2 where id = $1&quot;,
+            _ =&gt; throw new NotSupportedException($&quot;unknown type '{e.Type}'&quot;),
+        };
+        if (await conn.Sql(sql, e.OrderId, e.Amount).ExecuteNonQueryAsync(ct) == 0)
+            throw new InvalidOperationException($&quot;order {e.OrderId} does not exist&quot;);
+    }
+}
+
+static class Failure
+{
+    // How often to try a message that fails while the database is up.
+    public static int TriesFor(Exception error) =&gt; error switch
+    {
+        JsonException or FormatException or NotSupportedException =&gt; 1,                  // it will never work
+        PostgresException { SqlState: ['2', '2', ..] or &quot;23502&quot; or &quot;23514&quot; } =&gt; 1,       // the data itself is wrong
+        PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } =&gt; 10,          // statement_timeout on the server
+        NpgsqlException { IsTransient: true } or TimeoutException =&gt; 10,                 // deadlock, dropped connection, timeout
+        HttpRequestException { StatusCode: null } =&gt; 10,                                 // no answer at all
+        HttpRequestException { StatusCode: { } status } =&gt; (int)status is 408 or 429 or 502 or 503 or 504 ? 10 : 1,
+        { InnerException: { } inner } =&gt; TriesFor(inner),                                // EF Core and HttpClient wrap errors
+        _ =&gt; 3,                                                                          // unknown: probably a bug, maybe a race
+    };
+
+    // 0.2 s, 0.4 s, 0.8 s ... up to 30 s, minus a random part of up to a half.
+    public static TimeSpan Wait(int failures) =&gt;
+        TimeSpan.FromSeconds(Math.Min(0.2 * Math.Pow(2, Math.Min(failures, 20) - 1), 30) * (1 - Random.Shared.NextDouble() / 2));
+}
+</code></pre>
+<ul>
+<li><strong>Npgsql already knows</strong> which PostgreSQL errors are temporary: use <code>IsTransient</code> instead of your own list. It leaves out <code>statement_timeout</code>, so that one is added. More: <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors</a>.</li>
+<li><strong>Look inside.</strong> EF Core wraps a database error in <code>DbUpdateException</code>, and an <code>HttpClient</code> timeout is a <code>TaskCanceledException</code> with a <code>TimeoutException</code> inside.</li>
+<li><strong>Polly has its own exceptions.</strong> If your handler uses it, add <code>TimeoutRejectedException</code> and <code>BrokenCircuitException</code> to the group with 10 tries. <a href="https://learn.microsoft.com/dotnet/core/resilience/http-resilience#add-custom-resilience-handlers">Polly's timeout is not a <code>TimeoutException</code></a>.</li>
+<li><strong>HTTP 500 is only tried once here.</strong> It is as often a bug as a short problem. Move it for an API that you know.</li>
+<li><strong>If the API answers 429 with <code>Retry-After</code>,</strong> wait at least that long. The example does not read this header.</li>
+</ul>
+
+<h2 id="wait">How long to wait, and how to wait without losing the partition</h2>
+<p>Double the wait after each failure, and stop doubling at a limit. The example goes 0.2, 0.4, 0.8 seconds and so on, up to 30. Without a limit, sixteen doublings are more than 3 hours, and your consumer still sleeps long after the database is back.</p>
+<p><strong>Take off a random part.</strong> If fifty instances lose the same database, they all fail at the same moment, and without it they all come back at the same moment too. AWS shows the effect in <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">a simulation</a>.</p>
+<p><strong>Do not just sleep.</strong> Kafka takes the partition away when a consumer has not called <code>Consume</code> for 5 minutes (<code>max.poll.interval.ms</code>), and an outage can last longer than that. So the example pauses its partitions and keeps calling <code>Consume</code> while it waits. In a test with that limit set to 40 seconds and the database frozen for 2 minutes, the example kept its partition in 3 of 3 rounds. The same file with <code>Thread.Sleep</code> instead lost it in 3 of 3, and got its message a second time. <a href="kafka-max-poll-interval-slow-handler-dotnet.html">What else can go wrong there</a>.</p>
+<pre><code class="language-csharp">class OrderConsumer(Inbox inbox, ILogger&lt;OrderConsumer&gt; log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        // On .NET 8 or 9, start with &quot;await Task.Yield();&quot;: Consume blocks, and the app would never finish starting.
+        await CreateTopicAsync();
+        using var consumer = new ConsumerBuilder&lt;string?, byte[]?&gt;(new ConsumerConfig   // raw bytes: Consume itself cannot fail on a bad payload
+        {
+            BootstrapServers = &quot;localhost:9092&quot;,
+            GroupId = &quot;order-service&quot;,
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false,                       // commit only when a message is applied or parked
+        }).Build();
+        try
+        {
+            consumer.Subscribe(&quot;orders&quot;);
+            while (!ct.IsCancellationRequested)
+            {
+                ConsumeResult&lt;string?, byte[]?&gt; result;
+                try { result = consumer.Consume(ct); }
+                catch (ConsumeException ex) when (!ex.Error.IsFatal)
+                {
+                    log.LogWarning(&quot;Kafka: {Error}&quot;, ex.Error.Reason);
+                    await Task.Delay(1_000, ct);
+                    continue;
+                }
+                if (!await FinishAsync(consumer, result, ct)) continue;
+                try { consumer.Commit(result); }
+                catch (KafkaException ex) when (!ex.Error.IsFatal)
+                {
+                    log.LogWarning(&quot;Commit failed: {Error}&quot;, ex.Error.Reason);   // the message can come again, and is then skipped
+                }
+            }
         }
-        // A poison message must not block the partition forever: park it and move on.
-        log.LogError(ex, &quot;Dead-lettering {MessageId} after {Attempts} attempts&quot;, messageId, attempts);
-        await InsertDeadLetter(messageId, type, message.Value, ex.Message, ct);
-        return;
+        finally { consumer.Close(); }                       // leave the group now, so that another instance takes over at once
+    }
+
+    // True when the message is applied or parked. False when the partition has moved to another instance.
+    async Task&lt;bool&gt; FinishAsync(IConsumer&lt;string?, byte[]?&gt; consumer, ConsumeResult&lt;string?, byte[]?&gt; result, CancellationToken ct)
+    {
+        var message = Incoming.From(result);
+        for (int failures = 1, tries = 1; ; failures++)
+        {
+            try
+            {
+                log.LogInformation(&quot;{What} {Order}, offset {Offset}&quot;, await inbox.ReceiveAsync(message, ct), message.Key, message.Offset);
+                return true;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                var wait = Failure.Wait(failures);
+                if (!await inbox.DatabaseAnswersAsync(ct))
+                    log.LogWarning(&quot;Database down, offset {Offset} waits {Wait:0.0} s&quot;, message.Offset, wait.TotalSeconds);
+                else if (tries++ &gt;= Failure.TriesFor(ex) &amp;&amp; await inbox.TryParkAsync(message, ex.Message, ct))
+                    return true;
+                else
+                    log.LogWarning(&quot;Offset {Offset} failed: {Error} Next try in {Wait:0.0} s&quot;, message.Offset, ex.Message, wait.TotalSeconds);
+
+                if (!KeepPolling(consumer, result.TopicPartition, wait, ct)) return false;
+            }
+        }
+    }
+
+    // Waits, but keeps calling Consume. Otherwise Kafka gives the partition away after max.poll.interval.ms, 5 minutes.
+    static bool KeepPolling(IConsumer&lt;string?, byte[]?&gt; consumer, TopicPartition partition, TimeSpan wait, CancellationToken ct)
+    {
+        for (var end = DateTime.UtcNow + wait; DateTime.UtcNow &lt; end;)
+        {
+            ct.ThrowIfCancellationRequested();
+            consumer.Pause(consumer.Assignment);            // again each time: a partition may have been added
+            try
+            {
+                if (consumer.Consume(TimeSpan.FromMilliseconds(100)) is { } early) consumer.Seek(early.TopicPartitionOffset);   // read it again later
+            }
+            catch (ConsumeException ex) when (!ex.Error.IsFatal) { Thread.Sleep(100); }
+        }
+        consumer.Resume(consumer.Assignment);
+        return consumer.Assignment.Contains(partition);
+    }
+
+    static async Task CreateTopicAsync()
+    {
+        using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = &quot;localhost:9092&quot; }).Build();
+        try { await admin.CreateTopicsAsync([new TopicSpecification { Name = &quot;orders&quot;, NumPartitions = 1, ReplicationFactor = 1 }]); }
+        catch (CreateTopicsException ex) when (ex.Results.All(r =&gt; r.Error.Code is ErrorCode.NoError or ErrorCode.TopicAlreadyExists)) { }
     }
 }
 </code></pre>
-<p>Afterwards the consumer commits the offset, because the message has been dealt with. It was parked, not processed, but either way the partition can move on. (Which offset gets committed, and why a failure must be followed by a <code>Seek</code> rather than the next message: <a href="kafka-consumer-offset-commit-dotnet.html">Kafka consumer offsets in .NET</a>.)</p>
-<p><strong>Be careful what you count as an outage here.</strong> A query that is always too slow for one message also ends in a timeout, and this loop would repeat it forever and block the partition. A wrong host name in an HTTP call also looks like an outage, and no wait fixes it: only the alert on consumer lag shows it. Before you wait without a limit, check that the dependency is really down, for a database with a <code>select 1</code>. If it answers, stop waiting without a limit, but do not use the five quick attempts either: an overloaded database also answers <code>select 1</code>. Keep the long delays, and dead-letter the message only after a limit of its own, for example ten tries. reliable-orders parks such a message after 15 minutes of timeouts (<code>Kafka:ParkSlowMessageAfter</code>). If the database is overloaded for that long, healthy messages are parked too, so replay those afterwards.</p>
-<p><strong>Kafka sets a time limit of its own.</strong> If one message keeps the loop away from <code>Consume</code> for longer than <code>max.poll.interval.ms</code>, 5 minutes by default, the group gives the partition to another instance, which starts the same message again, and this consumer's next commit or <code>Consume</code> throws: catch that, or the loop and the host stop. For longer waits, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">pause the assignment and keep polling</a>.</p>
-<p>The limit for a message that is always too slow can be longer than this interval. The message then comes again after it was parked, and the waiting starts from zero. So before you handle a message, check whether its id is already an open dead letter. The check by key <a href="#dead-letters">below</a> does not cover a message without a key.</p>
-<p>If the dead-letter table is in PostgreSQL, replace NUL characters in every text you send to it: payload, key, type and error, and also the key in a lookup. Store an empty text for a missing payload. A <code>text not null</code> column accepts neither, and a statement that always fails blocks the partition. Replacing characters damages a binary payload, so read that as <code>byte[]</code> and keep it in a <code>bytea</code> column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.</p>
+<ul>
+<li><strong>It reads raw bytes.</strong> With a JSON or Avro deserializer in the consumer, a bad payload fails inside <code>Consume</code>, before your code can catch it with its bytes.</li>
+<li><strong>It commits the offset only after the message is applied or parked.</strong> A crash in between brings the message back, and its id is already known: <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>. More about <a href="kafka-consumer-offset-commit-dotnet.html">which offset to commit</a>.</li>
+<li><strong>While one message waits, all partitions of this instance wait.</strong> That is simple, and right for a database outage. If slow single messages are normal for you, <a href="kafka-parallel-consumer-dotnet.html">work on several keys at once</a>.</li>
+</ul>
 
-<h2 id="timeouts-retry-budgets-and-circuit-breakers">Timeouts, retry budgets and circuit breakers</h2>
-<p>Backoff decides when to try again. Three more settings decide how much damage the retries can do. I checked the default values below by printing a fresh <code>HttpStandardResilienceOptions</code> from <code>Microsoft.Extensions.Http.Resilience</code> 10.x.</p>
-<h3>Set timeouts from latency percentiles, not round numbers</h3>
-<p>The standard handler gives each attempt <strong>10 seconds</strong> and the whole call, retries included, <strong>30 seconds</strong>, with up to <strong>3 retries</strong>, an exponential base delay of <strong>2 seconds</strong> and jitter. If your dependency normally answers in 80 ms at p99, that has two effects:</p>
+<h2 id="give-up">When to stop trying</h2>
+<h3>Count tries only while the database answers</h3>
+<p>After each failure the example sends <code>select 1</code>. No answer means an outage, and then nothing counts. With PostgreSQL stopped for a minute while 100 orders arrived, all 100 were applied afterwards and none was parked, in 3 of 3 rounds.</p>
+<p>The other side matters as much. A query that is too slow for this one message also ends in a timeout, and "wait until the outage is over" would then block the partition for ever. Here the database answers, so the tries count. In a test, one message could never get its row lock. It was parked after 10 tries, and the 20 orders behind it were done about two minutes after the start. Until then they had to wait.</p>
+<p><strong>If your handler needs an API, check that API in the same place.</strong> As it stands, the file only knows about the database. When the API is down, it tries each message up to 10 times and then parks it, although the message is fine. I did not test API outages.</p>
+<h3>Stop parking when everything fails</h3>
+<p>A bad deployment makes every message fail. Then "park it and go on" moves your whole topic into the dead-letter table. So the example counts: <strong>after 20 open failures in 10 minutes it stops parking and waits,</strong> with a critical log line.</p>
+<p>In a test, a bug made 200 of 200 orders fail. The example parked 20 and left 180 in Kafka. After the fix and a restart, the 180 were applied without any extra work, and one replay did the other 20. Without the limit, all 200 were in the dead-letter table.</p>
+<p>This has a price: with 20 really bad messages in 10 minutes, the good ones behind them wait too, until a person looks or the 10 minutes pass. After that it can park up to 20 more, so answer the alert. Choose the number from your own traffic. If one stopped partition is worse for you than a full table, leave the check out.</p>
+<h3>Retries multiply, so retry in one place only</h3>
+<p>Service A calls B, and B calls C. Each of them retries 3 times. When C is down, one request becomes 4 × 4 × 4 = 64 calls to C. In a consumer, let the consumer retry the whole message, and turn retries off below it: in <code>HttpClient</code>, and EF Core's <code>EnableRetryOnFailure</code>.</p>
+<p>If you use a framework, look up its default first. NServiceBus tries a message <a href="https://docs.particular.net/nservicebus/recoverability/">24 times</a> on one instance. With a standard HTTP handler inside, which makes up to 4 calls, that is up to 96 calls for one message.</p>
+
+<h2 id="dead-letters">Park and replay without mixing up the order</h2>
+<p>A dead-letter table is a place to wait, not a place to forget. Kafka has none, so your consumer writes it. Here it is a table in the same database as the orders: you can search it with SQL, and a replay can change the order and close the dead letter in one transaction. A dead-letter topic is the better choice when many teams share one tool for it, or when the consumer has no database.</p>
+<h3>A plain dead-letter queue can give you wrong data</h3>
+<p>Order A is changed to 20, and that message fails. The change to 30 arrives and is applied. Two days later you replay the first one, and the order is back at 20. Nothing fails, and no log shows it.</p>
+<p>I tested this with 200 such orders, with the limit of 20 above switched off. With a plain dead-letter table, <strong>all 200 ended at 20, the old amount</strong>. With the example, all 200 ended at 30. Three rounds, the same result each time. The plain table is the same file without the check for an earlier dead letter.</p>
+<p>So the example parks every later message of an order behind the first one that failed. Other orders go on. If your messages do not depend on each other, such as emails, you do not need this. If every message carries the full state and a version, you can <a href="kafka-ordering-dotnet.html#version">skip the older one</a> instead.</p>
+<pre><code class="language-csharp">class Inbox(NpgsqlDataSource db, ILogger&lt;Inbox&gt; log)
+{
+    const int MaxParked = 20;   // still open, from the last 10 minutes. More is not a bad message, but a bug or a bad deployment.
+
+    public async Task&lt;string&gt; ReceiveAsync(Incoming m, CancellationToken ct)
+    {
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        await LockKeyAsync(conn, m.Key, ct);
+        if (await conn.Sql(&quot;select 1 from processed_messages where message_id = $1&quot;, m.Id).ExecuteScalarAsync(ct) is not null)
+            return &quot;Skipped a duplicate for&quot;;
+
+        var behind = await conn.Sql(&quot;select 1 from dead_letters where key = $1 and resolved_at is null limit 1&quot;, m.Key).ExecuteScalarAsync(ct) is not null;
+        if (behind)
+            await InsertDeadLetterAsync(conn, m, failed: false, &quot;waits for an earlier message of this key&quot;, ct);
+        else
+        {
+            await Handler.HandleAsync(m, conn, ct);
+            await conn.Sql(&quot;insert into processed_messages values ($1)&quot;, m.Id).ExecuteNonQueryAsync(ct);
+        }
+        await tx.CommitAsync(ct);                          // the change and the message id, both or none
+        return behind ? &quot;Parked behind an open dead letter:&quot; : &quot;Applied&quot;;
+    }
+
+    // False: not parked, so the caller has to wait and try again.
+    public async Task&lt;bool&gt; TryParkAsync(Incoming m, string error, CancellationToken ct)
+    {
+        try
+        {
+            await using var conn = await db.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            await LockKeyAsync(conn, m.Key, ct);
+            if (await conn.Sql(&quot;select 1 from processed_messages where message_id = $1&quot;, m.Id).ExecuteScalarAsync(ct) is not null)
+                return true;                               // another instance has applied it in the meantime
+            if (await conn.Sql(&quot;select count(*) from dead_letters where failed and resolved_at is null and parked_at &gt; now() - interval '10 minutes'&quot;).ExecuteScalarAsync(ct) is &gt;= (long)MaxParked)
+            {
+                log.LogCritical(&quot;{Max} messages parked within 10 minutes. Parking has stopped: look for a bug or a bad deployment&quot;, MaxParked);
+                return false;
+            }
+            await InsertDeadLetterAsync(conn, m, failed: true, error, ct);
+            await tx.CommitAsync(ct);
+            log.LogError(&quot;Parked {Order}, offset {Offset}: {Error}&quot;, m.Key, m.Offset, error);
+            return true;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogError(&quot;Could not park offset {Offset}: {Error}&quot;, m.Offset, ex.Message);
+            return false;
+        }
+    }
+
+    public async Task&lt;bool&gt; DatabaseAnswersAsync(CancellationToken ct)
+    {
+        try { await using var ping = db.CreateCommand(&quot;select 1&quot;); await ping.ExecuteScalarAsync(ct); return true; }
+        catch (Exception) when (!ct.IsCancellationRequested) { return false; }
+    }
+
+    // One key, or all keys. Each key in order, and it stops at the first message that still fails.
+    public async Task&lt;object&gt; ReplayAsync(string? key, CancellationToken ct)
+    {
+        var keys = new List&lt;string&gt;();
+        await using (var select = db.CreateCommand(&quot;select key from dead_letters where resolved_at is null and ($1::text is null or key = $1) group by key order by min(seq)&quot;))
+        {
+            select.Parameters.Add(new NpgsqlParameter { Value = (object?)key ?? DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text });
+            await using var row = await select.ExecuteReaderAsync(ct);
+            while (await row.ReadAsync(ct)) keys.Add(row.GetString(0));
+        }
+        var replayed = 0;
+        var stillFailing = new Dictionary&lt;string, string&gt;();
+        foreach (var k in keys)
+        {
+            try { while (await ReplayNextAsync(k, ct)) replayed++; }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { stillFailing[k] = ex.Message; }
+        }
+        return new { replayed, stillFailing };
+    }
+
+    async Task&lt;bool&gt; ReplayNextAsync(string key, CancellationToken ct)
+    {
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        await LockKeyAsync(conn, key, ct);                 // the consumer cannot park or apply for this key meanwhile
+        Incoming m;
+        await using (var row = await conn.Sql(&quot;&quot;&quot;
+            select message_id, key, payload, headers, topic, partition, &quot;offset&quot; from dead_letters
+            where key = $1 and resolved_at is null order by seq limit 1
+            &quot;&quot;&quot;, key).ExecuteReaderAsync(ct))
+        {
+            if (!await row.ReadAsync(ct)) return false;    // nothing open any more
+            m = new Incoming(row.GetString(0), row.GetString(1), row.GetFieldValue&lt;byte[]&gt;(2), row.GetString(3), row.GetString(4), row.GetInt32(5), row.GetInt64(6));
+        }
+        await Handler.HandleAsync(m, conn, ct);
+        await ResolveAsync(conn, m.Id, &quot;replayed&quot;, ct);
+        await tx.CommitAsync(ct);                          // the change and the mark, both or none: safe to stop or run twice
+        return true;
+    }
+
+    public async Task&lt;string&gt; SkipAsync(string id, CancellationToken ct)
+    {
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        if (await conn.Sql(&quot;select key from dead_letters where message_id = $1&quot;, id).ExecuteScalarAsync(ct) is not string key) return &quot;not found&quot;;
+        await LockKeyAsync(conn, key, ct);
+        var done = await ResolveAsync(conn, id, &quot;skipped&quot;, ct);
+        await tx.CommitAsync(ct);
+        return done ? &quot;skipped&quot; : &quot;already resolved&quot;;
+    }
+
+    static async Task&lt;bool&gt; ResolveAsync(NpgsqlConnection conn, string id, string how, CancellationToken ct) =&gt;
+        await conn.Sql(&quot;&quot;&quot;
+            with done as (update dead_letters set resolved_at = now(), resolution = $2 where message_id = $1 and resolved_at is null returning message_id)
+            insert into processed_messages select message_id from done
+            &quot;&quot;&quot;, id, how).ExecuteNonQueryAsync(ct) == 1;
+
+    static Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct) =&gt;
+        conn.Sql(&quot;&quot;&quot;
+            insert into dead_letters (message_id, key, payload, headers, topic, partition, &quot;offset&quot;, failed, error)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (message_id) do nothing
+            &quot;&quot;&quot;, m.Id, m.Key, m.Payload, m.Headers, m.Topic, m.Partition, m.Offset, failed, Incoming.Clean(error)).ExecuteNonQueryAsync(ct);
+
+    // One transaction at a time per key, until it commits. The consumer and a replay use the same lock.
+    static Task LockKeyAsync(NpgsqlConnection conn, string key, CancellationToken ct) =&gt;
+        conn.Sql(&quot;select pg_advisory_xact_lock(hashtextextended($1, 0))&quot;, key).ExecuteNonQueryAsync(ct);
+
+    public async Task&lt;object&gt; OpenAsync(CancellationToken ct)
+    {
+        await using var select = db.CreateCommand(&quot;&quot;&quot;
+            select message_id, key, failed, error, left(encode(payload, 'escape'), 200), parked_at
+            from dead_letters where resolved_at is null order by seq limit 100
+            &quot;&quot;&quot;);
+        await using var row = await select.ExecuteReaderAsync(ct);
+        var open = new List&lt;object&gt;();
+        while (await row.ReadAsync(ct))
+            open.Add(new { id = row.GetString(0), key = row.GetString(1), failed = row.GetBoolean(2), error = row.GetString(3), payload = row.GetString(4), parkedAt = row.GetDateTime(5) });
+        return open;
+    }
+}
+
+record Incoming(string Id, string Key, byte[] Payload, string Headers, string Topic, int Partition, long Offset)
+{
+    public static Incoming From(ConsumeResult&lt;string?, byte[]?&gt; r)
+    {
+        var place = $&quot;{r.Topic}/{r.Partition.Value}/{r.Offset.Value}&quot;;
+        var id = r.Message.Headers.TryGetLastBytes(&quot;message-id&quot;, out var bytes) &amp;&amp; bytes is { Length: &gt; 0 and &lt;= 200 } ? Text(bytes) : place;
+        var headers = string.Join('\n', r.Message.Headers.Select(h =&gt; $&quot;{h.Key}: {Text(h.GetValueBytes() ?? [])}&quot;));
+        return new Incoming(id, Clean(r.Message.Key ?? place), r.Message.Value ?? [], Clean(headers), r.Topic, r.Partition.Value, r.Offset.Value);
+    }
+
+    static string Text(byte[] bytes) =&gt; Clean(Encoding.UTF8.GetString(bytes));
+    public static string Clean(string text) =&gt; text.Replace('\0', '\uFFFD');   // PostgreSQL refuses a NUL character in text
+}
+
+static class SqlExtensions
+{
+    public static NpgsqlCommand Sql(this NpgsqlConnection conn, string sql, params object[] values)
+    {
+        var command = new NpgsqlCommand(sql, conn);
+        foreach (var value in values) command.Parameters.Add(new NpgsqlParameter { Value = value });
+        return command;
+    }
+}
+</code></pre>
 <ul>
-<li>A stuck connection holds a socket and the caller's patience for 10 seconds before the first retry even starts.</li>
-<li>When every attempt times out, the 30-second total ends the call after about three attempts, so the fourth attempt you configured never happens.</li>
+<li><strong>One lock per order.</strong> The consumer and the replay take the same lock. So a message can never be parked behind an order just as the replay reports it as done.</li>
+<li><strong>The replay stops at the first message that still fails,</strong> and goes on with the next order. It never jumps over one.</li>
+<li><strong>The replay may stop or run twice.</strong> The change and the mark "replayed" are one transaction.</li>
+<li><strong>To drop a message for good,</strong> call <code>/dead-letters/skip?id=...</code> and then replay the key. The skipped id is remembered, so a second copy from Kafka does nothing.</li>
+<li><strong>The payload is stored as bytes.</strong> PostgreSQL refuses a NUL character in text, and then the parking itself would fail for ever.</li>
+<li><strong>A replay is a second delivery.</strong> If your handler calls a payment API, it must <a href="idempotent-consumers-dotnet.html#downstream-keys">send a key with the call</a>.</li>
 </ul>
-<p>A better starting point:</p>
-<ul>
-<li><strong>Attempt timeout</strong>: a little above the dependency's p99.9 latency under normal load. .NET 8 and later record outgoing calls in the <code>http.client.request.duration</code> histogram, so the number is one dashboard away.</li>
-<li><strong>Total timeout</strong>: whatever your own caller will wait, minus your own work. There is no point retrying after the user has given up.</li>
-<li>Then check that attempts × attempt timeout plus the delays fits inside the total, or decide on purpose that it does not.</li>
-</ul>
+<p>Put your admin login in front of the three dead-letter endpoints, and remove the <code>/demo</code> one. The example has no login.</p>
+
+<h2 id="full">Your dead-letter queue is already full</h2>
+<p><strong>Do not replay everything at once.</strong> If later messages were not held back, newer changes have been applied already, and an old message can overwrite them. And check whether your queue deletes messages: a Kafka topic does so after 7 days by default. If yes, copy them first.</p>
+<ol>
+<li><strong>Stop the inflow.</strong> If new messages still arrive with one error, fix that error first.</li>
+<li><strong>Group them.</strong> Thousands of messages usually have a few causes:
+<pre><code class="language-sql">select left(error, 60) as error, count(*), min(parked_at) as first, max(parked_at) as last
+from dead_letters where resolved_at is null and failed
+group by 1 order by 2 desc;
+</code></pre></li>
+<li><strong>Ask the owner of the data about each group:</strong> replay, skip, or repair by hand? An old "send a reminder" message should often not be sent any more. If a newer change to the same order has been applied, skip or repair.</li>
+<li><strong>Fix one cause and replay one key.</strong> Look at the result in the data, not only at the answer of the call.</li>
+<li><strong>Then replay the rest.</strong> Without <code>key</code>, the endpoint of the example goes through all of them, one by one.</li>
+<li><strong>Delete what is done.</strong> Payloads can hold personal data, so give resolved rows an end date, for example 30 days.</li>
+</ol>
+
+<h2 id="alerts">What to alert on</h2>
+<p>"More than zero dead letters" is a good alert until the first day it stays above zero. After that it never fires again. Alert on age:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Alert</th><th>What it tells you</th><th>A first value</th></tr></thead>
+<tbody>
+<tr><td>Age of the oldest open dead letter</td><td>nobody has looked</td><td>one working day; less for payments</td></tr>
+<tr><td>Consumer lag that grows, on any partition</td><td>an outage, a slow message, or parking has stopped</td><td>10 minutes</td></tr>
+<tr><td>The critical line "Parking has stopped"</td><td>a bug or a bad deployment</td><td>at once</td></tr>
+<tr><td>New failed messages per hour</td><td>one cause that grows</td><td>twice your normal day</td></tr>
+</tbody>
+</table></div>
+<p>The values are my starting points, not measurements. The first alert as a query:</p>
+<pre><code class="language-sql">select count(*) as open, now() - min(parked_at) as oldest from dead_letters where resolved_at is null;
+</code></pre>
+<p>Lag alone is not enough: a parked message is committed, so it does not count as lag. And every alert needs the name of a person or a team. Without one, the table is a log file.</p>
+
+<h2 id="test-it-by-breaking-things-on-purpose">What the tests did</h2>
+<p>Retry code runs only when something breaks, so it is easy to ship it broken. A script ran this file against real PostgreSQL 17 and Kafka 3.9.1 in containers. Each test ran three times, with the same counts each time unless the table gives a range. In the two replay tests with 600 and 400 parked messages, the limit of 20 was switched off. All scripts and logs count messages; the machine was busy with other work, so I give no speeds.</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>What was done</th><th>What happened</th></tr></thead>
+<tbody>
+<tr><td>10 strange messages: broken JSON, an empty body, a NUL character in the body and in the key, a key of 5,000 characters, no key, no id, an unknown type and others. 20 good orders behind them</td><td>All 10 were parked, and all 20 orders were applied</td></tr>
+<tr><td>Replay of 600 messages before the fix</td><td>Nothing changed</td></tr>
+<tr><td>Replay after the fix, killed with <code>kill -9</code> after 132 to 135 messages, then two replays at the same time</td><td>All 300 orders had each change once, in the right order</td></tr>
+<tr><td>Replay of one order with 400 parked messages while 1,100 more arrived for it</td><td>All applied once, none out of order, nothing left parked</td></tr>
+<tr><td>Kafka frozen for 70 seconds in the middle of 3,000 messages</td><td>All 3,000 applied once. In two of the three rounds one message came twice and was skipped</td></tr>
+<tr><td>A second instance started while the first waited for a locked row</td><td>The partition moved to the second instance. All 53 messages were applied once, in the right order</td></tr>
+<tr><td>The four steps for <a href="#blocked">a blocked queue</a>, on a consumer that retried for ever</td><td>The one message was skipped, and the order behind it was applied</td></tr>
+</tbody>
+</table></div>
+<p>For your own service, start with three tests: a database that stops and comes back, a message that can never work, and a replay that is killed halfway. <a href="testing-distributed-failure-testcontainers.html">How to write them with Testcontainers</a>.</p>
+
+<h2 id="timeouts-retry-budgets-and-circuit-breakers">If your handler calls an API: timeouts, budgets, circuit breakers</h2>
+<p>If the consumer retries the message, the HTTP client below it should give up early. <code>AddStandardResilienceHandler</code> from <code>Microsoft.Extensions.Http.Resilience</code> 10 does the opposite by default: 10 seconds per attempt, 3 retries, 30 seconds in total. It also repeats a <code>POST</code>, so a payment whose answer was lost <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">can be made twice</a>.</p>
 <pre><code class="language-csharp">builder.Services.AddHttpClient&lt;PaymentsClient&gt;()
     .AddStandardResilienceHandler(o =&gt;
     {
@@ -323,9 +642,14 @@ while (true)
         o.Retry.DisableForUnsafeHttpMethods();
     });
 </code></pre>
-<p>One rule the package enforces at startup: the circuit breaker's sampling duration (30 s by default) must be at least twice the attempt timeout. Shortening the attempt timeout is always fine; raise it above 15 s and the app throws an <code>OptionsValidationException</code> until you lengthen <code>CircuitBreaker.SamplingDuration</code> too.</p>
-<h3>A retry budget caps the extra load</h3>
-<p>Even one layer of retries multiplies load at the worst moment. With 3 retries, a dependency that is down receives four times its normal traffic from you, exactly while it is trying to recover. A retry budget limits retries to a fraction of recent requests: in normal times a few failures are retried as usual; during an outage the extra load stays near 10%, plus a small floor (10 retries a second by default in the code below). Polly has no built-in budget. For <code>HttpClient</code>, <code>Microsoft.Extensions.Http.Resilience</code> 11 has one, <code>o.Retry.UseBudgetedRetries()</code> (experimental, not tested here). On 10.x, or for other calls, it fits in the <code>ShouldHandle</code> predicate:</p>
+<ul>
+<li><strong>The two retries are for calls outside a consumer.</strong> If the consumer already retries the message, use a plain <code>HttpClient</code> with a short <code>Timeout</code>.</li>
+<li><strong>Attempt timeout:</strong> a little more than the slowest normal answer (p99.9). <strong>Total:</strong> no more than your own caller waits.</li>
+<li><code>DisableForUnsafeHttpMethods</code> stops the repeated <code>POST</code>. It is marked experimental: add <code>EXTEXP0001</code> to <code>NoWarn</code> in the project file.</li>
+<li><strong>A circuit breaker may never open.</strong> The default one needs 100 calls in 30 seconds before it counts failures. Below about 3 calls a second it does nothing. Lower <code>MinimumThroughput</code> for a quiet client.</li>
+<li><strong>A retry budget</strong> allows retries only for a small part of the calls. An API that always failed got 4,000 calls for 1,000 requests with 3 retries each, and 1,100 with a budget of 10%.</li>
+</ul>
+<details class="more"><summary>A retry budget for Polly (30 lines)</summary>
 <pre><code class="language-csharp">/// Allows retries only while they stay under a fraction of recent requests (plus a small floor).
 public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10, TimeSpan? window = null)
 {
@@ -362,91 +686,24 @@ public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10
     ShouldHandle = args =&gt; ValueTask.FromResult(args.AttemptNumber &lt; 3 &amp;&amp; IsTransient(args.Outcome.Exception) &amp;&amp; budget.TryWithdraw()),
 })
 </code></pre>
-<p>In a quick run against a dependency that always fails, 1,000 requests with 3 retries made <strong>4,000</strong> calls without the budget and <strong>1,100</strong> with a 10% budget (floor set to zero for the test). The floor (<code>minRetriesPerSecond</code>) keeps retries working for low-traffic clients, where 10% of almost nothing would be nothing. Marc Brooker describes a similar limit, a local token bucket, in <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Timeouts, retries, and backoff with jitter</a>; gRPC and Finagle have similar budgets built in.</p>
-<h3>Below about 3 calls a second, the default circuit breaker never opens</h3>
-<p>The standard handler's breaker opens when at least <strong>10%</strong> of calls fail within a <strong>30-second</strong> window, but only once that window holds at least <strong>100</strong> calls, and then stays open for <strong>5 seconds</strong>. The minimum is the part people miss: a client that makes fewer than about 3 calls a second, retries included, never reaches 100 calls in 30 seconds, so its breaker never opens, however broken the dependency is.</p>
-<p>That is reasonable for a high-traffic client and useless for a nightly job or a low-volume integration. For those, lower <code>MinimumThroughput</code> (for example to 10) and accept that a short burst of failures can open it, or rely on the retry budget and timeouts instead.</p>
-<p>When the breaker rejects a call, the handler throws <code>BrokenCircuitException</code>. Classify it as transient, so the consumer waits and tries again instead of dead-lettering good messages because a dependency had a bad minute.</p>
+<p>For the count above, the floor (<code>minRetriesPerSecond</code>) was set to zero. Marc Brooker describes a similar limit in <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Timeouts, retries, and backoff with jitter</a>. <code>Microsoft.Extensions.Http.Resilience</code> 11 has one built in, <code>o.Retry.UseBudgetedRetries()</code> (experimental, not tested here).</p>
+</details>
 
-<h2 id="dead-letters">Dead letters: a parking lot, not a graveyard</h2>
-<p class="muted">Using RabbitMQ? The setup in .NET, delayed retries with a TTL queue, and two traps I confirmed on a real broker are in <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ dead-letter queues in .NET</a>.</p>
-<p>A dead-letter store is where messages go when retrying has stopped making sense: a holding area for work that a human or a fix will bring back.</p>
-<h3>What to store</h3>
-<p>The reliable-orders table is deliberately small:</p>
-<pre><code class="language-sql">create table dead_letters (
-    message_id uuid primary key,
-    type       text not null,
-    payload    text not null,
-    error      text not null,
-    failed_at  timestamptz not null default now()
-);
-</code></pre>
-<p>The <code>message_id</code> primary key with <code>on conflict do nothing</code> means that a message redelivered after a crash, and failing again, does not create a second row.</p>
-<p>In a production system, store enough to answer "what was this, where did it come from, and why did it fail" without opening another tool:</p>
-<ul>
-<li>the original topic, partition and offset, so you can find it in the broker and see what came before and after it (reliable-orders now stores these too, in three extra columns);</li>
-<li>the message key (in reliable-orders, the order id), so you can see whether other messages for the same entity are also failing;</li>
-<li>all headers, including correlation and causation ids for tracing;</li>
-<li>the exception type and stack trace, not just the message;</li>
-<li>the number of attempts and the consumer name and version that gave up.</li>
-</ul>
-<h3>Table or topic?</h3>
-<p>You can dead-letter to a database table, as reliable-orders does, or to a Kafka topic, like <code>orders.dlq</code>. A table is easier to query, filter and update, and replaying a row is an ordinary <code>select</code>. A topic keeps everything inside the broker and fits naturally with stream tooling. For most .NET teams running a few services, a table next to the consumer's own data is the most practical choice, because the people who will triage it already know SQL.</p>
-<p>The Kafka client does not dead-letter anything for you. Kafka Connect has a built-in dead-letter-queue setting for connectors, but a plain <code>Confluent.Kafka</code> consumer gets exactly what you write.</p>
-<h3>When order matters, park the entity, not just the message</h3>
-<p>Dead-lettering one message and moving on means later messages for the same entity can be processed while an earlier one is parked. Sometimes that is fine: if every event carries the full state, a later event has already brought the read model up to date, and a version check skips the parked one when it is replayed. But if only the parked event carries some of the data, that same check <a href="kafka-ordering-dotnet.html#version">loses it</a>. Sometimes it is not: if <code>OrderPaid</code> is parked, <code>OrderShipped</code> should probably not proceed.</p>
-<p>In that case, check before handling a message whether its key already has an open dead letter; if so, send this one straight to the dead-letter store too, behind it. The partition stays alive, and that one order waits as a unit until someone fixes it. In reliable-orders that takes four columns and one check. The insert in the retry loop above must now also store the message key in <code>entity_key</code>, or the check never finds anything:</p>
-<pre><code class="language-sql">alter table dead_letters add column entity_key  text;        -- the Kafka key (order id)
-alter table dead_letters add column parked_seq  bigint generated always as identity;
-alter table dead_letters add column resolved_at timestamptz; -- set when replayed or skipped
-alter table dead_letters add column resolution  text;        -- &#39;replayed&#39; | &#39;skipped&#39;
-create index dead_letters_open_by_key_hash on dead_letters using hash (entity_key) where resolved_at is null;
-</code></pre>
-<p>It is a hash index because a B-tree index refuses a key over about 2,700 bytes. A message with such a key could then not be parked.</p>
-<pre><code class="language-csharp">// In the consumer, after reading the headers and before calling the handler:
-if (message.Key is { } key &amp;&amp; await HasOpenDeadLettersAsync(key, ct))
-{
-    // Inserts only while an earlier message is still open, and locks that row, so a replay cannot finish in between.
-    if (await ParkBehindOpenAsync(messageId, key, type, message.Value, ct)) return; // the partition moves on, this order waits
-    if (await HasOpenDeadLettersAsync(key, ct)) return;                             // an earlier delivery parked it already
-    // Otherwise a replay has just resolved the last open message: handle this one.
-}
-</code></pre>
-<p>The SQL of <code>ParkBehindOpenAsync</code> is in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">OrderEventsConsumer.cs</a>.</p>
-<p>A test proves it on a real broker: a malformed <code>OrderPaid</code> arrives first, then the same order's <code>OrderPlaced</code> and another order's <code>OrderPlaced</code>. The other order is applied. The first order's <code>OrderPlaced</code> is not, because its earlier message is parked.</p>
-<h3>Build the replay path too</h3>
-<p>A dead-letter store without a replay path is a log file with extra steps. The replay can be modest. reliable-orders has three admin endpoints (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/DeadLetterReplayer.cs">DeadLetterReplayer.cs</a>):</p>
-<pre><code class="language-bash">GET  /admin/dead-letters/{orderId}                    # what is parked for this order, in arrival order
-POST /admin/dead-letters/messages/{messageId}/skip    # a message that should never be applied
-POST /admin/dead-letters/{orderId}/replay             # after the fix: apply the rest in order
-</code></pre>
-<p>Replay calls the handler directly for each parked message in <code>parked_seq</code> order and marks it resolved. Skip also records the message id as processed. Otherwise a redelivery after the bug is fixed would apply the skipped message.</p>
-<ul>
-<li><strong>It keeps the order.</strong> It stops at the first message that still fails and returns 409, so nothing behind it is applied. There is one exception: if an event was parked because it arrived before its <code>OrderPlaced</code>, and <code>OrderPlaced</code> is parked behind it, the replay applies <code>OrderPlaced</code> first. Otherwise every replay would stop at that event.</li>
-<li><strong>It re-reads the list after every message</strong>, because the consumer may park more for the same order while the replay runs. The consumer locks the open row when it parks, so no message can end up behind an order that the replay just reported as done.</li>
-<li><strong>It is safe to run twice.</strong> Marking a row resolved happens after the handler commits. If the process dies in between, the handler's <code>processed_messages</code> check turns the second attempt into a no-op.</li>
-</ul>
-<p>In the test, replaying before the fix returns 409 and changes nothing. After skipping the malformed message, replay applies the parked <code>OrderPlaced</code>, and the order's next event flows straight through because nothing is open for it any more. Put these endpoints behind your admin authorization; the sample leaves them open.</p>
-<h3>Somebody has to look</h3>
-<p>The most common dead-letter failure is not technical. Messages pile up in a table nobody watches, until a customer asks why an order from three weeks ago never arrived. At minimum:</p>
-<ul>
-<li>an alert, not a dashboard someone might open, when the count of open dead letters (here, rows where <code>resolved_at</code> is null) goes from zero to non-zero;</li>
-<li>an owner, by name or by rota, for each consumer's dead letters;</li>
-<li>a target for how quickly they are triaged, even if it is just "by the next working day".</li>
-</ul>
-
-<h2 id="blocking-retries-keep-the-order-retry-topics-keep">Blocking retries keep the order, retry topics keep the partition moving</h2>
-<p>Everything above uses <strong>blocking retries</strong>: the consumer retries in place, and every partition that this consumer owns waits. That keeps ordering simple and costs a few seconds of delay per failing message, which is fine when failures are rare and brief.</p>
-<p>When a dependency can be down for minutes, blocking retries either stall the partition for minutes or give up too early. The usual answer is <strong>non-blocking retries with retry topics</strong>:</p>
-<ol>
-<li>On failure, publish the message to <code>orders.retry.1m</code>, wait until the broker has confirmed it, and only then commit the original offset.</li>
-<li>A separate consumer processes the retry topic after a delay.</li>
-<li>If it fails again, move it to <code>orders.retry.10m</code>, and finally to the dead-letter topic.</li>
-</ol>
-<p>Uber's engineering blog described this design in <a href="https://www.uber.com/us/en/blog/reliable-reprocessing/">Building Reliable Reprocessing and Dead Letter Queues with Kafka</a>, and frameworks such as Spring Kafka ship it as a feature.</p>
+<h2 id="blocking-retries-keep-the-order-retry-topics-keep">Or use a retry topic</h2>
+<p>The example retries in place, so the partition waits. With a retry topic, a failed message moves to a second topic, waits there, and the partition goes on. Uber described the design in <a href="https://www.uber.com/us/en/blog/reliable-reprocessing/">2018</a>.</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th></th><th>Retry in place, then park</th><th>Retry topic</th></tr></thead>
+<tbody>
+<tr><td>Order of one key</td><td>kept</td><td>lost: newer messages go first</td></tr>
+<tr><td>While one message waits</td><td>the instance waits</td><td>the others go on</td></tr>
+<tr><td>Good for</td><td>state: orders, balances, stock</td><td>single jobs: emails, webhooks</td></tr>
+<tr><td>When the database is down</td><td>waits</td><td>moves every message to the retry topic</td></tr>
+</tbody>
+</table></div>
 <figure class="wide"><a href="img/retry-topics.svg" title="Open full size"><img src="img/retry-topics.svg" alt="Flow: messages that fail move from the main topic to a 1-minute retry topic, a 10-minute retry topic, then the dead-letter topic, and are replayed after the fix" loading="lazy" width="900" height="330"></a><figcaption>Each failure moves the message one step to the right. The main partition never waits.</figcaption></figure>
-
-<p>The core of it in C#, shortened from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaConsumerRetry.Tests/Pipeline.cs">a test with a real broker</a>. Both consumers run with <code>EnableAutoOffsetStore = false</code> and <code>AutoOffsetReset = AutoOffsetReset.Earliest</code>. With the default, <code>Latest</code>, a new retry consumer <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">skips the messages that are already in the topic</a>:</p>
+<p>I later measured this trade-off with one failing message: <a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">what a blocking retry, a paused partition and a retry topic cost the messages behind it, and their order</a>.</p>
+<details class="more"><summary>The core of a retry topic in C#, and five things to add</summary>
+<p>Shortened from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaConsumerRetry.Tests/Pipeline.cs">a test with a real broker</a>. Both consumers run with <code>EnableAutoOffsetStore = false</code> and <code>AutoOffsetReset.Earliest</code>. With the default, <code>Latest</code>, a new retry consumer <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">skips what is already in the topic</a>.</p>
 <pre><code class="language-csharp">// Main consumer
 var r = consumer.Consume(ct);
 if (!TryHandle(r))
@@ -468,48 +725,45 @@ async Task PublishToRetryAsync(ConsumeResult&lt;string, string&gt; r, int failed
         new Message&lt;string, string&gt; { Key = r.Message.Key, Value = r.Message.Value, Headers = headers });
 }
 </code></pre>
-<p>Five things to add before you use it:</p>
 <ul>
-<li><strong>A limit.</strong> When <code>failed-attempts</code> reaches it, publish to the dead-letter topic instead. The test has no limit.</li>
-<li><strong>Idempotent handlers.</strong> A crash between the publish and the offset commit publishes the retry message twice.</li>
-<li><strong>The original headers.</strong> Copy them too, or the message id and the trace id are gone.</li>
-<li><strong>A failed publish.</strong> If <code>ProduceAsync</code> throws, do not go on to the next message: <code>Seek</code> back to this one. Otherwise the next stored offset skips it.</li>
-<li><strong>Long delays.</strong> <code>Thread.Sleep</code> must stay well below <code>max.poll.interval.ms</code>, 5 minutes by default. For a 10-minute topic, <a href="kafka-max-poll-interval-slow-handler-dotnet.html">pause all partitions of the consumer and keep polling</a>. If you pause only one, the polling can return messages of the others, and they are lost if your loop drops them.</li>
+<li><strong>A limit.</strong> When <code>failed-attempts</code> reaches it, publish to the dead-letter topic.</li>
+<li><strong>Idempotent handlers.</strong> A crash between the publish and the commit publishes the message twice.</li>
+<li><strong>The original headers.</strong> Copy them, or the message id is gone.</li>
+<li><strong>A failed publish.</strong> <code>Seek</code> back to the message. Otherwise the next stored offset skips it.</li>
+<li><strong>Long waits.</strong> <code>Thread.Sleep</code> must stay well below 5 minutes. For more, pause and keep polling, as in the example above.</li>
 </ul>
-<p>It solves the stall, and it gives up per-key ordering entirely, because a retried message is processed after newer ones for the same key. Use it for work where each message stands alone (sending notifications, calling a webhook), and keep blocking retries plus per-entity parking for state changes where order matters.</p>
-<p>I later measured this trade-off with one failing message: <a href="kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html">what a blocking retry, a paused partition and a retry topic cost the messages behind it, and their order</a>.</p>
+</details>
 
-<h2 id="test-it-by-breaking-things-on-purpose">Test it by breaking things on purpose</h2>
-<p>Retry and dead-letter code only runs when something breaks, which is why it is so often broken. Three tests cover most of it:</p>
+<h2 id="checklist">Checklist, and what this example does not do</h2>
 <ul>
-<li><strong>A dependency that fails, then recovers.</strong> The reliable-orders test suite runs the outbox relay against a publisher that fails, asserts the rows stay unpublished, then swaps in a healthy publisher and asserts they are published and marked. The same shape works for a consumer handler.</li>
-<li><strong>A message that can never succeed.</strong> Feed the consumer a payload it cannot deserialize and assert that it lands in the dead-letter table, that the offset moves on, and that the next healthy message is processed.</li>
-<li><strong>Replay.</strong> Fix the cause, replay the dead letter, and assert that the effect is applied exactly once, even if you replay twice.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Errors are sorted in one place. Broken data is tried once.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> An outage never sends a message to the dead letters.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Every other retry has a limit, also for a message that is always too slow.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Waits grow, have an upper limit and a random part, and the consumer keeps polling.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Only one layer retries.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Parking stops when everything fails.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A dead letter has its bytes, key, headers, topic, partition, offset and error.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Later messages of the same key wait behind a parked one.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The replay is tested, also twice and killed halfway.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The oldest open dead letter has an alert, and the alert has an owner.</li>
 </ul>
-<p>Running these against real PostgreSQL and Kafka in containers catches the bugs that matter here: transactions that do not roll back, offsets committed too early, a dead-letter insert that fails for the very reason the message failed. A later article in this series covers that test setup in detail.</p>
-<h2 id="checklist">Checklist</h2>
+<p><strong>What the example leaves out:</strong></p>
 <ul>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Errors are classified once, as transient or permanent; unknown exceptions are treated as permanent, and a shutdown is neither.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Retries use exponential backoff with a cap, reset after success, and add jitter when more than one instance runs.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> HTTP calls use <code>AddStandardResilienceHandler</code> or a Polly pipeline, not a hand-written loop, with retries disabled for unsafe methods unless an idempotency key is sent.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Only one layer retries a given unit of work; inner layers fail fast.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Every retry loop has a bound on attempts and on total time. The one exception is waiting for an outage to end, and that has an alert and a check that the dependency is really down.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Messages that exhaust their retries go to a dead-letter store with topic, partition, offset, key, headers and the full error.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> When per-entity ordering matters, later messages for a parked entity are parked behind it.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Attempt and total timeouts come from measured latency and the caller&#39;s deadline, not the defaults.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Retries are capped by a budget, and the circuit breaker&#39;s minimum throughput fits the client&#39;s real traffic.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> There is a tested replay path. Idempotent consumers make a second replay harmless; parking the entity's later messages keeps a late replay in order.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> A non-empty dead-letter store pages someone who owns it.</li>
+<li>Its tests ran on one machine with one broker and one partition. They count messages. They do not say how fast it is.</li>
+<li>Not tested: several partitions, an API that is down, and a machine that vanishes while it holds the lock of an order. The connection settings at the top of the file are meant for that last case.</li>
+<li>If the database is only overloaded, it still answers <code>select 1</code>. Healthy messages are then parked after 10 tries, up to the limit of 20. Replay them afterwards.</li>
+<li>A message without a <code>message-id</code> header gets its place in Kafka as its id. If the producer sends it twice, it is applied twice.</li>
+<li>If the message that fails is large or secret, the table now holds a copy of it.</li>
+<li>It has no clean-up job, no login and no metrics.</li>
 </ul>
-<p>The code for the relay, the consumer and the dead-letter handling is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
+<p>A larger service with an outbox and tests: <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>. It has its own <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">consumer</a> and <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/DeadLetterReplayer.cs">replay</a>. The page before this one in the series: <a href="outbox-pattern-dotnet.html">the outbox</a>, for the same problem on the sending side.</p>
 <p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
 
-<p>Which database errors are worth retrying, and why the unit of retry is the whole transaction: <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors in .NET</a>.</p>
 <p>Measured: <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">what the RabbitMQ quorum delivery limit does to a poison message</a>.</p>
-<p>Measured: <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">MassTransit retry and redelivery with a poison message</a> (handler calls, error queue headers, and what happens without the delayed-exchange plugin).</p>
-<p>Correction, 24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock.</p>
 <p>Redis Streams has no built-in dead-letter queue: <a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">what that looks like, measured</a>.</p>
 <p>A message that fails before the handler runs, in the deserializer: <a href="kafka-poison-message-deserialization-error-dotnet.html">a Kafka poison message in .NET, measured</a>.</p>
+<p id="corrections">Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file that you can run. New: the steps for a blocked queue and a full dead-letter queue, the limit on parking, and the tests. The earlier loop used <code>Task.Delay</code> for its waits. In an outage longer than 5 minutes such a loop loses its partition; the new one keeps polling.</p>
+<p>Correction, 24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock. (The new file uses one lock per order for this.)</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="../bugfix.html" data-goatcounter-click="bugfix/retries-dead-letters-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-retries-dead-letters-dotnet#free" data-goatcounter-click="free/freelook-retries-dead-letters-dotnet">How it works</a></aside>
