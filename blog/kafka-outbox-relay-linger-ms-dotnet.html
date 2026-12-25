@@ -126,7 +126,7 @@
 </ul>
 <p>One check failed. With a database that does not wait for the disk, the relay should be a little faster, but in five of the six runs it took about three times as long. I do not know why, so I conclude nothing from it.</p>
 <p>The ratios matter more than my absolute numbers, so run it on your own hardware.</p>
-<p>The benchmark is a test in the repo, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>, behind an environment variable because it takes two minutes: <code>ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark</code>.</p>
+<p>The benchmark is a test in the repo, <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>, behind an environment variable because it takes two minutes: <code>ORDERS_BENCH=1 dotnet test tests/Orders.Tests -c Release --filter RelayThroughputBenchmark --logger "console;verbosity=detailed"</code>.</p>
 <h2 id="why-awaiting-each-message-costs-5-ms">Why awaiting each message costs 5 ms</h2>
 <p>Confluent.Kafka is a wrapper around librdkafka, and librdkafka does not send a message the moment you produce it. It waits up to <code>linger.ms</code> for more messages to arrive, so it can send them together in one request. Since librdkafka 1.5.0 that wait is <strong>5 ms</strong> by default. It was 0.5 ms before; the <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CHANGELOG.md">changelog</a> says the change was made to improve batch sizes and throughput.</p>
 <p>For a producer that fires many messages without waiting, 5 ms is a good trade. For a relay that awaits each message, it is not:</p>

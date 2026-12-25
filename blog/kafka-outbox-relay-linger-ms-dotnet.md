@@ -57,7 +57,7 @@ One check failed. With a database that does not wait for the disk, the relay sho
 
 The ratios matter more than my absolute numbers, so run it on your own hardware.
 
-The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs), behind an environment variable because it takes two minutes: `ORDERS_BENCH=1 dotnet test -c Release --filter RelayThroughputBenchmark`.
+The benchmark is a test in the repo, [RelayThroughputBenchmark.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs), behind an environment variable because it takes two minutes: `ORDERS_BENCH=1 dotnet test tests/Orders.Tests -c Release --filter RelayThroughputBenchmark --logger "console;verbosity=detailed"`.
 
 ## Why awaiting each message costs 5 ms
 
