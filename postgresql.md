@@ -3,9 +3,9 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/postgresql.html (cite that URL).
 
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/postgresql.html
-- Summary: App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a .NET review for €180 or €450.
+- Summary: App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a review for €180 or €450.
 
-I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of a .NET service from €180.
+I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of a .NET or Rails service from €180.
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20%28PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record%29%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20%28ANALYZE%2C%20BUFFERS%29%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A)
 
@@ -144,17 +144,17 @@ $60 if you can trigger it every time, $150 if it only happens sometimes, $300 ac
 
 ### One code path · €180
 
-Three days. I check one handler, job or endpoint for duplicate runs, concurrent updates, transactions and retries. You get written findings, each with the smallest fix.
+Three days. I check one handler, job or endpoint for duplicate runs, concurrent updates, transactions, retries and slow queries. You get written findings, each with the smallest fix.
 
 ### One service · €450
 
-One week. Transactions, concurrency, retries, connection use, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
+One week. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
 
 For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 
-**On Rails or Node.js?** The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews are for .NET only.
+**On Rails or Node.js?** The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews cover .NET and Rails.
 
-**Only slow, not stuck or wrong?** General speed work is not one of these sizes. Send me the output anyway: I will tell you if it fits a one-bug order, or that I cannot help.
+**Only slow, not stuck or wrong?** Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.
 
 ## When this is not the right offer
 

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PostgreSQL locked up? Help for .NET and Rails teams · Reliable Backend</title>
-<meta name="description" content="App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a .NET review for €180 or €450.">
+<meta name="description" content="App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a review for €180 or €450.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/postgresql.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/postgresql.md">
 <meta property="og:title" content="PostgreSQL locked up? Three queries to run now, and fixed-price help">
-<meta property="og:description" content="App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a .NET review for €180 or €450.">
+<meta property="og:description" content="App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a review for €180 or €450.">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/postgresql.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
@@ -87,7 +87,7 @@
 <main>
   <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
   <h1>Your app on PostgreSQL gets stuck or saves the wrong data</h1>
-  <p class="lead">I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of a .NET service from €180.</p>
+  <p class="lead">I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of a .NET or Rails service from €180.</p>
   <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&amp;body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20(PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record)%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20(ANALYZE%2C%20BUFFERS)%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A" data-goatcounter-click="postgresql/cta-top">Describe your problem</a></p>
   <p class="small" style="margin:10px 0 0">Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. <a href="#pricing">Compare the sizes</a></p>
   <p class="note" style="margin-top:18px"><b>Stuck right now?</b> <a href="#check">Run these three free queries first</a>, then send me what they show.</p>
@@ -171,12 +171,12 @@ LIMIT 10;</code></pre>
   <h2 id="pricing">Pick a size</h2>
   <div class="grid3">
     <div class="card"><h3>One bug · from $60</h3><p>You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p><p style="margin-top:8px">$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you. <a href="bugfix.html" data-goatcounter-click="bugfix/postgresql">How it works and an example</a></p></div>
-    <div class="card"><h3>One code path · €180</h3><p>Three days. I check one handler, job or endpoint for duplicate runs, concurrent updates, transactions and retries. You get written findings, each with the smallest fix.</p></div>
-    <div class="card tier-main"><h3>One service · €450</h3><p>One week. Transactions, concurrency, retries, connection use, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.</p></div>
+    <div class="card"><h3>One code path · €180</h3><p>Three days. I check one handler, job or endpoint for duplicate runs, concurrent updates, transactions, retries and slow queries. You get written findings, each with the smallest fix.</p></div>
+    <div class="card tier-main"><h3>One service · €450</h3><p>One week. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.</p></div>
   </div>
   <p>For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.</p>
-  <p><b>On Rails or Node.js?</b> The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews are for .NET only.</p>
-  <p><b>Only slow, not stuck or wrong?</b> General speed work is not one of these sizes. Send me the output anyway: I will tell you if it fits a one-bug order, or that I cannot help.</p>
+  <p><b>On Rails or Node.js?</b> The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews cover .NET and Rails.</p>
+  <p><b>Only slow, not stuck or wrong?</b> Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.</p>
 
   <h2>When this is not the right offer</h2>
   <p>I am a backend developer, not a database administrator. For replication, backups, major-version upgrades, server tuning or 24/7 cover, choose a PostgreSQL DBA company. If production is down and you need someone on the line now, that is also them. I work on the side where your application meets the database: SQL, Npgsql, EF Core, Marten and Active Record.</p>

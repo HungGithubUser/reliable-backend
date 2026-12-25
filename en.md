@@ -29,7 +29,7 @@ This service is new, so I have no client reviews to show. You can check these in
 
 ### Part-time .NET engineer
 
-An extra .NET developer for 15–20 hours a week, without hiring. You deal with me directly, and I do not subcontract. Ask me for the first possible start date.
+An extra .NET developer for 15–20 hours a week, without hiring. You deal with me directly, and I do not subcontract. You get small pull requests, tests for what I change, and a short written update every day I work. Ask me for the first possible start date.
 
 €40/hour, so €600–800 a week · monthly · [Ask if I am available](mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A)
 
@@ -45,9 +45,9 @@ Your system loses, duplicates or reorders messages and nobody knows where. You g
 
 €450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 
-### PostgreSQL help for .NET teams
+### PostgreSQL help for .NET and Rails teams
 
-Updates that vanish, rows written twice, connection pool errors: I find the cause in your code and SQL and give you the smallest fix.
+Updates that vanish, rows written twice, connection pool errors, slow queries: I find the cause in your code and SQL and give you the smallest fix.
 
 one bug from $60, reviews €180 or €450 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
@@ -57,6 +57,7 @@ Are you a developer? [Send me one consumer, handler or outbox relay for a free f
 
 ## Selected work
 
+- **My current job** (a Dutch product company): an event-sourced platform in .NET and PostgreSQL.
 - **Refund fraud detection** (Thoughtworks, Australian energy retailer): backend lead; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. This automated the manual review work of about two full-time people.
 - **Car booking and cancellation** (Ascenda, travel and loyalty platform): a traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL. I also reduced the flight payment error rate.
 - **From a monolith towards microservices** (Ansarada, Australian SaaS).
