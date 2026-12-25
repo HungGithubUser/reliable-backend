@@ -193,12 +193,25 @@ I read the MassTransit source at the `v8.5.13` tag. The inbox work happens in [`
 ## What this test does not cover
 
 - One consumer on one endpoint, a single-node broker and database.
+
 - MassTransit v9. It [needs a license, and the end date of v8 support is 31 December 2026](https://massient.com/).
+
 - Other isolation levels. The default is `RepeatableRead`. Under `ReadCommitted`, PostgreSQL lets a blocked `SELECT ... FOR UPDATE` see the committed row, so the waiting copy would probably be skipped instead of failing. The insert race would still fail with `23505`. The test covers neither. Do not switch to it to avoid the retry: MassTransit's author is ["fairly sure"](https://github.com/MassTransit/MassTransit/issues/4470) that the outbox needs `Serializable` or `RepeatableRead`.
-- `EnableRetryOnFailure`. From the source, `NpgsqlRetryingExecutionStrategy` derives from `ExecutionStrategy` ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), line 19), so the factory would retry `40001` inside the inbox. `23505` is not transient, so the insert race would still fail. Not tested. There is a [reported problem](https://github.com/MassTransit/MassTransit/issues/4474): if the first insert of the inbox row fails with a transient error, the strategy runs the pass again on the same `DbContext` and fails with "The instance of entity type 'InboxState' cannot be tracked". The advice in that issue is to leave the retry to MassTransit, which starts again with a new scope.
+
+- `EnableRetryOnFailure`. From the source, `NpgsqlRetryingExecutionStrategy` derives from `ExecutionStrategy` ([efcore.pg v10.0.1](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/NpgsqlRetryingExecutionStrategy.cs), line 19), so the factory retries inside the inbox. **It does not replace `UseMessageRetry`.** I tested it separately, five runs, without a message retry:
+
+  - A copy that arrived during the consumer got `40001`, was retried inside the inbox and then skipped. Nothing went to `_error`.
+  - In the insert race, the loser still failed with `23505` and went to `_error`.
+  - When I closed the database connection at the first insert of the inbox row, the retry ran on the same `DbContext` and failed with "The instance of entity type 'InboxState' cannot be tracked". The message went to `_error`, and the consumer never ran. This is a [known problem](https://github.com/MassTransit/MassTransit/issues/4474).
+
+  With `UseMessageRetry` and without `EnableRetryOnFailure`, all three ended well: one consumer run, one event, nothing in `_error`. So leave `EnableRetryOnFailure` off for the `DbContext` of the inbox, and let MassTransit retry with a new scope, as the advice in that issue says.
+
 - SQL Server, MySQL and the other lock statements. They lock differently, so the errors will be different.
+
 - A winner that fails. If the copy that ran the consumer had faulted after the other copy went to `_error`, neither would be processed. I did not test that.
+
 - A copy that arrives while the winner is delivering its outbox messages, after the consumer. From the source, it would also wait for the lock. Not tested.
+
 - Delayed redelivery, the bus outbox, sagas, several consumers on one endpoint, `UsePartitioner` keyed on the `MessageId` (which should keep the copies from running in parallel on one instance), and a replay from `_error`.
 
 More: [what the MassTransit EF Core inbox catches, and its duplicate detection window](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html), [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [MassTransit retry and redelivery with a poison message](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html) and [EF Core, RepeatableRead and 40001 on PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html).
