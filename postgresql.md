@@ -146,7 +146,7 @@ Three days. I check one handler, job or endpoint for duplicate runs, concurrent 
 
 ### One service · €450
 
-One week; two weeks if you do not want AI tools used on your code. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
+One week; two weeks if you do not want AI tools used on your code. An API and its worker count as one service, up to about 40 places in the code that write to the database. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
 
 For one bug: $60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.
 
@@ -183,7 +183,7 @@ Then I say so. The report keeps apart what a test proved and what I only suspect
 
 **Do you use AI tools?**
 
-Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. So I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
 
 **Will you sign an NDA?**
 

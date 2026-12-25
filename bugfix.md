@@ -31,7 +31,7 @@ It comes and goes, for example when two people click at the same moment. 5 days.
 
 The bug crosses two services, or a queue and a database. 7 days.
 
-If your bug turns out to be a bigger size than you ordered, I stop and tell you. You then choose: a new order at the right price, or no order. Either way I cancel the first one and you get my full price for it back; Upwork may keep its own client fee.
+If a $60 bug turns out to be the $150 size, I stop and tell you. You then choose: a new order for $150, or no order. Either way I cancel the first one and you get my full price for it back; Upwork may keep its own client fee.
 
 A double charge through a payment company costs $150 when only your own code has to change. Not sure which one fits? [Ask me](mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits) before you order. The days start when you have ordered and sent me the code and the answers Upwork asks for. Upwork adds its own client fee to these prices.
 
@@ -75,7 +75,7 @@ I built this example to show the method. It is not client work, and AI tools hel
 
 **Do you use AI tools?**
 
-Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them.
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. So I ask before we start. If you say no, or say nothing, I work without them.
 
 **Will you sign an NDA?**
 

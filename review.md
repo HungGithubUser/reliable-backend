@@ -72,7 +72,7 @@ Two weeks. Every publisher, the outbox, the broker setup and every consumer on t
 
 Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450.
 
-**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery. Ask me for the first possible start date. The time counts in working days, from the day I can open your code: one week is five working days.
+**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery. Ask me for the first possible start date. The time counts from the start date we agree, once I can open your code.
 
 Want the fixes done too? €40/hour, scoped from the report.
 
@@ -119,7 +119,7 @@ No. Read-only access to the code and the configuration is enough, or a ZIP file 
 
 **Will you sign an NDA?**
 
-Yes, before you give me access. I work alone, from Vietnam, and do not subcontract. I work on your systems or from a copy you give me, and delete my copy after the review.
+Yes. I work alone, from Vietnam, and do not subcontract. I work on your systems or from a copy you give me, and delete my copy after the review.
 
 **Do you use AI tools?**
 
