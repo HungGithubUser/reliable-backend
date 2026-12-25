@@ -131,6 +131,8 @@
 <li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: 30 parallel handlers held a pool of 10 across a 5 s API call, and 20 of them failed after 3 s. Making the call outside the connection served all 30 in 5 s; limiting concurrency took 15 s. If the error also comes with little load, <a href="npgsql-connection-pool-exhausted-parallel-handlers.html#which">look for a leak first</a>: a connection that is never disposed.</li>
 <li><a href="npgsql-connection-pool-after-postgresql-restart.html">Requests fail after a PostgreSQL restart</a>: the pool hands out a dead connection, then empties itself after the first failure. 1 of 20 sequential requests failed, and all 10 of a concurrent burst. <code>EnableRetryOnFailure</code> hid every failure for these reads. It does not retry the <code>ObjectDisposedException</code> that <a href="https://github.com/npgsql/npgsql/issues/6506">a bug in Npgsql 10.0.2</a> can cause after a restart: update to 10.0.4 or later.</li>
 <li><a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">A 30-second timeout takes 60 seconds, or a failed COMMIT was saved</a>: on a frozen server a command fails after Command Timeout plus twice Timeout. A COMMIT that timed out on the client was committed on the server, and the error is marked transient, so retry policies run the transaction again.</li>
+<li><a href="../postgresql.html#check">An <code>UPDATE</code> hangs while the server is healthy</a>: it probably waits for a lock. The first query there shows who holds it, often a transaction that was left open.</li>
+<li><a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html#deadlock">"Deadlock detected" (40P01)</a>: two transactions locked the same rows in a different order. A retry of the whole transaction works, but each deadlock first costs about a second. Lock rows in a fixed order, such as by id: no deadlock in 15 rounds, against 15 in 15 without it.</li>
 <li><a href="npgsql-transient-errors-retries-dotnet.html">Which errors should you retry, and why do you see 25P02?</a> Deadlocks, serialization failures and killed connections are transient; a server <code>statement_timeout</code> is not. 25P02 means that one statement was retried inside a failed transaction: retry the whole transaction.</li>
 </ul>
 
@@ -144,7 +146,7 @@
 <h2 id="settings">The settings that matter most</h2>
 <div style="overflow-x:auto"><table>
 <tr><th>Setting (default)</th><th>Set it to</th><th>Otherwise</th></tr>
-<tr><td><code>EnableRetryOnFailure</code> (off)</td><td>On, once inserts have a key that the caller chooses and your own transactions run inside the strategy</td><td>Off: a restart fails requests. On without the key: a retry can insert twice. On also has a cost, see below the table</td></tr>
+<tr><td><code>EnableRetryOnFailure</code> (off)</td><td>On, once inserts have a key that the caller chooses, updates that add or subtract <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html#twice">save the message id in the same transaction</a>, and your own transactions run inside the strategy. Retry in one place only: leave it off if <a href="retries-dead-letters-dotnet.html#give-up">the consumer already retries the whole message</a></td><td>Off: a restart fails requests. On without the key or the message id: a retry can insert twice, or take stock twice. On also has a cost, see below the table</td></tr>
 <tr><td>Concurrency token (none)</td><td><code>[Timestamp]</code> on a <code>uint</code> property (PostgreSQL's xmin), for entities that concurrent handlers modify</td><td>The last writer silently wins</td></tr>
 <tr><td><code>Maximum Pool Size</code> (100)</td><td>Small enough that pool × instances, plus other clients, stays below <code>max_connections</code> (also 100)</td><td>PostgreSQL refuses new connections</td></tr>
 <tr><td><code>Command Timeout</code> (30 s) and <code>Timeout</code> (15 s)</td><td>Choose them together: a frozen server costs the first plus twice the second</td><td>A request waits a full minute</td></tr>
@@ -155,7 +157,7 @@
 
 <h2 id="what-to-check-in-your-own-code">What to check in your own code</h2>
 <ul>
-<li>Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause.</li>
+<li>Counters, stock and balances change with one atomic update, with the business rule in the WHERE clause and <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html#twice">the message id saved in the same transaction</a>. Without the id, a retry or a second delivery takes the stock twice.</li>
 <li>Under repeatable read or serializable, or with an explicit transaction under <code>EnableRetryOnFailure</code>, the whole unit is retried (begin, read, decide, write, commit) with a new DbContext per attempt, and nothing is read before the retried block.</li>
 <li>Rows inserted under <code>EnableRetryOnFailure</code> have a client-generated or unique business key. <code>ExecuteInTransaction</code> with <code>verifySucceeded</code> does not replace that key: without it, a COMMIT that arrived late still gave two rows.</li>
 <li>A failed or timed-out COMMIT is treated as unknown, not failed, and retried transactions are idempotent.</li>

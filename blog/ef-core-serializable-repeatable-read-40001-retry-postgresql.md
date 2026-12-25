@@ -123,6 +123,8 @@ await strategy.ExecuteAsync(async () =>
 });
 ```
 
+`retry: true` turns on `EnableRetryOnFailure()` in the test's own `DbContext`. Set it in your `UseNpgsql` options: without it, this code runs only once and a 40001 is not retried.
+
 `messageId` comes from the incoming message, and it has to be the primary key: `modelBuilder.Entity<ProcessedMessage>().HasKey(p => p.MessageId)`. If two deliveries arrive at once and one fails on that key (23505), the strategy does not retry it; the redelivery is skipped. If out of stock is a normal answer for you, save that result with the message id instead of throwing. In a service, also pass your token to the calls inside and to the strategy, as in `ExecuteAsync(async ct => { ... }, ct)`. Without it, a wait between retries (up to 30 seconds) ignores a shutdown.
 
 Each attempt starts a new transaction, reads the current quantity, decides and writes. That is what the PostgreSQL docs ask for, and what the outbox retry post found you need: an empty change tracker on every attempt.
@@ -227,7 +229,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 - **Lock rows in a fixed order.** A retried deadlock still cost one second each time.
 
-- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers and the default settings, but it did with 50 on a slower network. Look at the error inside it. If that is a 40001 or 40P01, send the message to the dead letters, not into a second retry loop: 7 attempts here times the consumer's own retries multiply. If it is a lost connection or a timeout, the database may be down: [check that, and wait instead](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up), or an outage sends healthy messages to the dead letters.
+- **Give a failure after the last retry somewhere to go.** `RetryLimitExceededException` did not happen with 20 handlers and the default settings, but it did with 50 on a slower network. Look at the error inside it. If that is a 40001 or 40P01, too many handlers wanted the same rows, and the message itself is fine. Let it be delivered again later, after a longer wait and only a few times, and only then send it to the dead letters. Do not put a second retry loop directly around this one: 7 attempts here times the consumer's own retries multiply. If it is a lost connection or a timeout, the database may be down: [check that, and wait instead](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up), or an outage sends healthy messages to the dead letters.
 
 ## The rules behind the results, from the docs and the source
 

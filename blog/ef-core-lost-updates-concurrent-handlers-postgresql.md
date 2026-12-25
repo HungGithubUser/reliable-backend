@@ -92,7 +92,7 @@ db.Entry(stock).Property(s => s.Version).OriginalValue = request.Version;
 
 On `DbUpdateConcurrencyException`, show the user the current values, or return a 409 from an API.
 
-From version 11 of Npgsql's EF Core provider, a deadlock (40P01) or a serialization failure (40001) during `SaveChanges` throws this exception too, with the `PostgresException` inside ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html), not tested here; I used version 10). After a deadlock the row may not have changed at all, so check `InnerException` before you tell a user that somebody else edited it.
+From version 11 of Npgsql's EF Core provider, a deadlock (40P01) or a serialization failure (40001) during `SaveChanges` throws this exception too, with the `PostgresException` inside ([release notes](https://www.npgsql.org/efcore/release-notes/11.0.html); [tested on 11.0.0](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#levels); the rest of this page used version 10). After a deadlock the row may not have changed at all, so check `InnerException` before you tell a user that somebody else edited it.
 
 ## With an atomic update: correct, no conflicts, no retries
 
