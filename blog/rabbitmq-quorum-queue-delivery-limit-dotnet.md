@@ -151,7 +151,7 @@ I tested it on 4.1.8 and 4.4.2 with a consumer process that was killed on every 
 
 - **Make side effects idempotent.** A message can run 21 times before the limit stops it. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 
-- **Remember that a crash returns every unacked message on the channel.** With a prefetch above 1, as in MassTransit's default, the innocent messages in flight with a poison message are counted too, and can reach the limit and be dropped with it. The test used prefetch 1 with one message, so it does not show this.
+- **Remember that a crash returns every unacked message on the channel.** With a prefetch above 1, as in MassTransit's default, the innocent messages in flight with a poison message are counted too, and can reach the limit and be dropped with it. A later test showed it without any poison message: 30 good messages, prefetch 30, and a connection that was cut each time one was finished. After 21 cuts, 9 were dead-lettered, and the work on 8 of them had never started (5 of 5 runs each on 4.1.8 and 4.4.2). A lower prefetch puts fewer messages at risk.
 
 - **Read `x-delivery-count` in the handler.** It was there on every counted redelivery. A handler can log a warning, or stop trying, when it gets close to the limit. Absent means first delivery, or a redelivery that was not counted. On 4.3 and later there is also `x-acquired-count`. On 4.3.9 and 4.4.2 it was on every redelivery, also after a nack or a consumer timeout. A handler that rejected with `requeue: false` when it reached 5 ended a nack loop, in 3 of 3 runs on each. RabbitMQ 4.1 and 4.2 do not send it.
 

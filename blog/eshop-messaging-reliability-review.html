@@ -190,7 +190,7 @@ foreach (var logEvt in pendingLogEvents)
 
 <p><b>The tests</b> check the channel options and the return handler: confirms are not requested, and nothing listens for returned messages. They prove the precondition. The loss itself follows from how the RabbitMQ protocol works and was not reproduced, and the report says so.</p>
 
-<p><b>The fix:</b> turn on <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a> with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again. An event that no service subscribes to comes back every time, so limit the attempts and raise an alert.</p>
+<p><b>The fix:</b> turn on <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a> with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again. An event that no service subscribes to comes back every time. After a few returns, set that event aside, keep it, and raise an alert. Do not count failures while the broker is down: those events must still be sent.</p>
 
 <h2 id="a-redelivered-order-paid-removes-stock-twice">4. A redelivered "order paid" removes stock twice</h2>
 

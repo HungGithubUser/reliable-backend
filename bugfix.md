@@ -3,9 +3,9 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/bugfix.html (cite that URL).
 
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/bugfix.html
-- Summary: Customers charged twice, orders that disappear, errors that only happen sometimes. One bug in a .NET, Ruby on Rails or Node.js app, or its PostgreSQL database, for a fixed price from $60. Not reproduced, not charged.
+- Summary: Customers charged twice, orders that disappear, errors that only happen sometimes. One bug in a .NET, Ruby on Rails or Node.js app, or its PostgreSQL database, for a fixed price from $60. Not reproduced: my full price back.
 
-Customers charged twice, orders that disappear, an error that only happens sometimes. Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, I do not charge you.
+Customers charged twice, orders that disappear, an error that only happens sometimes. Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, you get my full price back; Upwork may keep its own client fee.
 
 [Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [See the prices](https://hunggithubuser.github.io/reliable-backend/bugfix.html#pricing)
 
@@ -31,7 +31,9 @@ It comes and goes, for example when two people click at the same moment. 5 days.
 
 The bug crosses two services, or a queue and a database. 7 days.
 
-A double charge through a payment company costs $150 when only your own code has to change. Not sure which one fits? [Ask me](mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits) before you order.
+If your bug turns out to be a bigger size than you ordered, I stop and tell you. You then choose: a new order at the right price, or no order. Either way I cancel the first one and you get my full price for it back; Upwork may keep its own client fee.
+
+A double charge through a payment company costs $150 when only your own code has to change. Not sure which one fits? [Ask me](mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits) before you order. The days start when you have ordered and sent me the code and the answers Upwork asks for. Upwork adds its own client fee to these prices.
 
 ## What you get
 
@@ -58,15 +60,15 @@ I built this example to show the method. It is not client work, and AI tools hel
 ## How it goes
 
 1. **You describe the problem** first, without code. If I can take it, you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.
-2. **I reproduce it in a test.** If I cannot, I tell you what I tried, cancel the order, and do not charge you.
-3. **I fix it** and run your other tests too, if they can be run.
+2. **I reproduce it in a test.** If I cannot, I tell you what I tried and cancel the order. You get my full price back; Upwork may keep its own client fee.
+3. **I fix it** and run your other tests too, if they can be run. If I can reproduce the bug but not fix it, I also cancel the order: you get my full price back in the same way, and you keep the failing test.
 4. **You get the test, the fix and the note.** I do not put the fix live, so you need someone who can.
 
 ## When this is not the right offer
 
 - **Messages get lost or doubled and nobody knows where.** Start with a [one-week review of one .NET service](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, no useful findings, no fee.
 - **You need new features, front-end work or someone to work on your live system.** Those are not included. For more .NET backend work than one bug, see [part-time help at €40/hour](https://hunggithubuser.github.io/reliable-backend/en.html).
-- **Your app is built with something else.** I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL. If you do not know what yours is, ask.
+- **Your app is built with something else.** I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If you do not know what yours is, ask.
 - **It is a healthcare system.** I do not take those.
 
 ## Questions

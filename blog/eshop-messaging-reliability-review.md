@@ -97,7 +97,7 @@ There is a second gap. eShop publishes with `mandatory: true`, which tells Rabbi
 
 **The tests** check the channel options and the return handler: confirms are not requested, and nothing listens for returned messages. They prove the precondition. The loss itself follows from how the RabbitMQ protocol works and was not reproduced, and the report says so.
 
-**The fix:** turn on [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again. An event that no service subscribes to comes back every time, so limit the attempts and raise an alert.
+**The fix:** turn on [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again. An event that no service subscribes to comes back every time. After a few returns, set that event aside, keep it, and raise an alert. Do not count failures while the broker is down: those events must still be sent.
 
 ## 4. A redelivered "order paid" removes stock twice
 

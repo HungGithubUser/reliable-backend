@@ -3,7 +3,7 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/review.html (cite that URL).
 
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/review.html
-- Summary: A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report with reproduced findings. No useful findings, no fee.
+- Summary: A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report; serious findings come with a failing test or a step-by-step scenario. No useful findings, no fee.
 
 I review one service that uses Kafka, RabbitMQ, Azure Service Bus or SQS. One week, €450 fixed, a written report. No useful findings, no fee.
 
@@ -64,7 +64,7 @@ Three days. Is it safe to run twice, what happens when it fails, and where do it
 
 ### One service · €450
 
-One week; two weeks if you do not want AI tools used on your code. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 30-minute walkthrough call. Start here if unsure.
+One week; two weeks if you do not want AI tools used on your code. Publishing, consuming, ordering, retries, concurrency and operations. An API and its worker count as one service, up to about 40 places in the code that write to the database. If yours is bigger, we agree on the part I review before you order. Includes a 30-minute walkthrough call. Start here if unsure.
 
 ### One flow across services · €950
 
@@ -72,7 +72,7 @@ Two weeks. Every publisher, the outbox, the broker setup and every consumer on t
 
 Did it already happen? Tell me what you saw and when. If you suspect one handler, that is the €180 size. If you do not know where it goes wrong, start with €450.
 
-**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery. Ask me for the first possible start date.
+**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. This applies to all three sizes. You are invoiced after delivery. Ask me for the first possible start date. The time counts in working days, from the day I can open your code: one week is five working days.
 
 Want the fixes done too? €40/hour, scoped from the report.
 
@@ -80,7 +80,7 @@ Want the fixes done too? €40/hour, scoped from the report.
 
 **Does someone else decide? Copy this text for them**
 
-> I would like an outside check of how one of our services handles messages. It takes one week (two weeks without AI tools) and costs €450 (or three days and €180 for a single handler), invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. We get a written report: each finding with its severity, the code involved and the smallest fix. Serious findings come with a failing test or a step-by-step scenario, and the fix list is estimated in hours. From us it needs a 30-minute call to start and read-only access to the code and configuration. It needs no production data. The reviewer will sign an NDA. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
+> I would like an outside check of how one of our services handles messages. It takes one week (two weeks without AI tools) and costs €450 (or three days and €180 for a single handler), invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. We get a written report: each finding with its severity, the code involved and the smallest fix. Serious findings come with a failing test or a step-by-step scenario, and the fix list is estimated in hours. From us it needs a 30-minute call to start and read-only access to the code and configuration. It needs no production data. The reviewer works from Vietnam, will sign an NDA, and uses AI tools on our code only if we say yes first. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
 
 ## How the week goes
 
@@ -119,11 +119,11 @@ No. Read-only access to the code and the configuration is enough, or a ZIP file 
 
 **Will you sign an NDA?**
 
-Yes. I work on your systems or from a copy you give me, and delete my copy after the review.
+Yes, before you give me access. I work alone, from Vietnam, and do not subcontract. I work on your systems or from a copy you give me, and delete my copy after the review.
 
 **Do you use AI tools?**
 
-Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. I cannot delete those. So I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
 
 **Which stacks do you cover?**
 

@@ -197,7 +197,7 @@
 <td>The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message.</td>
 </tr>
 <tr>
-<td><code>rg -n &quot;catch\s*(\(Exception|\{|$)&quot; -g &quot;*.cs&quot;</code></td>
+<td><code>rg -n &quot;\bcatch\b&quot; -g &quot;*.cs&quot;</code></td>
 <td>What consumers and background services do with errors</td>
 <td>Swallowed exceptions lose messages; ones that escape a <code>BackgroundService</code> stop the host. Read every <code>catch</code> body, and whatever it calls.</td>
 </tr>

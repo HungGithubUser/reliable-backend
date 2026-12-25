@@ -147,7 +147,7 @@ This is not legal or tax advice. Rules on refunds, on telling customers and on c
 
 * * *
 
-**Next step, if you have no developer for this:** I find and fix one bug like this in .NET, Ruby on Rails, Node.js or PostgreSQL. It costs $60 if you can make it happen every time, $150 if it only happens sometimes, and $300 if it crosses two services. A double charge through a payment company costs $150 when only your own code has to change. If I cannot reproduce it, you get my full price back; Upwork may keep its own client fee.
+**Next step, if you have no developer for this:** I find and fix one bug like this in .NET, Ruby on Rails, Node.js or PostgreSQL. It costs $60 if you can make it happen every time, $150 if it only happens sometimes, and $300 if it crosses two services. A double charge through a payment company costs $150 when only your own code has to change. If I cannot reproduce it, you get my full price back; Upwork may keep its own client fee. The price is for the fix: I do not refund past charges, and I do not put the fix live, so you also need someone who can.
 
 [See how the bug fix works](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 

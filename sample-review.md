@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-rev
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/sample-review.html
 - Summary: What the €450 reliability review delivers: a review of my own open-source .NET 10 order service on Kafka and PostgreSQL. One-page summary, 7 findings in order, each with a test you can run, a fix and an effort estimate.
 
-This is the report you get from the one-week, €450 review, shown on real code.
+This is the report you get from the one-week, €450 review, shown on real code. Here every finding has a test. In yours, the serious ones have a test where your setup allows it, otherwise a step-by-step scenario.
 
 **This is not client work.** I reviewed my own open-source sample project, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), a small order service, at commit [`2e1b411`](https://github.com/HungGithubUser/reliable-orders/tree/2e1b411) of 15 December 2026. AI tools helped write the service, its tests and this report. I use AI tools on your code only if you say yes first. Your report stays confidential.
 
@@ -285,7 +285,7 @@ Finding F6: 100 published outbox rows and 100 processed ids of 400 days old are 
 
 **Fix**
 
-A scheduled delete: published outbox rows older than 7 days; processed ids older than 21 days, because by default Kafka can keep a message for up to 14 days on a quiet topic. [Smallest fix](https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F6.patch)
+A scheduled delete: published outbox rows older than 7 days; processed ids older than 21 days, because by default Kafka can keep a message for up to 14 days on a quiet topic. On a table that is already large, delete in batches of a few thousand rows: the smallest fix deletes everything at once, and Npgsql stops a command after 30 seconds by default, which undoes the whole delete. [Smallest fix](https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F6.patch)
 
 **Effort**
 

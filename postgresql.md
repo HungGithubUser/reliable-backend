@@ -5,11 +5,11 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/postgresql
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/postgresql.html
 - Summary: App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET, Rails or Node.js bug from $60, a review for €180 or €450.
 
-I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of a .NET or Rails service from €180.
+I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of one code path in a .NET or Rails app for €180, or of a whole service for €450.
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20%28PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record%29%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20%28ANALYZE%2C%20BUFFERS%29%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A)
 
-Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing). Did we meet on Upwork? Then please keep writing to me there.
+Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered and paid on Upwork); if I cannot reproduce it, you get my full price back, but Upwork may keep its own client fee. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing). Did we meet on Upwork? Then please keep writing to me there.
 
 **Stuck right now?** [Run these three free queries first](https://hunggithubuser.github.io/reliable-backend/postgresql.html#check), then send me what they show.
 
@@ -49,7 +49,7 @@ About 2 hours.
 
 Three more from the same report. A "my orders" page read a table of 2,000,000 orders to show 20; with one new index, the median query time fell from 41–391 ms to 0.7–7.4 ms. 20 buyers got 10 units of stock; after the fix, 10 got them and 10 were told "out of stock". And two workers sent each of 200 messages twice; after the fix, none went out twice.
 
-This is a sample, not client work. I wrote the service for it with AI tools and put four of the six problems in on purpose; a later check found the other two. The tests, fixes and saved output are all in the repository.
+This is a .NET sample, not client work. I wrote the service for it with AI tools and put four of the six problems in on purpose; a later check found the other two. The tests, fixes and saved output are all in the repository. On Rails? See [a payment bug in a Rails app on PostgreSQL](https://github.com/HungGithubUser/rails-payment-webhook-bugfix), with the test that fails before the fix. That is my own example too, made with AI tools.
 
 ## Three queries to run now
 
@@ -138,7 +138,7 @@ I reply in writing within one working day: which size below fits, what I still n
 
 ### One bug · from $60
 
-You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. I do not put the fix live, so you also need someone who can. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 ### One code path · €180
 
@@ -148,7 +148,7 @@ Three days. I check one handler, job or endpoint for duplicate runs, concurrent 
 
 One week; two weeks if you do not want AI tools used on your code. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
 
-For one bug: $60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you.
+For one bug: $60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.
 
 For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 
@@ -179,7 +179,7 @@ Read-only access to the code and the table definitions, or a ZIP file of them, w
 
 **What if you cannot reproduce the problem?**
 
-Then I say so. The report keeps apart what a test proved and what I only suspect, and says what to log or measure to settle it. For the one-bug order: if I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you.
+Then I say so. The report keeps apart what a test proved and what I only suspect, and says what to log or measure to settle it. For the one-bug order: if I cannot reproduce it, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.
 
 **Do you use AI tools?**
 

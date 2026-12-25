@@ -103,7 +103,7 @@
 <tr><th>You run</th><th>What to know</th></tr>
 <tr><td>RabbitMQ.Client 7 before 7.3.0</td><td>One reconnect that gets no answer <a href="#stopped">can stop the consumer for good</a></td></tr>
 <tr><td>RabbitMQ.Client 7.3.0 or later</td><td>The client reconnects only <a href="#hanging-handler">after your running handlers have ended</a></td></tr>
-<tr><td>RabbitMQ 4.0 or later, quorum queue</td><td>A message that keeps failing is <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">dropped after 21 deliveries</a>, unless there is a dead-letter exchange</td></tr>
+<tr><td>RabbitMQ 4.0 or later, quorum queue</td><td>A message that keeps failing is <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">dropped after 21 deliveries</a>, unless there is a dead-letter exchange. Every lost connection counts, also for good messages that wait in the prefetch</td></tr>
 <tr><td>RabbitMQ up to 4.2</td><td>An ack that comes too late <a href="rabbitmq-consumer-timeout-dotnet.html">closes the whole channel</a></td></tr>
 <tr><td>RabbitMQ 4.3 or later</td><td>An ack that comes too late can <a href="rabbitmq-consumer-timeout-dotnet.html">pass without an error</a>, and only quorum queues have this timeout. A nack with <code>requeue: true</code> <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">can loop without end</a></td></tr>
 </table></div>
@@ -178,7 +178,7 @@
 </table></div>
 
 <h3 id="settings-code">The same settings as code</h3>
-<p>For new queues. On an existing queue these arguments fail with <code>PRECONDITION_FAILED</code>. <code>connection</code>, <code>body</code>, <code>messageId</code>, <code>stoppingToken</code>, <code>HandleAsync</code> and <code>LogError</code> are yours. To keep it short, publisher and consumer share one connection here. In a service, use two. When the handler fails, the message goes to <code>orders.dlq</code> at once. So while your database is down, every message ends up there, unless you <a href="rabbitmq-dead-letter-queue-dotnet.html#delayed-retries">retry such errors after a delay</a>.</p>
+<p>For new queues. On an existing queue these arguments fail with <code>PRECONDITION_FAILED</code>. <code>connection</code>, <code>body</code>, <code>messageId</code>, <code>stoppingToken</code>, <code>HandleAsync</code> and <code>LogError</code> are yours. To keep it short, publisher and consumer share one connection here. In a service, use two. When the handler fails, the message goes to <code>orders.dlq</code> at once. So while your database is down, every message ends up there. A <a href="rabbitmq-dead-letter-queue-dotnet.html#delayed-retries">retry after a delay</a> prevents that only for an outage shorter than all its waits together: about 6 seconds with the settings in that post.</p>
 <pre><code class="language-csharp">// Publisher: confirms and tracking on
 await using var publisher = await connection.CreateChannelAsync(new CreateChannelOptions(
     publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true));

@@ -41,7 +41,7 @@ $60 if you can trigger it every time (3 days) · $150 if it only happens sometim
 
 ### One-week review of a .NET service
 
-Your system loses, duplicates or reorders messages and nobody knows where. You get a written report with the fixes in order of priority. Want the fixes done too? €40/hour, scoped from the report.
+Your system loses, duplicates or reorders messages and nobody knows where. You get a written report with the fixes in order of priority. It takes one week; two weeks if you do not want AI tools used on your code. Want the fixes done too? €40/hour, scoped from the report.
 
 €450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 

@@ -113,7 +113,7 @@ lock held after the using block:        True       True
 2 s later:                              True       True
 after the pooled connection was reused: False      True</code></pre>
 <p>Disposing the connection returns it to the pool but keeps the physical connection open. The session stays alive in the pool, and so does the lock. The instance that took it thinks it no longer holds anything, and every other instance keeps getting <code>false</code>.</p>
-<p>Restarting the instance that took it releases the lock. While that instance runs, the lock goes away only when:</p>
+<p>Restarting the instance that took it releases the lock, and so does ending its session on the server with <code>pg_terminate_backend</code>. Otherwise the lock goes away only when:</p>
 <ul>
 <li><strong>the connection is reused.</strong> Npgsql then resets it with <code>DISCARD ALL</code>, or an equivalent list of commands when prepared statements are in use. In PostgreSQL that includes <code>pg_advisory_unlock_all()</code>. According to Npgsql's <a href="https://www.npgsql.org/doc/performance.html">performance docs</a>, the reset is sent with the first statement after the connection is reopened, not when it is closed;</li>
 <li><strong>or the pool closes idle connections</strong>, after <code>Connection Idle Lifetime</code>, 300 seconds by default, and only above <code>Minimum Pool Size</code>.</li>

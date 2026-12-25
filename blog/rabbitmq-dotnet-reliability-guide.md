@@ -29,7 +29,7 @@ The same C# code behaves differently on another version. Run `rabbitmqctl versio
 |---|---|
 | RabbitMQ.Client 7 before 7.3.0 | One reconnect that gets no answer [can stop the consumer for good](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#stopped) |
 | RabbitMQ.Client 7.3.0 or later | The client reconnects only [after your running handlers have ended](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#hanging-handler) |
-| RabbitMQ 4.0 or later, quorum queue | A message that keeps failing is [dropped after 21 deliveries](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html), unless there is a dead-letter exchange |
+| RabbitMQ 4.0 or later, quorum queue | A message that keeps failing is [dropped after 21 deliveries](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html), unless there is a dead-letter exchange. Every lost connection counts, also for good messages that wait in the prefetch |
 | RabbitMQ up to 4.2 | An ack that comes too late [closes the whole channel](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html) |
 | RabbitMQ 4.3 or later | An ack that comes too late can [pass without an error](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html), and only quorum queues have this timeout. A nack with `requeue: true` [can loop without end](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html) |
 
@@ -110,7 +110,7 @@ They do not replace [a handler that is safe to repeat](https://hunggithubuser.gi
 
 ### The same settings as code
 
-For new queues. On an existing queue these arguments fail with `PRECONDITION_FAILED`. `connection`, `body`, `messageId`, `stoppingToken`, `HandleAsync` and `LogError` are yours. To keep it short, publisher and consumer share one connection here. In a service, use two. When the handler fails, the message goes to `orders.dlq` at once. So while your database is down, every message ends up there, unless you [retry such errors after a delay](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#delayed-retries).
+For new queues. On an existing queue these arguments fail with `PRECONDITION_FAILED`. `connection`, `body`, `messageId`, `stoppingToken`, `HandleAsync` and `LogError` are yours. To keep it short, publisher and consumer share one connection here. In a service, use two. When the handler fails, the message goes to `orders.dlq` at once. So while your database is down, every message ends up there. A [retry after a delay](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#delayed-retries) prevents that only for an outage shorter than all its waits together: about 6 seconds with the settings in that post.
 
 ```csharp
 // Publisher: confirms and tracking on

@@ -90,7 +90,7 @@
   <div class="brand"><span>RELIABLE BACKEND</span><a href="en.html">Services</a></div>
 
   <h1>Sample report: message-processing reliability review</h1>
-  <p class="lead">This is the report you get from the one-week, €450 review, shown on real code.</p>
+  <p class="lead">This is the report you get from the one-week, €450 review, shown on real code. Here every finding has a test. In yours, the serious ones have a test where your setup allows it, otherwise a step-by-step scenario.</p>
 
   <div class="note"><b>This is not client work.</b> I reviewed my own open-source sample project, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, a small order service, at commit <a href="https://github.com/HungGithubUser/reliable-orders/tree/2e1b411"><code>2e1b411</code></a> of 15 December 2026. AI tools helped write the service, its tests and this report. I use AI tools on your code only if you say yes first. Your report stays confidential.</div>
 
@@ -241,7 +241,7 @@ Finding F3: with a stopped broker, the relay kept one database transaction open 
       <dt>Evidence</dt><dd>The test adds rows of 400 days old and starts the service.
 <pre><code>dotnet test tests/SampleReview.Tests --filter F6</code></pre>
 <pre class="out"><code>Finding F6: 100 published outbox rows and 100 processed ids of 400 days old are still there</code></pre></dd>
-      <dt>Fix</dt><dd>A scheduled delete: published outbox rows older than 7 days; processed ids older than 21 days, because by default Kafka can keep a message for up to 14 days on a quiet topic. <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F6.patch">Smallest fix</a></dd>
+      <dt>Fix</dt><dd>A scheduled delete: published outbox rows older than 7 days; processed ids older than 21 days, because by default Kafka can keep a message for up to 14 days on a quiet topic. On a table that is already large, delete in batches of a few thousand rows: the smallest fix deletes everything at once, and Npgsql stops a command after 30 seconds by default, which undoes the whole delete. <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F6.patch">Smallest fix</a></dd>
       <dt>Effort</dt><dd>2 hours.</dd>
     </dl>
   </div>

@@ -46,7 +46,7 @@ Each finding needs the place in the code, the smallest fix and an estimate. "Con
 
 ## 5. What does it not cover?
 
-Mine covers how a service handles its messages, the notes that parts of a system send each other, such as "order paid". They can get lost, doubled, stuck or out of order. It doesn't cover security or load testing. If your worry is hackers or a slow site, you need a different review. If an offer covers everything, ask how deep it goes.
+Mine covers how a service handles its messages, the notes that parts of a system send each other, such as "order paid". They can get lost, doubled, stuck or out of order. It doesn't cover security or load testing. If your worry is hackers, you need a different review. If it is slow database queries, see [my PostgreSQL page](https://hunggithubuser.github.io/reliable-backend/postgresql.html). If an offer covers everything, ask how deep it goes.
 
 ## Before you pay, ask
 
