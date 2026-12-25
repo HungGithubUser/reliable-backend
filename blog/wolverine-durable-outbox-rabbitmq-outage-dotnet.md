@@ -44,7 +44,7 @@ builder.UseWolverine(opts =>
 });
 ```
 
-The packages are `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.EntityFrameworkCore` and `Npgsql.EntityFrameworkCore.PostgreSQL`. Wolverine 7 also needs `WolverineFx.RuntimeCompilation`, or the app stops at startup, unless you generate its code in advance. A reference to that package is enough. If you leave out `AutoProvision()`, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.
+The packages are `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.EntityFrameworkCore` and `Npgsql.EntityFrameworkCore.PostgreSQL`. Wolverine 7 also needs `WolverineFx.RuntimeCompilation`, or the app stops at startup, unless you generate its code in advance. A reference to that package is enough when the environment is `Development`. In any other environment, a service with a message handler [does not start without generated code](https://wolverinefx.net/guide/migration.html#deploying-7-0-to-production), by default. Run `dotnet run -- codegen write` before `dotnet publish`; it needs `return await app.RunJasperFxCommands(args);` as the last line of `Program.cs`. If you leave out `AutoProvision()`, make sure that the queue exists: RabbitMQ also confirms a message that no queue receives, and then the message is gone.
 
 Then publish through `IDbContextOutbox<T>`, as in [the test setup](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#setup), or from a handler with [the transactional middleware](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#what-to-do).
 

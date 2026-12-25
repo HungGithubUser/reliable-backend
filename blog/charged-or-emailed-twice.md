@@ -31,12 +31,13 @@ Two more checks. Did the customer pay once by card and once by PayPal? Look in b
 
 ## 2. Refund the extra payment
 
-Refund one of the two payments in full. Do not wait for the cause. But check these first:
+Refund one of the two payments in full, today. Do not wait for the cause. But go through this list first:
 
+- **Is one already refunded?** Look at both payments. If so, do not refund again. Is the refund "pending"? Wait, and do not pay the customer another way. In Stripe, a card refund [waits when your balance is too low](https://docs.stripe.com/refunds): add money to the balance. Does it say "failed" or "canceled"? Then the customer did not get the money; ask your payment provider how to pay it back.
 - **Is there a dispute?** If the customer already went to the bank or opened a PayPal case, go to [the dispute part](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#if-the-customer-went-to-the-bank) below.
 - **Was it paid from a bank account, not a card** (for example SEPA direct debit)? Ask your payment company first. The customer's bank can also return the money, and then [you may pay it back twice](https://docs.stripe.com/refunds).
-- **Is it a subscription?** Look for a second active subscription and cancel it. Otherwise it charges again.
-- **Is it a shop?** Stop the second parcel.
+- **Is it a subscription?** Look for a second active subscription. If there is one, refund its payment and cancel it, so that it does not charge again. Keep the other one. Refund only once: Stripe [can also refund while you cancel](https://docs.stripe.com/billing/subscriptions/cancel).
+- **Is it a shop?** Two orders: refund the one that you will not send, and stop its parcel. One order with two payments: refund only the money, not the items; if you cannot, ask the support of your shop system first. In Shopify, an item that you refund before it is sent [can no longer be sent](https://help.shopify.com/en/manual/fulfillment/managing-orders/refunding-orders). Then check that the order you do send is still open.
 - **WooCommerce?** A "manual" refund, or the status "Refunded", [sends no money](https://woocommerce.com/document/woocommerce-refunds/). Check in your payment provider that the refund is there.
 
 The fee on the extra payment is not returned by [Stripe](https://docs.stripe.com/refunds), [PayPal](https://www.paypal.com/us/cshelp/article/how-do-i-issue-a-refund-help101) (US page) or [Shopify Payments](https://help.shopify.com/en/manual/fulfillment/managing-orders/refunding-orders). PayPal takes refunds up to 180 days after the payment.
@@ -50,7 +51,7 @@ The bank can take the money back from you. This is called a dispute or chargebac
 - **It says "inquiry", not dispute:** the bank is only asking. A full refund of that payment [may settle it](https://docs.stripe.com/disputes/how-disputes-work), often without the fee. Answer the inquiry too.
 - **You had already refunded it, or they were two real orders:** [send the proof](https://help.shopify.com/en/manual/payments/chargebacks/chargeback-process): the refund, or both receipts.
 - **Watch the deadline.** With Stripe and Shopify it is [usually 7 to 21 days](https://docs.stripe.com/disputes/responding); the exact date is in the dispute. With Stripe, no answer means you lose.
-- **PayPal:** answer inside the case, and ask PayPal before you send a separate refund.
+- **PayPal:** answer inside the case. For a claim or a chargeback you have [10 days](https://www.paypal.com/us/security/disputes-chargebacks) (US page); if you do not answer a claim, the customer wins. Was it a real double charge, not refunded yet? If the case is still a "dispute", refund it [inside the case](https://www.paypal.com/us/cshelp/article/how-do-i-issue-a-refund-in-a-dispute-help342): a full refund closes it. For a claim or a chargeback, ask PayPal how, before the deadline. Do not send a separate refund without asking PayPal.
 
 ## 3. Stop it from growing
 
@@ -65,7 +66,7 @@ The bank can take the money back from you. This is called a dispute or chargebac
 
 1. Export the completed payments from your payment provider to a spreadsheet. Start a few days before the first case you know.
 2. Put the customer's email in column A and the amount in column B. In an empty column, type `=COUNTIFS(A:A,A2,B:B,B2)` in row 2 and copy it down. (Some language settings need `;` instead of `,`.)
-3. Look at every row with 2 or more. Two payments a month apart are probably a normal renewal.
+3. Look at every row with 2 or more. Two payments a month apart are probably a normal renewal. Rows without an email can show 0, also when they are double: check those by hand.
 4. Do steps 1 and 2 for each suspect.
 
 This misses customers who used two email addresses, and orders that only your app counted twice. Your developer can search for those later.
@@ -105,7 +106,7 @@ Usually the system did the same work twice, and nothing noticed. That is why the
 
 ### The cure: make the action safe to repeat
 
-Every order gets one unique key (an "idempotency key"). Each retry or second click carries the same key, so your system and the payment provider can refuse the second one. [Stripe](https://docs.stripe.com/api/idempotent_requests) and [PayPal](https://developer.paypal.com/api/rest/reference/idempotency/) support this; not every PayPal call does. Payment messages need the same: the database refuses a message ID it already has. Only blocking the button after one click does not stop retries or double messages.
+Every order gets one unique key (an "idempotency key"). Each retry or second click carries the same key, so your system and the payment provider can refuse the second one. After a timeout, keep the old key: the first try may have worked. Use a new key only when the provider clearly refused the first try, for example a declined card; with the old key, [Stripe can repeat the old error](https://docs.stripe.com/error-low-level). With Stripe, use the same PaymentIntent for the second card. After a day, look in the provider before you try again: the old key may be gone. [Stripe](https://docs.stripe.com/api/idempotent_requests) and [PayPal](https://developer.paypal.com/api/rest/reference/idempotency/) support this; not every PayPal call does. Payment messages need the same: the database refuses a message ID it already has. Only blocking the button after one click does not stop retries or double messages.
 
 ## What to send a developer
 
