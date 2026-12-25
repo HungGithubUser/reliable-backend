@@ -95,7 +95,7 @@
 <li><strong>Your rebalance handlers get changes, not the whole assignment.</strong> When a second consumer joined a group with four partitions, the default took all four from the first one. CooperativeSticky took only the two that moved. <a href="#handlers">Code that replaces its list of partitions breaks.</a></li>
 <li><strong>You cannot switch a running group with a rolling deploy.</strong> While one consumer with the old setting is left, new ones fail with <code>InconsistentGroupProtocol</code> and get no partitions. <a href="#switch">Stop all consumers, wait until the group is empty, then start the new version.</a> The Java client does not have this trap.</li>
 <li><strong>On a broker of version 4.0 or later, look at the new consumer protocol first.</strong> A group with the default setting moved to it with a rolling deploy. A group that uses CooperativeSticky could not: <a href="#on-newer-brokers-group-protocol-consumer">it needs a full stop again</a>.</li>
-<li><strong>It was not faster in this test</strong>, where the handlers had nothing to do.</li>
+<li><strong>It helps most when a pod is killed and replaced.</strong> With the default, the healthy consumers then <a href="#is-it-faster-not-in-this-test">stood still for 43 seconds</a>. With CooperativeSticky they did not stop. When a consumer just joined, it was not faster.</li>
 </ul>
 <h2 id="handlers">What the handlers see when a second consumer joins</h2>
 <p>Consumer A owns all four partitions of a topic. Consumer B joins the same group. Each records what its <code>SetPartitionsAssignedHandler</code> and <code>SetPartitionsRevokedHandler</code> are called with:</p>
@@ -110,7 +110,7 @@
 <p>With the eager assignor, A gives up partitions 2 and 3 only to get them straight back. Its revoked handler has to treat all four as lost: finish or abandon in-flight work, store final offsets, and throw away per-partition state such as caches or <a href="kafka-parallel-consumer-dotnet.html">per-key queues</a>. Then it has to rebuild that state.</p>
 <p>With CooperativeSticky the revoked handler gets exactly the partitions that move to B. A keeps 2 and 3; they only wait while the handler runs.</p>
 <h3>What your handler code has to allow for</h3>
-<p>A loop that handles one message at a time and keeps no state per partition does not need a revoked handler. With one, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do"><code>Close()</code> can hang</a> when a new instance joins during the last handler. I saw that with the default assignor and did not test it with CooperativeSticky.</p>
+<p>A loop that handles one message at a time and keeps no state per partition does not need a revoked handler. With one, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do"><code>Close()</code> can hang</a> when a new instance joins during the last handler. I saw that only with the default assignor: in the same set-up it hung in 31 of 60 stops, and with CooperativeSticky in 0 of 108. It depends on timing, so test your own stop.</p>
 <ul>
 <li><strong>The handlers are incremental.</strong> "Assigned" means "these are added", not "this is your assignment". Code that rebuilds its state from the assigned list, <code>_owned = partitions</code>, is right with eager and wrong with cooperative, where it would throw away 2 and 3. Keep a set and add and remove from it. Do not copy <code>consumer.Assignment</code> inside a handler: the client <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L220-L253">applies the change after your handler returns</a>, so there it is still the old list (from the source, not tested).</li>
 <li><strong>The assigned handler is called with an empty list</strong>, here twice on A and once on B. Code that assumes at least one partition, or logs "assignment changed" as an incident, needs to handle that.</li>
@@ -138,7 +138,17 @@
 <h3>After the switch: an idle consumer stays in the group after <code>Close()</code></h3>
 <p>If a CooperativeSticky consumer has no partitions, for example because you run more pods than partitions, <code>Close()</code> does not tell the broker that it leaves. Until its session times out, every rebalance in the group waits for it, also in an ordinary rolling deploy. This is <a href="https://github.com/confluentinc/librdkafka/pull/5613">a librdkafka bug</a>, fixed on 18 December 2026 but not in a release yet (checked on 24 December); 2.16.0 still has it. The default assignor does not. This is from librdkafka's changelog, not tested here.</p>
 
-<h2 id="is-it-faster-not-in-this-test">Is it faster? Not in this test</h2>
+<h2 id="is-it-faster-not-in-this-test">Is it faster? After a killed pod, yes</h2>
+<p>I ran three consumers with one partition each, sent a message to each partition every 0.2 seconds, killed one consumer with SIGKILL and started a replacement at once. The session timeout was the default, 45 seconds. Three runs each:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Longest gap on the two healthy partitions</th><th>Default</th><th>CooperativeSticky</th></tr></thead>
+<tbody>
+<tr><td>Killed, replacement starts at once</td><td><strong>43 s</strong></td><td>0.2 s</td></tr>
+<tr><td>Killed, no replacement</td><td>0.2 s</td><td>0.2 s</td></tr>
+</tbody>
+</table></div>
+<p>With the default, the replacement starts a rebalance, the healthy consumers give up their partitions, and the group waits for the dead one until its session times out. With CooperativeSticky they keep reading while the group waits. The dead consumer's own partition waited 44 to 46 seconds in every run.</p>
+<h3>When a consumer just joins: no difference</h3>
 <p>I measured the longest pause in A's consumption while B joined, with a producer sending a steady stream of messages (<code>ORDERS_BENCH=1</code>, two runs each). The longest gaps were 14–23 ms with eager and 14–104 ms with cooperative: no real difference, and noise from a local broker and a no-op handler.</p>
 <p>With nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. A consumer that processes in parallel must wait for in-flight work in its revoked handler. With eager it pays that on every partition, with cooperative only on the moving ones, if the code is written for it.</p>
 <p>KafkaFlow 4.2.0, a .NET library, <a href="https://github.com/Farfetch/kafkaflow/blob/4.2.0/src/KafkaFlow/Consumers/ConsumerManager.cs#L105-L126">stops all its workers</a> with cooperative too. In my test with slow handlers and full buffers, it then <a href="kafka-parallel-consumer-dotnet.html#libraries">lost messages</a> on the partitions it kept.</p>
