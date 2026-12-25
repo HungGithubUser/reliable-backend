@@ -43,7 +43,11 @@ Then ack only after the handler succeeded, and reject without requeue when it th
 ```
 try
 {
-    await ProcessEvent(eventName, message);
+    await ProcessEvent(eventName, message, ea.CancellationToken);   // without the token, a handler that hangs blocks the reconnect
+}
+catch (OperationCanceledException) when (ea.CancellationToken.IsCancellationRequested)
+{
+    return;   // the channel is closing: the broker delivers the message again
 }
 catch (Exception ex)
 {

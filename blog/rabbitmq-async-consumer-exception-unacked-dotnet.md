@@ -27,7 +27,7 @@ rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers
 |---|---|
 | Unacknowledged never goes back to 0, even when the queue is quiet, and the consumer is still there | A handler threw, or is still busy. This post is about the first case. |
 | The same, but unacknowledged is at the prefetch value (times the number of consumers) and ready grows | Every slot is taken, so the consumers receive nothing more. |
-| Consumers is 0, ready grows | The consumer is gone. One cause is [the consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). Another is a reconnect that got stuck, [fixed in RabbitMQ.Client 7.3.0](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1871). |
+| Consumers is 0, ready grows | The consumer is gone. One cause is [the consumer timeout](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html). Another is a reconnect that got stuck, [fixed in RabbitMQ.Client 7.3.0](https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/1871). From 7.3.0, [a handler that never ends](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#hanging-handler) blocks the reconnect too. |
 | The same message comes back again and again | Something requeues it: [a nack or reject with `requeue: true`](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). |
 
 **To get going again now,** restart the consumer. When its connection closes, the stuck message goes back to the queue. But it goes back to its old place if possible, so with the same bug it will block the consumer again. Deploy the fix with the restart.

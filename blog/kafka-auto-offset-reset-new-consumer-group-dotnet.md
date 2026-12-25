@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html
 - Summary: Confluent.Kafka defaults to latest, so a new group skipped all 10 existing messages and 10 written while it started. With Earliest it got all 30.
@@ -15,7 +15,7 @@ You deploy a new service that consumes an existing Kafka topic, or rename a cons
 
 **The cause is `auto.offset.reset`. In Confluent.Kafka (librdkafka) it [defaults to `largest`](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md), also called `latest`: the end of the partition.** In my test a new group skipped all ten messages that existed before it started, and ten more that were written while it was starting. With `AutoOffsetReset.Earliest` it got all of them.
 
-So set `AutoOffsetReset = AutoOffsetReset.Earliest` for business events, and make the handler idempotent.
+So set `AutoOffsetReset = AutoOffsetReset.Earliest` for business events, and make the handler idempotent. For a group that already runs, [check its offsets first](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html#first): a partition without a committed offset is then read from the start, and old messages are handled again.
 
 **Already set `Earliest`, and still no old messages?** Then the group probably has committed offsets, and the setting is ignored. Check with `kafka-consumer-groups --bootstrap-server $BROKER --describe --group my-group`. A number under `CURRENT-OFFSET` is where the group resumes. A `-`, or no row for the partition, [means nothing is committed](https://github.com/apache/kafka/blob/4.1.0/tools/src/main/java/org/apache/kafka/tools/consumer/group/ConsumerGroupCommand.java), and the setting decides (from the tool's source, not tested). To get skipped messages back, [reset the group's offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html#reset).
 

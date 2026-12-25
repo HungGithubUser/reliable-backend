@@ -274,7 +274,7 @@ select node_number, health_check from wolverine.wolverine_nodes;
 
 More: [the outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [MassTransit Publish when RabbitMQ goes away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html), and [when an outbox publish fails](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html).
 
-**Coming from MassTransit v8?** [Check these points before you switch](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8).
+**Coming from MassTransit v8?** [Check these points before you switch](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#waiting).
 
 Written with AI tools. Test results come from code that was actually run.
 

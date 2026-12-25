@@ -255,6 +255,7 @@ finally
 <p>This is advice from how the parts work, not a test:</p>
 <ul>
 <li><strong>The new table starts empty.</strong> It does not know what the old version handled. Let the old consumers stop cleanly and commit their offsets before the new version starts. During a rolling deploy, a message can go from an old pod to a new one and be applied twice once more.</li>
+<li><strong>Check the group's offsets before you add <code>Earliest</code>.</strong> <a href="kafka-dotnet-reliability-guide.html#first">A partition without a committed offset</a> is then read from the start, and the empty table skips nothing.</li>
 <li><strong>Do not reset the consumer group</strong> to repair the past. Every message without a saved id is then applied again.</li>
 <li><strong>The table does not repair old duplicates.</strong> Find them in your own data, such as two payments with one order id, and correct those by hand.</li>
 </ul>

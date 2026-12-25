@@ -174,6 +174,7 @@ On RabbitMQ the same rule holds for [the ack](https://www.rabbitmq.com/docs/conf
 This is advice from how the parts work, not a test:
 
 - **The new table starts empty.** It does not know what the old version handled. Let the old consumers stop cleanly and commit their offsets before the new version starts. During a rolling deploy, a message can go from an old pod to a new one and be applied twice once more.
+- **Check the group's offsets before you add `Earliest`.** [A partition without a committed offset](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html#first) is then read from the start, and the empty table skips nothing.
 - **Do not reset the consumer group** to repair the past. Every message without a saved id is then applied again.
 - **The table does not repair old duplicates.** Find them in your own data, such as two payments with one order id, and correct those by hand.
 

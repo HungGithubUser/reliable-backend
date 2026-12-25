@@ -26,7 +26,8 @@ The [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/test
 await channel.BasicQosAsync(0, prefetchCount: 5, global: false);
 consumer.ReceivedAsync += async (_, ea) =>
 {
-    await HandleAsync(ea);   // on an error: BasicNackAsync with requeue: false (to a DLX), or it stays unacked
+    // the token is cancelled when the connection is lost: without it, a handler that hangs blocks the reconnect (7.3.0 and later)
+    await HandleAsync(ea, ea.CancellationToken);   // on an error: BasicNackAsync with requeue: false (to a DLX), or it stays unacked
     await channel.BasicAckAsync(ea.DeliveryTag, multiple: false); // only after the work is done
 };
 await channel.BasicConsumeAsync(queue, autoAck: false, consumer);
