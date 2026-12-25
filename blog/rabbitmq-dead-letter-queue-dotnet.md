@@ -15,7 +15,7 @@ Your RabbitMQ consumer in .NET fails to process a message. Which answer to the b
 
 - **Nack with `requeue: false`**, on a queue with a dead-letter exchange. The broker moves the message to a dead-letter queue (DLQ), with a header saying where it came from and why. **Use this by default.**
 - **Nack with `requeue: true`** delivers the message again immediately. Fine for a one-off blip, terrible for a message that will never succeed: on RabbitMQ 4.4.2, one message came back [993 times in two seconds](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#hot-loop), past a quorum queue's delivery limit of 3.
-- **Ack anyway**, and the message is lost. Microsoft's eShop sample does this today, with a comment saying a real app should use a dead-letter exchange; I wrote about it in [four messaging bugs in eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html).
+- **Ack anyway**, and the message is lost. Microsoft's eShop sample does this today, with a comment saying a real app should use a dead-letter exchange; see [four messaging bugs in eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html).
 
 For errors that may pass, add a [delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#delayed-retries). I ran the setup, the retries and both traps below against RabbitMQ 4.4.2 in Docker, with RabbitMQ.Client 7 and a small .NET 10 console app. [Public tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/DeadLetterQueueTests.cs) now reproduce the behaviour; where their timings differ, I say so.
 
@@ -200,7 +200,7 @@ On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its deli
 
 ## Test it like any other behaviour
 
-Dead-lettering is easy to break by accident, for example by acking in a `finally`, or after a `catch` that does not return. A unit test against a fake channel catches that. This is the shape of the test I wrote for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:
+Dead-lettering is easy to break by accident, for example by acking in a `finally`, or after a `catch` that does not return. A unit test against a fake channel catches that. This is the shape of my test for eShop's consumer, which fails today and passes once the consumer rejects instead of acking:
 
 ```
 // the harness was built with a handler that throws
@@ -230,6 +230,8 @@ More:
 - [How MassTransit retry and redelivery route a poison message to the _error queue](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html).
 - All RabbitMQ articles, grouped by where messages go missing: [RabbitMQ in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html).
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

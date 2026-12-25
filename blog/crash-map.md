@@ -59,3 +59,5 @@ The map is a calculation from the rules below. I did not run every combination a
 | The same idempotency key gives one charge | [Test with my own order service](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/HttpResilience.Tests/StandardResilienceDuplicatePostTests.cs) (orders, not cards) · [Stripe documentation](https://docs.stripe.com/api/idempotent_requests) |
 | Outbox: the message waits in the database until it is published, and may be published twice | Tests in [FaultInjectionTests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FaultInjectionTests.cs) and [ReliabilityTests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/ReliabilityTests.cs) |
 | A message ID saved separately can be out of step with the work | Not tested with a broker. It follows from two separate writes: a crash can come between them. Explained in [Idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) |
+
+Written with AI tools.

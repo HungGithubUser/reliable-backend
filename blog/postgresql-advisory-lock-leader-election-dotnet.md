@@ -204,6 +204,8 @@ Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.gi
 
 Correction, 23 December 2026: this article said A's busy session kept the lock for 0.19 seconds after `pg_terminate_backend` returned. The test's clock starts before the kill is sent, so that time includes opening a connection and sending it. The result (no row by A after B became leader) is unchanged. It also said that `tcp_user_timeout` alone bounds how long a vanished leader keeps the lock; on an idle connection it does not.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

@@ -57,3 +57,5 @@ Waiting for the first message.
 - **RabbitMQ repeats messages too:** a consumer that dies before its ack gets the message again.
 
 The full explanations, with .NET and PostgreSQL code: [Idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) and [Ordering with Kafka](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html). Also try the [outbox simulator](https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html).
+
+Written with AI tools.

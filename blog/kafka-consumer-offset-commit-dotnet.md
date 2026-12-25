@@ -146,6 +146,8 @@ If you process messages of one partition in parallel, offset 9 can finish before
 
 Correction, 23 December 2026: the loop in the short answer had `consumer.Close()` after the `while`, without a `try`/`finally`. On shutdown `Consume(ct)` throws, so `Close()` was skipped and the last stored offsets were not committed. The loop also had `Consume` outside the inner `try`, so an exception from `Consume` ended it. The code now matches the one in reliable-orders. The second paragraph said that `Commit(result)` after every message loses nothing; that is true only with `EnableAutoCommit = false`.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

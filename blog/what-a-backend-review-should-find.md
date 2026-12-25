@@ -70,6 +70,8 @@ The [full eShop report and its ten tests](https://github.com/HungGithubUser/esho
 
 Not a developer? Start with [this second sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), a review of my own open-source service: its first section is written for whoever decides. Not sure a review is what you need? [Email me what worries you](mailto:hungduong150698@gmail.com?subject=Do%20I%20need%20a%20review%3F&body=Hi%20Hung%2C%0A%0AWhat%20worries%20me%20about%20our%20app%3A%20%0AWhat%20it%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). I reply within one working day.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

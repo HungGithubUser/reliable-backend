@@ -229,6 +229,8 @@ Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.gi
 
 Correction, 23 December 2026: the advice to set `idle_in_transaction_session_timeout` lacked its condition. It must be longer than the longest job, or it ends healthy workers mid-job. Two more points were wrong: `tcp_user_timeout` was given as a replacement for the keepalive settings, and SKIP LOCKED was said to let an outbox relay run safely on several instances.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

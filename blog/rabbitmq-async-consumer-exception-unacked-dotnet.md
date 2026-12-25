@@ -168,6 +168,8 @@ Related: [RabbitMQ consumer timeout in .NET](https://hunggithubuser.github.io/re
 
 Correction, 23 December 2026: the code under "The test" was the recommended handler, not the handler the test uses. The test's handler is shown there now, and the sketch under "What to do" is the recommended one: the ack after the `try`, and the nack in its own `try`.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

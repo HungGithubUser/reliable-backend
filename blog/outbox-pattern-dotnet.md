@@ -264,6 +264,8 @@ Correction, 23 December 2026: the relay query was `order by created_at, id`, whi
 
 Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off `fsync`, `full_page_writes` and `synchronous_commit` by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers are lower than in the first version because the machine was busier.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

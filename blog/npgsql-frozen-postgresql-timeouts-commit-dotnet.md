@@ -122,6 +122,8 @@ Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.gi
 
 Correction, 23 December 2026: this article said Npgsql's `Keepalive`, like TCP keepalive, cannot detect a hung server process. That was wrong. It is a round trip to the server, and in a test it closed an idle connection to a frozen server.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

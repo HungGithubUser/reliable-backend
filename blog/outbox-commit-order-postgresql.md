@@ -142,6 +142,8 @@ Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.gi
 
 Correction, 23 December 2026: the relay query in Fix 1 was `order by created_at, id`, which can swap events written in one transaction; it is now `order by seq`, an identity column. And a long transaction stalls the Fix 2 watermark from any database on the server, not only this one.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

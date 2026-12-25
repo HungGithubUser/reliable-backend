@@ -178,7 +178,7 @@ public class FaultInjectionTests(Infrastructure infra) : IAsyncLifetime
 }
 ```
 
-`WebApplicationFactory` runs the real `Program`: the HTTP endpoints, the outbox relay and the Kafka consumer as hosted services. The test talks to it over HTTP like any client would. Nothing is mocked. When I wrote this, each fault test took about eight seconds on my laptop, most of it starting the broker, and the whole suite of fifteen tests ran in about a minute; the repository has grown since.
+`WebApplicationFactory` runs the real `Program`: the HTTP endpoints, the outbox relay and the Kafka consumer as hosted services. The test talks to it over HTTP like any client would. Nothing is mocked. At first, each fault test took about eight seconds on my laptop, most of it starting the broker, and the whole suite of fifteen tests ran in about a minute; the repository has grown since.
 
 ## Fault 1: the broker freezes
 
@@ -427,6 +427,8 @@ The tests, including the fault-injection tests and the fixed consumer, are in **
 
 *I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

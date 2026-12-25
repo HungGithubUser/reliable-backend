@@ -127,6 +127,8 @@ Related: [what ProduceAsync does when the broker freezes](https://hunggithubuser
 
 Correction, 25 December 2026: the first title said "from 170 to 4,000 messages a second". That was from two runs on my own machine, with PostgreSQL not waiting for the disk. Six runs on GitHub's machines show that the second number depends on the machine, so the title now gives the gain, and the speeds above are from those runs. Other pages on this site said that a database that waits for its disk halves the rate. The runs above do not support that.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

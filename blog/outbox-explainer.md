@@ -39,3 +39,5 @@ The full explanation, with code: [The outbox pattern in .NET without a framework
 Next: the [consumer simulator](https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html). Redeliver, reorder and replay messages, and see which consumer design survives. For your own handler, make a [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html).
 
 What this page leaves out: [what the relay does when a publish fails](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html), and [why outbox rows can be skipped or published out of order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
+
+Written with AI tools.

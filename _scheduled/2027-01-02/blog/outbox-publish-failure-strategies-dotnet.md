@@ -213,6 +213,8 @@ Correction, 23 December 2026: the estimate for a 10-minute outage was "roughly 2
 
 Correction, 24 December 2026: in the corrected version of strategy 3, a normal stop skipped the commit, so messages that were already published went out again. It now ends the loop and commits.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

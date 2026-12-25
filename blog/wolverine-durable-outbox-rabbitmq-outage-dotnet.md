@@ -48,7 +48,7 @@ The packages are `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.
 
 Then publish through `IDbContextOutbox<T>`, as in [the test setup](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#setup), or from a handler with [the transactional middleware](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#what-to-do).
 
-A transactional outbox stores each outgoing message in your database, in the same transaction as your data. A background agent sends it afterwards. Wolverine has one built in. I built one by hand in [the outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), and tested [MassTransit's publish during a broker outage](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html).
+A transactional outbox stores each outgoing message in your database, in the same transaction as your data. A background agent sends it afterwards. Wolverine has one built in. For one without a library, see [the outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). I also tested [MassTransit's publish during a broker outage](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html).
 
 ## What the Wolverine docs say about each mode
 
@@ -276,6 +276,8 @@ More: [the outbox pattern in .NET without a framework](https://hunggithubuser.gi
 
 **Coming from MassTransit v8?** [Check these points before you switch](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8).
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

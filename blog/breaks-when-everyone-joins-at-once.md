@@ -74,6 +74,8 @@ Such a test belongs on a separate copy of the app, with a simulated payment serv
 
 My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

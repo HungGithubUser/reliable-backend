@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 
 Duong Quang Hung · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
-The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. Its author had just written six articles about exactly these patterns. That author was me.
+The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. It is my own, and this series had just spent six articles on exactly these patterns.
 
 The review still produced [seven findings](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html#findings), and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.
 
@@ -186,7 +186,7 @@ That shape is common in systems built by competent teams: the patterns get imple
 The steps above and the [free checklist PDF](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks, one per line, grouped as in this series) are enough. Two suggestions:
 
 - **Timebox it to a week** and keep the written report short. A review that takes a month will be finished after the next incident.
-- **Have someone review a service they did not build.** The author knows what the code is supposed to do, and reads that instead of what it does. I wrote the service above, and needed a deliberate review to see its two worst problems.
+- **Have someone review a service they did not build.** The author knows what the code is supposed to do, and reads that instead of what it does. The service above is my own, and it still needed a deliberate review to see its two worst problems.
 
 An outside review is worth it when the flows move money, when the team that built them has moved on, before scaling out or migrating brokers, or after an incident nobody fully explained.
 
@@ -205,6 +205,8 @@ Each pattern in depth: the [outbox](https://hunggithubuser.github.io/reliable-ba
 
 *I review .NET message-processing systems for reliability: one week, €450 fixed, written report and a walkthrough call, and no fee if the report finds nothing worth fixing. [See the sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), or [email me](mailto:hungduong150698@gmail.com?subject=Reliability%20review).*
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

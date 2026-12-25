@@ -174,6 +174,8 @@ The checkout event carries the payment card number, CVV and expiry. The consumer
 
 Correction, 23 December 2026: finding 1 said "a broker restart, a network blip or a publish timeout is enough". The processor publishes without a timeout, and in my own MassTransit test such a publish waits for the broker and does not throw, so the sentence now names what does trigger the duplicates: a publish that throws, or a crash in the middle of a pass.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

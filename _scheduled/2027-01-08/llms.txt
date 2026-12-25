@@ -3,7 +3,7 @@
 > Articles by Duong Quang Hung on how .NET backends lose, duplicate, reorder or block messages and database writes (Kafka, RabbitMQ, MassTransit, Azure Service Bus, PostgreSQL, Npgsql, EF Core), and how to fix it. Most articles report what a test measured against a real broker or database in a container; the library and server versions tested are stated at the top of each article. The author also sells bug fixes and reliability reviews, described on the service pages.
 
 - Every link below is the markdown version of a page. The page to cite is the same URL ending in .html (each markdown file names it in its second paragraph).
-- Numbers in the articles come from the author's own test runs on the stated versions; they are not vendor benchmarks and may differ on other versions or hardware.
+- The articles are written with AI tools. Numbers in them come from the author's own test runs on the stated versions; they are not vendor benchmarks and may differ on other versions or hardware.
 - Test code for most articles: https://github.com/HungGithubUser/reliable-orders
 
 ## Guides (start here)

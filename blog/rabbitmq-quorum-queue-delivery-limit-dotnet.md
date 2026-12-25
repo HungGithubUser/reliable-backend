@@ -220,6 +220,8 @@ Part of the [MassTransit reliability guide](https://hunggithubuser.github.io/rel
 
 Correction, 23 December 2026: the times first published here included the test's own waits at the end of each case (2 s for one more delivery, 0.5 s after a nack or reject, 15 s in the MassTransit case). They were 2.1 to 2.6 s for 21 deliveries, 0.6 s for the 60 nack redeliveries and 46.7 to 47.6 s for MassTransit. Three new runs that record the time of every delivery gave the values now on the page. No delivery count changed. The title also said the MassTransit message is dropped "without a fault"; the test did not check for a published fault, so the title now says only what it saw: no `_error` entry.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

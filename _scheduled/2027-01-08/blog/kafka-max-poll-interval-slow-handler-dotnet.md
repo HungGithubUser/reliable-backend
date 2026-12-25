@@ -145,7 +145,7 @@ The one-second wait before pausing comes from a measurement. When an earlier ver
 
 ## The near miss: pausing only the message's partition skips messages
 
-The obvious version, `consumer.Pause([result.TopicPartition])`, is what I wrote first, and a one-partition test cannot tell the difference. With two partitions per consumer it can:
+The obvious version, `consumer.Pause([result.TopicPartition])`, was the first version here, and a one-partition test cannot tell the difference. With two partitions per consumer it can:
 
 ```
   2.2s X consumed order-5 while paused, dropped
@@ -195,6 +195,8 @@ Whichever you choose, give every external call in a handler its own timeout, wel
 
 All 40 checks: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

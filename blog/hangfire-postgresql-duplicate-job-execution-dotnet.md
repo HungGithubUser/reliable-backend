@@ -244,6 +244,8 @@ More: [a PostgreSQL job queue with SKIP LOCKED](https://hunggithubuser.github.io
 
 Correction, 25 December 2026: the first version gave seconds from two runs on my own machine, some of them up to 3 s longer. The clock of that virtual machine jumps now and then, which may be the cause. The seconds of the four scenarios are now from six runs on GitHub's machines. The conclusions are the same.
 
+Written with AI tools. Test results come from code that was actually run.
+
 * * *
 
-Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, wrote this article and does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

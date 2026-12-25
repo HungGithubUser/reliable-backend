@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-fir
 
 [← Free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free)
 
-This is the kind of reply a free first look gets. I wrote it for one consumer in my own sample service: [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders, as it was before the fixes described in the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). It is not a client reply; I have no client replies to show yet.
+This is the kind of reply a free first look gets. This one covers one consumer in my own sample service: [OrderEventsConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/2e1b411/src/Orders.Api/Messaging/OrderEventsConsumer.cs) in reliable-orders, as it was before the fixes described in the [sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html). It is not a client reply; I have no client replies to show yet.
 
 A real reply is up to this long, comes by e-mail within 3 working days, and covers only the code you sent.
 
