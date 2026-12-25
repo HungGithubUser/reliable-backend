@@ -15,7 +15,7 @@ You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. Wha
 
 **Everything that lives on the session breaks, mostly without an error.** In this mode a client gets a server connection for one transaction, then the next client gets it, with whatever was left on it. Tested with Npgsql 10.0.2, PgBouncer 1.26.1 and PostgreSQL 17:
 
-- **Don't use** session advisory locks, plain `SET` or `LISTEN` through it. Use `pg_advisory_xact_lock` and `SET LOCAL`, and give leader election and listeners a direct connection.
+- **Don't use** session advisory locks, plain `SET` or `LISTEN` through it. Use `pg_advisory_xact_lock` and `SET LOCAL`, both inside a transaction, and give leader election and listeners a direct connection.
 - **Check that `max_prepared_statements` is not 0.** With 0, prepared commands failed with 42P05, and some returned another client's result. With 200, all were correct. Npgsql prepares only if you call `Prepare()` or set `Max Auto Prepare`, which is [off by default](https://github.com/npgsql/npgsql/blob/v10.0.2/src/Npgsql/NpgsqlConnectionStringBuilder.cs). If yours runs with 0 and you cannot change that, do neither.
 - **Set `No Reset On Close=true`**, as Npgsql's docs ask. The default reset wiped another client's setting and released its lock.
 - **Run PgBouncer 1.26.2 or later**, which fixes security bugs in this mode ([details](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html#what-to-do)).
@@ -181,7 +181,7 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
 ## What to do
 
-- **Create no session state through transaction pooling.** No session advisory locks, no plain `SET`, no `LISTEN`. That is the only setup in this test where nothing leaked. For leader election and listeners, use a direct connection or a session-mode pool.
+- **Create no session state through transaction pooling.** No session advisory locks, no plain `SET`, no `LISTEN`. That is the only setup in this test where nothing leaked. For leader election and listeners, use a direct connection or a session-mode pool. Open the lock connection with `Pooling=false`: [a pooled one can keep the lock after you close it](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html).
 
 - **Then set `No Reset On Close` to `true`, knowing the cost.** Npgsql's docs ask for `true` with PgBouncer, and with it a reset no longer wipes other clients' state, but your own session state can reach them. Npgsql's docs also suggest `Pooling=false`, letting PgBouncer do all the pooling. In 3 of 3 runs it behaved like `No Reset On Close=true`: no reset hit another client, and session state still leaked. I did not measure what a new connection to PgBouncer per use costs.
 
@@ -196,9 +196,9 @@ The cost is that the lock holds a server connection for as long as you hold the 
 
   The image I tested was 1.26.1, the newest edoburu tag available when I ran it.
 
-- **Use `SET LOCAL` inside a transaction**, never plain `SET`. Or put the setting on the role or database with `ALTER ROLE ... SET` or `ALTER DATABASE ... SET`. Only new server connections get it: in 6 of 6 runs a new client still saw the old value until I ran `RECONNECT` on the PgBouncer admin console.
+- **Use `SET LOCAL` inside a transaction**, never plain `SET`. Or put the setting on the role or database with `ALTER ROLE ... SET` or `ALTER DATABASE ... SET`. Direct connections get it too, so a `statement_timeout` there can stop a migration: set it to 0 in that connection string, with `Options=-c statement_timeout=0`. Only new server connections get it: in 6 of 6 runs a new client still saw the old value until I ran `RECONNECT` on the PgBouncer admin console.
 
-- **Use `pg_advisory_xact_lock`** for short mutual exclusion through PgBouncer.
+- **Use `pg_advisory_xact_lock`** for short mutual exclusion through PgBouncer. Begin a transaction first, and do the protected work in it. As a single statement without a transaction, the lock is released as soon as that statement ends, and nothing tells you.
 
 - **Prefer a direct connection for EF Core migrations.** Ordinary migrations worked through the transaction-mode pool in a separate test (EF Core 10, 3 of 3 runs), also with `create index concurrently`. Two things went wrong. A plain `SET statement_timeout` in a migration reached the clients that came after it, and `MigrateAsync` could not create a missing database: it failed with a timeout. After a migration that changes a column, the prepared statement advice above applies as well.
 

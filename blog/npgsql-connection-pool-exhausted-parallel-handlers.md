@@ -89,6 +89,7 @@ var receipt = await paymentApi.ChargeAsync(order, idempotencyKey: order.Id);  //
 await using var conn = await db.OpenConnectionAsync();
 await using var tx = await conn.BeginTransactionAsync();
 await SaveSomething(conn, tx, receipt);   // insert keyed by order.Id, on conflict do nothing: a redelivery runs this again
+                                          // 0 rows inserted: already saved, so skip the other writes too
 await tx.CommitAsync();
 ```
 
@@ -114,6 +115,8 @@ finally { limit.Release(); }
 With the original handler, but only ten running at once: **30 of 30 succeeded, all done after 15.0 seconds**, three waves of ten, five seconds each. No handler waits for the pool any more; it waits for the semaphore, without a timeout. That wait has its own risk: it can outlast a broker's message lock or visibility timeout and cause redeliveries.
 
 This is the right fix when a handler genuinely needs one connection (never two) the whole time and nothing else in the process shares the pool. In message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.
+
+Why never two: if each of the ten handlers holds one connection and asks for a second, such as a second `DbContext` inside a transaction, all of them wait for each other until `Timeout`. Use one connection for both (by reasoning, not run).
 
 ## Raising `Max Pool Size` works until PostgreSQL is full
 

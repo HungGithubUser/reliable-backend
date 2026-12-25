@@ -159,6 +159,7 @@ NpgsqlException (inner TimeoutException): "The connection pool has been exhauste
 await using var conn = await db.OpenConnectionAsync();
 await using var tx = await conn.BeginTransactionAsync();
 await SaveSomething(conn, tx, receipt);   // insert keyed by order.Id, on conflict do nothing: a redelivery runs this again
+                                          // 0 rows inserted: already saved, so skip the other writes too
 await tx.CommitAsync();</code></pre>
 <p>Same thirty handlers, same pool of ten: <strong>all 30 succeeded, all done after 5.0 seconds</strong>, the length of the slow call. Each handler needs a connection only briefly (the 5.0 s total implies a few milliseconds each), so ten connections serve thirty handlers without anyone waiting long. The pool was never the bottleneck; holding connections during I/O was.</p>
 <h3>What changes on failure</h3>
@@ -175,6 +176,7 @@ try { /* the first version: connection held across the slow call */ }
 finally { limit.Release(); }</code></pre>
 <p>With the original handler, but only ten running at once: <strong>30 of 30 succeeded, all done after 15.0 seconds</strong>, three waves of ten, five seconds each. No handler waits for the pool any more; it waits for the semaphore, without a timeout. That wait has its own risk: it can outlast a broker's message lock or visibility timeout and cause redeliveries.</p>
 <p>This is the right fix when a handler genuinely needs one connection (never two) the whole time and nothing else in the process shares the pool. In message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.</p>
+<p>Why never two: if each of the ten handlers holds one connection and asks for a second, such as a second <code>DbContext</code> inside a transaction, all of them wait for each other until <code>Timeout</code>. Use one connection for both (by reasoning, not run).</p>
 
 <h2 id="raising-max-pool-size-works-until-postgresql">Raising <code>Max Pool Size</code> works until PostgreSQL is full</h2>
 <p>Add up the pools of all instances, plus migrations, admin tools and other clients. When that reaches PostgreSQL's <code>max_connections</code> (100 by default, a few reserved for superusers; managed services set their own), new connections are refused. And an idle-in-transaction connection keeps any locks it has taken and holds back vacuum.</p>

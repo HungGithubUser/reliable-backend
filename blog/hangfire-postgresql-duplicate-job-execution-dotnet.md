@@ -38,7 +38,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 ## What to do
 
-- **Make every job idempotent.** Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done under a unique key, such as an order id, in the same transaction as the job's own changes. A check at the start is not enough on its own: two copies running at once can both pass it. For a call to another system, send it the same key. See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html); the same pattern works for jobs.
+- **Make every job idempotent.** Hangfire says so, and in this test every failure I set up ran the body at least twice. Record that the effect was done under a unique key, such as an order id, in the same transaction as the job's own changes. A check at the start is not enough on its own: two copies running at once can both pass it. For a call to another system, send it the same key. If it has no keys, as with most e-mail, [record the call before and after](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#downstream-keys). See [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html); the same pattern works for jobs.
 
 - **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with `IsLightweightServer`, and it can fail with [Npgsql's legacy timestamp switch](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html#legacy-timestamp-switch).
 
@@ -58,7 +58,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **If you keep sliding off, keep the timeout far above your longest job.** Otherwise you get two copies at once, or more with more idle workers. A job that honours its token is worse off: it is restarted and cancelled forever.
 
-- **Take a `CancellationToken` and pass it on.** On shutdown it was cancelled after 0.5 s and the job was re-queued at once. A job without one does not hear about the shutdown. If it ends within `BackgroundJobServerOptions.ShutdownTimeout`, 15 s by default, that is fine: it ran once. If it needs longer, the process exits, and the job waits as long as after a crash: the second run started about 37 seconds after the shutdown signal, the same as after a `SIGKILL` (sliding on, a 40-second `InvisibilityTimeout`, 3 runs each).
+- **Take a `CancellationToken` and pass it on.** On shutdown it was cancelled after 0.5 s and the job was re-queued at once. Let the `OperationCanceledException` leave the job: if you catch it and return, Hangfire marks the job Succeeded and the rest of the work is never done (from [the source](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/Worker.cs), not tested). A job without one does not hear about the shutdown. If it ends within `BackgroundJobServerOptions.ShutdownTimeout`, 15 s by default, that is fine: it ran once. If it needs longer, the process exits, and the job waits as long as after a crash: the second run started about 37 seconds after the shutdown signal, the same as after a `SIGKILL` (sliding on, a 40-second `InvisibilityTimeout`, 3 runs each).
 
 - **Keep `InvisibilityTimeout` well above `ShutdownTimeout`.** The keep-alive stops at the shutdown signal, not when the process ends. With a shorter timeout, another server could start the job while the first copy is still finishing (by reasoning, not tested).
 
@@ -142,7 +142,7 @@ A was killed 3 seconds into the job, after its side effect. At that moment the j
 
 No warning or error was logged by Hangfire on B. The only trace is the state history: `Processing(a)`, then `Processing(b)`.
 
-**To see whether this happened to one of your jobs**, look at that history. Two Processing states in a row, with nothing between them, mean a second worker took the job without a failure being recorded. After a normal retry there is a Scheduled or Enqueued state in between.
+**To see whether this happened to one of your jobs**, look at that history. Two Processing states in a row, with nothing between them, mean a second worker took the job without a failure being recorded. A graceful shutdown leaves the same trace, with the second one right after a restart. Two different job ids mean that the job was enqueued twice, for example by a retried request or a redelivered message. The settings on this page do not help then; the unique key does. After a normal retry there is a Scheduled or Enqueued state in between.
 
 I measured with 10 seconds. The default is 30 minutes, and the SQL above is the same, so with defaults a crashed job should wait up to 30 minutes plus the queue poll interval before it runs again. With a backlog it waits longer, because jobs that were never fetched go first (`ORDER BY "fetchedat" NULLS FIRST`, from the source). I tested neither.
 
@@ -232,7 +232,7 @@ Hangfire is upfront about all this:
 ## What this test does not cover
 
 - Other versions than Hangfire.Core and Hangfire.NetCore 1.8.25, Hangfire.PostgreSql 1.21.1, Npgsql 10.0.2 and PostgreSQL 17, on one database. Other storages (SQL Server, Redis) have their own fetch logic, and I did not test them.
-- The default timings. I used an `InvisibilityTimeout` of 10 s (40 s in the separate shutdown test, 5 minutes in one run of the set-up to copy) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.
+- The default timings. I used an `InvisibilityTimeout` of 10 s (40 s in the separate shutdown test, 5 minutes in the six runs of the set-up to copy) and 1 s polling. The 30-minute behaviour is read from the SQL, not measured.
 - `UseNativeDatabaseTransactions = false`, which uses a different fetch query (`Dequeue_UpdateCount`), and `EnableLongPolling`.
 - What happens when the host's own shutdown timeout runs out before Hangfire's.
 - More than one worker per server, or more than one job at a time.
