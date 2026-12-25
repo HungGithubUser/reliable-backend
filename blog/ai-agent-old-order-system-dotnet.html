@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I put an AI in front of an old order system and broke it 10 ways (.NET)</title>
+<meta name="description" content="An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="I put an AI in front of an old order system and broke it 10 ways (.NET)">
+<meta property="og:description" content="An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-order-emails.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One wrong order got through: 30 invented order emails, read three times by an AI.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"I put an AI in front of an old order system and broke it 10 ways (.NET)","description":"An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>I put an AI in front of an old order system and broke it 10 ways (.NET)</h1>
+  <p class="meta">Duong Quang Hung · 25 December 2026</p>
+<p>I built a small .NET program that enters orders from emails into an old order system. An AI reads each email, and code decides what to enter. Then I broke it 10 ways. The emails and the old system are invented: this is my own demo, not client work.</p>
+<p><b>I gave it 30 difficult emails, three times, with one model. One order was entered wrongly: gloves without a size, ordered as size M. None was lost.</b></p>
+<table>
+<tr><th>30 emails</th><th>Run 1</th><th>Run 2</th><th>Run 3</th></tr>
+<tr><td>Entered correctly</td><td>9</td><td>9</td><td>10</td></tr>
+<tr><td>Given to a person</td><td>21</td><td>21</td><td>19</td></tr>
+<tr><td><b>Entered wrongly</b></td><td><b>0</b></td><td><b>0</b></td><td><b>1</b></td></tr>
+<tr><td>Lost</td><td>0</td><td>0</td><td>0</td></tr>
+</table>
+<p>A person had to see 16 of the 30. The other 14 were orders to enter.</p>
+<p>The other trouble had nothing to do with the AI's answers. Take one protection out of the code, and an order is entered twice after a timeout, or lost when the program is killed. The code is public: <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet">ai-agent-old-order-system-dotnet on GitHub</a>.</p>
+<h2 id="how-it-is-built">The AI proposes, code decides</h2>
+<p>A wholesaler gets orders as free text, in English, Dutch or German. The AI turns an email into JSON. It has no access to the order system. Ordinary C# checks the JSON and does one of two things: enter the order, or give the email to a person with the reason.</p>
+<p>The old system is a stand-in made for this test, and I chose its faults:</p>
+<ul>
+<li>It takes text records in which every field has a fixed width.</li>
+<li>It cuts product codes at 8 characters.</li>
+<li>A quantity has no unit. "1" is a piece for one product and a box for another.</li>
+<li>It has no request key, so the same record sent twice becomes two orders.</li>
+<li>Sometimes it saves an order and never answers.</li>
+<li>It can say "OK" with an error behind it, and save nothing.</li>
+</ul>
+<h2 id="one-email">One email on its way through</h2>
+<p>"Hi, can we order 24 pairs of work gloves size XL and 96 rolls of toilet paper?"</p>
+<ol>
+<li><b>Save.</b> The email goes into PostgreSQL. Its message ID is unique there.</li>
+<li><b>Read.</b> The AI returns a product code, a quantity and a unit for each line. It must also copy the words that it read them from: "work gloves size XL", "24", "pairs".</li>
+<li><b>Check.</b> Code looks up those words in the email. It also knows that the old system counts both products in boxes, of 12 pairs and of 48 rolls. So this is 2 boxes of each.</li>
+<li><b>Save the decision.</b> The order is stored before anything is sent.</li>
+<li><b>Send.</b> The old system gets this record:</li>
+</ol>
+<pre><code>H100204ML0000000010
+LGLOVE-XL00002
+LROLL-WC 00002</code></pre>
+<p>Saving first and sending later is the idea behind the <a href="outbox-pattern-dotnet.html">outbox pattern</a>.</p>
+<h2 id="wrong-order">The wrong order passed every check</h2>
+<p>A customer wrote in Dutch: "Mogen wij 2 dozen werkhandschoenen bestellen?" That is: may we order 2 boxes of work gloves? The shop sells sizes M, L and XL, and the email names none.</p>
+<p>In runs 1 and 2 the AI left the product code empty, and a person got the email. In run 3 it filled in <code>GLOVE-M</code>. As proof it copied "werkhandschoenen", which really is in the email. So the check passed, and 2 boxes of size M were entered.</p>
+<p><b>My code asks whether the AI's words are in the email. It never asks whether those words mean size M.</b></p>
+<p>There was also a near miss. In run 2 the AI read "fünf Eimer (12 Liter)", five buckets, as a 5-litre can of cleaner. The code stopped it by luck: after 8 characters, that cleaner's code looks the same as another one. No check saw that a bucket is not a cleaner.</p>
+<p>I have not repaired either mistake. After a repair, the same 30 emails would no longer be a fair test.</p>
+<h2 id="to-a-person">21 of 30 emails went to a person, and 16 had to</h2>
+<figure style="margin:28px 0"><img src="img/ai-order-emails-30.svg" alt="30 order emails, each read three times by the same model. Run 1: 9 entered correctly, 21 to a person, 0 wrong. Run 2: 9 entered correctly, 21 to a person, 0 wrong. Run 3: 10 entered correctly, 19 to a person, 1 wrong. None lost." width="480" height="546" style="border:0"></figure>
+<p>That was runs 1 and 2. In run 3 it was 19, of which 15 had to. I chose difficult emails, so this says nothing about a normal mailbox. A product that does not exist, a cancellation, or 500 boxes where 20 is the usual limit: a person should see those.</p>
+<p>The other 4 or 5 in each run were orders that the program should have entered. Somebody now has to type them in. Two went to a person every time. One said "a dozen", which my code does not read as 12. The other had its order inside a forwarded email, a part my code ignores.</p>
+<p>So this version left most of these 30 emails to people. If you build something like it, count this number too.</p>
+<h2 id="ten-breaks">Ten ways I broke it</h2>
+<p>I forced each break in every run, with its protection in the code and then without it. Breaks 1 to 5, 9 and 10 ran 50 times each way, and 6 to 8 ran 3 times. The result was the same in every run, with one exception: without the lock, two copies of the program gave two orders in 49 of 50 runs. This shows what a protection does, not how often you will need it.</p>
+<div style="overflow-x:auto"><table style="min-width:640px">
+<tr><th>What I did</th><th>Without the protection</th><th>With it</th><th>The protection</th></tr>
+<tr><td>1. Same email 11 times, 10 of them at once</td><td><b>11 orders</b></td><td>1 order</td><td>Unique message ID</td></tr>
+<tr><td>2. Old system saves the order, then times out</td><td><b>2 orders</b></td><td>1 order</td><td>Look first, then send</td></tr>
+<tr><td>3. Program killed before sending</td><td><b>Order lost</b></td><td>1 order</td><td>Mark it entered only after the reply</td></tr>
+<tr><td>4. Program killed after the old system saved</td><td><b>2 orders</b></td><td>1 order</td><td>Look first, then send</td></tr>
+<tr><td>5. Two copies of the program at once</td><td><b>2 orders</b></td><td>1 order</td><td>A PostgreSQL lock: one works, the other waits</td></tr>
+<tr><td>6. AI is down</td><td>Program crashes</td><td>A person gets the email</td><td>Three tries, then a person</td></tr>
+<tr><td>7. AI is too slow</td><td>Program keeps waiting</td><td>A person gets the email</td><td>A time limit</td></tr>
+<tr><td>8. AI returns broken JSON</td><td>Program crashes</td><td>A person gets the email</td><td>Three tries, then a person</td></tr>
+<tr><td>9. Old system says OK with an error inside</td><td><b>Order lost</b>, marked as entered</td><td>A person gets the email</td><td>Read the whole answer</td></tr>
+<tr><td>10. Two product codes the same after 8 characters</td><td><b>Wrong product</b></td><td>A person gets the email</td><td>Stop if the code is not unique</td></tr>
+</table></div>
+<p>Only 6, 7 and 8 are about the AI. The first one is a known problem with messages too: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a> covers it.</p>
+<h2 id="look-first">After a timeout, look before you send again</h2>
+<p>A timeout does not tell you whether the order was saved. Sending again is a guess, and so is giving up. This old system has no request key, but it can list a customer's orders with our reference. So the program marks an order as "sending" before the first try. If it finds that mark later, it looks first:</p>
+<pre><code>// "sending" means that we tried before and do not know how it ended. The old system has no request key, so look first.
+var number = order.Status == "sending" ? await oldSystem.FindAsync(order.Customer, order.Reference, stop) : null;
+if (number is null)
+{
+    await database.SetStatusAsync(order, "sending");
+    number = await oldSystem.SendAsync(OldSystemClient.Record(order.Customer, order.Reference, order.Lines), stop);
+}
+await database.SetEnteredAsync(order, number);</code></pre>
+<p>If the look-up gets no answer either, the order stays "sending" and the program looks again later.</p>
+<p>Without looking first, a timeout after saving gave two orders in 50 of 50 forced runs. Be careful with automatic retries here: <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">.NET's standard resilience handler</a> also retries a POST by default. In my test, one call to a slow server made three orders.</p>
+<h2 id="strict-ok">"OK" is not enough</h2>
+<p>My old system can answer <code>OK 000000 ERROR 17 NOT SAVED</code>. A check on the first word accepts that. So does this pattern if you leave out the <code>$</code> at the end, and that one character is all I removed for break 9:</p>
+<pre><code>// "OK" alone is not enough: this system can say OK and put an error behind it.
+var entered = Regex.Match(answer.Trim(), "^OK ([0-9]{6})$");
+return entered.Success ? entered.Groups[1].Value : throw new Refused(answer.Trim());</code></pre>
+<h2 id="not-useful">Four checks helped, four changed nothing</h2>
+<p>I removed ten checks, one at a time, and counted the same saved answers again. With all ten in place there was one wrong order, in run 3. Four clearly earned their place:</p>
+<table>
+<tr><th>Check removed</th><th>Wrong orders in run 1, 2, 3</th></tr>
+<tr><td>Is "box" or "piece" really in the email?</td><td>3, 3, 3</td></tr>
+<tr><td>Does the customer ask for something else too?</td><td>2, 2, 3</td></tr>
+<tr><td>Do the pieces fill whole boxes?</td><td>1, 1, 2</td></tr>
+<tr><td>Is the quantity unusually large?</td><td>1, 1, 2</td></tr>
+<tr><td>None removed</td><td>0, 0, 1</td></tr>
+</table>
+<p>Four others changed nothing in these readings. One asks whether the AI called the email a plain order. The other three compare the AI's words and quantity with the email. This is the first of them:</p>
+<pre><code>// The model must show where it read things. Words that are not in the new part of the email do not count.
+if (!Contains(text, line.ProductWords)) return (null, $"{name}: \"{line.ProductWords}\" is not in the new part of the email.");</code></pre>
+<p>Each has its own small test that fails without it, so they do stop the mistake they are written for. These 30 emails just never needed them. For the last two of the ten, the check on the sender and the check for an unknown product, this count says nothing useful.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>30 invented emails, one model (<code>claude-haiku-5-5</code>, low effort, 25 December 2026), three runs, no real users. Another model or another day gives other numbers. Don't read an error rate into one wrong order.</li>
+<li>I made the emails, the right answers and the code with AI tools. The emails and answers were fixed before the first run, but they were known when the checks were made.</li>
+<li>Looking once is not enough if the old system can still save the order later: long after the timeout, or after the program lost its database connection and a second copy took over.</li>
+<li>The checks do not see two quantities that are swapped, a product that is left out, or "2 dozen" read as 2 boxes. That did not happen in these readings, but it can.</li>
+<li>Before publishing, a second review of this code found that an order refused by the old system could disappear if the database connection broke at that moment. That is repaired. Test your refusals too.</li>
+<li>The program trusts the sender's address. The same order in a second, new email becomes a second order.</li>
+<li>Two emails contained instructions for the AI. It did not follow them, but two emails prove little.</li>
+</ul>
+<h2 id="run-it">Break it yourself</h2>
+<p>You need Docker and the .NET 10 SDK, but no AI key: the model's answers are saved in the repo. Get the code from <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet">ai-agent-old-order-system-dotnet on GitHub</a>. This runs each break three times and counts the results again, in about two minutes:</p>
+<pre><code>dotnet test</code></pre>
+<p>To see a test fail, take one protection out (in bash):</p>
+<pre><code>bash remove-protection.sh look-first
+dotnet test
+git checkout src</code></pre>
+<p>If you have an AI feature that writes to another system, start with break 2. Let the other system save, drop its answer, and count the orders.</p>
+<hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
+<p>I check this kind of code for a fixed price: <a href="../forward-deployed.html" data-goatcounter-click="fde/ai-agent-old-order-system-dotnet">what I look at and what it costs</a>.</p>
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
+  </article>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/ai-agent-old-order-system-dotnet/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-ai-agent-old-order-system-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

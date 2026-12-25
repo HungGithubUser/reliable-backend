@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check your AI integration before it goes live: one week, €450 fixed · Reliable Backend</title>
+<meta name="description" content="A one-week, fixed-price check of the code between an AI feature and one older system: repeats, timeouts, crashes and wrong AI answers. Written report. No useful findings, no fee.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/forward-deployed.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/forward-deployed.md">
+<meta property="og:title" content="Check your AI integration before it goes live: one week, €450 fixed">
+<meta property="og:description" content="A one-week, fixed-price check of the code between an AI feature and one older system: repeats, timeouts, crashes and wrong AI answers. Written report. No useful findings, no fee.">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/forward-deployed.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  h3 { font-size:1.15rem; margin:0 0 6px; }
+  p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:#f0f2f5; padding:1px 5px; border-radius:4px; }
+  pre { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow:auto; font-size:.82rem; line-height:1.5; }
+  pre code { background:none; padding:0; color:inherit; }
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:8px; padding:12px 16px; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8fa; }
+  .sev { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .High { background:var(--high); } .Medium { background:var(--med); } .Low { background:var(--low); }
+  .finding { border:1px solid var(--line); border-radius:10px; background:#fff; padding:18px 20px; margin:18px 0; }
+  .finding dl { display:grid; grid-template-columns:110px 1fr; gap:6px 14px; margin:12px 0 0; font-size:.95rem; }
+  .finding dt { color:var(--muted); font-weight:600; }
+  .finding dd { margin:0; }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .cta2 { display:inline-block; border:2px solid var(--accent); color:var(--accent); padding:8px 16px; border-radius:8px; text-decoration:none; font-weight:600; margin-left:8px; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
+  .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  @media print { .brand, .cta, .cta2, footer { display:none; } body { background:#fff; } }
+  /* fix-site */
+  @media (max-width:480px) { .cta2 { margin:10px 0 0; } }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<style>
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:640px){ .grid2 { grid-template-columns:1fr; } }
+  .card { border:1px solid var(--line); border-radius:10px; background:#fff; padding:14px 18px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+  @media (max-width:760px){ .grid3 { grid-template-columns:1fr; } }
+  .tier-main { border:2px solid var(--accent); }
+  .card h3 { font-size:1rem; margin:0 0 6px; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .price { border:2px solid var(--accent); border-radius:12px; background:#fff; padding:20px 22px; margin-top:16px; }
+  .price .big { font-size:1.6rem; font-weight:700; }
+  ol.week li { margin:6px 0; }
+  details { border:1px solid var(--line); border-radius:8px; background:#fff; padding:10px 14px; margin:8px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  details p { margin:8px 0 2px; color:var(--muted); }
+</style>
+<style>
+  .muted, .small { color:var(--muted); } .small { font-size:.95rem; }
+  .who { display:flex; gap:14px; align-items:center; margin:22px 0 0; font-size:.95rem; }
+  .who img { border-radius:50%; flex:0 0 64px; }
+  .proof { margin:18px 0 0; }
+  @media (max-width:480px) { main { padding-top:32px; } h1 { font-size:1.65rem; } .finding dl { grid-template-columns:1fr; gap:2px; } .finding dd { margin-bottom:8px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
+  <h1>Your AI feature will soon write to a real system. Check what happens when it goes wrong</h1>
+  <p class="lead">I read and test the .NET or TypeScript code between one AI feature and one older system. One week, €450 fixed, a written report. No useful findings, no fee.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A" data-goatcounter-click="fde/cta-top">Ask for a check</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a></p>
+  <p class="small" style="margin:10px 0 0">Or write to hungduong150698@gmail.com. I reply to every email within one working day.</p>
+  <div class="who"><img src="hung.jpg" alt="Duong Quang Hung" width="64" height="64"><div><b>You work with me directly.</b> Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. <a href="en.html">More about me</a></div></div>
+
+  <h2>What goes wrong</h2>
+  <p>I built an example: an AI reads order emails, and code enters the orders in an old order system. Then I broke it on purpose. My own demo, not client work. <a href="blog/ai-agent-old-order-system-dotnet.html" data-goatcounter-click="fde/demo">All results and the code</a>.</p>
+  <table>
+    <tr><th>What happens</th><th>What it did in the demo</th></tr>
+    <tr><td>The AI's answer looks fine, but is wrong</td><td>30 invented emails, read three times by one model: one order was entered wrongly in one of the three runs, none was lost. Each time, 19 to 21 emails went to a person</td></tr>
+    <tr><td>The old system saves the order, but its answer never arrives</td><td>Without the protection: 2 orders in 50 of 50 forced runs. With it: 1 order in 50 of 50</td></tr>
+    <tr><td>The same email arrives twice, or the program stops halfway</td><td>Without the protection: 11 orders from one email that arrived 11 times, and a lost order when the program was stopped before sending. With it: 1 order each time. 50 forced runs of each</td></tr>
+  </table>
+
+  <h2>Do you need this at all?</h2>
+  <p><b>No, if:</b></p>
+  <ul>
+    <li><b>The AI only drafts, and a person checks and enters everything.</b> That person is your protection.</li>
+    <li><b>A mistake is cheap and easy to undo.</b> Start with a few users and watch.</li>
+    <li><b>Your team already has tests</b> for a repeated request, a lost answer, a crash halfway and a wrong AI answer. Run those instead.</li>
+    <li><b>Nothing is built yet.</b> First write down what the AI may do alone.</li>
+    <li><b>You want to know how often the model is right.</b> Collect examples with the right answers and count. I do not measure that here.</li>
+    <li><b>You need someone at your office, or full-time.</b> I work remotely, 15–20 hours a week. A few days on site a year may be possible: ask first.</li>
+  </ul>
+  <p><b>Probably yes, if</b> the AI's answer changes orders, stock, bookings or money without a person looking, and nobody has tried a timeout or a repeat yet.</p>
+
+  <h2 id="pricing">What you get</h2>
+  <div class="price">
+    <p class="big" style="margin:0">€450 · one week</p>
+    <p style="margin:8px 0 0">Two weeks if you do not want AI tools used on your code. One AI feature, one system it writes to, and the code between them. If yours is bigger, we agree on the part I check before you order.</p>
+    <ol class="week">
+      <li><b>A 30-minute call.</b> I get read-only access to the code and configuration, with passwords and keys removed. No production data.</li>
+      <li><b>I follow one request</b> from the AI's answer to the saved record: what if a step is slow, down, repeated or wrong?</li>
+      <li><b>I try to break the riskiest part.</b> Serious findings get a failing test where your setup allows it, otherwise a step-by-step scenario. Tests use saved or invented AI answers, so they need no key to your AI service.</li>
+      <li><b>You get the report:</b> a one-table summary, each finding with its severity and smallest fix, and a fix list estimated in hours. Then a 30-minute walkthrough call.</li>
+    </ol>
+    <p><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Going live soon? Ask me for the first possible start date. The time counts from the date we agree, once I can open your code.</p>
+    <p class="muted" style="margin:8px 0 14px">Want the fixes done too? €40/hour, scoped from the report.</p>
+    <a class="cta" href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A" data-goatcounter-click="fde/cta-price">Ask for a check</a>
+  </div>
+  <p><b>Free first step:</b> send me the one file that calls the other system. Within 3 working days you get a short written reply with the failure cases I see in it. Up to 4 a month, counted with <a href="review.html#free">my other free looks</a>. Send only code you may share, without names and secrets.</p>
+
+  <h2>What I can show</h2>
+  <p>This is a new service, so I have no client to name for it. Check my own projects instead. They are made with AI tools and are not client work:</p>
+  <ul>
+    <li><b>AI-written code, tested:</b> <a href="blog/ai-written-code-in-production.html">30 versions of one payment service</a>. With a strict test provider, 14 charged the customer twice.</li>
+    <li><b>Two systems connected:</b> <a href="https://github.com/HungGithubUser/shop-order-sample" data-goatcounter-click="fde/shop-order">one paid shop order becomes one print job</a>, or the owner gets a message. The printer is a stand-in.</li>
+    <li><b>A report:</b> <a href="sample-review.html" data-goatcounter-click="sample/fde">a full sample</a>, on my own service.</li>
+  </ul>
+  <p><b>In paid work</b> I designed and built refund fraud detection at Thoughtworks: it takes a CRM's refund requests from Kafka and sends the decisions back. At Ascenda I led an AI project that converts flight booking data into structured records, and built an admin platform on top of legacy databases. Earlier, as an intern at Schneider Electric, I built a warehouse and shop-floor system integrated with SAP.</p>
+  <p>Some companies call this forward deployed engineering. I have not had that job title. I do the backend part: integration, failure handling, tests.</p>
+
+  <h2>Questions</h2>
+  <details><summary>Do you use AI tools on our code?</summary><p>Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. I cannot delete those. If you say no, or say nothing, I work without them, and the check takes two weeks. Either way I check every finding myself.</p></details>
+  <details><summary>Which technology do you cover?</summary><p>.NET (Core and Framework) or TypeScript/Node.js, with PostgreSQL or SQL Server. I do not check Python code.</p></details>
+  <details><summary>Will you sign an NDA?</summary><p>Yes. I work alone, from Vietnam, and do not subcontract. I delete my copy of your code after the check.</p></details>
+  <details><summary>What do you not do?</summary><p>Security reviews, load testing, infrastructure work and healthcare systems. I also do not put anything live.</p></details>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · <a href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A" data-goatcounter-click="fde/cta-footer">hungduong150698@gmail.com</a> · <a href="review.html">Review of a message-processing service</a> · <a href="en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

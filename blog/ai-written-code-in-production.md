@@ -143,6 +143,8 @@ So, is AI-written code ready for production? This small service looked close, un
 
 If one of the six checks above fails and you want help, [email me the problem](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A). I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. I reply within one working day. My [bug-fix offer](https://hunggithubuser.github.io/reliable-backend/bugfix.html) is a fixed price from $60: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
 
+What if the AI itself writes to a system? I tested that too: [an AI in front of an old order system, broken 10 ways](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html).
+
 Do you connect AI to other companies' systems, or want to? I compared [262 forward deployed engineer adverts with a .NET background](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html).
 
 ## Limits

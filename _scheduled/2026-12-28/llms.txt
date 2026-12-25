@@ -108,6 +108,7 @@
 
 ## More articles
 
+- [I put an AI in front of an old order system and broke it 10 ways (.NET)](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.md): An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests. Published 2026-12-25.
 - [Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md): A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Published 2026-12-25.
 - [I searched 262 forward deployed engineer adverts. One names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.md): Years of .NET and integration work: are you a forward deployed engineer, or do you need AI experience first? What adverts ask for, what carries over, what to learn. Published 2026-12-25.
 
@@ -122,6 +123,7 @@
 
 ## Optional
 
+- [Your AI feature will soon write to a real system. Check what happens when it goes wrong](https://hunggithubuser.github.io/reliable-backend/forward-deployed.md): A one-week, fixed-price check of the code between an AI feature and one older system: repeats, timeouts, crashes and wrong AI answers. Written report. No useful findings, no fee.
 - [Tìm và sửa lỗi phần mềm: đơn hàng bị trùng, dữ liệu bị mất.](https://hunggithubuser.github.io/reliable-backend/index.md): Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: mình tìm nguyên nhân và sửa. Mình cũng nhận viết API, microservice .NET, kết nối hệ thống và tích hợp AI. Làm từ xa. Language: vi.
 - [What a free first look reply looks like: an example](https://hunggithubuser.github.io/reliable-backend/sample-first-look.md): An example of the short written reply you get from a free first look: the failure cases in one .NET Kafka consumer, each linked to a published, tested post.
 - [Sample report: message-processing reliability review](https://hunggithubuser.github.io/reliable-backend/sample-review.md): What the €450 reliability review delivers: a review of my own open-source .NET 10 order service on Kafka and PostgreSQL. One-page summary, 7 findings in order, each with a test you can run, a fix and an effort estimate.

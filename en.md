@@ -53,6 +53,8 @@ one bug from $60, reviews €180 or €450 · [How it works](https://hunggithubu
 
 **I am not the right person** if you need someone full-time, 24/7 cover, a database administrator or a security review.
 
+Does an AI feature write to one of your systems? [I check that one connection for €450](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html).
+
 Are you a developer? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): a short written reply within 3 working days, no call, up to 4 a month.
 
 ## Selected work

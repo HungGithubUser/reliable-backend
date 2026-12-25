@@ -11,11 +11,11 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Newest posts
 
+- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 - RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
-- MassTransit[EF Core inbox: concurrent duplicates ran the consumer once, and each losing copy went to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html) 21 Dec 2026
 
 ## A message was lost
 
@@ -52,6 +52,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Redis Streams[A consumer slower than the claim's min-idle-time gets its message processed twice](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
 - PostgreSQL[Job queue: a naive select-then-update ran each job 5 to 7 times](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html) 17 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
+- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 
 ## The consumer is stuck, slow or keeps failing
 
@@ -131,6 +132,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
+- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 
 ## Not a developer? For founders and product owners
 

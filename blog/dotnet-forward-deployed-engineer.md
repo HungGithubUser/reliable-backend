@@ -107,6 +107,8 @@ All of this is free to read. Calls to a hosted model can cost money; the Microso
 
 Put steps 1 to 3 into one public project: a model in front of a stand-in for an old system. Publish four numbers: entered correctly, given to a person, entered wrongly, lost. Publish them even if they look bad.
 
+This is mine: [an AI in front of an old order system, broken 10 ways](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html), with the one wrong order.
+
 No course replaces the customer part. In your present job, ask to join the call where a user explains the problem. Write down what they need, and check it with them.
 
 ## So, are you one of those?
