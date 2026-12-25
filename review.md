@@ -126,7 +126,7 @@ Only if you say yes first. With AI tools, parts of your code are sent to the too
 
 **Which stacks do you cover?**
 
-.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer.
+.NET (Core and Framework) with Kafka, RabbitMQ, Azure Service Bus or SQS/SNS; PostgreSQL or SQL Server; plain clients, MassTransit, NServiceBus, Wolverine or a home-grown layer. I know RabbitMQ from my own tests and articles, not from a paid job.
 
 **Can I speak to a reference?**
 

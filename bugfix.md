@@ -34,6 +34,7 @@ Not sure which one fits? [Ask me](mailto:hungduong150698@gmail.com?subject=Which
 ## What you get
 
 - **A test that fails because of the bug** and passes after the fix. You keep it. Run it with your other tests and you see it if the bug comes back.
+- **A free second fix if the same bug comes back** within 30 days after I deliver, from the same cause, in code nobody else has changed.
 - **The fix,** as changed code.
 - **A short note:** the cause, the result of your other tests if they can be run, and what I did not check.
 
@@ -62,7 +63,7 @@ I built this example to show the method. It is not client work, and AI tools hel
 ## When this is not the right offer
 
 - **Messages get lost or doubled and nobody knows where.** Start with a [one-week review of one .NET service](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, no useful findings, no fee.
-- **You need new features, front-end work or someone to work on your live system.** Those are not included.
+- **You need new features, front-end work or someone to work on your live system.** Those are not included. For more .NET backend work than one bug, see [part-time help at €40/hour](https://hunggithubuser.github.io/reliable-backend/en.html).
 - **Your app is built with something else.** I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL. If you do not know what yours is, ask.
 
 ## Questions
