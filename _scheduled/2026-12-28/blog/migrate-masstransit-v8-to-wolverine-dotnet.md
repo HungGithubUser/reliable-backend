@@ -16,7 +16,7 @@ So empty all four while v8 still runs, then switch. In a test, that order handle
 
 The commands below come from that test: MassTransit 8.5.13, Wolverine 7.4.3, RabbitMQ 4.1 with the delayed-exchange plugin, PostgreSQL 17. The queue is called `orders`. Replace the names, repeat the steps for each queue of the service, and rehearse on a copy first. For changing the code itself, use the [Wolverine migration guide](https://wolverinefx.net/guide/migrating-to-wolverine.html).
 
-**Do you have to leave v8?** No. [The last day of its support is 31 December 2026](https://massient.com/), but it stays available under its open-source license. Buying v9 is a normal choice too: you keep the library you know, and organizations with less than $1 million in yearly revenue [may qualify for a free license](https://massient.com/) (read on 25 December 2026). This page is for teams that have chosen Wolverine.
+**Do you have to leave v8?** No. [The last day of its support is 31 December 2026](https://massient.com/), but it stays available under its open-source license. Buying v9 is a normal choice too: you keep the library you know, and organizations with less than $1 million in yearly revenue [may qualify for a free license](https://massient.com/) (read on 25 December 2026). This page is for teams that have chosen Wolverine. Still choosing? [Compare staying, v9, the free forks and other libraries](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8).
 
 ## In the week before
 

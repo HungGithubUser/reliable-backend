@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MassTransit messages lost, duplicated or in _error: causes</title>
-<meta name="description" content="Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.">
+<meta name="description" content="MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="MassTransit messages lost, duplicated or in _error: causes">
-<meta property="og:description" content="Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.">
+<meta property="og:description" content="MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -173,7 +173,7 @@
 <h3 id="v9">If you pay for v9</h3>
 <ul>
 <li><strong>What you get:</strong> new versions and email support, at <a href="https://massient.com/">one price for all developers, services and messages</a>. If you stop paying, you can keep using the versions released while you paid.</li>
-<li><strong>A <a href="https://masstransit.massient.com/configuration/license">license key</a></strong> in your configuration. One key covers development, CI and production.</li>
+<li><strong>A <a href="https://masstransit.massient.com/configuration/license">license key</a></strong> in your configuration. One key covers development, CI and production, and every machine that runs MassTransit needs it, developer laptops and CI included. Without it, v9 fails at startup with <a href="https://github.com/MassTransit/MassTransit/discussions/6253">"License must be specified"</a>.</li>
 <li><strong>A database migration:</strong> <a href="https://masstransit.massient.com/reference/change-log">9.1 changed the outbox tables</a>. Apply the migrations before the rollout, and try them first on a copy.</li>
 <li><strong>.NET 10, if you use the EF Core outbox:</strong> <a href="https://www.nuget.org/packages/MassTransit.EntityFrameworkCore/9.3.1">that package</a> is built only for .NET 10 and 11 since 9.3.</li>
 <li><strong>Delayed redelivery on RabbitMQ:</strong> <a href="https://masstransit.massient.com/reference/change-log">since 9.1 it can work with queues</a>. That matters if you need RabbitMQ 4.3 or later (from the change log, not in my tests).</li>
@@ -186,6 +186,7 @@
 <tr><td>NServiceBus</td><td><a href="https://particular.net/pricing">Free up to 3 endpoints and 10,000 messages a day</a>, then from €0.69 per endpoint per day. <a href="https://particular.net/pricing/small-business-program">Free for organizations with financials under $1 million</a></td><td>With a converter in your code: <a href="https://docs.particular.net/samples/pipeline/masstransit-messages/">their sample</a>. Not tested</td></tr>
 <tr><td>Brighter 10.8.2</td><td><a href="https://www.nuget.org/packages/Paramore.Brighter/10.8.2">MIT license</a></td><td>It has <a href="https://www.nuget.org/packages/Paramore.Brighter.Transformers.MassTransit">a package for the MassTransit format</a>. Not tested</td></tr>
 <tr><td>Rebus 8.11.0</td><td><a href="https://www.nuget.org/packages/Rebus/8.11.0">MIT license</a></td><td>I found no support for it. Not tested</td></tr>
+<tr><td>A free fork of v8: <a href="https://github.com/ForkForward/dotnet-cargo">ForkForward Cargo</a> or <a href="https://opentransitlab.github.io/OpenTransit/">OpenTransit</a></td><td>Apache 2.0. Neither had a stable release on 25 December 2026. Cargo has previews, made from 8.5.12 and not 8.5.13. OpenTransit plans its first packages after v8 support ends, only for .NET 10 and later</td><td>Not tested. Both start from the v8 code</td></tr>
 </table></div>
 <p>I found no measured time for a switch. Move one small service first and write down the hours. For Wolverine, <a href="https://wolverinefx.net/guide/migrating-to-wolverine.html">its guide</a> says that state machine sagas need a complete rewrite, and that messages defined as interfaces must become concrete types. Simple consumers can keep their <code>IConsumer&lt;T&gt;</code> shape at first.</p>
 

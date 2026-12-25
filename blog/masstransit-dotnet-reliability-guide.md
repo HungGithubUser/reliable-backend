@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Published: 2026-12-17
 - Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
-- Summary: Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.
+- Summary: MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.
 
 Duong Quang Hung · 17 December 2026 · A guide to the MassTransit articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
@@ -79,7 +79,7 @@ Prices and licenses were read on 25 December 2026.
 ### If you pay for v9
 
 - **What you get:** new versions and email support, at [one price for all developers, services and messages](https://massient.com/). If you stop paying, you can keep using the versions released while you paid.
-- **A [license key](https://masstransit.massient.com/configuration/license)** in your configuration. One key covers development, CI and production.
+- **A [license key](https://masstransit.massient.com/configuration/license)** in your configuration. One key covers development, CI and production, and every machine that runs MassTransit needs it, developer laptops and CI included. Without it, v9 fails at startup with ["License must be specified"](https://github.com/MassTransit/MassTransit/discussions/6253).
 - **A database migration:** [9.1 changed the outbox tables](https://masstransit.massient.com/reference/change-log). Apply the migrations before the rollout, and try them first on a copy.
 - **.NET 10, if you use the EF Core outbox:** [that package](https://www.nuget.org/packages/MassTransit.EntityFrameworkCore/9.3.1) is built only for .NET 10 and 11 since 9.3.
 - **Delayed redelivery on RabbitMQ:** [since 9.1 it can work with queues](https://masstransit.massient.com/reference/change-log). That matters if you need RabbitMQ 4.3 or later (from the change log, not in my tests).
@@ -92,6 +92,7 @@ Prices and licenses were read on 25 December 2026.
 | NServiceBus | [Free up to 3 endpoints and 10,000 messages a day](https://particular.net/pricing), then from €0.69 per endpoint per day. [Free for organizations with financials under $1 million](https://particular.net/pricing/small-business-program) | With a converter in your code: [their sample](https://docs.particular.net/samples/pipeline/masstransit-messages/). Not tested |
 | Brighter 10.8.2 | [MIT license](https://www.nuget.org/packages/Paramore.Brighter/10.8.2) | It has [a package for the MassTransit format](https://www.nuget.org/packages/Paramore.Brighter.Transformers.MassTransit). Not tested |
 | Rebus 8.11.0 | [MIT license](https://www.nuget.org/packages/Rebus/8.11.0) | I found no support for it. Not tested |
+| A free fork of v8: [ForkForward Cargo](https://github.com/ForkForward/dotnet-cargo) or [OpenTransit](https://opentransitlab.github.io/OpenTransit/) | Apache 2.0. Neither had a stable release on 25 December 2026. Cargo has previews, made from 8.5.12 and not 8.5.13. OpenTransit plans its first packages after v8 support ends, only for .NET 10 and later | Not tested. Both start from the v8 code |
 
 I found no measured time for a switch. Move one small service first and write down the hours. For Wolverine, [its guide](https://wolverinefx.net/guide/migrating-to-wolverine.html) says that state machine sagas need a complete rewrite, and that messages defined as interfaces must become concrete types. Simple consumers can keep their `IConsumer<T>` shape at first.
 
