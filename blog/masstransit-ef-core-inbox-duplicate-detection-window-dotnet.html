@@ -163,7 +163,7 @@
 <h2 id="newid">3. A new MessageId is a new message</h2>
 <p>The same order, sent again with a new <code>MessageId</code>, was processed twice. There were two <code>InboxState</code> rows, one per <code>MessageId</code>. The inbox never looks at the body, so it cannot know that both are about the same order.</p>
 <p>This duplicate is a common one: a client that retries a request after a timeout, an HTTP handler that publishes once per call, a job that runs twice. Each makes a new <code>Publish</code>, and MassTransit gives each a new <code>MessageId</code>.</p>
-<p>For those you need a business key: a unique constraint on the order id in the <code>Shipment</code> table, or the <code>processed_messages</code> claim from the <a href="outbox-pattern-dotnet.html">outbox pattern post</a>, keyed by the order id instead of the message id.</p>
+<p>For those you need a business key: a unique constraint on the order id in the <code>Shipment</code> table, or the <code>processed_messages</code> claim from the <a href="outbox-pattern-dotnet.html">outbox pattern post</a>, with the order id instead of the message id. Keep the consumer name in the key, and use a different name for each kind of message: with the order id alone, a second consumer, or a later message about the same order, would be skipped.</p>
 
 <h2 id="todo">What to do</h2>
 <ul>

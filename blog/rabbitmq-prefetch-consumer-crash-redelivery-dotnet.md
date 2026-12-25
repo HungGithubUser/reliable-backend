@@ -18,7 +18,7 @@ A consumer process dies: a deploy, an out-of-memory kill, a drained node. What h
 
 So use manual acks, ack after the work is done, and make handlers idempotent: one consumer's crash sends back up to a full prefetch of messages.
 
-The [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs) use RabbitMQ.Client 7.3.1, and the results were identical over two runs. The "crash" is a closed connection. A killed process drops the TCP connection instead, and the broker requeues the same way once it notices, through a heartbeat timeout or a TCP error. The [docs for 4.4](https://www.rabbitmq.com/docs/confirms) describe the same rules; I ran only 4.1.
+The [two tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs) use RabbitMQ.Client 7.3.1, and the results were identical over two runs. The "crash" is a closed connection. A killed process drops the TCP connection instead, and the broker requeues the same way once it notices, through a heartbeat timeout or a TCP error. The [docs for 4.4](https://www.rabbitmq.com/docs/confirms) describe the same rules; I ran these two tests only on 4.1.
 
 ## Manual acks: nothing lost, and the redelivered ones say so
 
@@ -40,7 +40,7 @@ A second consumer then receives **8 messages: the 5 the first one was holding, p
 
 ### The price is duplicates
 
-Some of those 5 may have been fully processed, with only the ack missing. `Redelivered` is a hint, not proof: the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and `Redelivered = true` is a good moment to log or check more carefully.
+Some of those 5 may have been fully processed, with only the ack missing. `Redelivered` is a hint, not proof: the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and `Redelivered = true` is a good moment to log or check more carefully. The order can change too: another running consumer may already have handled later messages (not tested here).
 
 **A lost connection is enough; the process does not have to die.** The broker requeues the messages, while your handler keeps running. The message is then delivered again, also if the handler finished its work. The late ack may not warn you. In a later local test I cut the connection during a 60-second handler (10 runs per version). With RabbitMQ.Client 7.2.2 the client had already reconnected, and it [dropped the late ack without an error](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.2.2/projects/RabbitMQ.Client/Impl/RecoveryAwareChannel.cs). With 7.3.1 the ack threw `AlreadyClosedException`, because that version [reconnects only after the handler has ended](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#hanging-handler). The messages it had already prefetched go through the handler first too: with five messages of 5 seconds each and a handler that ignored the token, the client was back after 30 seconds, and all five were handled twice (6 of 6 runs). An ack from work that goes on after the handler has returned still raised no error on 7.3.1.
 

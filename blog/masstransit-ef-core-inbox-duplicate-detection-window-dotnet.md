@@ -85,7 +85,7 @@ The same order, sent again with a new `MessageId`, was processed twice. There we
 
 This duplicate is a common one: a client that retries a request after a timeout, an HTTP handler that publishes once per call, a job that runs twice. Each makes a new `Publish`, and MassTransit gives each a new `MessageId`.
 
-For those you need a business key: a unique constraint on the order id in the `Shipment` table, or the `processed_messages` claim from the [outbox pattern post](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), keyed by the order id instead of the message id.
+For those you need a business key: a unique constraint on the order id in the `Shipment` table, or the `processed_messages` claim from the [outbox pattern post](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), with the order id instead of the message id. Keep the consumer name in the key, and use a different name for each kind of message: with the order id alone, a second consumer, or a later message about the same order, would be skipped.
 
 ## What to do
 
