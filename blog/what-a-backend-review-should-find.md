@@ -16,7 +16,7 @@ A backend is the part of your app that users don't see. Fixed-price audits of it
 
 If you already know which bug hurts you, you may not need a review. Ask for that bug to be fixed, [with a test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html). I do that too, [from $60 for one bug](https://hunggithubuser.github.io/reliable-backend/bugfix.html).
 
-My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors themselves flag one of the gaps I found.
+My examples come from a review I did of eShop, Microsoft's reference shop application. It is my own project, made with AI tools; Microsoft did not order it. eShop is a demo, and its authors themselves flag one of the gaps I found.
 
 ![Checklist: five things a review report should show. 1, what happens to the business. 2, proof: a test or the steps that lead to the problem. 3, what was fine. 4, a fix list your team can start on: place in the code, smallest fix, estimate. 5, what it does not cover. Example of proof from my review of eShop, a demo application: a test starts with 10 items in stock and delivers the same order of 2 twice; the stock should be 8 and ends at 6.](https://hunggithubuser.github.io/reliable-backend/blog/img/five-things-in-a-review-report.svg)
 
@@ -66,7 +66,7 @@ Keep the finished report private too: it lists your weak spots.
 
 ## My own answers
 
-The [full eShop report and its ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. Seven of the ten fail on purpose: they prove the four findings. A review of one .NET service [costs €450 and takes a week](https://hunggithubuser.github.io/reliable-backend/review.html), or two weeks if you do not want AI tools used on your code. Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. If nothing in the report is worth acting on, you don't pay.
+The [full eShop report and its ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. Seven of the ten fail on purpose: they prove the four findings. A review of one .NET service [costs €450 and takes a week](https://hunggithubuser.github.io/reliable-backend/review.html), or two weeks if you do not want AI tools used on your code. Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. You are invoiced after delivery. If nothing in the report is worth acting on, you don't pay.
 
 Not a developer? Start with [this second sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), a review of my own open-source service: its first section is written for whoever decides. Not sure a review is what you need? [Email me what worries you](mailto:hungduong150698@gmail.com?subject=Do%20I%20need%20a%20review%3F&body=Hi%20Hung%2C%0A%0AWhat%20worries%20me%20about%20our%20app%3A%20%0AWhat%20it%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). I reply within one working day.
 

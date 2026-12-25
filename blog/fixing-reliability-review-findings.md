@@ -153,6 +153,8 @@ while (true)
 
 Retrying "forever" has limits. The wait between attempts is capped at thirty seconds, it applies only to failures classified as transient, and it stops on shutdown through the cancellation token. When the database has a bad minute, a healthy message is not given up. (Since then the repo parks one kind of message: one that times out for 15 minutes while the database answers other queries.) The alert for a long outage is consumer lag, which is finding F4 in the report.
 
+This version parks only the message that failed. A later message of the same order is still applied, so out of order. [Park the later ones behind it](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#poison-messages-when-retrying-forever-is-the-bug); the repo does that now.
+
 ### The last line of defence: log, seek back, continue
 
 Something unexpected can still escape, for example the dead-letter write itself, if the database goes down at that exact moment. So the consume loop needs a final `catch` that keeps the host running. The obvious version has a subtle bug:

@@ -16,14 +16,14 @@ Duong Quang Hung · 23 December 2026 · updated 25 December 2026
 
 What your payment provider shows decides what you do.
 
-Steps 1 to 5 are for you, today; the part after that is for finding the cause. New cases coming in right now? Do [step 3](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#step-3-stop-it) first. Only emails are doubled? Go straight to [the cause](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#get-the-cause-fixed).
+Steps 1 to 5 are for you, today; the part after that is for finding the cause. New cases coming in right now? Do [step 3](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#step-3-stop-it) first. Only emails are doubled? If a scheduled job sends them, pause it, then go to [the cause](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#get-the-cause-fixed).
 
 ## 1. Check that it is really two payments
 
 Answer the customer first, so that they do not go to their bank: "Thank you for telling us. We are checking your payments now and will write again today."
 
 - **Two completed payments for one order.** The customer paid twice. In Stripe, both say ["Succeeded"](https://docs.stripe.com/payments/payment-intents/verifying-status).
-- **One completed, one on hold.** A hold is money the bank has set aside but not paid to you. In Stripe it says "Uncaptured". If you can still see the hold there, cancel it, so that it cannot become a second payment. Do not refund the real payment.
+- **One completed, one on hold.** A hold is money the bank has set aside but not paid to you. In Stripe it says "Uncaptured". If you can still see the hold there, cancel it, so that it cannot become a second payment. Do not refund the real payment. Are both on hold? Collect only one, and cancel the other.
 - **One completed, and the second is only in the customer's bank app.** That is probably also a hold. It can stay visible [up to 30 days, says Shopify](https://help.shopify.com/en/manual/payments/payment-authorization), depending on the bank.
 - **One completed payment, but your app shows two** payments, two orders or double credit. The customer's money is fine; your records are wrong. Refund nothing. Correct the order or the balance, and write down what you changed.
 
@@ -31,7 +31,7 @@ Two more checks. Did the customer pay once by card and once by PayPal? Look in b
 
 ## 2. Refund the extra payment
 
-Refund one of the two payments in full, today. Do not wait for the cause. But go through this list first:
+Refund one of the two payments in full, today. Keep the one that your app or shop shows with the order, and refund the other. Afterwards, check that the order is still paid in your app. Do not wait for the cause. But go through this list first:
 
 - **Is one already refunded?** Look at both payments. If so, do not refund again. Is the refund "pending"? Wait, and do not pay the customer another way. In Stripe, a card refund [waits when your balance is too low](https://docs.stripe.com/refunds): add money to the balance. Does it say "failed" or "canceled"? Then the customer did not get the money; ask your payment provider how to pay it back.
 - **Is there a dispute?** If the customer already went to the bank or opened a PayPal case, go to [the dispute part](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#if-the-customer-went-to-the-bank) below.
@@ -106,7 +106,7 @@ Usually the system did the same work twice, and nothing noticed. That is why the
 
 ### The cure: make the action safe to repeat
 
-Every order gets one unique key (an "idempotency key"). Each retry or second click carries the same key, so your system and the payment provider can refuse the second one. After a timeout, keep the old key: the first try may have worked. Use a new key only when the provider clearly refused the first try, for example a declined card; with the old key, [Stripe can repeat the old error](https://docs.stripe.com/error-low-level). With Stripe, use the same PaymentIntent for the second card. After a day, look in the provider before you try again: the old key may be gone. [Stripe](https://docs.stripe.com/api/idempotent_requests) and [PayPal](https://developer.paypal.com/api/rest/reference/idempotency/) support this; not every PayPal call does. Payment messages need the same: the database refuses a message ID it already has. Only blocking the button after one click does not stop retries or double messages.
+Every order gets one unique key (an "idempotency key"), made before the customer can click "Pay". For a renewal, make it from the subscription and the period, so that a second run of the job gets the same key. Each retry or second click carries the same key, so your system and the payment provider can refuse the second one. After a timeout, keep the old key: the first try may have worked. Use a new key only when the provider clearly refused the first try, for example a declined card; with the old key, [Stripe can repeat the old error](https://docs.stripe.com/error-low-level). With Stripe, use the same PaymentIntent for the second card. After a day, look in the provider before you try again: the old key may be gone. [Stripe](https://docs.stripe.com/api/idempotent_requests) and [PayPal](https://developer.paypal.com/api/rest/reference/idempotency/) support this; not every PayPal call does. Payment messages need the same: the database refuses a message ID it already has. Save that ID in the same transaction as the change to the order; otherwise a crash between the two loses the payment. Stripe can also send two messages with different IDs for one payment, so compare the payment ID and the message type too. Only blocking the button after one click does not stop retries or double messages.
 
 ## What to send a developer
 
@@ -147,7 +147,7 @@ This is not legal or tax advice. Rules on refunds, on telling customers and on c
 
 * * *
 
-**Next step, if you have no developer for this:** I find and fix one bug like this in .NET, Ruby on Rails, Node.js or PostgreSQL. It costs $60 if you can make it happen every time, $150 if it only happens sometimes, and $300 if it crosses two services. A double charge through a payment company costs $150 when only your own code has to change. If I cannot reproduce it, you get my full price back; Upwork may keep its own client fee. The price is for the fix: I do not refund past charges, and I do not put the fix live, so you also need someone who can.
+**Next step, if you have no developer for this:** I find and fix one bug like this in .NET, Ruby on Rails, Node.js or PostgreSQL. It costs $60 if you can make it happen every time, $150 if it only happens sometimes, and $300 if it crosses two services. A double charge through a payment company costs $150 when only your own code has to change. You order and pay on Upwork, a website for hiring freelancers, so you need an account there. If I cannot reproduce it, you get my full price back; Upwork may keep its own client fee. The price is for the fix: I do not refund past charges, and I do not put the fix live, so you also need someone who can.
 
 [See how the bug fix works](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 

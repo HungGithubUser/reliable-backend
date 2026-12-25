@@ -279,7 +279,7 @@
 <tr>
 <td>RabbitMQ: <code>rg -n &quot;Basic(Nack|Reject)(Async)?\(&quot;</code> and check <code>requeue</code></td>
 <td>Failed messages that go <strong>straight back</strong> to the queue</td>
-<td>A message that always fails can come back without end. See <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the delivery limit post</a>.</td>
+<td>A message that always fails can come back without end. With <code>requeue: false</code> and no dead-letter exchange on the queue, it is deleted instead: add the exchange first. See <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the delivery limit post</a>.</td>
 </tr>
 <tr>
 <td>RabbitMQ: <code>rg -n &quot;CreateChannelAsync\(|CreateModel\(&quot; -A 3</code> and check for publisher confirms</td>
@@ -404,7 +404,7 @@ public async Task A_short_database_outage_does_not_stop_the_service()
 </tr>
 </tbody></table></div>
 <p>Atomic publishing, idempotent consumption, keyed and idempotent producing, and concurrency control are <strong>not</strong> on the list. They were all in place, because the service was designed around them. The findings are all about <strong>behaviour under failure and scale</strong>: what happens when the database hiccups, when the broker hangs, when there are two replicas, and when something goes wrong at 3 a.m. with nobody watching.</p>
-<p>That shape is common in systems built by competent teams: the patterns get implemented, and the failure behaviour around them does not get tested. The next article <a href="fixing-reliability-review-findings.html">fixes the findings</a>.</p>
+<p>That shape is common in systems built by competent teams: the patterns get implemented, and the failure behaviour around them does not get tested. The next article <a href="fixing-reliability-review-findings.html">fixes the first three</a>.</p>
 
 <h2 id="doing-it-yourself">Doing it yourself</h2>
 <p>The steps above and the <a href="../checklist.html">free checklist PDF</a> (40 checks, one per line, grouped as in this series) are enough. Two suggestions:</p>
