@@ -12,15 +12,22 @@ Khách bị trừ tiền hai lần, đơn hàng biến mất, lỗi lúc có lú
 
 [Gửi email kể việc bạn cần](mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20h%E1%BB%97%20tr%E1%BB%A3%20ph%E1%BA%A7n%20m%E1%BB%81m&body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AV%E1%BA%A5n%20%C4%91%E1%BB%81%20%C4%91ang%20g%E1%BA%B7p%20ho%E1%BA%B7c%20vi%E1%BB%87c%20c%E1%BA%A7n%20l%C3%A0m%3A%20%0AK%E1%BA%BFt%20qu%E1%BA%A3%20mong%20mu%E1%BB%91n%3A%20%0AN%E1%BA%BFu%20l%C3%A0%20l%E1%BB%97i%2C%20l%C3%BAc%20n%C3%A0o%20c%C5%A9ng%20b%E1%BB%8B%20hay%20ch%E1%BB%89%20th%E1%BB%89nh%20tho%E1%BA%A3ng%3A%20%0APh%E1%BA%A7n%20m%E1%BB%81m%20vi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20%28n%E1%BA%BFu%20bi%E1%BA%BFt%29%3A%20%0A)
 
-hungduong150698@gmail.com. Mình trả lời mọi email trong vòng một ngày làm việc.
+hungduong150698@gmail.com. Mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.
 
-Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails, Node.js/TypeScript và cơ sở dữ liệu PostgreSQL. Không rõ phần mềm của bạn viết bằng gì? Cứ hỏi mình.
+**Khách báo bị trừ tiền hai lần?** Khoan trả lại tiền. Bạn xem tiền vào thật mấy lần đã: mở trang quản lý của cổng thanh toán (VNPay, MoMo, Stripe...), còn khách chuyển khoản thì xem tài khoản ngân hàng của shop.
+
+- Vào hai lần cho cùng một đơn, chưa trả lại lần nào: trả lại một lần. Nếu khách đã khiếu nại với ngân hàng, hỏi cổng thanh toán trước khi trả.
+- Chỉ vào một lần: đừng trả lại. Khoản kia có thể chỉ đang bị ngân hàng tạm giữ, hoặc phần mềm của bạn ghi nhầm.
+
+[Hướng dẫn từng bước](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html) (tiếng Anh).
+
+Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails, Node.js/TypeScript và cơ sở dữ liệu PostgreSQL. Không rõ phần mềm của bạn viết bằng gì? Cứ hỏi mình. Mình không nhận phần mềm y tế, ví dụ của bệnh viện hay phòng khám.
 
 ## Dịch vụ
 
-**Tìm và sửa lỗi, review hệ thống**Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
+**Tìm và sửa lỗi, kiểm tra cả hệ thống**Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
 
-400.000–500.000 VND/giờ hoặc trọn gói
+Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, việc khác 400.000–500.000 VND/giờ
 
 **Kết nối hệ thống và tích hợp AI**Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn.
 
@@ -45,10 +52,18 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · SQL Server · Docker
 2. Để tìm lỗi, mình chỉ cần quyền đọc mã nguồn, đã xoá mật khẩu và khoá bí mật. Mình không cần dữ liệu thật hay mật khẩu của hệ thống đang chạy. Người viết phần mềm đã nghỉ? Cho mình biết mã nguồn lưu ở đâu (ví dụ GitHub), mình sẽ hướng dẫn cách cấp quyền.
 3. Mình chỉ dùng công cụ AI trên mã nguồn của bạn nếu bạn đồng ý trước.
 
+## Khi bạn nhờ sửa một lỗi
+
+- Mình báo giá trước, bạn đồng ý thì mình mới làm.
+- Mình phải làm cho lỗi đó hiện ra lại được thì mới sửa chắc chắn. Nếu không được, mình kể lại đã thử những gì và không lấy tiền.
+- Trong 30 ngày sau khi giao, nếu đúng lỗi đó bị lại vì cùng nguyên nhân, mình sửa lại miễn phí, miễn là chưa có ai khác sửa vào chỗ đó.
+- Mình giao bản đã sửa. Bạn cần có người đưa bản đó lên website hoặc ứng dụng đang chạy.
+
 ## Cách làm việc
 
 - Làm từ xa, buổi tối và cuối tuần; trao đổi qua email hoặc chat, báo cáo tiến độ bằng văn bản.
-- Chia dự án thành từng giai đoạn nhỏ, thanh toán theo giai đoạn (đặt cọc 50% cho khách hàng mới).
+- Sửa một lỗi hoặc kiểm tra hệ thống: nhận kết quả rồi mới trả tiền, không cần đặt cọc. Kiểm tra mà không tìm ra gì có ích thì mình không lấy tiền.
+- Việc dài hơn: chia thành từng giai đoạn nhỏ, xong giai đoạn nào trả tiền giai đoạn đó. Khách mới đặt cọc 50% của giai đoạn đầu.
 - Bạn sở hữu toàn bộ mã nguồn và tài khoản từ ngày đầu.
 
 ## Bài viết kỹ thuật
