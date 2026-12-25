@@ -14,7 +14,7 @@ A backend is the part of your app that users don't see. Fixed-price audits of it
 
 **Ask for a complete sample report before you pay, and check five things in it:** what each problem does to the business, proof, what was fine, a fix list your team can start on, and what it does not cover.
 
-If you already know which bug hurts you, you may not need a review. Ask for that bug to be fixed, [with a test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html). I do that too, [from $60 for one bug](https://www.upwork.com/services/product/2135322254013032113).
+If you already know which bug hurts you, you may not need a review. Ask for that bug to be fixed, [with a test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html). I do that too, [from $60 for one bug](https://hunggithubuser.github.io/reliable-backend/bugfix.html).
 
 My examples come from a review I did of eShop, Microsoft's reference shop application. It is a demo, and its authors themselves flag one of the gaps I found.
 

@@ -29,6 +29,8 @@ This is what the one-week, €450 review delivers. To show it with real code, I 
 
 **Update:** All seven findings have since been fixed, the last two (F4 and F5) on 25 December 2026. [What was done](https://hunggithubuser.github.io/reliable-backend/sample-review.html#update). **Corrected on 25 December 2026:** I tested F2 to F7 after writing the report. All six problems are real and no severity changed, but details in each were wrong, including [the replay advice in F5](https://hunggithubuser.github.io/reliable-backend/sample-review.html#corrections).
 
+**Want this table for your own service?** One week, €450 fixed, no useful findings, no fee. [How the review works](https://hunggithubuser.github.io/reliable-backend/review.html) · [Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWhat%20worries%20us%3A%20%0AWhat%20the%20service%20uses%20%28Kafka%2C%20RabbitMQ%2C%20...%29%3A%20%0AWhen%20we%20could%20start%3A%20%0A)
+
 ## 2. Scope and method
 
 - **In scope:** the write path (API → event store → outbox), the relay, the Kafka producer and consumer, the read-model projector, error handling, tests and configuration.

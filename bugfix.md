@@ -1,0 +1,86 @@
+# One backend bug fixed, with a test that proves it
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/bugfix.html (cite that URL).
+
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/bugfix.html
+- Summary: Customers charged twice, orders that disappear, errors that only happen sometimes. One bug in a .NET, Ruby on Rails or Node.js app, or its PostgreSQL database, for a fixed price from $60. Not reproduced, not charged.
+
+Customers charged twice, orders that disappear, an error that only happens sometimes. Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, I do not charge you.
+
+[Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+
+Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.
+
+![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
+
+**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
+
+## What it costs
+
+### Every time · $60
+
+You can make the bug happen whenever you want. 3 days.
+
+### Only sometimes · $150
+
+It comes and goes, for example when two people click at the same moment. 5 days.
+
+### Two services · $300
+
+The bug crosses two services, or a queue and a database. 7 days.
+
+Not sure which one fits? [Ask me](mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits) before you order.
+
+## What you get
+
+- **A test that fails because of the bug** and passes after the fix. You keep it. Run it with your other tests and you see it if the bug comes back.
+- **The fix,** as changed code.
+- **A short note:** the cause, the result of your other tests if they can be run, and what I did not check.
+
+## An example you can run
+
+A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 19 tests, before and after the fix (amounts in cents):
+
+```
+Before   order was credited twice.
+         Expected: 5000
+           Actual: 10000
+         19 runs, 1 failure
+
+After    19 runs, 0 failures
+```
+
+I built this example to show the method. It is not client work, and AI tools helped write it. [The code, the failing test and the fix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) · [Why to ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
+
+## How it goes
+
+1. **You describe the problem** and give read-only access to the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.
+2. **I reproduce it in a test.** If I cannot, I tell you what I tried, cancel the order, and do not charge you.
+3. **I fix it** and run your other tests too, if they can be run.
+4. **You get the test, the fix and the note.**
+
+## When this is not the right offer
+
+- **Messages get lost or doubled and nobody knows where.** Start with a [one-week review of one .NET service](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, no useful findings, no fee.
+- **You need new features, front-end work or someone to work on your live system.** Those are not included.
+- **Your app is built with something else.** I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL. If you do not know what yours is, ask.
+
+## Questions
+
+**Do you use AI tools?**
+
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them.
+
+**Will you sign an NDA?**
+
+Yes.
+
+**My developer has left. Can I still order?**
+
+Yes, if you can give me access to the code. Tell me where it is kept (for example GitHub), and I will explain how to give me that access.
+
+**What can I check before I order?**
+
+The example above, which you can run yourself, and a [review of Microsoft's eShop demo](https://github.com/HungGithubUser/eshop-reliability-review) with tests for each problem.
+
+[Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)

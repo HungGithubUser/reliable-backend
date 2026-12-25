@@ -9,7 +9,7 @@ Updates that vanish, rows written twice, "the connection pool has been exhausted
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20and%20.NET&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AHow%20often%2C%20and%20when%20it%20started%3A%20%0AVersions%20%28.NET%2C%20Npgsql%20or%20EF%20Core%2C%20PostgreSQL%29%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-Or write to hungduong150698@gmail.com. I reply to every email within one working day.
+Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60; if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing)
 
 ## What you see, and what I have measured
 
@@ -29,7 +29,7 @@ These are my own tests, not client results. More of them are in the [EF Core and
 
 You can describe what goes wrong. If you know how to trigger it, tell me. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
 
-$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing. [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 ### One code path · €180
 

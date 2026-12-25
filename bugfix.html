@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One backend bug fixed, with a test that proves it · Reliable Backend</title>
+<meta name="description" content="Customers charged twice, orders that disappear, errors that only happen sometimes. One bug in a .NET, Ruby on Rails or Node.js app, or its PostgreSQL database, for a fixed price from $60. Not reproduced, not charged.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/bugfix.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/bugfix.md">
+<meta property="og:title" content="One backend bug fixed, with a test that proves it">
+<meta property="og:description" content="Fixed price from $60. Not reproduced, not charged.">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/bugfix.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  h3 { font-size:1.15rem; margin:0 0 6px; }
+  p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:#f0f2f5; padding:1px 5px; border-radius:4px; }
+  pre { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow:auto; font-size:.82rem; line-height:1.5; }
+  pre code { background:none; padding:0; color:inherit; }
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:8px; padding:12px 16px; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8fa; }
+  .sev { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .High { background:var(--high); } .Medium { background:var(--med); } .Low { background:var(--low); }
+  .finding { border:1px solid var(--line); border-radius:10px; background:#fff; padding:18px 20px; margin:18px 0; }
+  .finding dl { display:grid; grid-template-columns:110px 1fr; gap:6px 14px; margin:12px 0 0; font-size:.95rem; }
+  .finding dt { color:var(--muted); font-weight:600; }
+  .finding dd { margin:0; }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .cta2 { display:inline-block; border:2px solid var(--accent); color:var(--accent); padding:8px 16px; border-radius:8px; text-decoration:none; font-weight:600; margin-left:8px; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
+  .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  @media print { .brand, .cta, .cta2, footer { display:none; } body { background:#fff; } }
+  /* fix-site */
+  @media (max-width:480px) { .cta2 { margin:10px 0 0; } }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<style>
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:640px){ .grid2 { grid-template-columns:1fr; } }
+  .card { border:1px solid var(--line); border-radius:10px; background:#fff; padding:14px 18px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+  @media (max-width:760px){ .grid3 { grid-template-columns:1fr; } }
+  .tier-main { border:2px solid var(--accent); }
+  .card h3 { font-size:1rem; margin:0 0 6px; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .price { border:2px solid var(--accent); border-radius:12px; background:#fff; padding:20px 22px; margin-top:16px; }
+  .price .big { font-size:1.6rem; font-weight:700; }
+  ol.week li { margin:6px 0; }
+  details { border:1px solid var(--line); border-radius:8px; background:#fff; padding:10px 14px; margin:8px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  details p { margin:8px 0 2px; color:var(--muted); }
+</style>
+<style>
+  .muted, .small { color:var(--muted); } .small { font-size:.95rem; }
+  .who { display:flex; gap:14px; align-items:center; margin:22px 0 0; font-size:.95rem; }
+  .who img { border-radius:50%; flex:0 0 64px; }
+  .proof { margin:18px 0 0; }
+  @media (max-width:480px) { main { padding-top:32px; } h1 { font-size:1.65rem; } .finding dl { grid-template-columns:1fr; gap:2px; } .finding dd { margin-bottom:8px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
+  <h1>One backend bug fixed, with a test that proves it</h1>
+  <p class="lead">Customers charged twice, orders that disappear, an error that only happens sometimes. Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, I do not charge you.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=One%20bug&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/bugfix-top">Describe your bug</a> <a class="cta2" href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/page-top">Order on Upwork</a></p>
+  <p class="small" style="margin:10px 0 0">Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.</p>
+  <div class="who"><img src="hung.jpg" alt="Duong Quang Hung" width="64" height="64"><div><b>I do the work myself.</b> Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. <a href="en.html">More about me</a></div></div>
+
+  <h2 id="pricing">What it costs</h2>
+  <div class="grid3">
+    <div class="card"><h3>Every time · $60</h3><p>You can make the bug happen whenever you want. 3 days.</p></div>
+    <div class="card"><h3>Only sometimes · $150</h3><p>It comes and goes, for example when two people click at the same moment. 5 days.</p></div>
+    <div class="card"><h3>Two services · $300</h3><p>The bug crosses two services, or a queue and a database. 7 days.</p></div>
+  </div>
+  <p>Not sure which one fits? <a href="mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits" data-goatcounter-click="contact/bugfix-price">Ask me</a> before you order.</p>
+
+  <h2>What you get</h2>
+  <ul>
+    <li><b>A test that fails because of the bug</b> and passes after the fix. You keep it. Run it with your other tests and you see it if the bug comes back.</li>
+    <li><b>The fix,</b> as changed code.</li>
+    <li><b>A short note:</b> the cause, the result of your other tests if they can be run, and what I did not check.</li>
+  </ul>
+
+  <h2>An example you can run</h2>
+  <p>A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 19 tests, before and after the fix (amounts in cents):</p>
+<pre><code>Before   order was credited twice.
+         Expected: 5000
+           Actual: 10000
+         19 runs, 1 failure
+
+After    19 runs, 0 failures</code></pre>
+  <p>I built this example to show the method. It is not client work, and AI tools helped write it. <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-bugfix">The code, the failing test and the fix</a> · <a href="blog/is-the-bug-really-fixed.html">Why to ask for the test that failed before</a></p>
+
+  <h2>How it goes</h2>
+  <ol class="week">
+    <li><b>You describe the problem</b> and give read-only access to the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.</li>
+    <li><b>I reproduce it in a test.</b> If I cannot, I tell you what I tried, cancel the order, and do not charge you.</li>
+    <li><b>I fix it</b> and run your other tests too, if they can be run.</li>
+    <li><b>You get the test, the fix and the note.</b></li>
+  </ol>
+
+  <h2>When this is not the right offer</h2>
+  <ul>
+    <li><b>Messages get lost or doubled and nobody knows where.</b> Start with a <a href="review.html" data-goatcounter-click="review/link-bugfix">one-week review of one .NET service</a>: €450 fixed, no useful findings, no fee.</li>
+    <li><b>You need new features, front-end work or someone to work on your live system.</b> Those are not included.</li>
+    <li><b>Your app is built with something else.</b> I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL. If you do not know what yours is, ask.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <details><summary>Do you use AI tools?</summary><p>Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them.</p></details>
+  <details><summary>Will you sign an NDA?</summary><p>Yes.</p></details>
+  <details><summary>My developer has left. Can I still order?</summary><p>Yes, if you can give me access to the code. Tell me where it is kept (for example GitHub), and I will explain how to give me that access.</p></details>
+  <details><summary>What can I check before I order?</summary><p>The example above, which you can run yourself, and a <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="bugfix/eshop-sample">review of Microsoft's eShop demo</a> with tests for each problem.</p></details>
+
+  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=One%20bug&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/bugfix-bottom">Describe your bug</a> <a class="cta2" href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/page-bottom">Order on Upwork</a></p>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

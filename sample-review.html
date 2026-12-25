@@ -91,6 +91,8 @@
   <p><b>Recommendation:</b> fix F1 first, F2 before running more than one instance (a rolling deploy already does), and F3 and F4 in the same sprint. Estimated total for F1–F7: 4–5 days.</p>
   <div class="note" style="margin-top:12px;border-left-color:#1a7f37"><b>Update:</b> All seven findings have since been fixed, the last two (F4 and F5) on 25 December 2026. <a href="#update">What was done</a>. <b>Corrected on 25 December 2026:</b> I tested F2 to F7 after writing the report. All six problems are real and no severity changed, but details in each were wrong, including <a href="#corrections">the replay advice in F5</a>.</div>
 
+  <p><b>Want this table for your own service?</b> One week, €450 fixed, no useful findings, no fee. <a href="review.html" data-goatcounter-click="review/link-sample-summary">How the review works</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review&amp;body=Hi%20Hung%2C%0A%0AWhat%20worries%20us%3A%20%0AWhat%20the%20service%20uses%20(Kafka%2C%20RabbitMQ%2C%20...)%3A%20%0AWhen%20we%20could%20start%3A%20%0A" data-goatcounter-click="contact/sample-summary">Ask for a review</a></p>
+
   <h2>2. Scope and method</h2>
   <ul>
     <li><b>In scope:</b> the write path (API → event store → outbox), the relay, the Kafka producer and consumer, the read-model projector, error handling, tests and configuration.</li>

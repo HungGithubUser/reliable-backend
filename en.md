@@ -15,6 +15,8 @@ Or write to hungduong150698@gmail.com. I reply to every email within one working
 
 You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If you do not know what yours is built with, ask. Are you a developer? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): a short written reply within 3 working days, no call, up to 4 a month.
 
+**Check my work before you write.** I reviewed the messaging code of Microsoft's demo shop, eShop, and found four problems. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
+
 ## What I can do for you
 
 **Message-processing reliability review**Your system loses, duplicates or reorders messages and nobody knows where. In one week I trace how one .NET service publishes and consumes them, and you get a written report with the fixes in order of priority.
@@ -23,7 +25,7 @@ You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and No
 
 **One bug fixed**Tell me what goes wrong and, if you know, how to trigger it. I write a test that fails because of it, fix the code, and send you both with a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing.
 
-$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (5 days) · $300 across two services (7 days) · [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (5 days) · $300 across two services (7 days) · [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 **PostgreSQL help for .NET teams**Updates that vanish, rows written twice, connection pool errors: I find the cause in your code and SQL and give you the smallest fix.
 

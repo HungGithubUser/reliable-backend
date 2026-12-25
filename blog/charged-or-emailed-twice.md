@@ -75,7 +75,7 @@ From my own test service, not a client's system.
 
 **Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
 
-My [bug-fix offer](https://www.upwork.com/services/product/2135322254013032113) on Upwork has fixed prices:
+My [bug-fix offer](https://hunggithubuser.github.io/reliable-backend/bugfix.html) on Upwork has fixed prices:
 
 - $60 if you can make the bug happen every time
 - $150 if it only happens sometimes

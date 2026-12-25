@@ -14,6 +14,8 @@ When something fails, eShop's messaging can lose an event for good or apply it t
 
 eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.
 
+There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
+
 1. **High. A handler fails:** the message is acknowledged anyway, and lost. **Fix:** acknowledge only on success, and keep failed messages in a retry or parking queue.
 2. **High. A publish fails:** the event stays in the outbox, and nothing sends it again. **Fix:** a background relay that sends what is left.
 3. **Medium. An event is marked "published"** before the broker confirms it has it. **Fix:** turn on publisher confirms.
