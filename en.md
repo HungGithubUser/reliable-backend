@@ -21,9 +21,9 @@ hungduong150698@gmail.com. I reply to every email within one working day. Did we
 
 This service is new, so I have no client reviews to show. You can check these instead:
 
-- **Four problems found in Microsoft's demo shop, eShop.** One of them: 10 items in stock, an order of 2, and the same "order paid" message handled twice. 6 items are left, not 8. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
+- **Four problems found in Microsoft's demo shop, eShop.** One of them: 10 items in stock, an order of 2, and the same "order paid" message handled twice. 6 items are left, not 8. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. It is my own project, made with AI tools; Microsoft did not order it. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
 - **One payment bug, before and after the fix.** A customer pays 50.00 once, and the order shows 100.00 paid. The same 35 tests: 1 fails before the fix, 0 after. I built [this Ruby on Rails example](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) to show the method. It is not client work, and AI tools helped write it.
-- **A .NET order service.** [reliable-orders](https://github.com/HungGithubUser/reliable-orders) is built so that no message is lost and a message that arrives twice counts once. Its tests run against a real PostgreSQL and Kafka.
+- **A .NET order service.** [reliable-orders](https://github.com/HungGithubUser/reliable-orders) is built so that no message is lost and a message that arrives twice counts once. Its tests run against a real PostgreSQL and Kafka. It is my own sample, and AI tools helped write it.
 
 ## What you can hire me for
 
@@ -35,7 +35,7 @@ An extra .NET developer for 15–20 hours a week, without hiring. You deal with 
 
 ### One bug fixed
 
-Tell me what goes wrong; you do not need to know the cause. You get a test that fails because of the bug, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.
+Tell me what goes wrong; you do not need to know the cause. You get a test that fails because of the bug, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.
 
 $60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (5 days) · $300 across two services (7 days) · [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
@@ -67,9 +67,9 @@ C# · .NET · ASP.NET Core · EF Core · Marten · Ruby on Rails · Kafka · Pos
 ## What happens after you write
 
 1. [Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) what you need. If something is broken: what goes wrong, and what you expected instead.
-2. For a bug, first describe the problem without code; then I need a ZIP file of the code. For a review I need read-only access or a ZIP file. Please remove passwords and keys first. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to get me a copy. I do not take healthcare systems.
+2. For a bug, first describe the problem without code; then I need a ZIP file of the code. For the one-week review I need a 30-minute call to start, and read-only access or a ZIP file. Please remove passwords and keys first. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to get me a copy. I do not take healthcare systems.
 3. I use AI tools on your code only if you say yes first.
-4. You pay for a review after delivery: I invoice it once you have the report.
+4. A bug fix you order and pay on Upwork before I start. A review you pay after delivery: I invoice it once you have the report.
 
 ## Writing
 

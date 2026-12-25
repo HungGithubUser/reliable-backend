@@ -15,7 +15,7 @@ Or write to hungduong150698@gmail.com. I reply to every email within one working
 
 **You work with me directly.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. The person on the first call is the person who reads your code. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
-**Check my work before you write.** I reviewed the messaging code of Microsoft's demo shop, eShop, and found four problems. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
+**Check my work before you write.** I reviewed the messaging code of Microsoft's demo shop, eShop, and found four problems. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. It is my own project, made with AI tools; Microsoft did not order it. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
 
 ## What a review finds
 
@@ -123,7 +123,7 @@ Yes. I work alone, from Vietnam, and do not subcontract. I work on your systems 
 
 **Do you use AI tools?**
 
-Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. I cannot delete those. So I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. I cannot delete those. So I ask before we start. If you say no, or say nothing, I work without them, and the €450 review takes two weeks instead of one. Either way I check every finding myself.
 
 **Which stacks do you cover?**
 

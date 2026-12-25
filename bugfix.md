@@ -59,7 +59,7 @@ I built this example to show the method. It is not client work, and AI tools hel
 
 ## How it goes
 
-1. **You describe the problem** first, without code. If I can take it, you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.
+1. **You describe the problem** first, without code. If I can take it, I tell you which price fits, and you order and pay on Upwork. With the order you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. After I deliver, you have 14 days to approve the work or ask for changes; then Upwork pays me. I never need production data.
 2. **I reproduce it in a test.** If I cannot, I tell you what I tried and cancel the order. You get my full price back; Upwork may keep its own client fee.
 3. **I fix it** and run your other tests too, if they can be run. If I can reproduce the bug but not fix it, I also cancel the order: you get my full price back in the same way, and you keep the failing test.
 4. **You get the test, the fix and the note.** I do not put the fix live, so you need someone who can.
@@ -79,7 +79,7 @@ Only if you say yes first. With AI tools, parts of your code are sent to the too
 
 **Will you sign an NDA?**
 
-Yes.
+Yes. I delete my copy of your code after the work.
 
 **My developer has left. Can I still order?**
 

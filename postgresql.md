@@ -76,7 +76,7 @@ WHERE w.wait_event_type = 'Lock'
 ORDER BY waiting_for DESC;
 ```
 
-No rows means nobody is waiting for a lock at this moment. From my test, some columns left out:
+With that role or your app's own user, no rows means that none of your app's queries is waiting for a lock at this moment. With another user, no rows tells you nothing. From my test, some columns left out:
 
 ```
  waiting_pid | waiting_for | blocked_by | blocker_state       | blocker_open_for
@@ -152,7 +152,7 @@ For one bug: $60 if you can trigger it every time, $150 if it only happens somet
 
 For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 
-**On Rails or Node.js?** The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews cover .NET and Rails.
+**On Rails or Node.js?** The one-bug order covers .NET (not the old .NET Framework 4.x), Rails and Node.js/TypeScript. The two reviews cover .NET and Rails.
 
 **Only slow, not stuck or wrong?** One slow page or query can be a $60 order. First we agree what "fast enough" means. Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.
 
@@ -183,7 +183,7 @@ Then I say so. The report keeps apart what a test proved and what I only suspect
 
 **Do you use AI tools?**
 
-Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. So I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.
+Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. So I ask before we start. If you say no, or say nothing, I work without them, and the €450 review takes two weeks instead of one. Either way I check every finding myself.
 
 **Will you sign an NDA?**
 
