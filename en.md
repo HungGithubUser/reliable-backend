@@ -59,7 +59,7 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · 
 
 **If you hire developers**
 
-- [Customers are charged or emailed twice: how to find out why](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html)
+- [Customers charged twice? What to do today, step by step](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html)
 - [It works in testing and breaks when everyone joins at once](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html)
 - [Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
 - [Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html)

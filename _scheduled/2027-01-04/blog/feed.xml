@@ -78,11 +78,11 @@
       <description>30 AI-written versions of one booking and payment service, tested for overbooking, double charges and crashes. With a friendly payment provider 29 passed; with a strict one, 14 charged twice. What to check before release.</description>
     </item>
     <item>
-      <title>Customers are charged or emailed twice: how to find out why</title>
+      <title>Customers charged twice? What to do today, step by step</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html</guid>
       <pubDate>Wed, 23 Dec 2026 04:45:00 GMT</pubDate>
-      <description>A customer was charged twice or got the same email two times, and the log shows no errors. What to collect before anyone reads code, the likely causes, and a message to send your developer.</description>
+      <description>Is it a real double charge or a hold? How to stop it, find everyone who was hit, refund, tell customers, and what to send a developer.</description>
     </item>
     <item>
       <title>It works in testing and breaks when everyone joins at once</title>

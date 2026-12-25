@@ -145,7 +145,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Not a developer? For founders and product owners
 
-- No code[Customers are charged or emailed twice: how to find out why](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html) 23 Dec 2026
+- No code[Customers charged twice? What to do today, step by step](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html) 23 Dec 2026
 - No code[It works in testing and breaks when everyone joins at once](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html) 23 Dec 2026
 - No code[Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html) 23 Dec 2026
 - No code[Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) 23 Dec 2026

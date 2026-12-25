@@ -1,89 +1,154 @@
-# Customers are charged or emailed twice: how to find out why
+# Customers charged twice? What to do today, step by step
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html (cite that URL).
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html
-- Summary: Charged or emailed twice, with no error in the log? Usually the system did the same work twice. What to collect today and a message for your developer.
+- Summary: Is it a real double charge or a hold? How to stop it, find everyone who was hit, refund, tell customers, and what to send a developer.
 
-Duong Quang Hung · 23 December 2026
+Duong Quang Hung · 23 December 2026 · updated 25 December 2026
 
-A customer writes: "You charged me twice." Another got the same confirmation email two times. Your developer finds no errors in the log.
+**Do not refund yet. First open your payment provider** (Stripe, PayPal, Shopify Payments) and find this customer's payments. A bank app is not enough: it can show two lines for one payment. You will see one of three things:
 
-**It usually means part of your system did the same work twice, and nothing noticed.** The likely causes are an automatic retry, a task that was delivered twice, or a double click. All three have the same cure: make the action safe to repeat.
+![Three cases, by what the payment provider shows for one order. One: two completed payments. The customer was charged twice; refund one today. Two: one completed payment and one only on hold. Not charged twice; do not refund. If you can, cancel the hold; if not, the bank releases it. Three: one completed payment, but your own app shows two. Counted twice; no refund, correct the order.](https://hunggithubuser.github.io/reliable-backend/blog/img/charged-twice-three-cases.svg)
 
-You can narrow it down before anyone reads code. Below: what to collect today, and a message you can send to your developer. No developer to ask? [Email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A); I fix bugs like this for a fixed price.
+What your payment provider shows decides what you do.
 
-## What you can collect today
+Steps 1 to 5 are for you, today; the part after that is for finding the cause. New cases coming in right now? Do [step 3](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#step-3-stop-it) first. Only emails are doubled? Go straight to [the cause](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#get-the-cause-fixed).
 
-Is your shop on Shopify or WooCommerce? Ask the platform's or payment plugin's support first: it may be a known problem. The rest of this page is for an app that was built for you.
+## 1. Check that it is really two payments
 
-First check in your payment provider's dashboard that both payments went through. A bank app may also show a [reserved payment that later disappears](https://stripe.com/us/resources/more/authorization-holds-explained). If both went through, refund one now; the cause can wait.
+Answer the customer first, so that they do not go to their bank: "Thank you for telling us. We are checking your payments now and will write again today."
 
-Then, for five to ten cases, write down:
+- **Two completed payments for one order.** The customer paid twice. In Stripe, both say ["Succeeded"](https://docs.stripe.com/payments/payment-intents/verifying-status).
+- **One completed, one on hold.** A hold is money the bank has set aside but not paid to you. In Stripe it says "Uncaptured". If you can still see the hold there, cancel it, so that it cannot become a second payment. Do not refund the real payment.
+- **One completed, and the second is only in the customer's bank app.** That is probably also a hold. It can stay visible [up to 30 days, says Shopify](https://help.shopify.com/en/manual/payments/payment-authorization), depending on the bank.
+- **One completed payment, but your app shows two** payments, two orders or double credit. The customer's money is fine; your records are wrong. Refund nothing. Correct the order or the balance, and write down what you changed.
 
-- **Both records.** The two order numbers, payment IDs or email times.
-- **The exact times**, to the second, with the time zone.
-- **What the customer saw.** An error? A page that kept loading? Did they click again?
-- **What else happened then.** A release, a restart, a slow period or an outage at a provider.
+Two more checks. Did the customer pay once by card and once by PayPal? Look in both. Are there two different orders? Then ask the customer: some people do buy the same thing twice.
 
-To work out what it costs you, count a month's duplicates and multiply by your own refund fee and support time per case.
+## 2. Refund the extra payment
 
-## What the time between the two tells you
+Refund one of the two payments in full. Do not wait for the cause. But check these first:
 
-Each pattern is a hint, not a diagnosis.
+- **Is there a dispute?** If the customer already went to the bank or opened a PayPal case, go to [the dispute part](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html#if-the-customer-went-to-the-bank) below.
+- **Was it paid from a bank account, not a card** (for example SEPA direct debit)? Ask your payment company first. The customer's bank can also return the money, and then [you may pay it back twice](https://docs.stripe.com/refunds).
+- **Is it a subscription?** Look for a second active subscription and cancel it. Otherwise it charges again.
+- **Is it a shop?** Stop the second parcel.
+- **WooCommerce?** A "manual" refund, or the status "Refunded", [sends no money](https://woocommerce.com/document/woocommerce-refunds/). Check in your payment provider that the refund is there.
 
-- **Seconds apart, after an error or a long wait.** The system may have tried again by itself, or the customer clicked twice.
-- **Right after a release or a restart.** Work that was interrupted may have been started again from the beginning.
-- **The customer saw "failed", but the charge exists.** "Failed" may only have meant "no answer in time".
+The fee on the extra payment is not returned by [Stripe](https://docs.stripe.com/refunds), [PayPal](https://www.paypal.com/us/cshelp/article/how-do-i-issue-a-refund-help101) (US page) or [Shopify Payments](https://help.shopify.com/en/manual/fulfillment/managing-orders/refunding-orders). PayPal takes refunds up to 180 days after the payment.
+
+### If the customer already went to the bank
+
+The bank can take the money back from you. This is called a dispute or chargeback, and it usually costs a fee.
+
+- **Do not refund the other payment as well,** or the customer may get both back.
+- **It was a real double charge, not refunded yet:** accept the dispute. [Shopify says you have to](https://help.shopify.com/en/manual/payments/chargebacks/chargeback-reasons). In Stripe you [cannot undo this](https://docs.stripe.com/disputes/responding), so check that it is the extra payment.
+- **It says "inquiry", not dispute:** the bank is only asking. A full refund of that payment [may settle it](https://docs.stripe.com/disputes/how-disputes-work), often without the fee. Answer the inquiry too.
+- **You had already refunded it, or they were two real orders:** [send the proof](https://help.shopify.com/en/manual/payments/chargebacks/chargeback-process): the refund, or both receipts.
+- **Watch the deadline.** With Stripe and Shopify it is [usually 7 to 21 days](https://docs.stripe.com/disputes/responding); the exact date is in the dispute. With Stripe, no answer means you lose.
+- **PayPal:** answer inside the case, and ask PayPal before you send a separate refund.
+
+## 3. Stop it from growing
+
+- **Charges made by a scheduled job** (renewals, invoices): pause that job.
+- **It started after a release or a new plugin:** ask your developer if you can safely go back to the version before it.
+- **New duplicates every hour at checkout:** turn off that payment method, or the checkout, until it is fixed. If it is rare, keep selling and check every day.
+- **Do not turn off the payment messages (webhooks) yourself.** Your app may then miss real payments.
+- **Tell your team:** nobody asks a customer to "just try again" before looking in the payment provider.
+- **Keep the evidence.** Ask your developer to save the logs today, because many systems delete them after some days. Do not delete the double orders.
+
+## 4. Find everyone who was hit
+
+1. Export the completed payments from your payment provider to a spreadsheet. Start a few days before the first case you know.
+2. Put the customer's email in column A and the amount in column B. In an empty column, type `=COUNTIFS(A:A,A2,B:B,B2)` in row 2 and copy it down. (Some language settings need `;` instead of `,`.)
+3. Look at every row with 2 or more. Two payments a month apart are probably a normal renewal.
+4. Do steps 1 and 2 for each suspect.
+
+This misses customers who used two email addresses, and orders that only your app counted twice. Your developer can search for those later.
+
+Keep one list: customer, order, both payment IDs, both times, refund ID, date you wrote to them. It also prevents a second refund.
+
+## 5. Tell the customers who were hit
+
+Refund first, then write. Write to everyone on your list, also those who have not complained.
+
+> **We charged you twice; the extra payment is refunded**  
+>
+> Hello [name],  
+> On [date] we charged you twice for order [number]. That was our mistake, and we are sorry.  
+> We refunded the extra [amount] on [date]. It can take [5 to 10 business days] before you see it. The extra charge may also just disappear from your statement.  
+> You do not need to do anything. [Your order arrives as planned.] If you do not see the money by [date], reply to this email.
+
+The 5 to 10 business days are [Stripe's estimate](https://docs.stripe.com/refunds). A PayPal refund to a card [can take a month or longer](https://www.paypal.com/us/cshelp/article/where-is-my-refund-help130).
+
+For a hold, a shorter answer:
+
+> We checked: we received one payment of [amount]. The second line looks like a hold by your bank, not a payment to us. Your bank can tell you when it goes away. If it does become a completed payment, send us a screenshot without your card number and we will look again.
+
+## Then get the cause fixed
+
+If you do not, it can happen again. **Shop on Shopify or WooCommerce?** Ask the support of the platform or the payment plugin first; it may be a known problem. WooCommerce has [a checklist for double orders](https://woocommerce.com/document/managing-orders/troubleshooting-orders/).
+
+The rest of this page is for an app that was built for you. No developer? [I fix bugs like this for a fixed price](https://hunggithubuser.github.io/reliable-backend/bugfix.html).
 
 ## The likely causes
 
-**1. An automatic retry.** When a call to another system fails or is slow, most software tries again. For "charge the card" that is only safe if the first try really did nothing.
+Usually the system did the same work twice, and nothing noticed. That is why the log may show no error. The time between the two payments is a hint, not proof:
 
-**2. The same task delivered twice.** Systems pass tasks to each other through a queue, a waiting list for work. Most queues promise that a task arrives at least once, so it may arrive twice. A background job that is cut off by a restart is usually run again.
+- **Less than a second or two:** a double click, or the same message arriving twice. A payment provider tells your app "this was paid" with a message (a webhook), and [Stripe says the same one may arrive more than once](https://docs.stripe.com/webhooks#handle-duplicate-events).
+- **Seconds to minutes, after an error or a slow page:** a retry, by the software or by the customer. The first try had worked after all.
+- **Right after a release or restart, or many customers at the same hour:** a job that ran twice.
 
-**3. A double click or a resubmitted form.**
+### The cure: make the action safe to repeat
 
-For your developer: the [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) shows where a restart in the middle of a task leads to a second charge.
+Every order gets one unique key (an "idempotency key"). Each retry or second click carries the same key, so your system and the payment provider can refuse the second one. [Stripe](https://docs.stripe.com/api/idempotent_requests) and [PayPal](https://developer.paypal.com/api/rest/reference/idempotency/) support this; not every PayPal call does. Payment messages need the same: the database refuses a message ID it already has. Only blocking the button after one click does not stop retries or double messages.
 
-## The cure: make the action safe to repeat
+## What to send a developer
 
-Each order gets a unique key when the customer starts it. Every retry or second click carries the same key. Your system uses it to refuse a second order, and passes it on to the payment provider, so that the provider refuses a second charge ([Stripe, for example, supports this](https://docs.stripe.com/api/idempotent_requests)).
+For three to five cases, collect:
 
-## An example from my own tests: one call, four orders
+- the order number and both payment IDs;
+- both times, to the second, with the time zone;
+- which of the three cases in the picture it is;
+- what the customer saw: an error, a slow page, did they click again?
+- what changed around the first case: a release, a new plugin, a restart, an outage.
 
-This is a test service I built, not a client's system. A program places one order; a charge or an email is doubled the same way. The server saves the order and then answers "temporarily unavailable". The program uses Microsoft's standard retry settings for .NET, unchanged.
+Leave out customer names, card details and passwords. Then copy this:
 
-- **The server always gives that answer: four orders.** The program was told the call had failed, after 9.81 and 8.34 seconds in two runs. Someone who sees "failed" and tries again makes at least a fifth.
-- **The server gives that answer only once: two orders.** The program saw a normal success. Nothing in the reply said that another order existed.
-- **Each request carries a unique key, and the server refuses a second order with the same key: one order**, in the same test as the first.
+> Some payments are [charged / counted] twice. I have [number] cases with payment IDs and exact times.  
+> 1. Please find the cause, and show it with an automated test that fails on the code we have now and passes after the fix.  
+> 2. Tell me what happens if the customer clicks twice, if a call to the payment provider is retried, and if the same payment message arrives twice at the same moment.  
+> 3. Tell me how to find the duplicates we already have, and what the fix does not prevent.  
+> 4. What do I pay if you cannot find the cause?
 
-The last two used shorter waiting times to keep the test fast. The number of retries was the standard one.
+## An example you can run
 
-![Diagram of a test on my own test service. Without a unique key, one call is tried four times; each time the server saves the order and then answers "temporarily unavailable", so four orders exist. With a unique key carried by every attempt, the server refuses a second order with the same key and one order exists.](https://hunggithubuser.github.io/reliable-backend/blog/img/one-call-four-orders.svg)
+I built this small shop app to show the method; it is not a client's system. A customer pays 50.00 once, and the order shows 100.00 paid. The payment message arrived twice at the same moment. The app did check for doubles, but both copies were checked before either was saved. The same 19 tests, before and after the fix (amounts in cents):
 
-From my own test service, not a client's system.
+```
+Before   order was credited twice.
+         Expected: 5000
+           Actual: 10000
+         19 runs, 1 failure
 
-## Copy this into your job post or message
+After    19 runs, 0 failures
+```
 
-> Some customers are charged (or emailed) twice. I have [number] cases with record IDs and exact times, and will share them privately. Please find the cause and show it with an automated test that creates the duplicate on the current code and passes after the fix. Tell me which duplicates the fix prevents and which it does not, and how to find the duplicates we already have.
+Your developer can run it: [the code, the failing test, the fix, and how to correct the wrong totals](https://github.com/HungGithubUser/rails-payment-webhook-bugfix). Also for your developer: the [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) shows where a restart leads to a second charge, and in another test automatic retries turned [one call into four orders](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html).
+
+## What this page cannot tell you
+
+This is not legal or tax advice. Rules on refunds, on telling customers and on correcting invoices differ per country; ask your accountant or a lawyer. The facts about payment companies come from the linked pages, read on 25 December 2026. If your own account says something else, or you are not sure, ask your payment company.
 
 * * *
 
-**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Charged%20or%20emailed%20twice&body=Hi%20Hung%2C%0A%0AWhat%20happens%20twice%20%28charge%2C%20email%2C%20order%29%3A%20%0AHow%20many%20cases%2C%20and%20the%20exact%20times%20of%20one%20or%20two%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
+**Next step, if you have no developer for this:** I find and fix one bug like this in .NET, Ruby on Rails, Node.js or PostgreSQL. It costs $60 if you can make it happen every time, $150 if it only happens sometimes, and $300 if it crosses two services. If I cannot reproduce it, you pay nothing.
 
-My [bug-fix offer](https://hunggithubuser.github.io/reliable-backend/bugfix.html) on Upwork has fixed prices:
-
-- $60 if you can make the bug happen every time
-- $150 if it only happens sometimes
-- $300 if it involves two services
-
-If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. Otherwise you get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
-
-The technical version of the example is [HttpClient retries and POST: an order per attempt](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html). A second, smaller constructed example, with the failing test and the fix: [a Rails payment webhook that credits an order twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix).
+[See how the bug fix works](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 Written with AI tools. Test results come from code that was actually run.
 
