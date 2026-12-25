@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/ (cite tha
 
 Khách bị trừ tiền hai lần, đơn hàng biến mất, lỗi lúc có lúc không: bạn chỉ cần kể chuyện gì đang xảy ra, không cần biết nguyên nhân. Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code.
 
-**Công ty bạn cần người làm backend .NET?** Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa.
+**Công ty bạn cần người làm backend .NET?** Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa, 15–20 giờ mỗi tuần, vào buổi tối và cuối tuần. Mình không nhận làm toàn thời gian.
 
 [Gửi email kể việc bạn cần](mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20h%E1%BB%97%20tr%E1%BB%A3%20ph%E1%BA%A7n%20m%E1%BB%81m&body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AV%E1%BA%A5n%20%C4%91%E1%BB%81%20%C4%91ang%20g%E1%BA%B7p%20ho%E1%BA%B7c%20vi%E1%BB%87c%20c%E1%BA%A7n%20l%C3%A0m%3A%20%0AK%E1%BA%BFt%20qu%E1%BA%A3%20mong%20mu%E1%BB%91n%3A%20%0AN%E1%BA%BFu%20l%C3%A0%20l%E1%BB%97i%2C%20l%C3%BAc%20n%C3%A0o%20c%C5%A9ng%20b%E1%BB%8B%20hay%20ch%E1%BB%89%20th%E1%BB%89nh%20tho%E1%BA%A3ng%3A%20%0APh%E1%BA%A7n%20m%E1%BB%81m%20vi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20%28n%E1%BA%BFu%20bi%E1%BA%BFt%29%3A%20%0A)
 
@@ -27,7 +27,7 @@ Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails
 
 **Tìm và sửa lỗi, kiểm tra cả hệ thống**Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
 
-Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, việc khác 400.000–500.000 VND/giờ
+Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, đã gồm công tìm nguyên nhân; việc khác 400.000–500.000 VND/giờ. Lỗi lúc có lúc không, hoặc liên quan đến nhiều hệ thống, thì giá cao hơn; mình báo giá cụ thể trước khi làm.
 
 **Kết nối hệ thống và tích hợp AI**Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn.
 
@@ -35,9 +35,11 @@ Từ 3.000.000 VND cho một tích hợp nhỏ
 
 **Xây dựng API và microservice**ASP.NET Core, PostgreSQL / SQL Server, triển khai trên AWS hoặc Docker. Có test và tài liệu bàn giao.
 
-Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút
+Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút ([đặt lịch](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH))
 
 ## Kinh nghiệm tiêu biểu
+
+Dịch vụ này còn mới nên mình chưa có đánh giá của khách hàng. Trước khi liên hệ, bạn có thể xem [báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh) và mã nguồn mở bên dưới.
 
 - **Phát hiện gian lận hoàn tiền** (Thoughtworks, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
 - **Đặt và huỷ xe, thanh toán** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
@@ -54,16 +56,17 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · SQL Server · Docker
 
 ## Khi bạn nhờ sửa một lỗi
 
-- Mình báo giá trước, bạn đồng ý thì mình mới làm.
+- Mình báo giá và ngày giao trước, bạn đồng ý thì mình mới làm.
 - Mình phải làm cho lỗi đó hiện ra lại được thì mới sửa chắc chắn. Nếu không được, mình kể lại đã thử những gì và không lấy tiền.
 - Trong 30 ngày sau khi giao, nếu đúng lỗi đó bị lại vì cùng nguyên nhân, mình sửa lại miễn phí, miễn là chưa có ai khác sửa vào chỗ đó.
-- Mình giao bản đã sửa. Bạn cần có người đưa bản đó lên website hoặc ứng dụng đang chạy.
+- Mình giao bản đã sửa, kèm một bài test chứng minh lỗi đã hết và ghi chú ngắn: nguyên nhân là gì, phần nào mình chưa kiểm tra. Bạn cần có người đưa bản đã sửa lên website hoặc ứng dụng đang chạy.
 
 ## Cách làm việc
 
 - Làm từ xa, buổi tối và cuối tuần; trao đổi qua email hoặc chat, báo cáo tiến độ bằng văn bản.
-- Sửa một lỗi hoặc kiểm tra hệ thống: nhận kết quả rồi mới trả tiền, không cần đặt cọc. Kiểm tra mà không tìm ra gì có ích thì mình không lấy tiền.
-- Việc dài hơn: chia thành từng giai đoạn nhỏ, xong giai đoạn nào trả tiền giai đoạn đó. Khách mới đặt cọc 50% của giai đoạn đầu.
+- Sửa một lỗi hoặc kiểm tra hệ thống: nhận kết quả rồi mới trả tiền, không cần đặt cọc. Nếu bạn thấy báo cáo kiểm tra không có gì đáng sửa, cho mình biết lý do, bạn không phải trả tiền.
+- Tích hợp và việc dài hơn: chia thành từng giai đoạn nhỏ (một tích hợp nhỏ là một giai đoạn), xong giai đoạn nào trả tiền giai đoạn đó. Nếu đây là lần đầu làm việc với mình, bạn đặt cọc trước 50% giá của giai đoạn đầu, phần còn lại trả khi xong giai đoạn đó.
+- Mình ký cam kết bảo mật (NDA) nếu bạn cần. Công ty bạn cần hợp đồng hay hoá đơn? Bạn ghi trong email đầu tiên, mình sẽ nói rõ đáp ứng được gì và thanh toán bằng cách nào trước khi bắt đầu.
 - Bạn sở hữu toàn bộ mã nguồn và tài khoản từ ngày đầu.
 
 ## Bài viết kỹ thuật
