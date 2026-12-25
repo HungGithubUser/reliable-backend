@@ -158,7 +158,7 @@ catch (OperationCanceledException)
 <li><strong>Keep database transactions short.</strong> If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease avoids that. Make it much longer than the publish deadline, or than all deadlines of a batch together: in the relay test with a 10-second heartbeat, one publish in every freeze was cancelled only after 20 seconds, although its deadline was 10.</li>
 <li><strong>Alert on the age of the oldest unpublished row.</strong> A hung publish produces no error to alert on.</li>
 </ul>
-<p>MassTransit's own EF Core bus outbox already sets the deadline and the <code>MessageId</code> for you: in the 8.5.13 source it sends with the stored <code>MessageId</code> and a deadline of 5 seconds (<code>MessageDeliveryTimeout</code>).</p>
+<p>MassTransit's own EF Core bus outbox already sets the deadline and the <code>MessageId</code> for you: in the 8.5.13 source it sends with the stored <code>MessageId</code> and a deadline of 10 seconds (<code>MessageDeliveryTimeout</code>).</p>
 
 <h2 id="waits">1. Without a token, Publish waits for the broker</h2>
 <p>In no scenario did a publish without a token throw.</p>

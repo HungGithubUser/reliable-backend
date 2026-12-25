@@ -169,6 +169,7 @@ catch (KafkaException e)
 <li>Both can throw while the coordinator is not ready: retry later.</li>
 <li><code>Committed</code> blocks its thread, up to the timeout, and throws if one partition has an error.</li>
 <li>A partition without a committed offset gives <code>Offset.Unset</code> (-1001), not 0.</li>
+<li><strong>OAUTHBEARER with a token handler:</strong> a consumer runs that handler only inside <code>Consume</code>, which this reader never calls. By the source, both ways then time out. Set the token yourself with <code>reader.OAuthBearerSetToken(...)</code>, and again before it expires (not tested).</li>
 <li>Both need <code>Describe</code> permission on the group. Without it, <code>Committed</code> only gave <code>Local_TimedOut</code> in a test; the call on the handle gave <code>GroupAuthorizationFailed</code>.</li>
 <li>Admin calls to a coordinator have a second bug, a failed assertion, with <a href="https://github.com/confluentinc/librdkafka/pull/5397">an open fix</a>. The handle does not protect you from it. <code>Committed</code> is not an admin call.</li>
 </ul>

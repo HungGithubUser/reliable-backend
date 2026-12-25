@@ -147,7 +147,7 @@ await persistence.SaveChangesAsync(cancellationToken);</code></pre>
 <ul>
 <li><strong><code>IPublishEndpoint</code> from a new scope</strong>, also inside an <a href="https://github.com/MassTransit/MassTransit/discussions/5911">EF Core interceptor</a>, or a context from <code>IDbContextFactory</code>. Take both from the same scope. (If the new scope saves its own context, the message is sent even when your transaction rolls back.)</li>
 <li><strong>Save, publish, then commit your own transaction.</strong> Publish, save, commit.</li>
-<li><strong><code>UseBusOutbox()</code> for two DbContexts.</strong> The one registered first loses its messages, and the log shows "ProcessMessageBatch faulted". Use it for one DbContext only.</li>
+<li><strong><code>UseBusOutbox()</code> for two DbContexts.</strong> The one registered first loses its messages. With the default settings, those of the other one can stay in the table unsent. The log often shows "ProcessMessageBatch faulted", but not always, so a clean log proves nothing. Use it for one DbContext only.</li>
 </ul>
 <p><strong>The transaction is rolled back, but the message is sent:</strong></p>
 <ul>

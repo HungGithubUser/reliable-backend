@@ -70,7 +70,7 @@ The order of the two lines is one way. I ran the others on MassTransit 8.5.13 wi
 
 - **`IPublishEndpoint` from a new scope**, also inside an [EF Core interceptor](https://github.com/MassTransit/MassTransit/discussions/5911), or a context from `IDbContextFactory`. Take both from the same scope. (If the new scope saves its own context, the message is sent even when your transaction rolls back.)
 - **Save, publish, then commit your own transaction.** Publish, save, commit.
-- **`UseBusOutbox()` for two DbContexts.** The one registered first loses its messages, and the log shows "ProcessMessageBatch faulted". Use it for one DbContext only.
+- **`UseBusOutbox()` for two DbContexts.** The one registered first loses its messages. With the default settings, those of the other one can stay in the table unsent. The log often shows "ProcessMessageBatch faulted", but not always, so a clean log proves nothing. Use it for one DbContext only.
 
 **The transaction is rolled back, but the message is sent:**
 

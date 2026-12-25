@@ -69,7 +69,7 @@ I ran this block as a relay, with `Send` to a fixed exchange instead of `Publish
 - **Keep database transactions short.** If the relay holds locks while publishing, a frozen broker holds them too. Claiming rows with a lease avoids that. Make it much longer than the publish deadline, or than all deadlines of a batch together: in the relay test with a 10-second heartbeat, one publish in every freeze was cancelled only after 20 seconds, although its deadline was 10.
 - **Alert on the age of the oldest unpublished row.** A hung publish produces no error to alert on.
 
-MassTransit's own EF Core bus outbox already sets the deadline and the `MessageId` for you: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 5 seconds (`MessageDeliveryTimeout`).
+MassTransit's own EF Core bus outbox already sets the deadline and the `MessageId` for you: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 10 seconds (`MessageDeliveryTimeout`).
 
 ## 1. Without a token, Publish waits for the broker
 

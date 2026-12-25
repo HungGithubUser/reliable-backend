@@ -72,10 +72,20 @@ With the idempotent inbox insert from point 1, a duplicate publish is harmless f
 
 ```sql
 SELECT TOP (100) Id, Type, Data
-FROM [meetings].[OutboxMessages] WITH (UPDLOCK, READPAST, ROWLOCK)
+FROM [meetings].[OutboxMessages] WITH (INDEX(IX_OutboxMessages_Waiting), UPDLOCK, READPAST, ROWLOCK)
 WHERE ProcessedDate IS NULL
 ORDER BY OccurredOn;
 ```
+
+Create this index first, on each table you claim from; the project has only the primary key:
+
+```sql
+CREATE INDEX IX_OutboxMessages_Waiting
+ON [meetings].[OutboxMessages] (OccurredOn)
+WHERE ProcessedDate IS NULL;
+```
+
+Without the index, SQL Server reads and locks every waiting row to find the oldest 100. We tested this on SQL Server 2022 with a table of the same shape. With 6,000 and 10,000 waiting rows the locks became one lock on the whole table, and an insert of a new event timed out after 5 seconds. With 1,000 rows inserts worked, but a second instance found none of the waiting rows free. With the index named in the query, the claim locked only its 100 rows, inserts worked, and a second instance got the next 100. Name the index as shown: with 1,000 and 3,000 waiting rows SQL Server did not use it on its own.
 
 Run this inside a transaction that also sets `ProcessedDate`, and commit only after publishing. In this project that takes one more change: some handlers use the same connection as the processor. The one that queues the email does, through [`CommandsScheduler`](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Registrations/Infrastructure/Configuration/Processing/InternalCommands/CommandsScheduler.cs), and so does [the one that counts comment likes](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Application/MeetingComments/MeetingCommentLikedNotificationHandler.cs). SqlClient refuses a command without the transaction while one is open, so pass the transaction to all of them. Do not use this claim for the internal commands: each command [marks its own row as processed](https://github.com/kgrzybek/modular-monolith-with-ddd/blob/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8/src/Modules/Meetings/Infrastructure/Configuration/Processing/UnitOfWorkCommandHandlerDecorator.cs) on another connection, and would wait for the claim's lock until it times out. Run that processor in one instance. If that transaction rolls back, the whole batch is published again, so the handlers still have to be safe to repeat. Two instances can then publish at the same time, so events can go out in a different order. If order matters, run one processor.
 

@@ -105,6 +105,7 @@ using var admin = new DependentAdminClientBuilder(reader.Handle).Build();
 - Both can throw while the coordinator is not ready: retry later.
 - `Committed` blocks its thread, up to the timeout, and throws if one partition has an error.
 - A partition without a committed offset gives `Offset.Unset` (-1001), not 0.
+- **OAUTHBEARER with a token handler:** a consumer runs that handler only inside `Consume`, which this reader never calls. By the source, both ways then time out. Set the token yourself with `reader.OAuthBearerSetToken(...)`, and again before it expires (not tested).
 - Both need `Describe` permission on the group. Without it, `Committed` only gave `Local_TimedOut` in a test; the call on the handle gave `GroupAuthorizationFailed`.
 - Admin calls to a coordinator have a second bug, a failed assertion, with [an open fix](https://github.com/confluentinc/librdkafka/pull/5397). The handle does not protect you from it. `Committed` is not an admin call.
 
