@@ -70,7 +70,7 @@ C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · Marten · Docker · 
 - [The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html)
 - [Per-key parallel Kafka consumers in .NET: over 20x throughput without breaking order or losing offsets](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html)
 - [Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html)
-- [The outbox pattern in .NET without a framework (and the 3 bugs it prevents)](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html)
+- [The outbox pattern in .NET: complete code, tested by breaking it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html)
 - [Free PDF: The .NET Message Processing Reliability Checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks)
 
 [All articles](https://hunggithubuser.github.io/reliable-backend/blog/), grouped by problem

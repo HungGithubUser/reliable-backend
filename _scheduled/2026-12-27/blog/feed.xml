@@ -463,11 +463,11 @@
       <description>Every reliable message pipeline delivers some messages twice. Here is how to make duplicates harmless in a .NET Kafka consumer, why a Redis &quot;seen&quot; cache is not enough, and where idempotency quietly breaks.</description>
     </item>
     <item>
-      <title>The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</title>
+      <title>The outbox pattern in .NET: complete code, tested by breaking it</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html</guid>
       <pubDate>Tue, 15 Dec 2026 06:15:00 GMT</pubDate>
-      <description>Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests.</description>
+      <description>One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.</description>
     </item>
   </channel>
 </rss>

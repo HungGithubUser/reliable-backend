@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outbox pattern in .NET, tested on PostgreSQL and Kafka</title>
-<meta name="description" content="Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.">
+<meta name="description" content="One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Outbox pattern in .NET, tested on PostgreSQL and Kafka">
-<meta property="og:description" content="Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.">
+<meta property="og:description" content="One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -92,243 +92,428 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET without a framework (and the 3 bugs it prevents) · Reliable Backend","description":"Save the order and its message in one transaction, let a relay publish it. C# code, the bugs it prevents, and four mistakes that still lose or swap messages.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET: complete code, tested by breaking it · Reliable Backend","description":"One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>The outbox pattern in .NET without a framework (and the 3 bugs it prevents)</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (corrected 23 December 2026: <a href="#corrections">what changed</a>) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
-<p>This code works in every demo, and in production it loses messages:</p>
+  <h1>The outbox pattern in .NET: complete code, tested by breaking it</h1>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: <a href="#corrections">what changed</a>) · 11 minutes to read, plus the code</p>
+<p><strong>Save the order and its message in one database transaction. A background relay then sends the message to Kafka and marks the row as sent.</strong> If the process or Kafka stops, no message is lost. A message can arrive twice, so the consumer skips every message id it has already seen.</p>
+<p><strong>This page is for you if</strong> you have a .NET service with EF Core and PostgreSQL, it publishes to Kafka without a messaging framework, and you have to build the outbox this week. All the code is here: <a href="code/outbox.cs" download>one file</a> that you start with <a href="#run">three commands</a>, and then <a href="#testing">break on purpose</a>.</p>
+<figure style="max-width:480px;margin-left:auto;margin-right:auto"><a href="img/outbox-flow.svg" title="Open full size"><img src="img/outbox-flow.svg" alt="A request writes a row in orders and a row in outbox in one transaction. A relay sends the row to Kafka, then marks it. The consumer saves the message id together with its own change. A crash before the commit leaves neither row. While Kafka is down the rows wait. A crash before the mark sends the same message again, and the consumer skips it." width="480" height="560"></a><figcaption>Left: the normal path. Right: what happens when something stops.</figcaption></figure>
+
+<h2 id="choose">Build it, or use one that exists?</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Your situation</th><th>My advice</th></tr></thead>
+<tbody>
+<tr><td>You already use Wolverine, MassTransit or NServiceBus</td><td>Turn on the outbox they ship. With Wolverine on RabbitMQ, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms">turn on publisher confirms too</a>: they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen.</td></tr>
+<tr><td>Your team already runs Kafka Connect</td><td><a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>.</td></tr>
+<tr><td>You use the Kafka or RabbitMQ client directly</td><td>Build a small one: this page. For RabbitMQ, keep the table and the relay's lock, and publish <a href="rabbitmq-publisher-confirms-dotnet.html">with confirms</a>.</td></tr>
+<tr id="not-needed"><td>Nothing outside the database needs the change, or a lost message now and then is fine (an analytics ping)</td><td>You need no outbox.</td></tr>
+</tbody>
+</table></div>
+
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#bugs">Why you cannot just save and publish</a></li>
+<li><a href="#run">Run it first</a></li>
+<li><a href="#table">Step 1: the table</a></li>
+<li><a href="#write">Step 2: write the order and its message together</a></li>
+<li><a href="#relay">Step 3: the relay</a></li>
+<li><a href="#consumer">Step 4: a consumer that skips duplicates</a></li>
+<li><a href="#testing">Now break it: what the tests did</a></li>
+<li><a href="#mistakes">Four mistakes that still lose or swap messages</a></li>
+<li><a href="#throughput">How fast is this relay? Measured</a></li>
+<li><a href="#checklist">Before it goes to production</a></li>
+</ol></details></nav>
+
+<h2 id="bugs">Why you cannot just save and publish</h2>
 <pre><code class="language-csharp">await db.SaveChangesAsync(ct);
 await producer.ProduceAsync(&quot;orders&quot;, message, ct);
 </code></pre>
-<p><strong>If the process stops between those two lines, the order exists and nobody else ever hears about it.</strong> The fix is a transactional outbox: write the message into a table in the same database transaction as the order, and let a background relay move it to the broker. Nothing is lost, but a message can arrive twice, so consumers must handle duplicates.</p>
-<p><strong>Which one to choose:</strong> if you already use Wolverine, MassTransit or NServiceBus, turn on the outbox they ship. With Wolverine on RabbitMQ, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms">turn on publisher confirms too</a>: they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen. If your team already runs Kafka Connect, <a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>. Otherwise build a small one. You need four things:</p>
 <ol>
-<li><a href="#table">a table</a> for outgoing messages, with a sequence number;</li>
-<li><a href="#write">one transaction</a> for the state change and the message, also with EF Core;</li>
-<li><a href="#relay">a relay</a> that publishes in order and marks rows afterwards;</li>
-<li><a href="#consumer">consumers</a> that apply each message once.</li>
+<li><strong>The process stops between the two lines,</strong> or Kafka is down. The order exists, and nobody else ever hears about it.</li>
+<li><strong>You publish first, then save.</strong> Now the save can fail, and other services act on an order that does not exist.</li>
+<li><strong>You add a retry.</strong> Kafka had the message, but its answer got lost, so the retry sends it again. Without a check, the customer is charged twice.</li>
 </ol>
-<p>The code comes from a small open-source service, <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, which runs the whole flow with tests against real PostgreSQL and Kafka. The samples here are shortened.</p>
+<p>Kafka and PostgreSQL share no transaction, so no order of these two lines is safe. The outbox prevents the first two bugs, and <a href="#consumer">step 4</a> makes the third one harmless. In the <a href="outbox-explainer.html">interactive simulator</a> you can cause each of them yourself.</p>
 
-<p><strong>Already have an outbox?</strong> Check it for these four mistakes:</p>
+<h2 id="run">Run it first</h2>
+<p>You need Docker and the .NET 10 SDK. Download <a href="code/outbox.cs" download>outbox.cs</a>, or copy the four blocks below into one file, in this order. There is no project file: <a href="https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps">.NET 10 runs a single C# file</a>, and the first lines name the packages.</p>
+<pre><code class="language-bash">docker run -d --name outbox-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17-alpine
+docker run -d --name outbox-kafka -p 9092:9092 apache/kafka:3.9.1
+dotnet run outbox.cs
+</code></pre>
+<p>In a second terminal, place an order, then pay for it with the id you get back:</p>
+<pre><code class="language-bash">curl -X POST "http://localhost:5000/orders?amount=10"
+curl -X POST "http://localhost:5000/orders/PASTE-THE-ID/pay"
+</code></pre>
+<p>The first terminal then shows <code>Applied OrderPlaced</code> and <code>Applied OrderPaid</code>. A warning or two at the first start is normal: Kafka creates the topic when the first message arrives. To clean up: <code>docker rm -f outbox-db outbox-kafka</code>.</p>
+
+<h2 id="table">Step 1: the table</h2>
+<p>This is the start of the file: packages, set-up and the tables.</p>
+<pre><code class="language-csharp">#:sdk Microsoft.NET.Sdk.Web
+#:package Npgsql.EntityFrameworkCore.PostgreSQL@10.0.3
+#:package Confluent.Kafka@2.16.0
+#:property PublishAot=false
+
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text;
+using System.Text.Json;
+using Confluent.Kafka;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddFilter(&quot;Microsoft.EntityFrameworkCore&quot;, LogLevel.Warning).AddFilter(&quot;Microsoft.AspNetCore&quot;, LogLevel.Warning);
+builder.Services.AddSingleton(_ =&gt; NpgsqlDataSource.Create(&quot;Host=localhost;Username=postgres;Password=postgres&quot;));
+builder.Services.AddDbContext&lt;ShopDb&gt;((services, options) =&gt; options.UseNpgsql(services.GetRequiredService&lt;NpgsqlDataSource&gt;()));
+builder.Services.AddHostedService&lt;OutboxRelay&gt;();
+builder.Services.AddHostedService&lt;OrderStatusConsumer&gt;();   // in real life: another service, with its own database
+var app = builder.Build();
+
+// Created at start-up to keep this sample in one file. In your service, use a migration.
+await using (var create = app.Services.GetRequiredService&lt;NpgsqlDataSource&gt;().CreateCommand(&quot;&quot;&quot;
+    create table if not exists orders (
+        id      uuid    primary key,
+        amount  numeric not null,
+        status  text    not null
+    );
+    create table if not exists outbox (
+        seq          bigint generated always as identity primary key,  -- the order in which the relay sends
+        id           uuid        not null unique,                      -- the message id: consumers skip an id they have seen
+        order_id     uuid        not null,                             -- the Kafka key: keeps one order's messages in order
+        type         text        not null,
+        payload      jsonb       not null,
+        created_at   timestamptz not null default now(),
+        published_at timestamptz null
+    );
+    create index if not exists outbox_unpublished on outbox (seq) where published_at is null;
+
+    -- the consumer's tables
+    create table if not exists processed_messages (
+        consumer   text not null,
+        message_id uuid not null,
+        primary key (consumer, message_id)
+    );
+    create table if not exists order_status (
+        order_id uuid primary key,
+        status   text not null,
+        messages int  not null                                         -- how many messages were applied
+    );
+    &quot;&quot;&quot;)) await create.ExecuteNonQueryAsync();
+</code></pre>
+<ul>
+<li><strong>The relay sends in the order of <code>seq</code>, not of <code>created_at</code>.</strong> <code>created_at</code> is the start time of the transaction, so two messages saved together have the same one. A version 7 UUID does not help: it is random within one millisecond. In a test, that order <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OutboxOrderTests.cs">swapped messages of one transaction</a>.</li>
+<li><strong>The partial index</strong> keeps the relay's query fast, however many sent rows pile up.</li>
+</ul>
+
+<h2 id="write">Step 2: write the order and its message together</h2>
+<p>Add the outbox row to the same <code>DbContext</code> as the change, and call <code>SaveChangesAsync</code> once: <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions">one call is one transaction</a>.</p>
+<pre><code class="language-csharp">app.MapPost(&quot;/orders&quot;, async (decimal amount, ShopDb db) =&gt;
+{
+    var order = new Order { Id = Guid.CreateVersion7(), Amount = amount, Status = &quot;Placed&quot; };
+    db.Orders.Add(order);
+    db.Outbox.Add(OutboxMessage.For(order.Id, &quot;OrderPlaced&quot;, new { order.Id, order.Amount }));
+    await db.SaveChangesAsync();                 // one call, one transaction: both rows or none
+    return Results.Created($&quot;/orders/{order.Id}&quot;, order.Id);
+});
+
+app.MapPost(&quot;/orders/{id:guid}/pay&quot;, async (Guid id, ShopDb db) =&gt;
+{
+    if (await db.Orders.FindAsync(id) is not { } order) return Results.NotFound();
+    if (order.Status == &quot;Paid&quot;) return Results.NoContent();
+    order.Status = &quot;Paid&quot;;
+    db.Outbox.Add(OutboxMessage.For(id, &quot;OrderPaid&quot;, new { id }));
+    try { await db.SaveChangesAsync(); }
+    catch (DbUpdateConcurrencyException) { return Results.Conflict(); }   // someone else changed this order first
+    return Results.NoContent();
+});
+
+app.Run();
+
+[Table(&quot;orders&quot;)]
+class Order
+{
+    [Column(&quot;id&quot;)] public Guid Id { get; set; }
+    [Column(&quot;amount&quot;)] public decimal Amount { get; set; }
+    [Column(&quot;status&quot;)] public string Status { get; set; } = &quot;&quot;;
+    [Timestamp] public uint Version { get; set; }   // PostgreSQL's xmin column: the second of two concurrent saves fails
+}
+
+[Table(&quot;outbox&quot;)]
+class OutboxMessage
+{
+    [Key, Column(&quot;seq&quot;)] public long Seq { get; set; }   // the key must be seq, not id: EF Core inserts in key order
+    [Column(&quot;id&quot;)] public Guid Id { get; set; }
+    [Column(&quot;order_id&quot;)] public Guid OrderId { get; set; }
+    [Column(&quot;type&quot;)] public string Type { get; set; } = &quot;&quot;;
+    [Column(&quot;payload&quot;, TypeName = &quot;jsonb&quot;)] public string Payload { get; set; } = &quot;&quot;;
+
+    public static OutboxMessage For(Guid orderId, string type, object payload) =&gt;
+        new() { Id = Guid.CreateVersion7(), OrderId = orderId, Type = type, Payload = JsonSerializer.Serialize(payload) };
+}
+
+class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
+{
+    public DbSet&lt;Order&gt; Orders =&gt; Set&lt;Order&gt;();
+    public DbSet&lt;OutboxMessage&gt; Outbox =&gt; Set&lt;OutboxMessage&gt;();
+}
+</code></pre>
+<h3 id="ef-core">Three traps with EF Core</h3>
+<ul>
+<li><strong>Make <code>seq</code> the primary key.</strong> EF Core inserts the rows of one <code>SaveChanges</code> in key order, not in the order you added them. With a version 7 UUID as the key, 193 to 200 of 200 saves with 5 rows each were numbered in the wrong order; with <code>seq</code>, none (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs">the test</a>, EF Core 10 on PostgreSQL 17).</li>
+<li><strong>Keep the <code>[Timestamp]</code> line.</strong> On a <code>uint</code> property, Npgsql's EF Core provider (10.0.3 here) <a href="https://www.npgsql.org/efcore/modeling/concurrency.html">maps it to <code>xmin</code></a>, a hidden column that PostgreSQL changes at every update. So the table needs no extra column, and the second of two concurrent saves of one order fails. In a test, 8 requests at once tried to pay the same order, 200 orders per run. Without this line, 198 to 200 orders got more than one "paid" message, each with its own id, so the consumer cannot see that they are duplicates. With it, none did (six runs each). It only guards orders that the save itself changes: if you add a message without changing the order, nothing is checked.</li>
+<li><strong><code>EnableRetryOnFailure</code> with your own transaction</strong> can write a message for an order that does not exist: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">how to retry it safely</a>.</li>
+</ul>
+<p>Without EF Core, send both inserts in one <code>NpgsqlTransaction</code>, as <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> does, the sample service behind most tests on this page.</p>
+
+<h2 id="relay">Step 3: the relay</h2>
+<p>It reads the rows that are not sent yet, sends them one by one, and marks them. Every instance of your service runs one, but only one works at a time.</p>
+<pre><code class="language-csharp">class OutboxRelay(NpgsqlDataSource db, ILogger&lt;OutboxRelay&gt; log) : BackgroundService
+{
+    readonly IProducer&lt;string, string&gt; producer = new ProducerBuilder&lt;string, string&gt;(new ProducerConfig
+    {
+        BootstrapServers = &quot;localhost:9092&quot;,
+        Acks = Acks.All,            // wait for all in-sync replicas
+        EnableIdempotence = true,   // the broker drops the producer's own retries
+        MessageTimeoutMs = 30_000,  // default 5 minutes; the transaction below stays open while a publish hangs
+        LingerMs = 0,               // each message is awaited, so don't wait 5 ms for a second one
+    }).Build();
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        var pause = TimeSpan.FromMilliseconds(200);
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var sent = await PublishBatchAsync(ct);
+                pause = TimeSpan.FromMilliseconds(200);
+                if (sent &gt; 0) continue;                  // there may be more: go on at once
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                log.LogWarning(&quot;Outbox relay: {Error}. Next try in {Pause}&quot;, ex.Message, pause);
+                await Task.Delay(pause, ct);
+                pause = TimeSpan.FromSeconds(Math.Min(pause.TotalSeconds * 2, 10));
+                continue;
+            }
+            await Task.Delay(pause, ct);                 // nothing to send
+        }
+    }
+
+    async Task&lt;int&gt; PublishBatchAsync(CancellationToken ct)
+    {
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // One relay at a time. The lock ends with the transaction. 42: any number that nothing else in this database locks.
+        // The settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        await using var getLock = new NpgsqlCommand(&quot;&quot;&quot;
+            select pg_try_advisory_xact_lock(42),
+                   set_config('tcp_keepalives_idle', '10', true), set_config('tcp_keepalives_interval', '5', true),
+                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true)
+            &quot;&quot;&quot;, conn, tx);
+        if (await getLock.ExecuteScalarAsync(ct) is not true) return 0;
+
+        var batch = new List&lt;(long Seq, Message&lt;string, string&gt; Message)&gt;();
+        await using (var select = new NpgsqlCommand(
+            &quot;select seq, id, order_id, type, payload::text from outbox where published_at is null order by seq limit 100&quot;, conn, tx))
+        await using (var row = await select.ExecuteReaderAsync(ct))
+            while (await row.ReadAsync(ct))
+                batch.Add((row.GetInt64(0), new Message&lt;string, string&gt;
+                {
+                    Key = row.GetGuid(2).ToString(),     // same order, same partition
+                    Value = row.GetString(4),
+                    Headers = new Headers
+                    {
+                        { &quot;message-id&quot;, Encoding.UTF8.GetBytes(row.GetGuid(1).ToString()) },
+                        { &quot;type&quot;, Encoding.UTF8.GetBytes(row.GetString(3)) },
+                    },
+                }));
+
+        var sent = new List&lt;long&gt;();
+        Exception? failure = null;
+        try
+        {
+            foreach (var (seq, message) in batch)
+            {
+                await producer.ProduceAsync(&quot;orders&quot;, message, ct);
+                sent.Add(seq);
+            }
+        }
+        catch (ProduceException&lt;string, string&gt; ex) { failure = ex; }   // stop here: later messages must not overtake this one
+
+        if (sent.Count &gt; 0)
+        {
+            await using var mark = new NpgsqlCommand(&quot;update outbox set published_at = now() where seq = any($1)&quot;, conn, tx);
+            mark.Parameters.Add(new NpgsqlParameter { Value = sent.ToArray() });
+            await mark.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);                    // a crash before this line sends the batch again
+        }
+        return failure is null ? sent.Count : throw failure;
+    }
+
+    public override void Dispose() { producer.Dispose(); base.Dispose(); }
+}
+</code></pre>
+<ul>
+<li><strong>One relay at a time.</strong> Two instances, or one rolling deploy, already give you two relays, and they could send two messages of one order in the wrong order. So a relay first asks for <code>pg_try_advisory_xact_lock</code>, and skips the batch if another one has it. All advisory locks in a database share the same numbers. If something else holds yours, such as a <a href="postgresql-advisory-lock-leader-election-dotnet.html">leader election</a>, this relay sends nothing and logs nothing.</li>
+<li><strong>A time limit on that lock.</strong> If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four <code>set_config</code> settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs">VanishedRelayTests.cs</a>). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.</li>
+<li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, 1 and 2 are marked, and 4 to 10 wait. Otherwise "paid" could arrive before "placed".</li>
+<li><strong>Mark after sending, never before.</strong> A crash in between sends the message again. The other way round, it would be lost.</li>
+<li><strong>Ask for unsent rows, never for rows newer than the last one.</strong> A row gets its number at the insert, but others see it only after the commit. A relay that asks for newer rows <a href="outbox-commit-order-postgresql.html">skips the ones that commit late</a>.</li>
+<li><strong>Catch exceptions inside the loop.</strong> Since .NET 6, one that escapes a <code>BackgroundService</code> <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling">stops the whole host</a> by default.</li>
+</ul>
+<h3 id="producer">Producer settings</h3>
+<p><code>Acks.All</code> waits only for the replicas that are in sync at that moment. Set <code>min.insync.replicas</code> to 2 on a topic with 3 replicas: <a href="https://kafka.apache.org/39/generated/topic_config.html">the default is 1</a>, so one broker's copy can be enough to mark the row as sent. With only 2 replicas, losing one broker stops publishing to its partitions.</p>
+<p>With idempotence on, a rare error can be fatal (<code>Error.IsFatal</code>), and that producer <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors">cannot send any more</a> (from the docs, not tested). This sample then fails on every pass until a restart. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/Kafka.cs">The repo's publisher</a> builds a new producer instead.</p>
+
+<h2 id="consumer">Step 4: a consumer that skips duplicates</h2>
+<p>The outbox sends every message <strong>at least</strong> once. So the consumer saves the message id <strong>in the same transaction</strong> as its own change, and commits its Kafka offset only after that.</p>
+<pre><code class="language-csharp">class OrderStatusConsumer(NpgsqlDataSource db, ILogger&lt;OrderStatusConsumer&gt; log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        // On .NET 8 or 9, start with &quot;await Task.Yield();&quot;: Consume blocks, and the app would never finish starting.
+        using var consumer = new ConsumerBuilder&lt;string, string&gt;(new ConsumerConfig
+        {
+            BootstrapServers = &quot;localhost:9092&quot;,
+            GroupId = &quot;order-status&quot;,
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false,                    // commit only after the work is saved
+        }).Build();
+        try
+        {
+            consumer.Subscribe(&quot;orders&quot;);
+            while (!ct.IsCancellationRequested)
+            {
+                ConsumeResult&lt;string, string&gt;? message = null;
+                try
+                {
+                    message = consumer.Consume(ct);
+                    await ApplyOnceAsync(message.Message, ct);
+                    consumer.Commit(message);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    log.LogWarning(&quot;Consumer: {Error}. Trying again&quot;, ex.Message);
+                    if (message is not null &amp;&amp; consumer.Assignment.Contains(message.TopicPartition))
+                        consumer.Seek(message.TopicPartitionOffset);   // read the same message again, never skip it
+                    await Task.Delay(1_000, ct);
+                }
+            }
+        }
+        finally { consumer.Close(); }   // leave the group now, so that another instance takes over at once
+    }
+
+    async Task ApplyOnceAsync(Message&lt;string, string&gt; message, CancellationToken ct)
+    {
+        var id = Guid.Parse(Encoding.UTF8.GetString(message.Headers.GetLastBytes(&quot;message-id&quot;)));
+        var type = Encoding.UTF8.GetString(message.Headers.GetLastBytes(&quot;type&quot;));
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        await using var claim = new NpgsqlCommand(
+            &quot;insert into processed_messages (consumer, message_id) values ('order-status', $1) on conflict do nothing&quot;, conn, tx);
+        claim.Parameters.Add(new NpgsqlParameter { Value = id });
+        if (await claim.ExecuteNonQueryAsync(ct) == 0)
+        {
+            log.LogInformation(&quot;Skipped a duplicate: {Type} {Id}&quot;, type, id);
+            return;
+        }
+
+        await using var apply = new NpgsqlCommand(&quot;&quot;&quot;
+            insert into order_status (order_id, status, messages) values ($1, $2, 1)
+            on conflict (order_id) do update set status = excluded.status, messages = order_status.messages + 1
+            &quot;&quot;&quot;, conn, tx);
+        apply.Parameters.Add(new NpgsqlParameter { Value = Guid.Parse(message.Key) });
+        apply.Parameters.Add(new NpgsqlParameter { Value = type });
+        await apply.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);                        // the claim and the work: both or none
+        log.LogInformation(&quot;Applied {Type} {Id}&quot;, type, id);
+    }
+}
+</code></pre>
+<p><strong>Keep the <code>finally</code> with <code>Close()</code>.</strong> When one of two instances was stopped, the other one applied the next message after 2 to 3 seconds. Without <code>Close()</code> it took 45 to 49 seconds, because Kafka waited for the stopped one (three runs each).</p>
+<p>The code is for .NET 10. In a project on .NET 8 or 9, make <code>await Task.Yield();</code> the first line of the consumer's <code>ExecuteAsync</code>. Without it, <code>Consume</code> <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks">keeps the whole app from starting</a>.</p>
+<p>A crash at any point then means "read it again", never "lost". If the consumer calls something outside its database, such as a payment service, it needs more than this: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</p>
+
+<h2 id="testing">Now break it: what the tests did</h2>
+<p>Mocks hide exactly the failures an outbox exists for. So a script ran the file above against real PostgreSQL and Kafka and broke things on purpose. Three rounds in Docker on one machine, on 25 December 2026, all with the same result. Each order has two messages, "placed" and "paid", and must end with both applied once, in that order.</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>What was done</th><th>What happened, in every round</th></tr></thead>
+<tbody>
+<tr><td>50 orders placed and paid</td><td>100 messages applied once</td></tr>
+<tr><td>Kafka frozen, 20 more orders saved, then the process killed (<code>kill -9</code>) before it could send them</td><td>All 40 messages were applied after the restart</td></tr>
+<tr><td>Kafka frozen for more than 40 seconds, 50 more orders meanwhile</td><td>Every request succeeded and 100 rows waited. All were applied after Kafka came back. One of them had been sent twice, and was skipped.</td></tr>
+<tr><td>All 240 rows marked as unsent, as after a crash between send and mark</td><td>All were sent again, and the consumer skipped them all</td></tr>
+<tr><td>Process killed (<code>kill -9</code>) while the relay worked through 3,000 rows</td><td>Nothing was lost. After the restart, 53 to 80 messages were sent a second time and skipped.</td></tr>
+<tr><td>Two instances, 100 orders on each at the same time</td><td>400 messages applied once, each order in the right order</td></tr>
+</tbody>
+</table></div>
+<p>Two of them take you a minute. Freeze Kafka, place an order, and wake Kafka up:</p>
+<pre><code class="language-bash">docker pause outbox-kafka
+curl -X POST "http://localhost:5000/orders?amount=10"
+docker unpause outbox-kafka
+</code></pre>
+<p>The order is accepted at once, and <code>Applied OrderPlaced</code> appears when Kafka is back. Now do what a crash before the mark does, and watch <code>Skipped a duplicate</code> appear:</p>
+<pre><code class="language-bash">docker exec outbox-db psql -U postgres -c "update outbox set published_at = null"
+</code></pre>
+<p>For your own service, write these as automated tests with <a href="https://dotnet.testcontainers.org/">Testcontainers</a>: <a href="testing-distributed-failure-testcontainers.html">how to freeze a broker in a test</a>. The repo has them: <code>dotnet test tests/Orders.Tests</code> starts PostgreSQL and Kafka itself, and takes 11 to 17 minutes in CI.</p>
+
+<h2 id="mistakes">Four mistakes that still lose or swap messages</h2>
+<p>If you already have an outbox, check it for these:</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>What the relay does</th><th>What goes wrong</th><th>Tested in</th></tr></thead>
 <tbody>
 <tr><td>Marks a row as processed when the publish failed</td><td>A failure that happened once loses the message</td><td><a href="outbox-publish-failure-strategies-dotnet.html">publish failures</a></td></tr>
 <tr><td>Asks for rows newer than the last id it published</td><td>A row that commits late is never published</td><td><a href="outbox-commit-order-postgresql.html">commit order</a></td></tr>
 <tr><td>Orders by <code>created_at</code></td><td>Events of one transaction can be swapped</td><td><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OutboxOrderTests.cs">OutboxOrderTests.cs</a></td></tr>
-<tr><td>Runs on several instances with only <code>SKIP LOCKED</code></td><td>Events of one order can be published out of order</td><td><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayConcurrencyTests.cs">RelayConcurrencyTests.cs</a> (order kept with the fix); <a href="#relay">why, in step 3</a></td></tr>
+<tr><td>Runs on several instances with only <code>SKIP LOCKED</code></td><td>Events of one order can be published out of order</td><td><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayConcurrencyTests.cs">RelayConcurrencyTests.cs</a> (order kept with the lock)</td></tr>
 </tbody>
 </table></div>
 
-<nav class="toc"><details><summary>In this article</summary><ol>
-<li><a href="#bugs">The three bugs it prevents</a></li>
-<li><a href="#table">Step 1: the table</a></li>
-<li><a href="#write">Step 2: write state and message in one transaction</a></li>
-<li><a href="#relay">Step 3: the relay</a></li>
-<li><a href="#throughput">How fast is this relay? Measured</a></li>
-<li><a href="#consumer">Step 4: accept that it is at-least-once</a></li>
-<li><a href="#testing">Testing it for real</a></li>
-<li><a href="#not-needed">When you do not need this</a></li>
-<li><a href="#trade-offs">Clean up published rows</a></li>
-<li><a href="#checklist">Checklist</a></li>
-</ol></details></nav>
-
-<h2 id="bugs">The three bugs it prevents</h2>
-<ol>
-<li><strong>The save succeeds, the publish fails.</strong> The broker is down for a minute, the pod restarts during a deploy, or the network blips. Nobody notices until a customer calls.</li>
-<li><strong>You flip the order: publish first, then save.</strong> Now the save fails (a constraint, a deadlock, a timeout) and the rest of the system acts on an order that does not exist.</li>
-<li><strong>You wrap both in a retry.</strong> The publish succeeded but the acknowledgement was lost, so the retry sends it again. Downstream, the customer is charged twice.</li>
-</ol>
-<p>No order of &quot;save&quot; and &quot;publish&quot; fixes this, because they are two different systems with no shared transaction. The outbox takes the second system out of the request: the &quot;publish&quot; becomes a plain <code>INSERT</code>, and either both the state change and the message are committed, or neither is. It removes the first two bugs. The third becomes harmless once <a href="#consumer">consumers skip duplicates</a>.</p>
-<blockquote>
-<p><strong>Try it yourself:</strong> the <a href="outbox-explainer.html">interactive outbox simulator</a> lets you crash the service and take Kafka down at each step, and shows which of these three bugs you get.</p>
-</blockquote>
-<figure class="wide"><a href="img/outbox-sequence.svg" title="Open full size"><img src="img/outbox-sequence.svg" alt="Sequence diagram: the order service writes the order and the outbox row in one transaction; a background relay publishes to Kafka and marks the row" loading="lazy" width="860" height="580"></a><figcaption>The request only writes to PostgreSQL. Everything that talks to Kafka happens later, in the relay.</figcaption></figure>
-
-<h2 id="table">Step 1: the table</h2>
-<pre><code class="language-sql">create table outbox (
-    seq          bigint generated always as identity primary key,  -- the relay's order: the order of the inserts
-    id           uuid        not null unique,   -- the message id consumers deduplicate on
-    stream_id    uuid        not null,          -- the Kafka key, so one order's events stay in order
-    type         text        not null,
-    payload      jsonb       not null,
-    created_at   timestamptz not null default now(),
-    published_at timestamptz null
-);
-create index outbox_unpublished_seq on outbox (seq) where published_at is null;
-</code></pre>
-<p>The partial index keeps the relay&#39;s query fast, however many published rows pile up.</p>
-<h3>Order by a sequence, not by time</h3>
-<p>The relay orders by <code>seq</code>, not by <code>created_at, id</code>. <code>created_at</code> is the transaction&#39;s start time, so rows written in one transaction share it, and a version 7 UUID is random within one millisecond. That order swaps events of one transaction (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OutboxOrderTests.cs">OutboxOrderTests.cs</a>).</p>
-<p><code>seq</code> is also the primary key, because <a href="#ef-core">EF Core inserts rows in key order</a>. reliable-orders itself has <code>id</code> as the key. That is safe there: it does not use EF Core, and sends one <code>INSERT</code> per event, in order.</p>
-
-<h2 id="write">Step 2: write state and message in one transaction</h2>
-<p>The service is event-sourced, so the &quot;state change&quot; is an insert into an <code>events</code> table.</p>
-<pre><code class="language-csharp">await using var conn = await db.OpenConnectionAsync(ct);
-await using var tx = await conn.BeginTransactionAsync(ct);
-
-foreach (var e in events)
-{
-    version++;
-    await InsertEvent(conn, tx, streamId, version, e, ct);   // unique (stream_id, version)
-    await InsertOutbox(conn, tx, Guid.CreateVersion7(), streamId, e, ct);
-}
-
-await tx.CommitAsync(ct);
-</code></pre>
-<p>If anything throws before <code>CommitAsync</code>, PostgreSQL rolls back both inserts. The repo has a test for exactly that: a second write with the same version fails on the version constraint, and afterwards there is still exactly one event and one outbox row.</p>
-<h3 id="ef-core">With EF Core</h3>
-<p>Add the outbox row to the same <code>DbContext</code> as the change and call <code>SaveChanges</code> once: <a href="https://learn.microsoft.com/en-us/ef/core/saving/transactions">one call is one transaction</a>. Two traps:</p>
-<ul>
-<li><strong>Keep <code>seq</code> as the primary key.</strong> EF Core inserts the rows of one <code>SaveChanges</code> in key order, not in the order you added them. With a version 7 UUID as the key, 193 to 200 of 200 saves with 5 rows each were numbered in the wrong order; with <code>seq</code>, none (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs">the test</a>, EF Core 10 on PostgreSQL 17).</li>
-<li><strong><code>EnableRetryOnFailure</code> with your own transaction</strong> can write a message for an order that does not exist: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">how to retry it safely</a>.</li>
-</ul>
-
-<h2 id="relay">Step 3: the relay</h2>
-<p>A <code>BackgroundService</code> reads the unpublished rows, publishes them, and marks them:</p>
-<pre><code class="language-csharp">async Task&lt;int&gt; PublishBatchAsync(int batchSize, CancellationToken ct)
-{
-    await using var conn = await db.OpenConnectionAsync(ct);
-    await using var tx = await conn.BeginTransactionAsync(ct);
-
-    // Every replica runs a relay. Only the one that gets this lock publishes; it is released when the transaction ends.
-    // 42 is an example: use a number that nothing else in this database locks.
-    if (!await TryLock(conn, tx, "select pg_try_advisory_xact_lock(42)")) return 0;
-
-    var batch = await Query(conn, tx, """
-        select id, stream_id, type, payload::text
-        from outbox
-        where published_at is null
-        order by seq
-        limit $1
-        for update skip locked
-        """, batchSize);
-    if (batch.Count == 0) return 0;
-
-    foreach (var message in batch)
-        await publisher.PublishAsync(message, ct);   // throws at the first failure: nothing is marked
-
-    await MarkPublished(conn, tx, batch.Select(m =&gt; m.Id));
-    await tx.CommitAsync(ct);
-    return batch.Count;
-}
-
-protected override async Task ExecuteAsync(CancellationToken ct)
-{
-    var delay = TimeSpan.FromMilliseconds(200);
-    while (!ct.IsCancellationRequested)
-    {
-        try
-        {
-            var published = await PublishBatchAsync(100, ct);
-            delay = TimeSpan.FromMilliseconds(200);
-            if (published &gt; 0) continue;             // drain the backlog first
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            log.LogWarning(ex, "Outbox relay failed, retrying in {Delay}", delay);
-            await Task.Delay(delay, ct);
-            delay = TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds * 2, 10_000));
-            continue;
-        }
-        await Task.Delay(200, ct);                   // nothing to do: poll again
-    }
-}</code></pre>
-<p>The small helpers are left out here. The complete relay is <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a>. To run its tests, clone the repo and run <code>dotnet test tests/Orders.Tests</code>. It needs Docker and the .NET 10 SDK, starts PostgreSQL and Kafka itself, and takes 11 to 17 minutes in CI.</p>
-<p>These details matter:</p>
-<ul>
-<li><strong>One relay at a time.</strong> Several replicas, or one rolling deploy, already give you two. <code>FOR UPDATE SKIP LOCKED</code> keeps them from publishing the same rows, but it does not keep the order: two relays can publish events of the same order in parallel. So the relay first calls <code>pg_try_advisory_xact_lock</code> in the same transaction, and a replica that does not get the lock skips the batch. If the machine that holds the lock vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is published. The repo's relay therefore sets <code>tcp_keepalives_*</code> and <code>tcp_user_timeout</code> in the same transaction, and another replica takes over after about 31 seconds (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs">test</a>). All advisory locks in a database share the same numbers. If something else holds yours, such as a <a href="postgresql-advisory-lock-leader-election-dotnet.html">leader election</a>, this relay publishes nothing and logs nothing.</li>
-<li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, messages 4 to 10 are not sent either, and nothing is marked. With a single relay, per-order ordering survives a broker outage. The next pass sends messages 1 and 2 again. Consumers that skip duplicates do not notice, but if message 3 can never be sent, it happens on every pass. This is the simple version; to avoid the repeats, <a href="outbox-publish-failure-strategies-dotnet.html#stop">commit the rows that did go out</a>.</li>
-<li><strong>Decide what happens to a message that can never be published.</strong> The relay above retries it forever, and every row behind it waits. The repo's relay parks a row that Kafka refuses as too large, holds back that order's later rows, and goes on with the other orders. <a href="outbox-publish-failure-strategies-dotnet.html">Stop, or retry and park</a> compares the choices.</li>
-<li><strong>Mark after publishing, never before.</strong> If the process dies between publish and mark, the rows are published again on restart. That is deliberate: it is the safe direction.</li>
-<li><strong>A sequence number is insert order, not commit order.</strong> For one order that is still the right order here: its transactions insert the event first, and the unique <code>(stream_id, version)</code> makes a second writer wait there until the first has committed. Without such a constraint, two writers to one order can take their numbers in either order.</li>
-<li><strong>Ask for unpublished rows, never for rows newer than the last one.</strong> Ids are handed out at insert, but rows appear at commit, so a relay that asks for newer rows skips the ones that commit late: <a href="outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a>.</li>
-</ul>
-<h3>When the broker is down</h3>
-<p>The relay backs off exponentially (up to 10 s) and the outbox simply grows. Requests keep succeeding, because they never talk to Kafka. Catch the exception inside the relay&#39;s loop: since .NET 6, one that escapes a <code>BackgroundService</code> <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling">stops the whole host</a> by default.</p>
-<h3 id="producer">Producer settings</h3>
-<pre><code class="language-csharp">new ProducerConfig
-{
-    Acks = Acks.All,            // wait for all in-sync replicas
-    EnableIdempotence = true,   // broker drops the producer&#39;s own retries
-    MessageTimeoutMs = 30_000,  // default is 5 minutes; the relay&#39;s transaction stays open while a publish hangs
-    LingerMs = 0,               // this relay awaits every message: don&#39;t wait 5 ms to fill a batch
-}
-</code></pre>
-<p>The message key is the order id, so all events of one order land on the same partition, in order. Do not leave out <code>LingerMs = 0</code>: <a href="#throughput">it made this relay more than 10 times faster</a>.</p>
-<p><code>Acks.All</code> waits only for the replicas that are in sync at that moment. Set <code>min.insync.replicas</code> to 2 on a topic with 3 replicas: <a href="https://kafka.apache.org/39/generated/topic_config.html">the default is 1</a>, so one broker&#39;s copy can be enough to mark the row as published.</p>
-<p>With idempotence on, a rare error can be fatal (<code>Error.IsFatal</code>), and that producer <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors">cannot send any more</a> (from the docs, not tested). Create a new producer then, or the relay fails on every pass until a restart.</p>
-
 <h2 id="throughput">How fast is this relay? Measured</h2>
-<p>I drained a backlog of 10,000 outbox rows into a real Kafka broker with <code>acks=all</code>, in six runs on GitHub's machines (4 virtual processors), each setting twice per run. Kafka and PostgreSQL ran in containers on the same machine, so the network round trip was well under a millisecond (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>):</p>
+<p>The repo's relay drained a backlog of 10,000 outbox rows into a real Kafka broker with <code>acks=all</code>, in six runs on GitHub's machines (4 virtual processors), each setting twice per run. Kafka and PostgreSQL ran in containers on the same machine, so the network round trip was well under a millisecond (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayThroughputBenchmark.cs">RelayThroughputBenchmark.cs</a>):</p>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Relay</th><th>linger.ms</th><th>Throughput</th></tr></thead>
 <tbody>
 <tr><td>Await every message</td><td>5 (librdkafka default)</td><td>176–189 msg/s</td></tr>
-<tr><td>Await every message</td><td>0</td><td>2,400–5,400 msg/s</td></tr>
+<tr><td>Await every message, as above</td><td>0</td><td>2,400–5,400 msg/s</td></tr>
 <tr><td>Pipelined, batch of 100</td><td>5</td><td>10,200–12,800 msg/s</td></tr>
 <tr><td>Pipelined, batch of 500</td><td>5</td><td>28,500–42,000 msg/s</td></tr>
 </tbody>
 </table></div>
 <ul>
-<li><strong>Set <code>LingerMs = 0</code> if your relay awaits each message.</strong> Otherwise librdkafka waits 5 ms for a second message that never comes. That one line was more than 10 times faster and changes nothing about ordering (<a href="kafka-outbox-relay-linger-ms-dotnet.html">the details</a>).</li>
-<li><strong>Pipelining is faster again, but it can reorder after an outage.</strong> It queues the whole batch and then awaits all delivery reports. If Kafka is unreachable for longer than <code>message.timeout.ms</code>, message N of an order can time out while N+1 still gets through. So it is off by default in the repo (<code>Kafka:PipelinedPublish</code>). Turn it on when one relay is too slow and your consumers check a per-order version.</li>
+<li><strong>Keep <code>LingerMs = 0</code>.</strong> Otherwise librdkafka waits 5 ms for a second message that never comes. That one line was more than 10 times faster and changes nothing about ordering (<a href="kafka-outbox-relay-linger-ms-dotnet.html">the details</a>).</li>
+<li><strong>Pipelining is faster again, but it can reorder after an outage.</strong> It queues the whole batch and then awaits all delivery reports. If Kafka is unreachable for longer than <code>message.timeout.ms</code>, message N of an order can time out while N+1 still gets through. Use it when one relay is too slow and your consumers check a version per order.</li>
+<li><strong>Polling adds about half its interval:</strong> at 200 ms, the median row waits about 100 ms. PostgreSQL <code>LISTEN/NOTIFY</code> brings that down to about 1 ms, but it makes your commits wait for each other: <a href="outbox-listen-notify-dotnet.html">polling vs LISTEN/NOTIFY, measured</a>. Start with polling if you are not sure.</li>
 </ul>
-<h3>Latency: poll, or let PostgreSQL wake the relay</h3>
-<p>A relay that only polls adds about half its interval: at 200 ms, the median row waits about 100 ms before it is picked up. PostgreSQL <code>LISTEN/NOTIFY</code>, the default in the repo with a poll every 5 s as a fallback, brings that down to about 1 ms. But it makes your commits wait for each other, which put a ceiling of about 1,000 commits a second on my machine: <a href="outbox-listen-notify-dotnet.html">polling vs LISTEN/NOTIFY, measured</a>. Start with polling if you are not sure. Logical replication is the other option: <a href="outbox-polling-vs-debezium-dotnet.html">polling vs Debezium</a>.</p>
 
-<h2 id="consumer">Step 4: accept that it is at-least-once</h2>
-<p>The outbox guarantees that a message is sent <strong>at least</strong> once. The relay crashing after publishing, or a consumer rebalancing before committing its offset, both cause redelivery. So the consumer must make duplicates harmless.</p>
-<p>The simplest robust way: record the message id <strong>in the same transaction</strong> as the consumer&#39;s own side effect.</p>
-<pre><code class="language-csharp">var claimed = await Execute(conn, tx, &quot;&quot;&quot;
-    insert into processed_messages (consumer, message_id) values ($1, $2)
-    on conflict do nothing
-    &quot;&quot;&quot;, consumerName, message.Id);
-
-if (claimed == 0) return false;      // seen before: do nothing
-
-await ApplyToReadModel(conn, tx, message);
-await tx.CommitAsync(ct);
-return true;
-</code></pre>
-<p>Turn off auto-commit, and commit the Kafka offset only <strong>after</strong> that transaction committed. A crash at any point then means &quot;process again&quot;, never &quot;lost&quot;, and the claim row turns the repeat into a no-op. What to do with a side effect outside your database, or a message that keeps failing: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</p>
-
-<h2 id="testing">Testing it for real</h2>
-<p>Mocks hide exactly the failures this pattern exists for. The tests use real PostgreSQL and Kafka with <a href="https://dotnet.testcontainers.org/">Testcontainers</a>: one freezes the broker and checks that an order placed meanwhile is delivered later, another sends the same message twice and checks that it is applied once.</p>
-
-<h2 id="not-needed">When you do not need this</h2>
+<h2 id="checklist">Before it goes to production</h2>
+<p>The file above is complete, but small. Add these:</p>
 <ul>
-<li>If nothing outside the database cares about the change, skip it.</li>
-<li>If you can tolerate occasionally lost notifications (an analytics ping, say), a plain publish may be fine.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>A plan for a message that can never be sent,</strong> such as one that is too large. The relay above retries it forever, and every row behind it waits. <a href="outbox-publish-failure-strategies-dotnet.html">Stop, or retry and park</a> compares the choices.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>The same for the consumer:</strong> a message it can never apply blocks its partition. See <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>An alert on the oldest unsent row.</strong> It fires when this gives more than a few minutes:
+<pre><code class="language-sql">select now() - min(created_at) as oldest_unsent from outbox where published_at is null;
+</code></pre></li>
+<li id="trade-offs"><input aria-hidden="true" disabled="" type="checkbox"> <strong>Clean up sent rows</strong> on a schedule. The repo's <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxCleanup.cs">OutboxCleanup</a> deletes rows sent more than 7 days ago in batches of 1,000, and never touches unsent rows. Keep the consumer's message ids longer than Kafka keeps its messages.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>Create the topic yourself,</strong> with 3 replicas and <code>min.insync.replicas</code> of 2. The sample lets Kafka create it on first use.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>Nothing else calls the broker inside a request.</strong> Search the code for <code>ProduceAsync</code>.</li>
 </ul>
-
-<h2 id="trade-offs">Clean up published rows</h2>
-<p>Published rows need archiving or deleting on a schedule. The repo&#39;s <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxCleanup.cs">OutboxCleanup</a> deletes rows published more than 7 days ago in batches of 1,000, and never touches unpublished rows: an old unpublished row is something to alert on, not garbage.</p>
-
-<h2 id="checklist">Checklist</h2>
-<ul>
-<li><input aria-hidden="true" disabled="" type="checkbox"> State change and outgoing message are written in <strong>one database transaction</strong>; nothing calls the broker inside a request.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> The relay publishes in order, stops at the first failure, and marks rows only after publishing.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> A relay that awaits each message sets <code>linger.ms=0</code>; a pipelined relay has consumers that tolerate reordering after a broker timeout.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> The relay backs off while the broker is down, and an alert fires if the oldest unpublished row is older than a few minutes.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Producers use <code>Acks = Acks.All</code> and <code>EnableIdempotence = true</code>, the topic has 3 replicas and <code>min.insync.replicas</code> of 2 (with only 2 replicas, losing one broker stops publishing to its partitions), and the message key is the entity id.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Only one relay publishes a given key at a time.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Published rows are cleaned up on a schedule.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Consumers are idempotent, because the relay delivers at least once.</li>
-</ul>
-<p>The full code, with a diagram and the consumer side, is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
+<p>A larger version, event-sourced, with parking, dead letters, cleanup, metrics and all tests: <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
 <p><em>I help teams make their .NET message processing reliable: reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io">hunggithubuser.github.io</a>.</em></p>
 
-<p>Related: <a href="outbox-publish-failure-strategies-dotnet.html">when an outbox publish fails: mark it done, stop, or retry and park</a>, tested against a transient failure, a poison message and a broker outage.</p>
-<p>Measured with Wolverine: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">its durable outbox delivered 200 of 200 through a RabbitMQ outage</a>, and what its Inline and Buffered modes lost.</p>
-<p id="corrections">Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction; the table now has a <code>seq</code> identity column and the relay orders by it. The producer settings now include <code>MessageTimeoutMs</code>: without it, a publish to an unreachable broker hangs for 5 minutes with the relay&#39;s transaction open.</p>
+<p>Related: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine's durable outbox delivered 200 of 200 through a RabbitMQ outage</a>, and what its Inline and Buffered modes lost.</p>
+<p id="corrections">Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file with EF Core. Its relay marks the messages that did go out before a failure; the earlier sample sent those again.</p>
+<p>Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction; the table now has a <code>seq</code> identity column and the relay orders by it. The producer settings now include <code>MessageTimeoutMs</code>: without it, a publish to an unreachable broker hangs for 5 minutes with the relay's transaction open.</p>
 <p>Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code> by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers are lower than in the first version because the machine was busier.</p>
-  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="../bugfix.html" data-goatcounter-click="bugfix/outbox-pattern-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-outbox-pattern-dotnet#free" data-goatcounter-click="free/freelook-outbox-pattern-dotnet">How it works</a></aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure whether your services can lose events between the database and the broker? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-outbox-pattern-dotnet"><b>message-processing reliability review</b></a>: a written report with prioritised fixes, €450 fixed, and no fee if it finds nothing worth fixing. <a href="../sample-review.html" data-goatcounter-click="sample/outbox-pattern-dotnet">See a sample report</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-outbox-pattern-dotnet-review">Email me</a> · <a href="../en.html">Services</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>

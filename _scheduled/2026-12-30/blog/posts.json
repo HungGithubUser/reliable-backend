@@ -80,8 +80,8 @@
   {
     "slug": "outbox-pattern-dotnet",
     "date": "15 December 2026",
-    "title": "The outbox pattern in .NET without a framework (and the 3 bugs it prevents)",
-    "description": "Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests."
+    "title": "The outbox pattern in .NET: complete code, tested by breaking it",
+    "description": "One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops."
   },
   {
     "slug": "confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet",

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 560" width="480" height="560" role="img" aria-label="The outbox pattern: one transaction, a relay, and a consumer that skips duplicates" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+<title>The outbox pattern and what happens at each crash</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1b2a3a"/></marker></defs>
+<rect width="480" height="560" fill="#fff"/>
+<g font-size="17" fill="#1b2a3a" text-anchor="middle">
+<rect x="20" y="16" width="250" height="40" rx="8" fill="#0b2545"/><text x="145" y="42" fill="#fff" font-weight="700">Request: place an order</text>
+<line x1="145" y1="56" x2="145" y2="86" stroke="#1b2a3a" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="90" width="250" height="122" rx="10" fill="#eef4fb" stroke="#1f6feb" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="145" y="114" fill="#1a5fd0" font-weight="700">one transaction</text>
+<rect x="34" y="126" width="222" height="34" rx="6" fill="#fff" stroke="#8aa5c4"/><text x="145" y="149">row in orders</text>
+<rect x="34" y="168" width="222" height="34" rx="6" fill="#fff" stroke="#8aa5c4"/><text x="145" y="191">row in outbox</text>
+<line x1="145" y1="212" x2="145" y2="256" stroke="#1b2a3a" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="260" width="250" height="62" rx="8" fill="#f4f1fb" stroke="#8f7cc4" stroke-width="1.5"/><text x="145" y="285" font-weight="700">Relay</text><text x="145" y="308" font-size="15">sends the row, then marks it</text>
+<line x1="145" y1="322" x2="145" y2="366" stroke="#1b2a3a" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="370" width="250" height="40" rx="8" fill="#0b2545"/><text x="145" y="396" fill="#fff" font-weight="700">Kafka</text>
+<line x1="145" y1="410" x2="145" y2="454" stroke="#1b2a3a" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="458" width="250" height="84" rx="8" fill="#eaf6ec" stroke="#1a7f37" stroke-width="1.5"/><text x="145" y="483" font-weight="700">Consumer</text><text x="145" y="506" font-size="15">one transaction: message id</text><text x="145" y="527" font-size="15">+ its own change</text>
+</g>
+<g font-size="15.5" fill="#1b2a3a">
+<rect x="284" y="98" width="4" height="66" fill="#cf222e"/><text x="296" y="113" font-weight="700" fill="#b01c26">Crash before commit</text><text x="296" y="134">Neither row exists.</text><text x="296" y="155">The caller gets an error.</text>
+<rect x="284" y="226" width="4" height="45" fill="#cf222e"/><text x="296" y="241" font-weight="700" fill="#b01c26">Kafka is down</text><text x="296" y="262">The rows wait.</text>
+<rect x="284" y="302" width="4" height="66" fill="#cf222e"/><text x="296" y="317" font-weight="700" fill="#b01c26">Crash before "mark"</text><text x="296" y="338">The same message is</text><text x="296" y="359">sent again.</text>
+<rect x="284" y="468" width="4" height="45" fill="#1a7f37"/><text x="296" y="483" font-weight="700" fill="#1a7f37">Id seen before?</text><text x="296" y="504">Skip it.</text>
+</g>
+</svg>

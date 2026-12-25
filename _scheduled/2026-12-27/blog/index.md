@@ -83,7 +83,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Outbox: save the data and publish the message together
 
-- Kafka, PostgreSQL[The outbox pattern without a framework, and the 3 bugs it prevents](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) 15 Dec 2026
+- Kafka, PostgreSQL[The outbox pattern in .NET: complete code, tested by breaking it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) 15 Dec 2026
 - PostgreSQL[When a publish fails: marking the row processed lost a message, stopping left 3 stuck](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) 17 Dec 2026
 - PostgreSQL[The relay that silently skips messages: sequence order is not commit order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) 16 Dec 2026
 - EF Core[`EnableRetryOnFailure` around an outbox transaction left 1 order and 2 outbox messages](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) 17 Dec 2026
