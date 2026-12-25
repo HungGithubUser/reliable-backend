@@ -98,7 +98,7 @@
 
 <p class="lead">When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test. For finding 3, the test shows the missing setting, not a lost message.</p>
 
-<p>eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.</p>
+<p>eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. Microsoft did not order this review. The findings matter if you copied the same code into a real system.</p>
 <p>There is also an <a href="https://github.com/dotnet/eShop/pull/1138">open pull request by someone else</a> that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.</p>
 
 <ol>
@@ -180,7 +180,7 @@ foreach (var logEvt in pendingLogEvents)
 
 <p><b>The tests</b> use eShop's own event log service on in-memory SQLite: one marks an event failed, one leaves it in progress, and both then ask "what still needs sending?" Both get an empty list.</p>
 
-<p><b>The fix:</b> a small background relay that publishes everything not yet published, by state and age instead of transaction id. That half of the <a href="outbox-pattern-dotnet.html">outbox pattern</a> turns "stored" into "delivered".</p>
+<p><b>The fix:</b> a small background relay that publishes everything not yet published, by state and age instead of transaction id. That half of the <a href="outbox-pattern-dotnet.html">outbox pattern</a> turns "stored" into "delivered". Let only one instance do this at a time, as that page shows. An event sent late can arrive after a newer one, so a handler that sets a value, such as a price, needs a <a href="idempotent-consumers-dotnet.html#version">version check</a>.</p>
 
 <h2 id="published-before-the-broker-says-it-has">3. "Published" before the broker says it has it</h2>
 

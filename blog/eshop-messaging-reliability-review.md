@@ -12,7 +12,7 @@ Duong Quang Hung · 16 December 2026 · Code and tests: [eshop-reliability-revie
 
 When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test. For finding 3, the test shows the missing setting, not a lost message.
 
-eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. The findings matter if you copied the same code into a real system.
+eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. Microsoft did not order this review. The findings matter if you copied the same code into a real system.
 
 There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
 
@@ -87,7 +87,7 @@ The publish code has a retry with backoff for two network exceptions, but it nev
 
 **The tests** use eShop's own event log service on in-memory SQLite: one marks an event failed, one leaves it in progress, and both then ask "what still needs sending?" Both get an empty list.
 
-**The fix:** a small background relay that publishes everything not yet published, by state and age instead of transaction id. That half of the [outbox pattern](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) turns "stored" into "delivered".
+**The fix:** a small background relay that publishes everything not yet published, by state and age instead of transaction id. That half of the [outbox pattern](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) turns "stored" into "delivered". Let only one instance do this at a time, as that page shows. An event sent late can arrive after a newer one, so a handler that sets a value, such as a price, needs a [version check](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#version).
 
 ## 3. "Published" before the broker says it has it
 

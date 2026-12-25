@@ -20,7 +20,7 @@ A [tested fix for the processor](https://hunggithubuser.github.io/reliable-backe
 
 ## What I reviewed, and how
 
-EshopModularMonoliths is the companion repository of a popular course on modular monoliths in .NET. It is MIT-licensed, has around 70 forks, and is a clear, readable sample.
+EshopModularMonoliths is the companion repository of a popular course on modular monoliths in .NET. It is MIT-licensed, has around 70 forks, and is a clear, readable sample. Nobody ordered this review.
 
 Its Basket module has a hand-written transactional outbox. The checkout handler writes a `BasketCheckoutIntegrationEvent` to an outbox table in the same transaction that deletes the basket. A background service publishes it to RabbitMQ through MassTransit. That is the right shape.
 
@@ -102,7 +102,7 @@ The outbox row has a stable id, but it is not sent with the event. MassTransit's
 - The consumer must use that id instead of `Guid.NewGuid()`.
 - `CreateOrderHandler` must honour it: today it ignores the DTO's id and calls `Order.Create(id: Guid.NewGuid(), ...)` itself, so fixing the consumer alone changes nothing.
 
-Then a second insert hits the primary key. Catch that one error and treat the message as done, or MassTransit moves each duplicate to the error queue. Alternatively, record processed event ids in the same transaction as the order. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
+Then a second insert hits the primary key. Catch that one error and treat the message as done, or MassTransit moves each duplicate to the error queue. Check the constraint name: the unique index on `OrderName` gives the same error code for a different order. And refuse an empty id: events written before this change may have none, and would all count as one order. Alternatively, record processed event ids in the same transaction as the order. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 
 ## The fix for the processor, tested
 
@@ -157,7 +157,7 @@ A crash can still send a message twice, and so can a publish that times out: [it
 
 - **A message whose type cannot be resolved** is still skipped and retried on every pass, as in the original, and it never stops being retried. A real service should mark it with an error or move it aside, and alert. With `LIMIT 100` this matters more than before: 100 such messages at the front fill every pass, and nothing newer is published.
 - **A message that fails on every publish** stops the pass at the same place each time, so everything behind it waits. Count attempts and move it aside after a few.
-- **A large backlog drains slowly.** With the original 10-second delay, `LIMIT 100` means at most about 10 messages a second per instance. Start the next pass at once when a pass was full and nothing failed.
+- **A large backlog drains slowly.** With the original 10-second delay, `LIMIT 100` means at most about 10 messages a second per instance. Start the next pass at once when a pass was full and every message in it was published.
 - **Order across instances is only approximate.** With several instances, `SKIP LOCKED` also lets them publish in parallel (if one instance stops at row 5, another goes on with later rows), and a row whose transaction commits late is invisible to a pass. If the order of events for the same basket matters, see [one relay at a time](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) or [commit order](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 
 ## Not a reliability issue, but worth fixing: card data in the event
