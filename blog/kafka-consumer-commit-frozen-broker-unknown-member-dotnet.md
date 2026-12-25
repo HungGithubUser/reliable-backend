@@ -163,6 +163,7 @@ In the two runs where A's `Commit` threw, B got the partition right at the unpau
 - **Treat a `KafkaException` from `Commit` as "unknown", not "failed".** Log it and carry on with the next `Consume`, unless `e.Error.IsFatal`. Do not reprocess the message yourself, do not undo its work, and do not crash the consumer. After `UnknownMemberId` the consumer has lost its partitions, so drop any batched work for them. Adapted from the test, which also catches fatal errors:
 
   ```csharp
+  // config: EnableAutoCommit = false (with the default true, a crash in the handler can lose the message)
   try
   {
       consumer.Commit(result);
@@ -187,7 +188,7 @@ With `EnableAutoCommit = true`, `EnableAutoOffsetStore = false` and `StoreOffset
 I ran that loop through the 60-second freeze three times, as a separate check that is not in the repository:
 
 - **Nothing blocked.** No call took longer than 0.4 s, and the partitions-lost handler ran during the freeze, at the session timeout.
-- **The cost is a larger replay.** In two runs the background commit was rejected with `UnknownMemberId`, and all 10 messages were processed again, because none had been committed before the freeze. In the third it was accepted, and the group stalled for 45 seconds.
+- **The cost is a larger replay.** In two runs the background commit was rejected with `UnknownMemberId`, and all 10 messages were processed again, because none had been committed before the freeze. They come again only with `AutoOffsetReset.Earliest`: by default, a partition without a committed offset [starts at its end](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html), and they are skipped. In the third it was accepted, and the group stalled for 45 seconds.
 
 ## What this test does not cover
 

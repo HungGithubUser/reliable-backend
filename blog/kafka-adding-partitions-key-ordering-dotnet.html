@@ -96,7 +96,7 @@
 <li><strong>Going from 3 to 6 partitions</strong> moved 508 of the 1,000 keys to another partition. A producer that was already running kept using the old mapping.</li>
 <li><strong>A second client library:</strong> the default partitioner of Confluent.Kafka and the Java-compatible one disagreed on 839 of the 1,000 keys.</li>
 </ul>
-<p>To add partitions safely, <a href="#safe">stop the producers, drain, add, and wait for the consumers</a>. To share a topic with Java producers, <a href="#java">set <code>Partitioner.Murmur2Random</code></a>.</p>
+<p>To add partitions safely, <a href="#safe">set <code>earliest</code> on the consumers, stop the producers, drain, add, and wait for the consumers</a>. To share a topic with Java producers, <a href="#java">set <code>Partitioner.Murmur2Random</code></a>.</p>
 <p>If no consumer needs order per key or keeps state per key, you do not have to stop the producers. Still set <code>earliest</code> on the consumers first (step 1 of <a href="#safe">the procedure</a>), or they can skip messages in the new partitions.</p>
 <p><a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">Three tests</a> measure where the keys <code>order-1</code> to <code>order-1000</code> land, with identical numbers over two runs. A separate test ran the safe procedure below, with producers and consumers running: 0 of 100 keys were handled out of order, in 3 of 3 runs. Just adding the partitions while the consumers were a little behind put 51 of 100 keys out of order.</p>
 

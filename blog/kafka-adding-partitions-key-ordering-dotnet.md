@@ -18,7 +18,7 @@ You want to add partitions to a Kafka topic that is in use. Are "all events for 
 - **Going from 3 to 6 partitions** moved 508 of the 1,000 keys to another partition. A producer that was already running kept using the old mapping.
 - **A second client library:** the default partitioner of Confluent.Kafka and the Java-compatible one disagreed on 839 of the 1,000 keys.
 
-To add partitions safely, [stop the producers, drain, add, and wait for the consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe). To share a topic with Java producers, [set `Partitioner.Murmur2Random`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#java).
+To add partitions safely, [set `earliest` on the consumers, stop the producers, drain, add, and wait for the consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe). To share a topic with Java producers, [set `Partitioner.Murmur2Random`](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#java).
 
 If no consumer needs order per key or keeps state per key, you do not have to stop the producers. Still set `earliest` on the consumers first (step 1 of [the procedure](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html#safe)), or they can skip messages in the new partitions.
 

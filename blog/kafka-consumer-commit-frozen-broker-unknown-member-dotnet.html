@@ -204,7 +204,8 @@ t+90.1 s  COMMIT: OffsetCommit for 1 partition(s) ...: manual: returned: Broker:
 <ul>
 <li><strong>Make the handler idempotent.</strong> Record processed message IDs in the same transaction as the handler's writes. Use a unique constraint or an insert-if-absent rather than check-then-insert, because the two copies can run at the same time. I tested that in <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a>.</li>
 <li><strong>Treat a <code>KafkaException</code> from <code>Commit</code> as "unknown", not "failed".</strong> Log it and carry on with the next <code>Consume</code>, unless <code>e.Error.IsFatal</code>. Do not reprocess the message yourself, do not undo its work, and do not crash the consumer. After <code>UnknownMemberId</code> the consumer has lost its partitions, so drop any batched work for them. Adapted from the test, which also catches fatal errors:
-<pre><code class="language-csharp">try
+<pre><code class="language-csharp">// config: EnableAutoCommit = false (with the default true, a crash in the handler can lose the message)
+try
 {
     consumer.Commit(result);
 }
@@ -223,7 +224,7 @@ During a rebalance, <code>Commit</code> can also throw a <code>KafkaException</c
 <p>I ran that loop through the 60-second freeze three times, as a separate check that is not in the repository:</p>
 <ul>
 <li><strong>Nothing blocked.</strong> No call took longer than 0.4 s, and the partitions-lost handler ran during the freeze, at the session timeout.</li>
-<li><strong>The cost is a larger replay.</strong> In two runs the background commit was rejected with <code>UnknownMemberId</code>, and all 10 messages were processed again, because none had been committed before the freeze. In the third it was accepted, and the group stalled for 45 seconds.</li>
+<li><strong>The cost is a larger replay.</strong> In two runs the background commit was rejected with <code>UnknownMemberId</code>, and all 10 messages were processed again, because none had been committed before the freeze. They come again only with <code>AutoOffsetReset.Earliest</code>: by default, a partition without a committed offset <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">starts at its end</a>, and they are skipped. In the third it was accepted, and the group stalled for 45 seconds.</li>
 </ul>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>

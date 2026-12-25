@@ -79,7 +79,7 @@ The tool refuses while a consumer is running, or was killed less than its sessio
 
 ### Adding partitions has the same gap
 
-After [adding partitions](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html), the new partitions have no committed offset either. Consumers find them on their metadata refresh (`topic.metadata.refresh.interval.ms`, 5 minutes by default). With `latest`, up to that long of writes to the new partitions can be skipped.
+After [adding partitions](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html), the new partitions have no committed offset either. Consumers find them on their metadata refresh (`topic.metadata.refresh.interval.ms`, 5 minutes by default). With `latest`, up to that long of writes to the new partitions can be skipped, and some were also lost when the producers waited until the group owned them. Set `Earliest` before you add them.
 
 ## Checklist
 
