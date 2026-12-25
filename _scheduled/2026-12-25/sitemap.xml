@@ -45,7 +45,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>

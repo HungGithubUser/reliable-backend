@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html
 - Summary: With autoAck all 10 messages were gone, despite a prefetch of 5. With manual acks, exactly the 5 held messages came back, marked Redelivered. .NET test.
@@ -40,7 +40,7 @@ A second consumer then receives **8 messages: the 5 the first one was holding, p
 
 Some of those 5 may have been fully processed, with only the ack missing. `Redelivered` is a hint, not proof: the docs say only that the message may have been delivered before, not that it was processed. A handler that must not apply a message twice still needs to be [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), and `Redelivered = true` is a good moment to log or check more carefully.
 
-**A lost connection is enough; the process does not have to die.** The broker requeues the messages, while your handler keeps running. If the client has reconnected by the time the handler acks, that ack belongs to the old connection. RabbitMQ.Client [does not send it and throws nothing](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/Impl/RecoveryAwareChannel.cs). So the work is done, the ack looks fine, and the message is still delivered again (from the client source, not in my tests).
+**A lost connection is enough; the process does not have to die.** The broker requeues the messages, while your handler keeps running. The message is then delivered again, also if the handler finished its work. The late ack may not warn you. In a later local test I cut the connection during a 60-second handler (10 runs per version). With RabbitMQ.Client 7.2.2 the client had already reconnected, and it [dropped the late ack without an error](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.2.2/projects/RabbitMQ.Client/Impl/RecoveryAwareChannel.cs). With 7.3.1 the ack threw `AlreadyClosedException`, because that version [reconnects only after the handler has ended](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html#hanging-handler). An ack from work that goes on after the handler has returned still raised no error on 7.3.1.
 
 ### Quorum queues limit redeliveries to 20
 

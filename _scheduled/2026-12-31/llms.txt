@@ -11,7 +11,7 @@
 - [EF Core and PostgreSQL reliability in .NET: what the tests showed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.md): Lost updates, duplicate rows, an exhausted pool, failed retries: find your symptom, read the one-line answer, then open the test and the fix. Published 2026-12-17.
 - [Kafka in .NET, tested: where messages get lost, duplicated or stuck](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.md): Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix. Published 2026-12-17.
 - [MassTransit reliability in .NET: what the tests showed](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.md): Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix. Published 2026-12-17.
-- [RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.md): Messages missing, processed twice or looping in RabbitMQ? Find the symptom, read the one-line answer, then open the test and the fix for .NET. Published 2026-12-17.
+- [RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.md): RabbitMQ messages lost, processed twice, or a consumer that stopped after a restart? Find the symptom, read the answer, and check your .NET code in 10 minutes. Published 2026-12-17.
 
 ## Reviews of real codebases, and checklists
 
