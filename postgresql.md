@@ -3,13 +3,13 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/postgresql.html (cite that URL).
 
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/postgresql.html
-- Summary: App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a review for €180 or €450.
+- Summary: App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET, Rails or Node.js bug from $60, a review for €180 or €450.
 
 I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET, Rails or Node.js app from $60, a written review of a .NET or Rails service from €180.
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20%28PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record%29%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20%28ANALYZE%2C%20BUFFERS%29%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A)
 
-Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing)
+Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing). Did we meet on Upwork? Then please keep writing to me there.
 
 **Stuck right now?** [Run these three free queries first](https://hunggithubuser.github.io/reliable-backend/postgresql.html#check), then send me what they show.
 

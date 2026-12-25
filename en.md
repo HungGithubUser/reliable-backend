@@ -15,7 +15,7 @@ I'm Duong Quang Hung, formerly a backend lead at Thoughtworks. Customers charged
 
 [Email me what you need](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20we%20need%20%28a%20part-time%20engineer%2C%20one%20bug%20fixed%2C%20a%20review%29%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0AWhen%20we%20would%20like%20to%20start%3A%20%0A)
 
-hungduong150698@gmail.com. I reply to every email within one working day. Rather talk first? [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH).
+hungduong150698@gmail.com. I reply to every email within one working day. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH).
 
 ## Check my work before you write
 
@@ -41,7 +41,7 @@ $60 if you can trigger it every time (3 days) · $150 if it only happens sometim
 
 ### One-week review of a .NET service
 
-Your system loses, duplicates or reorders messages and nobody knows where. You get a written report with the fixes in order of priority. Want the fixes done too, such as an outbox, idempotent consumers or dead-letter handling? €40/hour, scoped from the report.
+Your system loses, duplicates or reorders messages and nobody knows where. You get a written report with the fixes in order of priority. Want the fixes done too? €40/hour, scoped from the report.
 
 €450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 
