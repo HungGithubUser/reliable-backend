@@ -96,7 +96,7 @@ I found no measured time for a switch. Move one small service first and write do
 
 ### What happens to waiting messages
 
-**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs ([the tests are on GitHub](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)):
+**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 3 of 3 runs ([the tests are on GitHub](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)):
 
 | Left behind by v8 | After the switch to Wolverine |
 |---|---|

@@ -189,7 +189,7 @@
 <p>I found no measured time for a switch. Move one small service first and write down the hours. For Wolverine, <a href="https://wolverinefx.net/guide/migrating-to-wolverine.html">its guide</a> says that state machine sagas need a complete rewrite, and that messages defined as interfaces must become concrete types. Simple consumers can keep their <code>IConsumer&lt;T&gt;</code> shape at first.</p>
 
 <h3 id="waiting">What happens to waiting messages</h3>
-<p><strong>Messages in the queue can move to the new library. Unsent outbox rows and messages in <code>_error</code> stay behind, without an error.</strong> This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs (<a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">the tests are on GitHub</a>):</p>
+<p><strong>Messages in the queue can move to the new library. Unsent outbox rows and messages in <code>_error</code> stay behind, without an error.</strong> This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 3 of 3 runs (<a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">the tests are on GitHub</a>):</p>
 <table>
 <tr><th>Left behind by v8</th><th>After the switch to Wolverine</th></tr>
 <tr><td>Messages in the queue, and one waiting for a delayed retry</td><td>Handled once</td></tr>

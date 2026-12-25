@@ -47,7 +47,11 @@ builder.UseWolverine(options =>
 });
 ```
 
-Try this with a real v8 message, not one that you typed yourself. If a queue carries several message types, try each: the test had one. The interop reads MassTransit's standard envelope, [not raw JSON](https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html).
+**Use this only for a queue with one message type.** Wolverine [cannot read the type from a MassTransit message](https://wolverinefx.net/tutorials/interop#interop-with-masstransit), so it treats everything in this queue as `OrderPlaced`. A message of another type would reach the wrong handler, with empty fields (from the documentation and the source, not tested). Give each type its own queue while you are still on v8, or leave that service on v8 for now.
+
+This code only receives. If the new service also publishes to services on v8, [set `UseMassTransitInterop()` there too](https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html) (not tested).
+
+Try it with a real v8 message, not one that you typed yourself. The interop reads MassTransit's standard envelope, [not raw JSON](https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html).
 
 **3. Generate the handler code before you deploy.** Without this, the service starts on your laptop and not in production. Wolverine 7 compiles its handler code at startup only when the environment is `Development`. In every other one, staging too, it [expects code that was generated in the build](https://wolverinefx.net/guide/migration#deploying-7-0-to-production).
 
@@ -87,6 +91,8 @@ rabbitmqctl set_parameter shovel orders-error-back '{
   "dest-protocol": "amqp091", "dest-uri": "amqp://", "dest-queue": "orders"}'
 ```
 
+With a virtual host, `-p NAME` is not enough: also write `amqp:///NAME` in both URIs. `amqp://` alone is always the default virtual host (from the source, not tested).
+
 **3. Check the four places, in the order in which a message moves.**
 
 ```
@@ -102,7 +108,7 @@ curl -s -u USER:PASSWORD \
 rabbitmqctl list_queues name messages_ready messages_unacknowledged
 ```
 
-Go on when all of them are 0, three times in a row. **Do not look only at the queue:** in the test it was empty while one message still waited in the delayed exchange. In a RabbitMQ cluster, ask every node: the plugin counts only the messages on its own node (from its source, not tested).
+Go on when all of them are 0, three times in a row, a few seconds apart. **Do not look only at the queue:** in the test it was empty while one message still waited in the delayed exchange. In a RabbitMQ cluster, ask every node: the plugin counts only the messages on its own node (from its source, not tested).
 
 Some numbers may not reach 0:
 
@@ -119,7 +125,7 @@ Some numbers may not reach 0:
 |---|---|
 | Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add the `InteropFriendly` setting from [step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before). Do not use `DisableDeadLetterQueueing()` instead: without message storage, Wolverine then lost the message that failed |
 | Wolverine does not start, `MissingPreBuiltTypesException` in the log | Nothing is lost: the messages stay in the queue. [Generate the handler code](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#generated-code) in the build and deploy again |
-| The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()` |
+| The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()`. If you have it, look for a second message type in the queue ([step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before)) |
 | Rows are left in `OutboxMessage` | Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once |
 | An order was handled twice | Wolverine does not read v8's `InboxState`, so a late copy of an old message runs again. Only a check on your own key stops it |
 | Rows in `wolverine_dead_letters` | Fix the cause, then [mark them as replayable](https://wolverinefx.net/guide/durability/dead-letter-storage.html) (from the documentation, not tested) |

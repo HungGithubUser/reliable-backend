@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/en.html (c
 I'm Duong Quang Hung, formerly a backend lead at Thoughtworks. Customers charged twice, orders that disappear, errors nobody can reproduce: I find and fix backend bugs, and prove it with a test.
 
 - **Available:** 15–20 hours a week, 12:00–17:00 CET
-- **Price:** €40/hour. Or fixed: one bug from $60 (on Upwork), a one-week review €450
+- **Price:** €40/hour. Or fixed: one bug in a .NET, Rails or Node.js app from $60 (on Upwork), a one-week review €450
 - **Where:** remote, from Ho Chi Minh City. I work in English
 
 [Email me what you need](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20we%20need%20%28a%20part-time%20engineer%2C%20one%20bug%20fixed%2C%20a%20review%29%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0AWhen%20we%20would%20like%20to%20start%3A%20%0A)

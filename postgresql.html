@@ -80,7 +80,7 @@
   details { border:1px solid var(--line); border-radius:8px; background:#fff; padding:10px 14px; margin:8px 0; }
   summary { cursor:pointer; font-weight:600; }
   details p { margin:8px 0 2px; color:var(--muted); }
-  @media (max-width:480px){ .cta2 { margin:8px 0 0; } }
+  @media (max-width:480px){ main { padding-top:32px; } h1 { font-size:1.65rem; } .cta2 { margin:8px 0 0; } .finding dl { grid-template-columns:1fr; gap:2px; } .finding dd { margin-bottom:8px; } }
 </style>
 </head>
 <body>
@@ -170,13 +170,14 @@ LIMIT 10;</code></pre>
 
   <h2 id="pricing">Pick a size</h2>
   <div class="grid3">
-    <div class="card"><h3>One bug · from $60</h3><p>You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p><p style="margin-top:8px">$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. One slow page or query can be a $60 order. First we agree what "fast enough" means. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you. <a href="bugfix.html" data-goatcounter-click="bugfix/postgresql">How it works and an example</a></p></div>
+    <div class="card"><h3>One bug · from $60</h3><p>You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. <a href="bugfix.html" data-goatcounter-click="bugfix/postgresql">How it works and an example</a></p></div>
     <div class="card"><h3>One code path · €180</h3><p>Three days. I check one handler, job or endpoint for duplicate runs, concurrent updates, transactions, retries and slow queries. You get written findings, each with the smallest fix.</p></div>
     <div class="card tier-main"><h3>One service · €450</h3><p>One week; two weeks if you do not want AI tools used on your code. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.</p></div>
   </div>
+  <p>For one bug: $60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you.</p>
   <p>For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.</p>
   <p><b>On Rails or Node.js?</b> The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews cover .NET and Rails.</p>
-  <p><b>Only slow, not stuck or wrong?</b> Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.</p>
+  <p><b>Only slow, not stuck or wrong?</b> One slow page or query can be a $60 order. First we agree what "fast enough" means. Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.</p>
 
   <h2>When this is not the right offer</h2>
   <p>I am a backend developer, not a database administrator. For replication, backups, major-version upgrades, server tuning or 24/7 cover, choose a PostgreSQL DBA company. If production is down and you need someone on the line now, that is also them. I work on the side where your application meets the database: SQL, Npgsql, EF Core, Marten and Active Record. I do not take healthcare systems.</p>

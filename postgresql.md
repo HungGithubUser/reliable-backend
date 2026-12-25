@@ -138,9 +138,7 @@ I reply in writing within one working day: which size below fits, what I still n
 
 ### One bug · from $60
 
-You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
-
-$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. One slow page or query can be a $60 order. First we agree what "fast enough" means. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 ### One code path · €180
 
@@ -150,11 +148,13 @@ Three days. I check one handler, job or endpoint for duplicate runs, concurrent 
 
 One week; two weeks if you do not want AI tools used on your code. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
 
+For one bug: $60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you.
+
 For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 
 **On Rails or Node.js?** The one-bug order covers .NET, Rails and Node.js/TypeScript. The two reviews cover .NET and Rails.
 
-**Only slow, not stuck or wrong?** Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.
+**Only slow, not stuck or wrong?** One slow page or query can be a $60 order. First we agree what "fast enough" means. Both reviews look at slow queries in the code they cover. Send me the output first: I will tell you which size fits, or that I cannot help. Tuning the database server itself is not included.
 
 ## When this is not the right offer
 
