@@ -80,7 +80,7 @@ Want the fixes done too? €40/hour, scoped from the report.
 
 **Does someone else decide? Copy this text for them**
 
-> I would like an outside check of how one of our services handles messages. It takes one week and costs €450 (or three days and €180 for a single handler), invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. We get a written report: each finding with its severity, the code involved and the smallest fix. Serious findings come with a failing test or a step-by-step scenario, and the fix list is estimated in days. From us it needs a 30-minute call to start and read-only access to the code and configuration. It needs no production data. The reviewer will sign an NDA. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
+> I would like an outside check of how one of our services handles messages. It takes one week and costs €450 (or three days and €180 for a single handler), invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. The reviewer is Duong Quang Hung, a .NET backend engineer: https://hunggithubuser.github.io/reliable-backend/review.html. We get a written report: each finding with its severity, the code involved and the smallest fix. Serious findings come with a failing test or a step-by-step scenario, and the fix list is estimated in hours. From us it needs a 30-minute call to start and read-only access to the code and configuration. It needs no production data. The reviewer will sign an NDA. Section 1 of this sample report is written for whoever decides: https://hunggithubuser.github.io/reliable-backend/sample-review.html
 
 ## How the week goes
 
@@ -88,7 +88,7 @@ Want the fixes done too? €40/hour, scoped from the report.
 2. **I map the flows and follow one message** through your service: what happens if any part on its way is slow, down, restarted or doubled?
 3. **I search the code** for the patterns that lose, repeat or reorder messages.
 4. **I try to break the riskiest part.** Serious findings get a failing test where your setup allows it, otherwise a step-by-step scenario.
-5. **You get the report:** a one-table summary for whoever decides, each finding with its severity and smallest fix, and a fix list in order, estimated in days.
+5. **You get the report:** a one-table summary for whoever decides, each finding with its severity and smallest fix, and a fix list in order, estimated in hours.
 6. **A 30-minute walkthrough call.** You are invoiced after delivery.
 
 This is the €450 size. I work during your afternoon in Central Europe (about 12:00–17:00 CET). The method is public: [how I review a message-processing system](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html).
@@ -134,7 +134,7 @@ Not for a review yet: this is a new service and I have no review clients to name
 
 **Is the sample report a real client?**
 
-No. It is a review of my own open-source service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), done exactly as I would for you, and the fixes for its top three findings are public too: [how they were fixed](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). A second sample reviews the messaging code of Microsoft's [eShop](https://github.com/HungGithubUser/eshop-reliability-review); its findings and tests were shared with the eShop team in [dotnet/eShop#1134](https://github.com/dotnet/eShop/issues/1134).
+No. It is a review of my own open-source service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), done the way I would do yours. The tests for six of its seven findings came afterwards. All seven are now fixed in public: [how the first three were fixed](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html). The report also says what it missed. A second sample reviews the messaging code of Microsoft's [eShop](https://github.com/HungGithubUser/eshop-reliability-review); its findings and tests were shared with the eShop team in [dotnet/eShop#1134](https://github.com/dotnet/eShop/issues/1134).
 
 Comparing offers? [Five things to check before you pay for a review](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) · [How to tell that a bug is really fixed](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
 
