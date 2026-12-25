@@ -183,7 +183,7 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
 <p>On RabbitMQ 4.1.8, <code>BasicNack(requeue: true)</code> behaved like the others: 21 deliveries, then the DLQ.</p>
 <p>On 4.4.2, it did not count at all. The message was delivered 60 times in 0.14 to 0.19 seconds, until the test stopped it at 60. No redelivery had an <code>x-delivery-count</code> header. Nothing reached the DLQ, and the message was still in the queue at the end. The <a href="rabbitmq-dead-letter-queue-dotnet.html">dead-letter queue post</a> saw the same hot loop on 4.4.2, at 993 deliveries in two seconds.</p>
 <p>I measured where it changes: on 4.2.9 the nack loop ended after 21 deliveries, on 4.3.9 it did not end, in 3 of 3 runs each. So if you rely on the delivery limit to stop a nack loop, upgrading to 4.3 or later removes that safety net.</p>
-<p><strong>The smallest fix is to call <code>BasicReject(requeue: true)</code> instead.</strong> It still counted on 4.3.9 and 4.4.2, and the <a href="https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling">docs</a> tell you to switch to it if you rely on the limit. The message still comes back at once, up to 21 deliveries in total, so add a dead-letter exchange and, if you need time between tries, a <a href="#delayed-retry">delayed retry</a>.</p>
+<p><strong>The smallest fix is to call <code>BasicReject(requeue: true)</code> instead, but give the queue a dead-letter exchange first.</strong> Without one, the change turns an endless loop into a deleted message, after less than 0.1 seconds in this test. Reject still counted on 4.3.9 and 4.4.2, and the <a href="https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling">docs</a> tell you to switch to it if you rely on the limit. The message still comes back at once, up to 21 deliveries in total. If you need time between tries, add a <a href="#delayed-retry">delayed retry</a>.</p>
 
 <h2 id="masstransit-a-throwing-consumer-never-reaches">6. MassTransit: a throwing consumer never reaches the limit</h2>
 <p>When the MassTransit consumer threw, it was called once. MassTransit moved the message to <code>mt-throws_error</code> and acked the original. Its <a href="https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Middleware/ErrorTransportFilter.cs">error transport filter</a> does that: "In the case of an exception, the message is moved to the destination transport."</p>
@@ -252,7 +252,7 @@ RabbitMQ 4.4.2, NackRequeue, dead-letter AtMostOnce:
 <li>one that <strong>throws</strong>;</li>
 <li>one that is <strong>cut off mid-message</strong>: while it is handling the message, the test runs <code>rabbitmqctl close_all_connections</code>. Then the handler returns. This stands in for a consumer process that dies or loses its connection before the ack.</li>
 </ul>
-<p>Each scenario ran twice with the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs">the test</a>. The delivery counts were the same in both runs.</p>
+<p>Each scenario ran twice with the final version of <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs">the test</a>. The delivery counts were the same in both runs. That file covers "without a dead-letter exchange" only for the channel close; the other three failures without one come from a separate test.</p>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>

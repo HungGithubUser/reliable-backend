@@ -101,7 +101,7 @@ On 4.4.2, it did not count at all. The message was delivered 60 times in 0.14 to
 
 I measured where it changes: on 4.2.9 the nack loop ended after 21 deliveries, on 4.3.9 it did not end, in 3 of 3 runs each. So if you rely on the delivery limit to stop a nack loop, upgrading to 4.3 or later removes that safety net.
 
-**The smallest fix is to call `BasicReject(requeue: true)` instead.** It still counted on 4.3.9 and 4.4.2, and the [docs](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling) tell you to switch to it if you rely on the limit. The message still comes back at once, up to 21 deliveries in total, so add a dead-letter exchange and, if you need time between tries, a [delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#delayed-retry).
+**The smallest fix is to call `BasicReject(requeue: true)` instead, but give the queue a dead-letter exchange first.** Without one, the change turns an endless loop into a deleted message, after less than 0.1 seconds in this test. Reject still counted on 4.3.9 and 4.4.2, and the [docs](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling) tell you to switch to it if you rely on the limit. The message still comes back at once, up to 21 deliveries in total. If you need time between tries, add a [delayed retry](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#delayed-retry).
 
 ## 6. MassTransit: a throwing consumer never reaches the limit
 
@@ -199,7 +199,7 @@ For MassTransit, a receive endpoint is made a quorum queue with `e.SetQuorumQueu
 - one that **throws**;
 - one that is **cut off mid-message**: while it is handling the message, the test runs `rabbitmqctl close_all_connections`. Then the handler returns. This stands in for a consumer process that dies or loses its connection before the ack.
 
-Each scenario ran twice with the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs). The delivery counts were the same in both runs.
+Each scenario ran twice with the final version of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs). The delivery counts were the same in both runs. That file covers "without a dead-letter exchange" only for the channel close; the other three failures without one come from a separate test.
 
 ## What this test does not cover
 

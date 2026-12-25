@@ -116,7 +116,7 @@ A message that can never succeed (bad JSON, a validation error, a bug) will burn
 
 ## Delayed retries: built into the queue, or a wait queue
 
-For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". Which way depends on your broker and queue:
+For transient errors, a timeout or a deadlock, you want "try again in a second", not "try again immediately, forever". **A delayed retry changes the order:** later messages are handled while the failed one waits, so the handler must accept a later event of the same order first. Which way depends on your broker and queue:
 
 | You have | Use |
 |---|---|
@@ -155,7 +155,7 @@ One failed attempt is one round trip. The consumer decides when to stop.
 
 ### Stop after a few attempts
 
-Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it with `mandatory: true` and [confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html), and ack the original only after that succeeded. If the publish throws, nack without requeue, as the handler in the test below did: the message then takes another round through the wait queue.
+Read that count in the handler, and after a few attempts publish the message to a parking queue instead of rejecting it again. Publish it to a durable queue with `Persistent = true` (off by default), `mandatory: true` and [confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html), and ack the original only after that succeeded. If the publish throws, nack without requeue, as the handler in the test below did: the message then takes another round through the wait queue.
 
 Without mandatory, a publish to a missing queue is confirmed too. I tried both in a separate test on RabbitMQ 4.1 with RabbitMQ.Client 7.3.1, with the parking queue missing. With `mandatory: true` the publish threw `PublishReturnException`, and the message was parked as soon as the queue existed. With `mandatory: false` the consumer acked, and the message was in no queue.
 
@@ -179,8 +179,8 @@ Header strings arrive as `byte[]` in RabbitMQ.Client, not `string`.
 Four refinements:
 
 - **Classify errors first.** A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), with Kafka examples; the decisions are the same for RabbitMQ.
-- **An outage uses up the attempts too.** The code on this page counts every failure. If your database is down for longer than all the waits together (about 6 seconds with the quorum queue settings below), healthy messages end up in the parking queue or the DLQ. For longer outages, stop consuming with `BasicCancelAsync` until the database answers, so that new messages wait in the queue. Messages that were already prefetched can still use up their attempts, so be ready to replay them (by reasoning, not tested).
-- **Use several wait queues** (1 s, 10 s, 60 s) if you want backoff, but do not bind them all with the key `work`. Each one then gets a copy of every rejected message: with three, one message became 3 and then 9. Instead, publish the message to the wait queue you choose, through the default exchange, with the same `MessageId`, `mandatory: true` and confirms, and then ack the original. Declare these wait queues with `x-dead-letter-routing-key` set to `work`: without it the message was lost after the wait. Count the attempts in a header of your own, because `RejectedCount` stays 0 here (all tested on 4.1.8 and 4.4.2, 5 of 5 runs each).
+- **An outage uses up the attempts too.** The code on this page counts every rejection, whatever the cause. (It does not count a crash: a message that kills the process comes back without end on a classic queue. On a quorum queue the [delivery limit](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html) stops it.) If your database is down for longer than all the waits together (about 6 seconds with the quorum queue settings below), healthy messages end up in the parking queue or the DLQ. For longer outages, stop consuming with `BasicCancelAsync` until the database answers, so that new messages wait in the queue. Messages that were already prefetched can still use up their attempts, so be ready to replay them (by reasoning, not tested).
+- **Use several wait queues** (1 s, 10 s, 60 s) if you want backoff, but do not bind them all with the key `work`. Each one then gets a copy of every rejected message: with three, one message became 3 and then 9. Instead, publish the message to the wait queue you choose, through the default exchange, with the same `MessageId`, `Persistent = true`, `mandatory: true` and confirms, and then ack the original. Keep exactly one wait queue bound to `work.retry`: if that publish fails and you nack, a message without a bound queue is lost (from the routing rules, not tested). Declare these wait queues with `x-dead-letter-routing-key` set to `work`: without it the message was lost after the wait. Count the attempts in a header of your own, because `RejectedCount` stays 0 here (all tested on 4.1.8 and 4.4.2, 5 of 5 runs each).
 - **Leave the `x-death` header out when you replay a parked message.** RabbitMQ keeps the header you send, so the old count is still there and the message is parked again at once, without a new attempt (tested with quorum queues on 4.1.8 and 4.4.2).
 
 ### On RabbitMQ 4.3 and later, a quorum queue can do this itself
@@ -209,6 +209,8 @@ This needs a new queue: if `orders` already exists with other arguments, you get
 Make `orders.dlq` a quorum queue too. A classic one, as in the first example, [lost the message when a broker restart was the last failure](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). You cannot change the type of an existing queue, so replace a classic one with a new queue.
 
 On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its delivery limit of 3 and went to the DLQ.
+
+**A low limit also hits good messages.** Every lost connection or closed channel uses one try of each message that the consumer holds, [also of those it had not started](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html#what-to-do). With a limit of 3, the fourth time dead-letters them. Keep the prefetch low, or set a higher limit.
 
 **Do not requeue with nack here.** A nacked message came back every second for the 12 s I watched, and was not in the DLQ by then. With type `failed` instead of `all`, it was not delayed at all: 60 times in under a second (4.3.9 and 4.4.2).
 
