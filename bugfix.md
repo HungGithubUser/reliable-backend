@@ -13,7 +13,7 @@ Write to hungduong150698@gmail.com: what goes wrong, and what you expected inste
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
+**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. At Ascenda I built a car booking and cancellation flow in Ruby on Rails. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
 ## What it costs
 

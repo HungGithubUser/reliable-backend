@@ -9,7 +9,7 @@ Updates that vanish, rows written twice, "the connection pool has been exhausted
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20and%20.NET&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AHow%20often%2C%20and%20when%20it%20started%3A%20%0AVersions%20%28.NET%2C%20Npgsql%20or%20EF%20Core%2C%20PostgreSQL%29%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60; if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing)
+Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. [Compare the sizes](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing)
 
 ## What you see, and what I have measured
 
