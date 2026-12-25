@@ -34,7 +34,7 @@ Three days. Is it safe to run twice, what happens when it fails, and where do it
 
 ### One service · €450
 
-One week. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 45-minute walkthrough call. Start here if unsure.
+One week. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 30-minute walkthrough call. Start here if unsure.
 
 ### One flow across services · €950
 
@@ -62,7 +62,7 @@ Comparing offers or checking a fix? [Five things to check before you pay for a r
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**You work with me directly.** Duong Quang Hung, senior .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. No account managers, no subcontracting: the person on the intro call is the person reading your code. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html).
+**You work with me directly.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. No account managers, no subcontracting: the person on the intro call is the person reading your code. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html).
 
 ## Free first look
 
@@ -70,7 +70,7 @@ Comparing offers or checking a fix? [Five things to check before you pay for a r
 
 Up to 4 a month, first come first served. No call, no contract. Send only code you are allowed to share, without names and secrets. [See an example reply](https://hunggithubuser.github.io/reliable-backend/sample-first-look.html).
 
-[Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AWhat%20worries%20us%3A%20%0A)
+[Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AMay%20AI%20tools%20be%20used%20on%20this%20code%3F%20%28yes%20%2F%20no%29%3A%20%0AWhat%20worries%20us%3A%20%0A)
 
 hungduong150698@gmail.com
 

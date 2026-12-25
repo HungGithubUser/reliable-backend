@@ -29,7 +29,7 @@ Thanks for sending OrderEventsConsumer.cs. It reads order events from Kafka and 
 3. **The processed-message table may grow forever.** Nothing in this file deletes old ids, so check that something does. Without a cleanup it mostly costs disk space: in my test, the insert was about as cheap at a million rows as at a thousand. ([Retention, in the idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).)
 4. **One synchronous commit per message caps throughput.** Committing every offset synchronously is safe but slow; storing offsets and committing on an interval keeps the safety. ([Measured in the offsets post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).)
 
-If you want to go further, the [consumer check](https://hunggithubuser.github.io/reliable-backend/review.html#pricing) turns the first point into a failing test and a fix. If not, I hope the list is useful on its own.
+If you want to go further, the [one-handler review](https://hunggithubuser.github.io/reliable-backend/review.html#pricing) backs the first point with a failing test where your setup allows it, otherwise a step-by-step scenario, and describes the smallest fix. If not, I hope the list is useful on its own.
 
 Duong Quang Hung
 
@@ -37,4 +37,4 @@ Duong Quang Hung
 
 Send one consumer, handler or outbox relay. Only send code you are allowed to share, or a trimmed copy without names and secrets. Free, up to 4 a month.
 
-[Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AWhat%20worries%20us%3A%20%0A)
+[Ask for a free first look](mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other%29%20with%20%28MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other%29.%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20%28only%20code%20we%20may%20share%29.%0AMay%20AI%20tools%20be%20used%20on%20this%20code%3F%20%28yes%20%2F%20no%29%3A%20%0AWhat%20worries%20us%3A%20%0A)

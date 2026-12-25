@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/en.html (c
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-Customers charged twice, orders that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a senior .NET engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I am available 15–20 hours a week, 12:00–17:00 CET.
+Customers charged twice, orders that disappear, errors nobody can reproduce. I'm Duong Quang Hung, a .NET backend engineer (ex-Thoughtworks backend lead). I reproduce the bug in a failing test, fix it, and you keep the test. I am available 15–20 hours a week, 12:00–17:00 CET.
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
@@ -29,7 +29,7 @@ $60 if you can trigger it every time (3 days) · $150 if it only happens sometim
 
 one bug from $60, reviews €180 or €450 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
-**Part-time backend capacity**An extra senior .NET developer for 15–20 hours a week, without hiring. Ask me for the first possible start date. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
+**Part-time backend capacity**An extra .NET developer for 15–20 hours a week, without hiring. Ask me for the first possible start date. I work 12:00–17:00 CET, you deal with me directly, and I do not subcontract.
 
 €40/hour · monthly · [Ask if I am available](mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A)
 
@@ -39,9 +39,9 @@ one bug from $60, reviews €180 or €450 · [How it works](https://hunggithubu
 
 ## Selected work
 
-- **Refund fraud detection** (Thoughtworks, Australian energy retailer): led a 5-person backend team; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.
+- **Refund fraud detection** (Thoughtworks, Australian energy retailer): backend lead; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. Automated about 2 FTE of manual review.
 - **Car booking & cancellation** (Ascenda, travel/loyalty platform): traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL; reduced the flight payment error rate.
-- **Monolith to microservices** (Ansarada, Australian SaaS).
+- **From a monolith towards microservices** (Ansarada, Australian SaaS).
 - **Open source:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders): outbox with a LISTEN/NOTIFY relay, idempotent and per-key parallel Kafka consumers, dead-letter parking and replay, Testcontainers tests.
 - **Constructed example, not client work:** [rails-payment-webhook-bugfix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix): a Rails payment webhook that credits an order twice, with the failing test and the fix.
 

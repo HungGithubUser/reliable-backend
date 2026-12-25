@@ -6,7 +6,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/ (cite tha
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/
 - Summary: Studio backend .NET: API, microservice, xử lý message với Kafka, tích hợp hệ thống và AI. Làm việc từ xa, trọn gói theo giai đoạn.
 
-Đơn hàng bị xử lý hai lần, message bị mất, lỗi production không ai tái hiện được. Mình là Dương Quang Hưng, senior backend engineer, từng làm tại Thoughtworks. Mình xây dựng và sửa các hệ thống .NET cần độ tin cậy cao: thanh toán, hoàn tiền, đặt chỗ, xử lý message. Reliable Backend là studio một người, nên bạn làm việc trực tiếp với mình.
+Đơn hàng bị xử lý hai lần, message bị mất, lỗi production không ai tái hiện được. Mình là Dương Quang Hưng, backend engineer, từng làm tại Thoughtworks. Mình xây dựng và sửa các hệ thống .NET cần độ tin cậy cao: thanh toán, hoàn tiền, đặt chỗ, xử lý message. Reliable Backend là studio một người, nên bạn làm việc trực tiếp với mình.
 
 [Gửi email trao đổi dự án](mailto:hungduong150698@gmail.com?subject=D%E1%BB%B1%20%C3%A1n%20backend)
 
@@ -28,9 +28,9 @@ Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 15 phút
 
 ## Kinh nghiệm tiêu biểu
 
-- **Phát hiện gian lận hoàn tiền** (Thoughtworks, công ty điện lực tại Úc): dẫn dắt team backend 5 người, microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
+- **Phát hiện gian lận hoàn tiền** (Thoughtworks, công ty điện lực tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
 - **Đặt và huỷ xe, thanh toán** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
-- **Monolith sang microservices** (Ansarada, SaaS tại Úc): chuyển hệ thống .NET Framework sang kiến trúc microservice.
+- **Từ monolith hướng tới microservices** (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 
 C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes

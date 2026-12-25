@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 Duong Quang Hung · 15 December 2026 (corrected 23 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#corrections)) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
-Most event-driven .NET services I have worked on had this code somewhere. It works in every demo, and in production it loses messages:
+This code works in every demo, and in production it loses messages:
 
 ```csharp
 await db.SaveChangesAsync(ct);
@@ -268,4 +268,4 @@ Written with AI tools. Test results come from code that was actually run.
 
 * * *
 
-This article is published by Duong Quang Hung, a senior .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).
+This article is published by Duong Quang Hung, a .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

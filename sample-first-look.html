@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, senior .NET engineer.">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
@@ -86,13 +86,13 @@
     <li><b>The processed-message table may grow forever.</b> Nothing in this file deletes old ids, so check that something does. Without a cleanup it mostly costs disk space: in my test, the insert was about as cheap at a million rows as at a thousand. (<a href="blog/idempotent-consumers-dotnet.html">Retention, in the idempotent consumers post</a>.)</li>
     <li><b>One synchronous commit per message caps throughput.</b> Committing every offset synchronously is safe but slow; storing offsets and committing on an interval keeps the safety. (<a href="blog/kafka-consumer-offset-commit-dotnet.html">Measured in the offsets post</a>.)</li>
   </ol>
-  <p>If you want to go further, the <a href="review.html#pricing" data-goatcounter-click="review/link-sample-first-look">consumer check</a> turns the first point into a failing test and a fix. If not, I hope the list is useful on its own.</p>
+  <p>If you want to go further, the <a href="review.html#pricing" data-goatcounter-click="review/link-sample-first-look">one-handler review</a> backs the first point with a failing test where your setup allows it, otherwise a step-by-step scenario, and describes the smallest fix. If not, I hope the list is useful on its own.</p>
   <p>Duong Quang Hung</p>
   </div>
 
   <h2>Want one for your code?</h2>
   <p>Send one consumer, handler or outbox relay. Only send code you are allowed to share, or a trimmed copy without names and secrets. Free, up to 4 a month.</p>
-  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other)%20with%20(MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other).%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20(only%20code%20we%20may%20share).%0AWhat%20worries%20us%3A%20%0A" data-goatcounter-click="review/cta-free-sample">Ask for a free first look</a></p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look&body=Hi%20Hung%2C%0A%0AWe%20use%20(Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20other)%20with%20(MassTransit%20%2F%20Wolverine%20%2F%20Confluent.Kafka%20%2F%20other).%0AThe%20code%20to%20look%20at%20is%20attached%20or%20linked%20(only%20code%20we%20may%20share).%0AMay%20AI%20tools%20be%20used%20on%20this%20code%3F%20(yes%20%2F%20no)%3A%20%0AWhat%20worries%20us%3A%20%0A" data-goatcounter-click="review/cta-free-sample">Ask for a free first look</a></p>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
 </main>
 </body>

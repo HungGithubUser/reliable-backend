@@ -37,7 +37,7 @@ Three days. I check one handler, job or endpoint for duplicate runs, concurrent 
 
 ### One service · €450
 
-One week. Transactions, concurrency, retries, connection use, jobs and outbox. You get a written report with prioritised fixes. Includes a 45-minute walkthrough call.
+One week. Transactions, concurrency, retries, connection use, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
 
 See what a report looks like: [a sample PostgreSQL report](https://github.com/HungGithubUser/postgresql-review-sample/blob/main/REPORT.md), with tests and fixes you can run. The service was written for the sample, four of its six problems were put in on purpose (a later check found the other two), and AI tools were used to make it. There is also [a full sample review](https://hunggithubuser.github.io/reliable-backend/sample-review.html) of my own open-source service. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 
@@ -67,6 +67,6 @@ Yes. I delete my copy of your code after the work.
 
 **Who does the work?**
 
-I do: Duong Quang Hung, senior .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks ([more about me](https://hunggithubuser.github.io/reliable-backend/en.html)). No subcontracting. I work during the afternoon in Central Europe (about 12:00–17:00 CET), in English or Vietnamese.
+I do: Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks ([more about me](https://hunggithubuser.github.io/reliable-backend/en.html)). No subcontracting. I work during the afternoon in Central Europe (about 12:00–17:00 CET), in English or Vietnamese.
 
 [Describe your problem](mailto:hungduong150698@gmail.com?subject=PostgreSQL%20and%20.NET&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AHow%20often%2C%20and%20when%20it%20started%3A%20%0AVersions%20%28.NET%2C%20Npgsql%20or%20EF%20Core%2C%20PostgreSQL%29%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
