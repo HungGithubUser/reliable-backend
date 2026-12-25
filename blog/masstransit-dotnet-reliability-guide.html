@@ -200,7 +200,7 @@
 <p>Two settings on the Wolverine side decided the result:</p>
 <ul>
 <li><strong>Without <code>UseMassTransitInterop()</code> the messages were lost.</strong> With the message type set as the default for the queue, the handler ran with empty fields and the queue was emptied, without an error.</li>
-<li><strong>With <code>AutoProvision()</code> and the default dead-letter queue, Wolverine did not start</strong> (<code>PRECONDITION_FAILED</code>): the existing queue has other arguments. Nothing was lost. <code>DisableDeadLetterQueueing()</code> solved it in the test. Failed messages then go to Wolverine's database table (from its source).</li>
+<li><strong>With <code>AutoProvision()</code> and the default dead-letter queue, Wolverine did not start</strong> (<code>PRECONDITION_FAILED</code>): the existing queue has other arguments. Nothing was lost. Use <a href="https://wolverinefx.net/guide/messaging/transports/rabbitmq/deadletterqueues.html"><code>DeadLetterQueueMode.InteropFriendly</code></a>: in three runs, Wolverine started and kept every failed message, with and without a message database. <strong><code>DisableDeadLetterQueueing()</code> also starts, but without a message database Wolverine lost the failed message</strong> (3 of 3 runs, Wolverine 7.4.3).</li>
 </ul>
 <p>The safe order. In the test, every message was handled exactly once:</p>
 <ol>

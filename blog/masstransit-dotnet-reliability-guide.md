@@ -108,7 +108,7 @@ I found no measured time for a switch. Move one small service first and write do
 Two settings on the Wolverine side decided the result:
 
 - **Without `UseMassTransitInterop()` the messages were lost.** With the message type set as the default for the queue, the handler ran with empty fields and the queue was emptied, without an error.
-- **With `AutoProvision()` and the default dead-letter queue, Wolverine did not start** (`PRECONDITION_FAILED`): the existing queue has other arguments. Nothing was lost. `DisableDeadLetterQueueing()` solved it in the test. Failed messages then go to Wolverine's database table (from its source).
+- **With `AutoProvision()` and the default dead-letter queue, Wolverine did not start** (`PRECONDITION_FAILED`): the existing queue has other arguments. Nothing was lost. Use [`DeadLetterQueueMode.InteropFriendly`](https://wolverinefx.net/guide/messaging/transports/rabbitmq/deadletterqueues.html): in three runs, Wolverine started and kept every failed message, with and without a message database. **`DisableDeadLetterQueueing()` also starts, but without a message database Wolverine lost the failed message** (3 of 3 runs, Wolverine 7.4.3).
 
 The safe order. In the test, every message was handled exactly once:
 

@@ -43,7 +43,7 @@ Then ack only after the handler succeeded, and reject without requeue when it th
 ```
 try
 {
-    await ProcessEvent(eventName, message, ea.CancellationToken);   // without the token, a handler that hangs blocks the reconnect
+    await ProcessEvent(eventName, message, ea.CancellationToken);   // pass it on to every database and HTTP call: a handler that hangs and ignores it blocks the reconnect (7.3.0 and later)
 }
 catch (OperationCanceledException) when (ea.CancellationToken.IsCancellationRequested)
 {
