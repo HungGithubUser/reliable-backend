@@ -89,14 +89,14 @@ for (var i = 0; i < batch.Count; i++)
 
 try { await Task.WhenAll(deliveries); }
 catch { /* rethrown below, in batch order */ }
-foreach (var delivery in deliveries) await delivery; // first failure wins; the relay then marks nothing
+foreach (var delivery in deliveries) await delivery; // first failure wins; the relay marks only the rows before it
 ```
 
 That relay keeps the default `linger.ms`.
 
 With the idempotent producer, messages for one partition stay in order even with several requests in flight. A second test in the repo checks that on a real broker.
 
-**The cost shows up during an outage.** If Kafka is unreachable for longer than `message.timeout.ms`, message N of an order can time out while N+1, queued a moment later, still gets through once the broker is back. The relay sees a failure, keeps the batch unpublished, and publishes N again, now *after* N+1. A consumer that cannot handle that sees `OrderPaid` before `OrderPlaced`.
+**The cost shows up during an outage.** If Kafka is unreachable for longer than `message.timeout.ms`, message N of an order can time out while N+1, queued a moment later, still gets through once the broker is back. The relay sees a failure, marks only the rows before N, and publishes N again, now *after* N+1. A consumer that cannot handle that sees `OrderPaid` before `OrderPlaced`.
 
 librdkafka has a setting that sounds like the cure, `enable.gapless.guarantee`. Its [documentation](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) marks it experimental and says that messages failing on `message.timeout.ms` are not covered, which is exactly this case. The repository still sets it when it pipelines, for other failures. Such a failure ends the producer, so the repository then builds a new one. In a separate test without that step, one message was too large, and all 5 `ProduceAsync` calls after it failed, in 3 of 3 runs.
 
