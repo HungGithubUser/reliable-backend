@@ -112,7 +112,7 @@
 <p><strong>1. See how the queue was declared.</strong> <code>rabbitmqctl</code> runs on the broker. If you use a virtual host, add <code>-p NAME</code>.</p>
 <pre><code>rabbitmqctl list_queues name type arguments</code></pre>
 <p>The v8 queue in the test had no <code>x-dead-letter-exchange</code>. Wolverine declares its queues with one by default, RabbitMQ refuses to change an existing queue, and the new service does not start.</p>
-<p><strong>2. Configure Wolverine for a queue that MassTransit made.</strong></p>
+<p><strong>2. Configure Wolverine for a queue that MassTransit made.</strong> Wolverine 7 needs .NET 10 or later. It creates its own tables at the first start, so its database user must be allowed to create a schema; without that right it did not start.</p>
 <pre><code>builder.UseWolverine(options =&gt;
 {
     options.PersistMessagesWithPostgresql(connectionString, "wolverine");
@@ -127,10 +127,18 @@
         .UseMassTransitInterop();           // without it: empty messages, no error
 });</code></pre>
 <p>Try this with a real v8 message, not one that you typed yourself. If a queue carries several message types, try each: the test had one. The interop reads MassTransit's standard envelope, <a href="https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html">not raw JSON</a>.</p>
-<p><strong>3. Move your alert.</strong> After the switch, a message that fails is not in <code>orders_error</code>. It is a row in PostgreSQL:</p>
+<p id="generated-code"><strong>3. Generate the handler code before you deploy.</strong> Without this, the service starts on your laptop and not in production. Wolverine 7 compiles its handler code at startup only when the environment is <code>Development</code>. In every other one, staging too, it <a href="https://wolverinefx.net/guide/migration#deploying-7-0-to-production">expects code that was generated in the build</a>.</p>
+<pre><code># without this package it does not start in Development either
+dotnet add package WolverineFx.RuntimeCompilation --version 7.4.3
+
+# writes Internal/Generated; run it before dotnet publish
+dotnet run -- codegen write</code></pre>
+<p>The second command needs <code>return await app.RunJasperFxCommands(args);</code> as the last line of <code>Program.cs</code>, in place of <code>app.Run();</code>, and <code>using JasperFx;</code> at the top. Then start the published service on the copy with <code>DOTNET_ENVIRONMENT=Production</code>.</p>
+<p><strong>4. Move your alert.</strong> After the switch, a message that fails is not in <code>orders_error</code>. It is a row in PostgreSQL:</p>
 <pre><code>select message_type, exception_type, exception_message
 from wolverine.wolverine_dead_letters;</code></pre>
-<p><strong>4. Fix what is in <code>_error</code>.</strong> Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.</p>
+<p><strong>5. Fix what is in <code>_error</code>.</strong> Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.</p>
+<p><strong>6. Leave RabbitMQ on its version until the switch is done.</strong> RabbitMQ 4.3 <a href="https://github.com/rabbitmq/rabbitmq-server/releases/tag/v4.3.0">refuses a kind of temporary queue</a> that MassTransit made before 8.3.5. This matters if a service sets <code>AutoStart = true</code>, uses a request client or has a temporary endpoint. With <code>AutoStart</code>, 8.2.4 and 8.3.4 sent no outbox row on 4.3: the API still answered 200, and only the health check said <code>Unhealthy</code>. 8.3.5 and 8.5.13 worked.</p>
 
 <h2 id="day">On the day</h2>
 <p><strong>1. Stop what publishes, and leave v8 running.</strong> Stop the web requests and jobs that write to this service's <code>OutboxMessage</code>. If they run in the same process as the consumers, block the requests, not the process: v8 must keep its consumers and its outbox delivery.</p>
@@ -162,6 +170,7 @@ rabbitmqctl list_queues name messages_ready messages_unacknowledged</code></pre>
 <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
 <tbody>
 <tr><td>Wolverine does not start, <code>PRECONDITION_FAILED</code> in the log</td><td>Nothing is lost: the messages stay in the queue. Add <code>DisableDeadLetterQueueing()</code></td></tr>
+<tr><td>Wolverine does not start, <code>MissingPreBuiltTypesException</code> in the log</td><td>Nothing is lost: the messages stay in the queue. <a href="#generated-code">Generate the handler code</a> in the build and deploy again</td></tr>
 <tr><td>The handler runs with empty fields</td><td>Stop Wolverine at once: messages it has handled are gone from the queue. Add <code>UseMassTransitInterop()</code></td></tr>
 <tr><td>Rows are left in <code>OutboxMessage</code></td><td>Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once</td></tr>
 <tr><td>An order was handled twice</td><td>Wolverine does not read v8's <code>InboxState</code>, so a late copy of an old message runs again. Only a check on your own key stops it</td></tr>
@@ -183,11 +192,21 @@ where status &lt;&gt; 'Handled';</code></pre>
 <li><strong>Small numbers:</strong> 10 to 14 messages per scenario, and one message type. Not a load test.</li>
 <li><strong>Not tested:</strong> MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.</li>
 <li><strong>One process:</strong> the old and the new service ran one after the other in the same test process, so they shared one version of RabbitMQ.Client.</li>
+<li><strong>Checked outside those tests:</strong> the start without generated code, the database right, and RabbitMQ 4.3.9. A test project cannot show the first one, because Wolverine keeps compiling at startup when a test framework is loaded. I used small published programs, 3 runs for each setting. They are not on GitHub.</li>
 </ul>
 <p>Still deciding? The <a href="masstransit-dotnet-reliability-guide.html#v8">MassTransit reliability guide</a> has the short version, and what to check if you stay on v8.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
-  <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="../bugfix.html" data-goatcounter-click="bugfix/migrate-masstransit-v8-to-wolverine-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-migrate-masstransit-v8-to-wo#free" data-goatcounter-click="free/freelook-migrate-masstransit-v8-to-wo">How it works</a></aside>
+  <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Switching soon? Find out what would stay behind.</b> Email me four answers, no code:</p>
+<ol style="margin:0 0 10px">
+<li>Which broker and MassTransit version?</li>
+<li>Do you use the Entity Framework outbox?</li>
+<li>Delayed redelivery, scheduled messages or sagas?</li>
+<li>Can publishers stop for a few minutes?</li>
+</ol>
+<p style="margin:0 0 10px">Within 3 working days I reply with the places to empty first, and what I have not tested. Free, up to 4 a month.</p>
+<p style="margin:0 0 10px"><a href="mailto:hungduong150698@gmail.com?subject=Leaving%20MassTransit%20v8&amp;body=1.%20Broker%20and%20MassTransit%20version%3A%0A2.%20Entity%20Framework%20outbox%3A%0A3.%20Delayed%2C%20scheduled%2C%20sagas%3A%0A4.%20Can%20publishers%20stop%3A" data-goatcounter-click="contact/masstransit-switch">Send the four answers</a></p>
+Want the code checked? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-switch" data-goatcounter-click="review/masstransit-switch">I review one service in a week, €450 fixed</a>. No useful findings, no fee.</aside>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-migrate-masstransit-v8-to-wolverine-dotnet"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-migrate-masstransit-v8-to-wolverine-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
   <section class="fb" id="fb">
     <b>Was this article useful?</b>

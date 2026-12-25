@@ -28,7 +28,7 @@ rabbitmqctl list_queues name type arguments
 
 The v8 queue in the test had no `x-dead-letter-exchange`. Wolverine declares its queues with one by default, RabbitMQ refuses to change an existing queue, and the new service does not start.
 
-**2. Configure Wolverine for a queue that MassTransit made.**
+**2. Configure Wolverine for a queue that MassTransit made.** Wolverine 7 needs .NET 10 or later. It creates its own tables at the first start, so its database user must be allowed to create a schema; without that right it did not start.
 
 ```
 builder.UseWolverine(options =>
@@ -48,14 +48,28 @@ builder.UseWolverine(options =>
 
 Try this with a real v8 message, not one that you typed yourself. If a queue carries several message types, try each: the test had one. The interop reads MassTransit's standard envelope, [not raw JSON](https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html).
 
-**3. Move your alert.** After the switch, a message that fails is not in `orders_error`. It is a row in PostgreSQL:
+**3. Generate the handler code before you deploy.** Without this, the service starts on your laptop and not in production. Wolverine 7 compiles its handler code at startup only when the environment is `Development`. In every other one, staging too, it [expects code that was generated in the build](https://wolverinefx.net/guide/migration#deploying-7-0-to-production).
+
+```
+# without this package it does not start in Development either
+dotnet add package WolverineFx.RuntimeCompilation --version 7.4.3
+
+# writes Internal/Generated; run it before dotnet publish
+dotnet run -- codegen write
+```
+
+The second command needs `return await app.RunJasperFxCommands(args);` as the last line of `Program.cs`, in place of `app.Run();`, and `using JasperFx;` at the top. Then start the published service on the copy with `DOTNET_ENVIRONMENT=Production`.
+
+**4. Move your alert.** After the switch, a message that fails is not in `orders_error`. It is a row in PostgreSQL:
 
 ```
 select message_type, exception_type, exception_message
 from wolverine.wolverine_dead_letters;
 ```
 
-**4. Fix what is in `_error`.** Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.
+**5. Fix what is in `_error`.** Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.
+
+**6. Leave RabbitMQ on its version until the switch is done.** RabbitMQ 4.3 [refuses a kind of temporary queue](https://github.com/rabbitmq/rabbitmq-server/releases/tag/v4.3.0) that MassTransit made before 8.3.5. This matters if a service sets `AutoStart = true`, uses a request client or has a temporary endpoint. With `AutoStart`, 8.2.4 and 8.3.4 sent no outbox row on 4.3: the API still answered 200, and only the health check said `Unhealthy`. 8.3.5 and 8.5.13 worked.
 
 ## On the day
 
@@ -103,6 +117,7 @@ Some numbers may not reach 0:
 | What you see | What to do |
 |---|---|
 | Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add `DisableDeadLetterQueueing()` |
+| Wolverine does not start, `MissingPreBuiltTypesException` in the log | Nothing is lost: the messages stay in the queue. [Generate the handler code](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#generated-code) in the build and deploy again |
 | The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()` |
 | Rows are left in `OutboxMessage` | Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once |
 | An order was handled twice | Wolverine does not read v8's `InboxState`, so a late copy of an old message runs again. Only a check on your own key stops it |
@@ -134,6 +149,7 @@ Seven scenarios gave the same result in 3 of 3 runs on GitHub's machines. One wa
 - **Small numbers:** 10 to 14 messages per scenario, and one message type. Not a load test.
 - **Not tested:** MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.
 - **One process:** the old and the new service ran one after the other in the same test process, so they shared one version of RabbitMQ.Client.
+- **Checked outside those tests:** the start without generated code, the database right, and RabbitMQ 4.3.9. A test project cannot show the first one, because Wolverine keeps compiling at startup when a test framework is loaded. I used small published programs, 3 runs for each setting. They are not on GitHub.
 
 Still deciding? The [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8) has the short version, and what to check if you stay on v8.
 

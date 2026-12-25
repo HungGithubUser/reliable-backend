@@ -198,7 +198,7 @@
 <tr><td>A second copy of a message that v8 had already handled</td><td>Handled again. The v8 inbox is not read either</td></tr>
 </table>
 <p>So empty the queue, the delayed messages, <code>_error</code> and <code>OutboxMessage</code> while v8 still runs, then switch. In the test, every message was then handled exactly once. The commands, the Wolverine settings that decide the result, and the way back are in <a href="migrate-masstransit-v8-to-wolverine-dotnet.html">the migration checklist</a>.</p>
-<p>Want a second pair of eyes before the switch? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-v8" data-goatcounter-click="review/masstransit-v8">I review one service in a week</a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.</p>
+<p>Want a second pair of eyes before the switch? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-v8#masstransit-v8" data-goatcounter-click="review/masstransit-v8">I review one service in a week</a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.</p>
 
 <h2 id="what-to-check-in-your-own-code">What to check in your own code</h2>
 <ul>
