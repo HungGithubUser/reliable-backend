@@ -46,7 +46,7 @@ Dịch vụ này còn mới nên mình chưa có đánh giá của khách hàng.
 - **Từ monolith hướng tới microservices** (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 
-C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes
+C# · .NET · ASP.NET Core · EF Core · Ruby on Rails · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes
 
 ## Sau khi bạn gửi email
 
