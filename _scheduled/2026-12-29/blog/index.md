@@ -12,10 +12,10 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 ## Newest posts
 
 - EF Core[At 100 ms latency: `SaveChanges` of one row is 1 round trip, 4 inside your own transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html) 29 Dec 2026
+- MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
-- RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 
 ## A message was lost
 
@@ -30,6 +30,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - PostgreSQL[An outbox relay that reads "id > last seen id" loses rows that commit late, with no error](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) 16 Dec 2026
 - Redis Streams[A crashed consumer's message stays pending until `XAUTOCLAIM`](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
+- MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 
 ## A message or job ran twice
 
@@ -92,6 +93,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - PostgreSQL[Relay latency: 106–110 ms median with 200 ms polling, about 1 ms with LISTEN/NOTIFY, which caps commits](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
 - PostgreSQL[Relay: polling vs Debezium, and when each is worth it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) 16 Dec 2026
 - Kafka[`linger.ms = 0` made the outbox relay over 10 times faster](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) 16 Dec 2026
+- MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 
 ## Ordering and throughput
 

@@ -22,6 +22,13 @@
       <description>Counted with Toxiproxy: an EF Core SaveChanges of one row is 1 round trip, 4 inside your own transaction, 7 with two calls. A new Npgsql connection is 4 to 5.</description>
     </item>
     <item>
+      <title>Migrate from MassTransit v8 to Wolverine: queued messages and the outbox</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</guid>
+      <pubDate>Mon, 28 Dec 2026 00:17:00 GMT</pubDate>
+      <description>A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.</description>
+    </item>
+    <item>
       <title>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</guid>

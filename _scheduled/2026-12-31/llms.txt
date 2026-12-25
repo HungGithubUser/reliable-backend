@@ -53,6 +53,7 @@
 - [MassTransit EF Core inbox, measured: it drops duplicates inside the window, not after it or with a new MessageId](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.md): The EF Core inbox drops copies with the same MessageId for 30 minutes by default. After that, or with a new MessageId, the consumer runs again. Published 2026-12-19.
 - [MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.md): Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it. Published 2026-12-21.
 - [RabbitMQ.Client 7: what happens to a message when your async handler throws](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.md): In RabbitMQ.Client 7 the message is not retried or dead-lettered; with prefetch 1 the consumer stalls. Catch, then ack, nack or reject on every path. Published 2026-12-23.
+- [Migrate from MassTransit v8 to Wolverine: queued messages and the outbox](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.md): A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back. Published 2026-12-28.
 
 ## Outbox pattern
 

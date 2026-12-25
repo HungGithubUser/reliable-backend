@@ -1,0 +1,144 @@
+# Migrate from MassTransit v8 to Wolverine: queued messages and the outbox
+
+Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html (cite that URL).
+
+- Author: Duong Quang Hung
+- Published: 2026-12-28
+- Tested: Measured with these tests
+- Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html
+- Summary: A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.
+
+Duong Quang Hung · 28 December 2026 · Measured with [these tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)
+
+When you deploy the new service, MassTransit can still have work in four places. **Wolverine takes over two of them: the queue and the delayed messages. Rows in `OutboxMessage` and messages in `_error` stay where they are, and nothing reports it.**
+
+So empty all four while v8 still runs, then switch. In a test, that order handled every message once.
+
+The commands below come from that test: MassTransit 8.5.13, Wolverine 7.4.3, RabbitMQ 4.1 with the delayed-exchange plugin, PostgreSQL 17. The queue is called `orders`. Replace the names, repeat the steps for each queue of the service, and rehearse on a copy first. For changing the code itself, use the [Wolverine migration guide](https://wolverinefx.net/guide/migrating-to-wolverine.html).
+
+**Do you have to leave v8?** No. [The last day of its support is 31 December 2026](https://massient.com/), but it stays available under its open-source license. Buying v9 is a normal choice too: you keep the library you know, and organizations with less than $1 million in yearly revenue [may qualify for a free license](https://massient.com/) (read on 25 December 2026). This page is for teams that have chosen Wolverine.
+
+## In the week before
+
+**1. See how the queue was declared.** `rabbitmqctl` runs on the broker. If you use a virtual host, add `-p NAME`.
+
+```
+rabbitmqctl list_queues name type arguments
+```
+
+The v8 queue in the test had no `x-dead-letter-exchange`. Wolverine declares its queues with one by default, RabbitMQ refuses to change an existing queue, and the new service does not start.
+
+**2. Configure Wolverine for a queue that MassTransit made.**
+
+```
+builder.UseWolverine(options =>
+{
+    options.PersistMessagesWithPostgresql(connectionString, "wolverine");
+
+    options.UseRabbitMq(new Uri(rabbitMqUri))
+        .AutoProvision()
+        .DisableDeadLetterQueueing();       // the queue has no dead-letter exchange
+
+    options.ListenToRabbitQueue("orders")
+        .UseDurableInbox()
+        .DefaultIncomingMessage<OrderPlaced>()
+        .UseMassTransitInterop();           // without it: empty messages, no error
+});
+```
+
+Try this with a real v8 message, not one that you typed yourself. If a queue carries several message types, try each: the test had one. The interop reads MassTransit's standard envelope, [not raw JSON](https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html).
+
+**3. Move your alert.** After the switch, a message that fails is not in `orders_error`. It is a row in PostgreSQL:
+
+```
+select message_type, exception_type, exception_message
+from wolverine.wolverine_dead_letters;
+```
+
+**4. Fix what is in `_error`.** Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.
+
+## On the day
+
+**1. Stop what publishes, and leave v8 running.** Stop the web requests and jobs that write to this service's `OutboxMessage`. If they run in the same process as the consumers, block the requests, not the process: v8 must keep its consumers and its outbox delivery.
+
+Another team's service can go on publishing. v8 handles its messages until you stop v8. Later ones wait in the queue for Wolverine.
+
+**2. Move `_error` back to the queue.** This needs the shovel plugin (`rabbitmq-plugins enable rabbitmq_shovel`). It moves what is there now, then removes itself:
+
+```
+rabbitmqctl set_parameter shovel orders-error-back '{
+  "src-protocol": "amqp091",  "src-uri": "amqp://",  "src-queue": "orders_error",
+  "src-delete-after": "queue-length",
+  "dest-protocol": "amqp091", "dest-uri": "amqp://", "dest-queue": "orders"}'
+```
+
+**3. Check the four places, in the order in which a message moves.**
+
+```
+select count(*) from "OutboxMessage";
+```
+
+```
+# delayed messages: look at messages_delayed (%2F is the default virtual host)
+curl -s -u USER:PASSWORD \
+  'http://BROKER:15672/api/exchanges/%2F?columns=name,type,messages_delayed'
+
+# orders and orders_error
+rabbitmqctl list_queues name messages_ready messages_unacknowledged
+```
+
+Go on when all of them are 0, three times in a row. **Do not look only at the queue:** in the test it was empty while one message still waited in the delayed exchange. In a RabbitMQ cluster, ask every node: the plugin counts only the messages on its own node (from its source, not tested).
+
+Some numbers may not reach 0:
+
+- **The queue,** because another team keeps publishing, **or the delayed messages,** because one is scheduled for next week. Wolverine handled both kinds once in the test, so you can switch.
+- **`OutboxMessage`.** Do not switch. Rows with an `OutboxId` wait for the outbox delivery, so check that it runs. Rows with an `InboxMessageId` belong to a message that a consumer has not finished; look for that message in the queue or in `_error`.
+
+**4. Stop every v8 instance that consumes from this queue, then start Wolverine.** Both consuming at once was not tested.
+
+**5. Send one message and follow it.** Check its result in your own tables, and check that `wolverine_dead_letters` is empty. Then start the publishers. Leave the exchanges that MassTransit made: services on v8 still publish through them.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add `DisableDeadLetterQueueing()` |
+| The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()` |
+| Rows are left in `OutboxMessage` | Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once |
+| An order was handled twice | Wolverine does not read v8's `InboxState`, so a late copy of an old message runs again. Only a check on your own key stops it |
+| Rows in `wolverine_dead_letters` | Fix the cause, then [mark them as replayable](https://wolverinefx.net/guide/durability/dead-letter-storage.html) (from the documentation, not tested) |
+
+**Going back to v8.** Keep the v8 release ready to deploy and leave its tables alone. Stop the publishers and wait until Wolverine has nothing left in its own inbox:
+
+```
+select count(*) from wolverine.wolverine_incoming_envelopes
+where status <> 'Handled';
+```
+
+At 0, stop Wolverine and start v8. In the test, v8 then handled the new messages and sent its old outbox rows. Two things did not come back: Wolverine's dead letters stayed in its table, and a late copy of a message that Wolverine had handled ran again. If your new service also sends messages, check `wolverine_outgoing_envelopes` as well; the test service sent none.
+
+## A week later
+
+When no service that uses this database is on v8 any more, and `OutboxMessage` is still empty, make a backup. Then:
+
+```
+drop table "OutboxMessage", "OutboxState", "InboxState";
+```
+
+After this there is no way back to v8. If EF Core migrations manage these tables, remove them from the model and let a migration do it. In the test, Wolverine went on handling messages after the drop.
+
+## What was tested, and what was not
+
+Seven scenarios gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.
+
+- **Small numbers:** 10 to 14 messages per scenario, and one message type. Not a load test.
+- **Not tested:** MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.
+- **One process:** the old and the new service ran one after the other in the same test process, so they shared one version of RabbitMQ.Client.
+
+Still deciding? The [MassTransit reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8) has the short version, and what to check if you stay on v8.
+
+Written with AI tools. Test results come from code that was actually run.
+
+* * *
+
+This article is published by Duong Quang Hung, a .NET backend engineer in Ho Chi Minh City, who does paid work for .NET teams: fixed-price bug fixes and message-processing reliability reviews (https://hunggithubuser.github.io/reliable-backend/en.html).

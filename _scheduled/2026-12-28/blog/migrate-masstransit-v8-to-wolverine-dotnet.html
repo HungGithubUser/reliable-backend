@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migrate from MassTransit v8 to Wolverine: queued messages and the outbox</title>
+<meta name="description" content="A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Migrate from MassTransit v8 to Wolverine: queued messages and the outbox">
+<meta property="og:description" content="A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  article h2.sub { font-size:1.1rem; margin:28px 0 1em; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Migrate from MassTransit v8 to Wolverine: queued messages and the outbox","description":"A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.","url":"https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html","datePublished":"2026-12-28","dateModified":"2026-12-28","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Migrate from MassTransit v8 to Wolverine: queued messages and the outbox</h1>
+  <p class="meta">Duong Quang Hung · 28 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">these tests</a></p>
+<p>When you deploy the new service, MassTransit can still have work in four places. <strong>Wolverine takes over two of them: the queue and the delayed messages. Rows in <code>OutboxMessage</code> and messages in <code>_error</code> stay where they are, and nothing reports it.</strong></p>
+<p>So empty all four while v8 still runs, then switch. In a test, that order handled every message once.</p>
+<p>The commands below come from that test: MassTransit 8.5.13, Wolverine 7.4.3, RabbitMQ 4.1 with the delayed-exchange plugin, PostgreSQL 17. The queue is called <code>orders</code>. Replace the names, repeat the steps for each queue of the service, and rehearse on a copy first. For changing the code itself, use the <a href="https://wolverinefx.net/guide/migrating-to-wolverine.html">Wolverine migration guide</a>.</p>
+<p><strong>Do you have to leave v8?</strong> No. <a href="https://massient.com/">The last day of its support is 31 December 2026</a>, but it stays available under its open-source license. Buying v9 is a normal choice too: you keep the library you know, and organizations with less than $1 million in yearly revenue <a href="https://massient.com/">may qualify for a free license</a> (read on 25 December 2026). This page is for teams that have chosen Wolverine.</p>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#before">In the week before</a></li>
+<li><a href="#day">On the day</a></li>
+<li><a href="#wrong">If something goes wrong</a></li>
+<li><a href="#later">A week later</a></li>
+<li><a href="#limits">What was tested, and what was not</a></li>
+</ol></details></nav>
+
+<h2 id="before">In the week before</h2>
+<p><strong>1. See how the queue was declared.</strong> <code>rabbitmqctl</code> runs on the broker. If you use a virtual host, add <code>-p NAME</code>.</p>
+<pre><code>rabbitmqctl list_queues name type arguments</code></pre>
+<p>The v8 queue in the test had no <code>x-dead-letter-exchange</code>. Wolverine declares its queues with one by default, RabbitMQ refuses to change an existing queue, and the new service does not start.</p>
+<p><strong>2. Configure Wolverine for a queue that MassTransit made.</strong></p>
+<pre><code>builder.UseWolverine(options =&gt;
+{
+    options.PersistMessagesWithPostgresql(connectionString, "wolverine");
+
+    options.UseRabbitMq(new Uri(rabbitMqUri))
+        .AutoProvision()
+        .DisableDeadLetterQueueing();       // the queue has no dead-letter exchange
+
+    options.ListenToRabbitQueue("orders")
+        .UseDurableInbox()
+        .DefaultIncomingMessage&lt;OrderPlaced&gt;()
+        .UseMassTransitInterop();           // without it: empty messages, no error
+});</code></pre>
+<p>Try this with a real v8 message, not one that you typed yourself. If a queue carries several message types, try each: the test had one. The interop reads MassTransit's standard envelope, <a href="https://wolverinefx.net/guide/messaging/transports/rabbitmq/interoperability.html">not raw JSON</a>.</p>
+<p><strong>3. Move your alert.</strong> After the switch, a message that fails is not in <code>orders_error</code>. It is a row in PostgreSQL:</p>
+<pre><code>select message_type, exception_type, exception_message
+from wolverine.wolverine_dead_letters;</code></pre>
+<p><strong>4. Fix what is in <code>_error</code>.</strong> Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.</p>
+
+<h2 id="day">On the day</h2>
+<p><strong>1. Stop what publishes, and leave v8 running.</strong> Stop the web requests and jobs that write to this service's <code>OutboxMessage</code>. If they run in the same process as the consumers, block the requests, not the process: v8 must keep its consumers and its outbox delivery.</p>
+<p>Another team's service can go on publishing. v8 handles its messages until you stop v8. Later ones wait in the queue for Wolverine.</p>
+<p><strong>2. Move <code>_error</code> back to the queue.</strong> This needs the shovel plugin (<code>rabbitmq-plugins enable rabbitmq_shovel</code>). It moves what is there now, then removes itself:</p>
+<pre><code>rabbitmqctl set_parameter shovel orders-error-back '{
+  "src-protocol": "amqp091",  "src-uri": "amqp://",  "src-queue": "orders_error",
+  "src-delete-after": "queue-length",
+  "dest-protocol": "amqp091", "dest-uri": "amqp://", "dest-queue": "orders"}'</code></pre>
+<p><strong>3. Check the four places, in the order in which a message moves.</strong></p>
+<pre><code>select count(*) from "OutboxMessage";</code></pre>
+<pre><code># delayed messages: look at messages_delayed (%2F is the default virtual host)
+curl -s -u USER:PASSWORD \
+  'http://BROKER:15672/api/exchanges/%2F?columns=name,type,messages_delayed'
+
+# orders and orders_error
+rabbitmqctl list_queues name messages_ready messages_unacknowledged</code></pre>
+<p>Go on when all of them are 0, three times in a row. <strong>Do not look only at the queue:</strong> in the test it was empty while one message still waited in the delayed exchange. In a RabbitMQ cluster, ask every node: the plugin counts only the messages on its own node (from its source, not tested).</p>
+<p>Some numbers may not reach 0:</p>
+<ul>
+<li><strong>The queue,</strong> because another team keeps publishing, <strong>or the delayed messages,</strong> because one is scheduled for next week. Wolverine handled both kinds once in the test, so you can switch.</li>
+<li><strong><code>OutboxMessage</code>.</strong> Do not switch. Rows with an <code>OutboxId</code> wait for the outbox delivery, so check that it runs. Rows with an <code>InboxMessageId</code> belong to a message that a consumer has not finished; look for that message in the queue or in <code>_error</code>.</li>
+</ul>
+<p><strong>4. Stop every v8 instance that consumes from this queue, then start Wolverine.</strong> Both consuming at once was not tested.</p>
+<p><strong>5. Send one message and follow it.</strong> Check its result in your own tables, and check that <code>wolverine_dead_letters</code> is empty. Then start the publishers. Leave the exchanges that MassTransit made: services on v8 still publish through them.</p>
+
+<h2 id="wrong">If something goes wrong</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Wolverine does not start, <code>PRECONDITION_FAILED</code> in the log</td><td>Nothing is lost: the messages stay in the queue. Add <code>DisableDeadLetterQueueing()</code></td></tr>
+<tr><td>The handler runs with empty fields</td><td>Stop Wolverine at once: messages it has handled are gone from the queue. Add <code>UseMassTransitInterop()</code></td></tr>
+<tr><td>Rows are left in <code>OutboxMessage</code></td><td>Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once</td></tr>
+<tr><td>An order was handled twice</td><td>Wolverine does not read v8's <code>InboxState</code>, so a late copy of an old message runs again. Only a check on your own key stops it</td></tr>
+<tr><td>Rows in <code>wolverine_dead_letters</code></td><td>Fix the cause, then <a href="https://wolverinefx.net/guide/durability/dead-letter-storage.html">mark them as replayable</a> (from the documentation, not tested)</td></tr>
+</tbody></table></div>
+<p><strong>Going back to v8.</strong> Keep the v8 release ready to deploy and leave its tables alone. Stop the publishers and wait until Wolverine has nothing left in its own inbox:</p>
+<pre><code>select count(*) from wolverine.wolverine_incoming_envelopes
+where status &lt;&gt; 'Handled';</code></pre>
+<p>At 0, stop Wolverine and start v8. In the test, v8 then handled the new messages and sent its old outbox rows. Two things did not come back: Wolverine's dead letters stayed in its table, and a late copy of a message that Wolverine had handled ran again. If your new service also sends messages, check <code>wolverine_outgoing_envelopes</code> as well; the test service sent none.</p>
+
+<h2 id="later">A week later</h2>
+<p>When no service that uses this database is on v8 any more, and <code>OutboxMessage</code> is still empty, make a backup. Then:</p>
+<pre><code>drop table "OutboxMessage", "OutboxState", "InboxState";</code></pre>
+<p>After this there is no way back to v8. If EF Core migrations manage these tables, remove them from the model and let a migration do it. In the test, Wolverine went on handling messages after the drop.</p>
+
+<h2 id="limits">What was tested, and what was not</h2>
+<p>Seven scenarios gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.</p>
+<ul>
+<li><strong>Small numbers:</strong> 10 to 14 messages per scenario, and one message type. Not a load test.</li>
+<li><strong>Not tested:</strong> MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.</li>
+<li><strong>One process:</strong> the old and the new service ran one after the other in the same test process, so they shared one version of RabbitMQ.Client.</li>
+</ul>
+<p>Still deciding? The <a href="masstransit-dotnet-reliability-guide.html#v8">MassTransit reliability guide</a> has the short version, and what to check if you stay on v8.</p>
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="../bugfix.html" data-goatcounter-click="bugfix/migrate-masstransit-v8-to-wolverine-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-migrate-masstransit-v8-to-wo#free" data-goatcounter-click="free/freelook-migrate-masstransit-v8-to-wo">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-migrate-masstransit-v8-to-wolverine-dotnet"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-migrate-masstransit-v8-to-wolverine-dotnet-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/migrate-masstransit-v8-to-wolverine-dotnet/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-migrate-masstransit-v8-to-wolverine-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
