@@ -55,6 +55,20 @@
   table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
   th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#f1f3f5; }
+  /* settings table: wider on a laptop, cards on a phone */
+  main table.settings { table-layout:fixed; font-size:.88rem; }
+  main table.settings :is(td, th) { padding:8px; }
+  main table.settings code { overflow-wrap:anywhere; }
+  main table.settings th:nth-child(1) { width:25%; } main table.settings th:nth-child(2) { width:13%; } main table.settings th:nth-child(3) { width:24%; }
+  @media (min-width:1000px) { main .settings-box { margin:0 -90px; } }
+  @media (max-width:640px) {
+    main table.settings, main table.settings tbody, main table.settings tr, main table.settings td { display:block; width:100%; }
+    main table.settings tr:first-child { display:none; }
+    main table.settings tr { border:1px solid var(--line); border-radius:8px; margin:0 0 12px; background:#fff; }
+    main table.settings td { border:0; min-width:0; padding:4px 12px; }
+    main table.settings td:first-child { background:#f1f3f5; font-weight:600; padding:8px 12px; }
+    main table.settings td:not(:first-child)::before { content:attr(data-l) ": "; color:var(--muted); }
+  }
   /* fix-site */
   pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
   article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
@@ -83,7 +97,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2027-01-02","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -95,15 +109,56 @@
 <ul>
 <li><a href="#lost"><b>Messages are missing</b></a>: the offset was committed before the handler finished, a new group started at the end of the topic, or the event was never published.</li>
 <li><a href="#twice"><b>Messages are processed twice</b></a>: a slow handler, a producer retry, or a timeout that was taken for a failure.</li>
-<li><a href="#stuck"><b>The consumer is stuck or stopped</b></a>: a frozen broker, an open transaction, an unhandled exception, or a deploy without <code>Close()</code>.</li>
+<li><a href="#stuck"><b>The consumer is stuck or stopped</b></a>: a frozen broker, an open transaction, an unhandled exception, a crash in the native client, or a deploy without <code>Close()</code>.</li>
 <li><a href="#order"><b>Messages arrive out of order</b></a>: a changed partition count, two partitioners, or two outbox relays.</li>
 <li><a href="#slow"><b>It is too slow</b></a>: one wait per message, in the producer or in the consumer.</li>
 <li><a href="#database"><b>The database behind the consumer fails</b></a>: lost updates, or "The connection pool has been exhausted".</li>
 </ul>
-<p>Starting a new service? Go straight to <a href="#settings">the settings that matter most</a>.</p>
-<p>The posts use Confluent.Kafka. Every post that makes a measured claim links its tests, which run against a real broker with Testcontainers, and gives their limits.</p>
+<p>Not sure which one it is? <a href="#lag">One command tells you</a>. Want to know if your code is at risk? <a href="#checking-your-own-service">Check it in ten minutes</a>.</p>
+
+<h2 id="first">Three defaults to change first</h2>
+<p>With its default settings, Confluent.Kafka 2.16.0 can lose a message in a crash, write one twice, and skip what was in the topic before a new group started. No exception tells you.</p>
+<pre><code class="language-csharp">var consumerConfig = new ConsumerConfig
+{
+    BootstrapServers = servers,
+    GroupId = "orders",
+    // default true: a crash can lose one
+    EnableAutoOffsetStore = false,
+    // default latest: skips old messages
+    AutoOffsetReset = AutoOffsetReset.Earliest,
+};
+var producerConfig = new ProducerConfig
+{
+    BootstrapServers = servers,
+    // default false: can write twice
+    EnableIdempotence = true,
+};</code></pre>
+<p>The first setting needs one more line: call <code>consumer.StoreOffset(result)</code> when the handler is done. Without that call, nothing is committed. The whole loop, with errors and shutdown, is in <a href="kafka-consumer-offset-commit-dotnet.html#the-short-answer">the offset commit post</a>. All other values are in <a href="#settings">the settings table</a>.</p>
+<p><b>Does the service already run in production?</b> Check these first:</p>
+<ul>
+<li><b><code>EnableAutoOffsetStore</code>:</b> release it together with the <code>StoreOffset</code> call. With the setting alone, and no <code>Commit</code> in your code, the group commits nothing more, and each restart handles the same messages again.</li>
+<li><b><code>AutoOffsetReset</code>:</b> a partition with a committed offset does not change. A partition without one is read from the start, so old messages can cause old emails or bookings again. <a href="#lag">The command below</a> shows <code>-</code> for such a partition. A group that was stopped for more than 7 days can also have lost its offsets (the broker's default).</li>
+<li><b><code>EnableIdempotence</code>:</b> creating the producer fails if your code also sets <code>Acks</code> to something other than <code>All</code>, or <code>MaxInFlight</code> above 5. If the brokers are older than 2.8 and use ACLs, the producer also needs the <code>IdempotentWrite</code> permission.</li>
+</ul>
+<p>These settings do not make a message arrive exactly once. Your handler still has to <a href="idempotent-consumers-dotnet.html">accept the same message twice</a>.</p>
+
+<h2 id="lag">Not sure what is wrong? Ask Kafka where the group is</h2>
+<pre><code class="language-bash">kafka-consumer-groups --bootstrap-server $BROKER \
+  --describe --group my-group</code></pre>
+<p>In the Apache Kafka image the command is <code>/opt/kafka/bin/kafka-consumer-groups.sh</code>. Run it twice, at least 10 seconds apart, because the client commits only every 5 seconds by default.</p>
+<div style="overflow-x:auto"><table>
+<tr><th>You see</th><th>It means</th></tr>
+<tr><td><code>LAG</code> is 0, but a message was never handled</td><td>The group has moved past it, or it was never published: see <a href="#lost">missing messages</a></td></tr>
+<tr><td><code>CURRENT-OFFSET</code> is <code>-</code></td><td>Nothing is committed on this partition, so <code>AutoOffsetReset</code> decides where the group starts: see <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">new consumer groups</a></td></tr>
+<tr><td>"has no active members"</td><td>No consumer of this group is running: see <a href="#stuck">stopped consumers</a></td></tr>
+<tr><td><code>CURRENT-OFFSET</code> stands still, and <code>LAG</code> grows or stays high</td><td>A consumer is there, but does not finish: a slow or failing handler, or an open transaction. In a normal loop, one slow message holds up every partition of that consumer. See <a href="#stuck">stuck consumers</a></td></tr>
+<tr><td><code>CURRENT-OFFSET</code> moves, but <code>LAG</code> still grows</td><td>Producers are faster than your consumers. On one partition only: often a busy key. See <a href="#slow">too slow</a></td></tr>
+</table></div>
+<p>This command does not show duplicates or a wrong order: see <a href="#twice">processed twice</a> and <a href="#order">out of order</a>. I ran it with Kafka 3.9.1 and Confluent.Kafka 2.16.0 on a new group, a stopped consumer and a handler that was stuck.</p>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#first">Three defaults to change first</a></li>
+<li><a href="#lag">Not sure what is wrong? Ask Kafka where the group is</a></li>
 <li><a href="#lost">Messages are missing</a></li>
 <li><a href="#twice">Messages are processed twice</a></li>
 <li><a href="#stuck">The consumer is stuck or stopped</a></li>
@@ -111,7 +166,9 @@
 <li><a href="#slow">It is too slow</a></li>
 <li><a href="#database">The database behind the consumer fails</a></li>
 <li><a href="#settings">The settings that matter most</a></li>
-<li><a href="#checking-your-own-service">Checking your own service</a></li>
+<li><a href="#java">Four defaults that differ from Java</a></li>
+<li><a href="#checking-your-own-service">Check your own code in ten minutes</a></li>
+<li><a href="#next">Your next step</a></li>
 </ol></details></nav>
 
 <h2 id="lost">Messages are missing</h2>
@@ -155,7 +212,7 @@
 <ul>
 <li><a href="kafka-outbox-relay-linger-ms-dotnet.html">The outbox relay stays under 200 messages a second</a>: awaiting each <code>ProduceAsync</code> pays the 5 ms default <code>linger.ms</code> per message. <code>LingerMs = 0</code> gave 2,400 to 5,400, depending on the machine.</li>
 <li><a href="kafka-consumer-offset-commit-dotnet.html">The consumer stays at a few thousand messages a second</a>: a <code>Commit</code> per message capped it at 1,600–3,500. <code>StoreOffset</code> with a background commit does not wait for the broker.</li>
-<li><a href="kafka-parallel-consumer-dotnet.html">One partition cannot keep up</a>: run different keys in parallel, keep each key in order, and commit only up to the lowest message still running.</li>
+<li><a href="kafka-parallel-consumer-dotnet.html">One partition cannot keep up</a>: run different keys in parallel, keep each key in order, and commit only up to the lowest message still running. With a 5 ms handler, one partition went 21 to 22 times faster.</li>
 <li><a href="outbox-listen-notify-dotnet.html">Events leave the outbox late</a>: the median wait was 106–110 ms with a poll every 200 ms, and about 1 ms with LISTEN/NOTIFY. But commits that notify run one at a time: about 1,000 a second on the test SSD, where 32 writers without the trigger reached 4,600 to 8,900.</li>
 <li><a href="outbox-polling-vs-debezium-dotnet.html">Should Debezium replace the relay?</a> Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation, not from a test.</li>
 </ul>
@@ -170,26 +227,60 @@
 <p>More of these are in <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability in .NET</a>.</p>
 
 <h2 id="settings">The settings that matter most</h2>
-<p>Names are those of Confluent.Kafka and the .NET host. They do not replace an idempotent handler.</p>
-<div style="overflow-x:auto"><table>
-<tr><th>Setting (default)</th><th>Set it to</th><th>Otherwise</th></tr>
-<tr><td><code>EnableAutoOffsetStore</code> (true)</td><td><code>false</code>, and <code>StoreOffset</code> after the handler. Never store past a message that failed</td><td>A crash can skip the message being handled</td></tr>
-<tr><td><code>AutoOffsetReset</code> (latest)</td><td><code>Earliest</code> for business events</td><td>A new group skips what is already in the topic</td></tr>
-<tr><td><code>MaxPollIntervalMs</code> (5 minutes)</td><td>Above your slowest handler, or pause the whole assignment and keep polling</td><td>A slow message is handled twice</td></tr>
-<tr><td><code>Close()</code> (not called by <code>Dispose</code>)</td><td>Call it in a <code>finally</code>. With <code>StoreOffset</code>, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">call <code>Commit()</code> just before it</a>, in its own <code>try</code>/<code>catch</code>. Without the <code>Commit()</code>, the last message ran again in a rolling deploy</td><td>The partitions wait for the session timeout, 45 s by default</td></tr>
-<tr><td><code>ShutdownTimeout</code> (30 s)</td><td>Longer than your slowest handler, with a Kubernetes grace period longer than that</td><td>A deploy cuts the handler off</td></tr>
-<tr><td><code>EnableIdempotence</code> (false)</td><td><code>true</code></td><td>The client's own retries can duplicate and reorder</td></tr>
-<tr><td><code>MessageTimeoutMs</code> (5 minutes)</td><td>What the caller can wait, for example 10 to 30 s in a relay</td><td>A frozen or stopped broker holds the relay, and its transaction, that long</td></tr>
-<tr><td><code>LingerMs</code> (5 ms)</td><td><code>0</code>, only on a producer that awaits each message</td><td>Each message waits 5 ms</td></tr>
-<tr><td><code>Partitioner</code> (CRC32)</td><td><code>Murmur2Random</code> if Java also produces to the topic. A change on an existing topic moves keys</td><td>One key lands on two partitions</td></tr>
-<tr><td><code>MessageMaxBytes</code> (1,000,000) and the topic's <code>max.message.bytes</code> (1,048,588)</td><td>Your real maximum, with the topic a little higher. Raise the topic first</td><td>Large messages are rejected</td></tr>
+<p>The names are those of Confluent.Kafka 2.16.0. I checked the defaults on 25 December 2026 in <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md">the configuration list of librdkafka 2.16.0</a>, the C library inside it. <code>Close()</code> and <code>ShutdownTimeout</code> are not Kafka settings, but a deploy goes wrong without them.</p>
+<div class="settings-box" style="overflow-x:auto"><table class="settings">
+<tr><th>Setting</th><th>Default</th><th>Set it to</th><th>Why</th><th>Otherwise</th></tr>
+<tr><td>Consumer: <code>EnableAutoOffsetStore</code></td><td data-l="Default">true</td><td data-l="Set it to"><code>false</code>, and <code>StoreOffset</code> after the handler. Never store past a message that failed</td><td data-l="Why">By default, a message counts as done when <code>Consume</code> returns it</td><td data-l="Otherwise">A crash can skip the message being handled</td></tr>
+<tr><td>Consumer: <code>AutoOffsetReset</code></td><td data-l="Default">latest</td><td data-l="Set it to"><code>Earliest</code> for business events. <a href="#first">Check a running group first</a></td><td data-l="Why">It decides where to start when no offset is committed</td><td data-l="Otherwise">A new group skips what is already in the topic</td></tr>
+<tr><td>Consumer: <code>MaxPollIntervalMs</code></td><td data-l="Default">5 minutes</td><td data-l="Set it to">Above your slowest handler, or <a href="kafka-max-poll-interval-slow-handler-dotnet.html#fix">pause the whole assignment and keep polling</a></td><td data-l="Why">After this time without <code>Consume</code>, the group gives the partitions to another consumer. A higher value also means that a hung handler is noticed later</td><td data-l="Otherwise">A slow message is handled twice</td></tr>
+<tr><td>Consumer: <code>SessionTimeoutMs</code></td><td data-l="Default">45 s</td><td data-l="Set it to">Leave it</td><td data-l="Why">A dead consumer keeps its partitions this long</td><td data-l="Otherwise">Lower: a short network fault can look like a dead consumer</td></tr>
+<tr><td>Consumer: <code>IsolationLevel</code></td><td data-l="Default">read_committed</td><td data-l="Set it to">Leave it</td><td data-l="Why">It hides messages of aborted transactions</td><td data-l="Otherwise"><code>ReadUncommitted</code> acts on events that were rolled back</td></tr>
+<tr><td>Shutdown: <code>Close()</code></td><td data-l="Default">not called by <code>Dispose</code></td><td data-l="Set it to">Call it in a <code>finally</code>. With <code>StoreOffset</code>, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">call <code>Commit()</code> just before it</a>, in its own <code>try</code>/<code>catch</code></td><td data-l="Why">It leaves the group at once. Without the <code>Commit()</code>, the last message ran again in a rolling deploy</td><td data-l="Otherwise">The partitions wait for the session timeout, 45 s by default</td></tr>
+<tr><td>Shutdown: <code>ShutdownTimeout</code> of the .NET host</td><td data-l="Default">30 s</td><td data-l="Set it to">Longer than your slowest handler, with a Kubernetes grace period longer than that</td><td data-l="Why">The host stops waiting after this time</td><td data-l="Otherwise">A deploy cuts the handler off</td></tr>
+<tr><td>Producer: <code>EnableIdempotence</code></td><td data-l="Default">false</td><td data-l="Set it to"><code>true</code></td><td data-l="Why">The broker then recognises a retry of the client and drops the copy</td><td data-l="Otherwise">The client's own retries can duplicate and reorder</td></tr>
+<tr><td>Producer: <code>Acks</code></td><td data-l="Default">all</td><td data-l="Set it to">Leave it, and set <a href="outbox-pattern-dotnet.html"><code>min.insync.replicas</code> to 2</a> on a topic with 3 replicas. Writes then stop while only one replica is in sync</td><td data-l="Why">The broker answers when all in-sync replicas have the message</td><td data-l="Otherwise"><code>Leader</code> can lose messages when a broker dies. With idempotence on, creating the producer fails</td></tr>
+<tr><td>Producer: <code>MessageTimeoutMs</code></td><td data-l="Default">5 minutes</td><td data-l="Set it to">What the caller can wait, for example 10 to 30 s in a relay. After a timeout, <a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">the message may still be in the topic</a></td><td data-l="Why"><code>ProduceAsync</code> keeps trying this long before it fails</td><td data-l="Otherwise">A frozen or stopped broker holds the relay, and its transaction, that long</td></tr>
+<tr><td>Producer: <code>LingerMs</code></td><td data-l="Default">5 ms</td><td data-l="Set it to"><code>0</code>, only on a producer that awaits each message</td><td data-l="Why">The client waits this long for more messages to send together</td><td data-l="Otherwise">Each message waits 5 ms</td></tr>
+<tr><td>Producer: <code>Partitioner</code></td><td data-l="Default">CRC32 of the key</td><td data-l="Set it to"><code>Murmur2Random</code> if Java also produces to the topic. A change on an existing topic moves keys</td><td data-l="Why">The Java producer uses another hash</td><td data-l="Otherwise">One key lands on two partitions</td></tr>
+<tr><td>Producer: <code>MessageMaxBytes</code>, and <code>max.message.bytes</code> of the topic</td><td data-l="Default">1,000,000 and 1,048,588</td><td data-l="Set it to">Your real maximum, with the topic a little higher. Raise the topic first</td><td data-l="Why">Both the client and the broker check the size, and <a href="kafka-message-size-too-large-dotnet.html">both give the same error</a></td><td data-l="Otherwise">Large messages are rejected</td></tr>
 </table></div>
+<p>The settings do not replace an idempotent handler.</p>
 
-<h2 id="checking-your-own-service">Checking your own service</h2>
-<p>A stuck or slow consumer often throws no error, so watch the consumer lag: how far the group is behind. Watch it <a href="https://www.confluent.io/learn/kafka-issues-production/">for each partition</a>, not only the total. Lag that grows on one partition while the others keep up points to a stuck message or a busy key. Lag does not show lost or duplicated messages. This is general advice, not one of my tests.</p>
-<p>The questions behind the problems on this page, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkahub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=kafkahub" data-goatcounter-click="review/link-kafka-dotnet-reliability-guide">the reliability review</a>.</p>
-<p>A worked example on one Kafka service: <a href="reliability-review-checklist.html">a review in five steps and its seven findings</a>, <a href="fixing-reliability-review-findings.html">the fixes for three of them</a>, two with a failing test first, and <a href="testing-distributed-failure-testcontainers.html">tests that break Kafka and PostgreSQL on purpose</a>.</p>
-<p>The RabbitMQ side is in <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>.</p>
+<h2 id="java">Four defaults that differ from Java</h2>
+<p>Most Kafka advice is written for the Java client. These four values are different in .NET, so a guide that says "this is on by default" can be wrong for you:</p>
+<ul>
+<li><b>Idempotent producer</b> (<code>enable.idempotence</code>): on in Java, off in .NET.</li>
+<li><b>Time until a send fails</b> (<code>delivery.timeout.ms</code>): 2 minutes in Java, 5 in .NET.</li>
+<li><b>Partitioner:</b> murmur2 in Java, CRC32 in .NET. <a href="kafka-adding-partitions-key-ordering-dotnet.html#java">The same key can land on two partitions</a>.</li>
+<li><b>Aborted transactions</b> (<code>isolation.level</code>): a Java consumer sees their messages, a .NET consumer does not.</li>
+</ul>
+<p>I read these in the source of the Java client 4.1.0 (<a href="https://github.com/apache/kafka/blob/4.1.0/clients/src/main/java/org/apache/kafka/clients/producer/ProducerConfig.java">producer</a>, <a href="https://github.com/apache/kafka/blob/4.1.0/clients/src/main/java/org/apache/kafka/clients/consumer/ConsumerConfig.java">consumer</a>) and in librdkafka's list. The 4.x preview of Confluent.Kafka is a new client: check the values again before you move to it.</p>
+
+<h2 id="checking-your-own-service">Check your own code in ten minutes</h2>
+<p><b>1. Find the version, and the call that can crash the process</b> (1 minute). Any version from 2.0.2 to 2.16.0 together with a hit for the call: read the offsets with <code>Consumer.Committed</code> instead, on a consumer with the same group id that never subscribes. On Windows, run these commands in Git Bash.</p>
+<pre><code class="language-bash">dotnet list package --include-transitive | grep Confluent.Kafka
+grep -rn "ListConsumerGroupOffsetsAsync" --include="*.cs" .</code></pre>
+<p><b>2. Find the settings</b> (2 minutes). The first command lists your consumers and producers, the second their settings. A setting that you do not find has its default value. A consumer with <code>EnableAutoCommit = false</code> and <code>Commit(result)</code> after the handler is safe too, but <a href="#slow">slower</a>.</p>
+<pre><code class="language-bash">grep -rnE "(Consumer|Producer)Builder&lt;" --include="*.cs" .
+grep -rniE "enable\.?auto\.?(offset\.?store|commit)|auto\.?offset\.?reset|enable\.?idempotence" \
+  --include="*.cs" --include="*.json" --include="*.y*ml" .</code></pre>
+<p><b>3. Read one consumer loop</b> (3 minutes), and ask three questions:</p>
+<ul>
+<li>Is <code>StoreOffset</code> or <code>Commit</code> called only after the handler has finished?</li>
+<li>When a message fails, does the code <code>Seek</code> back or park the message? If it only logs the error and goes on, <a href="kafka-consumer-offset-commit-dotnet.html#the-trap-a-success-after-a-failure-commits-past">the next success commits past it</a>.</li>
+<li>Is <code>Close()</code> in a <code>finally</code>?</li>
+</ul>
+<p><b>4. Prove it</b> (4 minutes). On a test topic without other traffic, let the handler wait for 60 seconds. Start one consumer, wait until it has its partitions, and send one message. 15 seconds after the handler has started, while it still waits, run <a href="#lag">the command from above</a>:</p>
+<ul>
+<li><b><code>LAG</code> is 0:</b> Kafka already counts the message as done. A crash now loses it.</li>
+<li><b><code>LAG</code> is 1 or <code>-</code>:</b> good. With <code>AutoOffsetReset = Earliest</code>, the message is read again after a crash.</li>
+</ul>
+<p>I ran step 4 with Confluent.Kafka 2.16.0 and Kafka 3.9.1, 15 times for each case. With the default settings, <code>LAG</code> was 0 in 15 of 15 runs. With only a <code>Commit(result)</code> added after the handler, it was also 0 in 15 of 15 (with <code>AutoOffsetReset = Earliest</code>). With <code>EnableAutoOffsetStore = false</code> and <code>StoreOffset</code> after the handler, it was never 0: 1 in 12 runs, and <code>-</code> in the 3 runs where nothing had been committed before. The step looks only at the group, so it also works when a framework hides the client.</p>
+<p>In production, <a href="https://www.confluent.io/learn/kafka-issues-production/">watch the lag of each partition</a>, not only the total. Lag that grows on one partition while the others keep up points to a stuck message or a busy key. Lag does not show lost or duplicated messages. This is general advice, not one of my tests.</p>
+
+<h2 id="next">Your next step</h2>
+<p><b>Do step 4 on your most important consumer.</b> If <code>LAG</code> is 0, copy <a href="kafka-consumer-offset-commit-dotnet.html#the-short-answer">the tested loop</a> and do the step again. If you are not sure what you see, <a href="../review.html?utm_source=blog&amp;utm_campaign=kafkahub#free" data-goatcounter-click="free/kafkahub-next">send me that one consumer</a>: you get a written answer within 3 working days, for free.</p>
+<p style="color:var(--muted)">For later: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkahub">the checklist with 40 questions like these</a> · <a href="reliability-review-checklist.html">a review of one Kafka service with seven findings</a>, <a href="fixing-reliability-review-findings.html">the fixes for three of them</a> and <a href="testing-distributed-failure-testcontainers.html">tests that break Kafka and PostgreSQL on purpose</a> · <a href="../review.html?utm_source=blog&amp;utm_campaign=kafkahub" data-goatcounter-click="review/link-kafka-dotnet-reliability-guide">the paid reliability review</a> · <a href="rabbitmq-dotnet-reliability-guide.html">the RabbitMQ guide</a></p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-dotnet-reliability-gui#free" data-goatcounter-click="free/freelook-kafka-dotnet-reliability-gui">How it works</a></aside>
