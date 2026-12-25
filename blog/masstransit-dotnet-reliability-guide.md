@@ -117,9 +117,9 @@ The safe order. In the test, every message was handled exactly once:
 1. Stop everything that publishes, but keep the v8 service running, with its outbox delivery.
 2. Fix the cause of the messages in `_error`, and move them back to the queue while v8 still runs.
 3. Wait until four places are empty: the queue (also unacked messages), the delayed exchange, `_error` and `OutboxMessage`. The queue alone is not enough: it was empty while one message still waited for its delayed retry.
-4. Stop v8, start the new service, then start the publishers.
+4. Stop v8 and count `OutboxMessage` once more. If it is not 0, start v8 again with its consumers and go back to step 3. At 0, start the new service, then the publishers.
 
-Already switched, and rows are left in `OutboxMessage`? Start v8 once more with the outbox delivery but without consumers. In the test it sent the rows, and Wolverine handled each once.
+Already switched, and rows are left in `OutboxMessage`? For rows with an `OutboxId`, start v8 once more with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an `InboxMessageId`, which a killed v8 can leave, are not sent that way: check at the receiver which events are missing, and publish only those.
 
 Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.
 

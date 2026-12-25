@@ -209,9 +209,9 @@
 <li>Stop everything that publishes, but keep the v8 service running, with its outbox delivery.</li>
 <li>Fix the cause of the messages in <code>_error</code>, and move them back to the queue while v8 still runs.</li>
 <li>Wait until four places are empty: the queue (also unacked messages), the delayed exchange, <code>_error</code> and <code>OutboxMessage</code>. The queue alone is not enough: it was empty while one message still waited for its delayed retry.</li>
-<li>Stop v8, start the new service, then start the publishers.</li>
+<li>Stop v8 and count <code>OutboxMessage</code> once more. If it is not 0, start v8 again with its consumers and go back to step 3. At 0, start the new service, then the publishers.</li>
 </ol>
-<p>Already switched, and rows are left in <code>OutboxMessage</code>? Start v8 once more with the outbox delivery but without consumers. In the test it sent the rows, and Wolverine handled each once.</p>
+<p>Already switched, and rows are left in <code>OutboxMessage</code>? For rows with an <code>OutboxId</code>, start v8 once more with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an <code>InboxMessageId</code>, which a killed v8 can leave, are not sent that way: check at the receiver which events are missing, and publish only those.</p>
 <p>Want a second pair of eyes before the switch? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-v8" data-goatcounter-click="review/masstransit-v8">I review one service in a week</a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.</p>
 
 <h2 id="what-to-check-in-your-own-code">What to check in your own code</h2>

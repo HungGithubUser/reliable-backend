@@ -153,7 +153,11 @@ from wolverine.wolverine_dead_letters;</code></pre>
   "dest-protocol": "amqp091", "dest-uri": "amqp://", "dest-queue": "orders"}'</code></pre>
 <p>With a virtual host, <code>-p NAME</code> is not enough: also write <code>amqp:///NAME</code> in both URIs. <code>amqp://</code> alone is always the default virtual host (from the source, not tested).</p>
 <p><strong>3. Check the four places, in the order in which a message moves.</strong></p>
-<pre><code>select count(*) from "OutboxMessage";</code></pre>
+<pre><code>-- both counts must be 0
+select count("OutboxId") as with_outbox_id,
+       count("InboxMessageId") as with_inbox_message_id,
+       min("SentTime") as oldest
+from "OutboxMessage";</code></pre>
 <pre><code># delayed messages: look at messages_delayed (%2F is the default virtual host)
 curl -s -u USER:PASSWORD \
   'http://BROKER:15672/api/exchanges/%2F?columns=name,type,messages_delayed'
@@ -164,10 +168,11 @@ rabbitmqctl list_queues name messages_ready messages_unacknowledged</code></pre>
 <p>Some numbers may not reach 0:</p>
 <ul>
 <li><strong>The queue,</strong> because another team keeps publishing, <strong>or the delayed messages,</strong> because one is scheduled for next week. Wolverine handled both kinds once in the test, so you can switch.</li>
-<li><strong><code>OutboxMessage</code>.</strong> Do not switch. Rows with an <code>OutboxId</code> wait for the outbox delivery, so check that it runs. Rows with an <code>InboxMessageId</code> belong to a message that a consumer has not finished; look for that message in the queue or in <code>_error</code>.</li>
+<li><strong><code>orders_error</code>,</strong> because a message fails again. If <code>OutboxMessage</code> is empty, you can switch and move it back later. In the test, Wolverine then handled it once.</li>
+<li><strong><code>OutboxMessage</code>.</strong> Do not switch yet. Rows with an <code>OutboxId</code> wait for the outbox delivery, so check that it runs. Rows with an <code>InboxMessageId</code> belong to a message that a consumer has not finished: repeat step 2. If such a row stays while the queue, the delayed messages and <code>orders_error</code> are empty, its message is gone and v8 will not send it. Treat it as in <a href="#wrong">Rows are left</a>, then go on.</li>
 </ul>
-<p><strong>4. Stop every v8 instance that consumes from this queue, count <code>OutboxMessage</code> once more, then start Wolverine.</strong> A v8 process that is killed can leave rows behind, also when your last count was 0. If the count is not 0, do not start Wolverine yet: start v8 again <strong>with its consumers</strong> and its outbox delivery, and go back to step 3. In the test, v8 without consumers did not send these rows. With consumers it sent them all within 8 seconds.</p>
-<p>A normal rolling update in Kubernetes lets both consume at once. In the test that lost nothing and handled nothing twice, as long as v8 stopped normally. But failed messages ended in two places, <code>orders_error</code> and <code>wolverine_dead_letters</code>, and when v8 was killed, Wolverine could handle an order that v8 had already handled. So scale v8 to 0 and wait until its pods are gone before you deploy.</p>
+<p><strong>4. Stop every v8 instance that consumes from this queue, count <code>OutboxMessage</code> once more, then start Wolverine.</strong> A v8 process that is killed can leave rows behind, also when your last count was 0. If the count is not 0, do not start Wolverine yet: start v8 again <strong>with its consumers</strong> and its outbox delivery, and go back to step 3. In the test it sent them all within 8 seconds, 2 of 900 events twice with the same <code>MessageId</code>. If v8 is killed at every stop, give it more time first: in Kubernetes, <code>terminationGracePeriodSeconds</code> and the shutdown timeout of the host must be longer than your slowest handler (not tested).</p>
+<p>A normal rolling update in Kubernetes lets both consume at once. In the test, failed messages then ended in two places, and when v8 was killed, Wolverine could handle an order that v8 had already handled. So scale v8 to 0 and wait until its pods are gone before you deploy.</p>
 <p><strong>5. Send one message and follow it.</strong> Check its result in your own tables, and check that <code>wolverine_dead_letters</code> is empty. Then start the publishers. Leave the exchanges that MassTransit made: services on v8 still publish through them.</p>
 
 <h2 id="wrong">If something goes wrong</h2>
@@ -177,14 +182,14 @@ rabbitmqctl list_queues name messages_ready messages_unacknowledged</code></pre>
 <tr><td>Wolverine does not start, <code>PRECONDITION_FAILED</code> in the log</td><td>Nothing is lost: the messages stay in the queue. Add the <code>InteropFriendly</code> setting from <a href="#before">step 2</a>. Do not use <code>DisableDeadLetterQueueing()</code> instead: without message storage, Wolverine then lost the message that failed</td></tr>
 <tr><td>Wolverine does not start, <code>MissingPreBuiltTypesException</code> in the log</td><td>Nothing is lost: the messages stay in the queue. <a href="#generated-code">Generate the handler code</a> in the build and deploy again</td></tr>
 <tr><td>The handler runs with empty fields</td><td>Stop Wolverine at once: messages it has handled are gone from the queue. Add <code>UseMassTransitInterop()</code>. If you have it, look for a second message type in the queue (<a href="#before">step 2</a>)</td></tr>
-<tr><td>Rows are left in <code>OutboxMessage</code></td><td>Rows with an <code>OutboxId</code>: start v8 once more, with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an <code>InboxMessageId</code>: v8 does not send them any more once Wolverine has taken the message. Some were already sent, some not. Look up each <code>MessageId</code> at the receiver, publish what is missing yourself, then delete the row</td></tr>
+<tr><td>Rows are left in <code>OutboxMessage</code></td><td>See which kind they are with the query in <a href="#day">step 3</a>.<br><strong>Rows with an <code>OutboxId</code>:</strong> start v8 once more with the outbox delivery, but without its <code>AddConsumer</code> and <code>ReceiveEndpoint</code> lines. In the test it sent them, and Wolverine handled each once.<br><strong>Rows with an <code>InboxMessageId</code>:</strong> v8 does not send them any more once Wolverine has taken the message. Some were already sent, some not. Read them with <code>select "MessageId", "MessageType", "Body" from "OutboxMessage" where "InboxMessageId" is not null;</code> and look for the order number from <code>Body</code> at the receiver, not only for the <code>MessageId</code>: your Wolverine handler may have sent the same event under another one. Publish what is missing with the old <code>MessageId</code>, then delete the row</td></tr>
 <tr><td>An order was handled twice</td><td>Wolverine does not read v8's <code>InboxState</code>, so a late copy of an old message runs again. Only a check on your own key stops it</td></tr>
 <tr><td>Rows in <code>wolverine_dead_letters</code></td><td>Fix the cause, then <a href="https://wolverinefx.net/guide/durability/dead-letter-storage.html">mark them as replayable</a> (from the documentation, not tested)</td></tr>
 </tbody></table></div>
 <p><strong>Going back to v8.</strong> Keep the v8 release ready to deploy and leave its tables alone. Stop the publishers and wait until Wolverine has nothing left in its own inbox:</p>
 <pre><code>select count(*) from wolverine.wolverine_incoming_envelopes
 where status &lt;&gt; 'Handled';</code></pre>
-<p>At 0, stop Wolverine and start v8. In the test, v8 then handled the new messages and sent its old outbox rows. Two things did not come back: Wolverine's dead letters stayed in its table, and a late copy of a message that Wolverine had handled ran again. If your new service also sends messages, check <code>wolverine_outgoing_envelopes</code> as well; the test service sent none.</p>
+<p>At 0, stop Wolverine and count once more. If it is not 0 now, start Wolverine again and repeat. Then start v8. In the test, v8 handled the new messages and sent its old outbox rows with an <code>OutboxId</code>; for the other kind, see the table. Two things did not come back: Wolverine's dead letters stayed in its table, and a late copy of a message that Wolverine had handled ran again. If your new service also sends messages, check <code>wolverine_outgoing_envelopes</code> as well; the test service sent none.</p>
 
 <h2 id="later">A week later</h2>
 <p>When no service that uses this database is on v8 any more, and <code>OutboxMessage</code> is still empty, make a backup. Then:</p>

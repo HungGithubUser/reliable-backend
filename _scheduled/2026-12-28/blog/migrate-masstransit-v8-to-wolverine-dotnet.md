@@ -96,7 +96,11 @@ With a virtual host, `-p NAME` is not enough: also write `amqp:///NAME` in both 
 **3. Check the four places, in the order in which a message moves.**
 
 ```
-select count(*) from "OutboxMessage";
+-- both counts must be 0
+select count("OutboxId") as with_outbox_id,
+       count("InboxMessageId") as with_inbox_message_id,
+       min("SentTime") as oldest
+from "OutboxMessage";
 ```
 
 ```
@@ -113,11 +117,12 @@ Go on when all of them are 0, three times in a row, a few seconds apart. **Do no
 Some numbers may not reach 0:
 
 - **The queue,** because another team keeps publishing, **or the delayed messages,** because one is scheduled for next week. Wolverine handled both kinds once in the test, so you can switch.
-- **`OutboxMessage`.** Do not switch. Rows with an `OutboxId` wait for the outbox delivery, so check that it runs. Rows with an `InboxMessageId` belong to a message that a consumer has not finished; look for that message in the queue or in `_error`.
+- **`orders_error`,** because a message fails again. If `OutboxMessage` is empty, you can switch and move it back later. In the test, Wolverine then handled it once.
+- **`OutboxMessage`.** Do not switch yet. Rows with an `OutboxId` wait for the outbox delivery, so check that it runs. Rows with an `InboxMessageId` belong to a message that a consumer has not finished: repeat step 2. If such a row stays while the queue, the delayed messages and `orders_error` are empty, its message is gone and v8 will not send it. Treat it as in [Rows are left](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#wrong), then go on.
 
-**4. Stop every v8 instance that consumes from this queue, count `OutboxMessage` once more, then start Wolverine.** A v8 process that is killed can leave rows behind, also when your last count was 0. If the count is not 0, do not start Wolverine yet: start v8 again **with its consumers** and its outbox delivery, and go back to step 3. In the test, v8 without consumers did not send these rows. With consumers it sent them all within 8 seconds.
+**4. Stop every v8 instance that consumes from this queue, count `OutboxMessage` once more, then start Wolverine.** A v8 process that is killed can leave rows behind, also when your last count was 0. If the count is not 0, do not start Wolverine yet: start v8 again **with its consumers** and its outbox delivery, and go back to step 3. In the test it sent them all within 8 seconds, 2 of 900 events twice with the same `MessageId`. If v8 is killed at every stop, give it more time first: in Kubernetes, `terminationGracePeriodSeconds` and the shutdown timeout of the host must be longer than your slowest handler (not tested).
 
-A normal rolling update in Kubernetes lets both consume at once. In the test that lost nothing and handled nothing twice, as long as v8 stopped normally. But failed messages ended in two places, `orders_error` and `wolverine_dead_letters`, and when v8 was killed, Wolverine could handle an order that v8 had already handled. So scale v8 to 0 and wait until its pods are gone before you deploy.
+A normal rolling update in Kubernetes lets both consume at once. In the test, failed messages then ended in two places, and when v8 was killed, Wolverine could handle an order that v8 had already handled. So scale v8 to 0 and wait until its pods are gone before you deploy.
 
 **5. Send one message and follow it.** Check its result in your own tables, and check that `wolverine_dead_letters` is empty. Then start the publishers. Leave the exchanges that MassTransit made: services on v8 still publish through them.
 
@@ -128,7 +133,7 @@ A normal rolling update in Kubernetes lets both consume at once. In the test tha
 | Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add the `InteropFriendly` setting from [step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before). Do not use `DisableDeadLetterQueueing()` instead: without message storage, Wolverine then lost the message that failed |
 | Wolverine does not start, `MissingPreBuiltTypesException` in the log | Nothing is lost: the messages stay in the queue. [Generate the handler code](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#generated-code) in the build and deploy again |
 | The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()`. If you have it, look for a second message type in the queue ([step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before)) |
-| Rows are left in `OutboxMessage` | Rows with an `OutboxId`: start v8 once more, with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an `InboxMessageId`: v8 does not send them any more once Wolverine has taken the message. Some were already sent, some not. Look up each `MessageId` at the receiver, publish what is missing yourself, then delete the row |
+| Rows are left in `OutboxMessage` | See which kind they are with the query in [step 3](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#day). **Rows with an `OutboxId`:** start v8 once more with the outbox delivery, but without its `AddConsumer` and `ReceiveEndpoint` lines. In the test it sent them, and Wolverine handled each once. **Rows with an `InboxMessageId`:** v8 does not send them any more once Wolverine has taken the message. Some were already sent, some not. Read them with `select "MessageId", "MessageType", "Body" from "OutboxMessage" where "InboxMessageId" is not null;` and look for the order number from `Body` at the receiver, not only for the `MessageId`: your Wolverine handler may have sent the same event under another one. Publish what is missing with the old `MessageId`, then delete the row |
 | An order was handled twice | Wolverine does not read v8's `InboxState`, so a late copy of an old message runs again. Only a check on your own key stops it |
 | Rows in `wolverine_dead_letters` | Fix the cause, then [mark them as replayable](https://wolverinefx.net/guide/durability/dead-letter-storage.html) (from the documentation, not tested) |
 
@@ -139,7 +144,7 @@ select count(*) from wolverine.wolverine_incoming_envelopes
 where status <> 'Handled';
 ```
 
-At 0, stop Wolverine and start v8. In the test, v8 then handled the new messages and sent its old outbox rows. Two things did not come back: Wolverine's dead letters stayed in its table, and a late copy of a message that Wolverine had handled ran again. If your new service also sends messages, check `wolverine_outgoing_envelopes` as well; the test service sent none.
+At 0, stop Wolverine and count once more. If it is not 0 now, start Wolverine again and repeat. Then start v8. In the test, v8 handled the new messages and sent its old outbox rows with an `OutboxId`; for the other kind, see the table. Two things did not come back: Wolverine's dead letters stayed in its table, and a late copy of a message that Wolverine had handled ran again. If your new service also sends messages, check `wolverine_outgoing_envelopes` as well; the test service sent none.
 
 ## A week later
 
