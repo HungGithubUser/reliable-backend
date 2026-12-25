@@ -115,7 +115,7 @@ Some numbers may not reach 0:
 - **The queue,** because another team keeps publishing, **or the delayed messages,** because one is scheduled for next week. Wolverine handled both kinds once in the test, so you can switch.
 - **`OutboxMessage`.** Do not switch. Rows with an `OutboxId` wait for the outbox delivery, so check that it runs. Rows with an `InboxMessageId` belong to a message that a consumer has not finished; look for that message in the queue or in `_error`.
 
-**4. Stop every v8 instance that consumes from this queue, then start Wolverine.** Both consuming at once was not tested.
+**4. Stop every v8 instance that consumes from this queue, count `OutboxMessage` once more, then start Wolverine.** v8 can write a row between your last check and the stop. If the count is not 0, first start v8 once more with the outbox delivery but without consumers, until it is 0. Both consuming at once was not tested. A normal rolling update in Kubernetes does exactly that, so scale v8 to 0 and wait until its pods are gone before you deploy.
 
 **5. Send one message and follow it.** Check its result in your own tables, and check that `wolverine_dead_letters` is empty. Then start the publishers. Leave the exchanges that MassTransit made: services on v8 still publish through them.
 
