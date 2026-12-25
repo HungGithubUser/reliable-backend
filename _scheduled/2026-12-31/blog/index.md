@@ -15,7 +15,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 - MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
-- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
+- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 
 ## A message was lost
 
@@ -137,6 +137,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 - Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
+- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 
 ## Not a developer? For founders and product owners
 

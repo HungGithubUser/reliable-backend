@@ -13,9 +13,9 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 - MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
+- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
-- RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 
 ## A message was lost
 
@@ -134,6 +134,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 - Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
+- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 
 ## Not a developer? For founders and product owners
 

@@ -108,6 +108,7 @@
 ## More articles
 
 - [Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md): A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Published 2026-12-25.
+- [I searched 262 forward deployed engineer adverts. One names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.md): Years of .NET and integration work: are you a forward deployed engineer, or do you need AI experience first? What adverts ask for, what carries over, what to learn. Published 2026-12-25.
 
 ## The author and the paid services
 
