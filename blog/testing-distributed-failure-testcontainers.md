@@ -295,7 +295,7 @@ It compares the consumer group's committed offsets with the end of each partitio
 
 This helper is worth having in any Kafka test suite. The alternative, `Task.Delay(5000)` followed by the assertions, is slow when the system is fast and wrong when it is slow.
 
-Until 25 December 2026 this helper called `ListConsumerGroupOffsetsAsync` on an admin client. In Confluent.Kafka 2.16.0 that call can end the whole process, without an exception, while Kafka has no coordinator ready for the group, for example just after it starts. This helper never crashed in these tests, but the sample service did, with exit code 139. The [fix in librdkafka](https://github.com/confluentinc/librdkafka/pull/5611) was merged after 2.16.0.
+Until 25 December 2026 this helper called `ListConsumerGroupOffsetsAsync` on an admin client. In Confluent.Kafka 2.0.2 to 2.16.0 that call can end the whole process, without an exception, while Kafka has no coordinator ready for the group, for example just after it starts. This helper never crashed in these tests, but the sample service did, with exit code 139. The [fix in librdkafka](https://github.com/confluentinc/librdkafka/pull/5611) was merged after 2.16.0.
 
 The second trap: **a result that looks the same whether the event was applied once or twice proves nothing.** My first version ended with "the status is still `Paid`". Applying both events again also ends in `Paid`, so that test stayed green when I made the consumer ignore the result of its duplicate check. The test now deletes the order row before it publishes the duplicates: a second `OrderPlaced` that is applied would bring the row back. With the same broken consumer it fails in three runs of three. (Corrected on 23 December 2026.)
 

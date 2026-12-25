@@ -16,7 +16,7 @@ A message comes in and the handler throws. Every time. Maybe the payload is bad,
 - **[With the defaults](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#defaults)**, the handler runs once and the message goes to the `_error` queue. A database that was busy for a second gets the same treatment as a bad message.
 - **[In-memory retry](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#retry)** (`UseMessageRetry`) keeps the message and its concurrency slot while it waits. At a concurrency of 1, `Interval(3, 1 s)` delayed every message behind it by at least 3 seconds.
 - **[Delayed redelivery](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#redelivery)** (`UseDelayedRedelivery`) frees the slot, but multiplies the calls: 2 redeliveries with 1 retry ran the handler 6 times.
-- **[Without the delayed-exchange plugin](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#plugin)**, delayed redelivery stopped the endpoint: no other message was handled, and nothing reached the error queue.
+- **[Without the delayed-exchange plugin](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#plugin)**, delayed redelivery stopped the endpoint: no other message was handled, and nothing reached the error queue. It also held up a healthy queue on the same bus, for about 20 seconds at a time.
 
 So use a short in-memory retry for transient failures, redelivery for longer waits, and `Ignore` in both for exceptions that never succeed. The details are in [what to do](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#todo).
 
@@ -35,7 +35,7 @@ Three messages are published one after the other: **P** (poison) always throws, 
 | Interval + Handle\<TimeoutException> | 1 | 0.1 s | **1 call, error queue** | 0.0 s | 0 ready, 0 unacked |
 | Delayed redelivery (1 s, 2 s) + Immediate(1) | **6** | 3.1 s | 3 calls, succeeded at 1.0 s | 0.0 s | 0 ready, 0 unacked |
 | Scheduled redelivery (1 s, 2 s) + Immediate(1) | **6** | 3.3 s | 3 calls, succeeded at 1.1 to 1.2 s | 0.1 to 0.2 s | 0 ready, 0 to 1 unacked |
-| Delayed redelivery, no plugin | 2, then 2 more at 21.0 s | **never** | **never handled** | **never handled** | 3 ready, 0 unacked |
+| Delayed redelivery, no plugin | 2, then 2 more at 21.0 s ([sometimes at 1.0 s](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#plugin)) | **never** | **never handled** | **never handled** | 3 ready, 0 unacked |
 
 Ranges are over the two final runs. The default prefetch was 32 in every case (`rabbitmqctl list_consumers`), although only one message was handled at a time. One run of the Interval case, as the test prints it, shortened:
 
@@ -128,10 +128,26 @@ The docs say: ["When using UseDelayedRedelivery on RabbitMQ, the delayed-exchang
 - P was called twice at 0.0 seconds (the call and the immediate retry).
 - MassTransit then tried to declare the `x-delayed-message` exchange. RabbitMQ refused with 406 `PRECONDITION_FAILED - unknown exchange type`. MassTransit logged it as an error (`S-FAULT`, `OperationInterruptedException`).
 - The channel closed. P went back to the queue. The queue showed 3 ready and 0 unacked, and stayed like that.
-- At 21.0 seconds, in all six runs that watched that long, P was delivered again, with the redelivered flag set. Same two calls, same 406. So it is a repeating cycle, not a one-off stop. I did not find what sets the interval of about 21 s; presumably MassTransit restarting the receive transport, but I have not confirmed it.
+- At 21.0 seconds, in all six runs that watched that long, P was delivered again, with the redelivered flag set. Same two calls, same 406. So it is a repeating cycle, not a one-off stop. In 2 of 6 later runs on GitHub's machines, the first restart came after 1.0 second, and the next one 21 seconds after that.
 - T and O were never handled in the 32 seconds the test watched. At the end there were 0 consumers on the queue. No error queue was ever created. `StopAsync` returned only when its 5-second cancellation token ran out.
 
 So a missing plugin does not just break redelivery for the bad message. The endpoint stops working, and the poison message comes back to break it again. All it logged was an error for the failed send.
+
+### It also holds up the other queues on the same bus
+
+In a small test, a second, healthy queue on the same bus was sent a message every 0.4 seconds. In all 17 runs with the default settings it received nothing for about 20 seconds, and then everything at once.
+
+The cause is two waits that block each other (MassTransit 8.5.13 with RabbitMQ.Client 7.3.0):
+
+- After the 406, MassTransit publishes a `Fault` event for the failed message. For that it opens a new channel, and waits for the broker's answer.
+- RabbitMQ.Client cannot read that answer. The loop that reads from the connection is still [closing the old channel](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.0/projects/RabbitMQ.Client/Impl/Channel.cs#L919), and that [waits for the failed message to finish](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.0/projects/RabbitMQ.Client/ConsumerDispatching/ConsumerDispatcherChannelBase.cs#L295). All queues on the connection share this loop.
+- Opening the channel times out after the `ContinuationTimeout`, [20 seconds in MassTransit](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/Transports/MassTransit.RabbitMqTransport/RabbitMqTransport/Configuration/ConfigurationHostSettings.cs#L33). MassTransit then [waits 1 second](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Transports/ReceiveTransport.cs#L171) and starts the endpoint again: 21 seconds.
+
+Two checks fit this. With a `ContinuationTimeout` of 5 seconds, the restart came after about 6 seconds (5 of 5 runs). With `PublishFaults = false` on the endpoint, no channel is opened: the endpoint restarted every second and the healthy queue was not held up (6 of 6 runs).
+
+The 1-second restarts have the same source. Sometimes MassTransit cancels the failed send before it gets to the `Fault` event. Then only the 1 second is left.
+
+`PublishFaults = false` is not a fix. The endpoint with the bad message still handled nothing else, and you lose the `Fault` events. The fix is to have the plugin, or not to use delayed redelivery.
 
 ### The plugin is no longer maintained
 
@@ -167,7 +183,7 @@ e.UseMessageRetry(r =>
 - **Be careful with `Handle`.** It is an allow list: anything not on it gets one call. Write down which exceptions your transient failures actually throw (database timeouts, HTTP 503 wrappers) and test that they are on the list.
 - **Use redelivery for longer waits, and count the calls.** Total handler calls are (1 + retries) times (1 + redeliveries). Make the handler [idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html): with the policy above it runs 12 times for one poison message. Later messages overtake a redelivered one, so do not use redelivery where order matters.
 - **If the handler publishes or sends messages, add an outbox.** Otherwise a handler that publishes and then throws can publish again on every call. [MassTransit's outbox](https://masstransit.massient.com/concepts/exceptions) holds those messages until the handler succeeds and drops them if it throws. The simplest one is `UseInMemoryOutbox(context)`, [configured after the redelivery and the retry](https://masstransit.massient.com/configuration/middleware/outbox) (from the docs, not tested). It lives in memory, so your database commit and your messages are still two steps. To make them one, use the [transactional outbox](https://masstransit.massient.com/configuration/middleware/outbox) (`UseEntityFrameworkOutbox`). Publish through the `ConsumeContext`, or an injected `IPublishEndpoint` or `ISendEndpointProvider`; the docs do not list `IBus`.
-- **Check that the plugin is there before you use delayed redelivery.** `rabbitmq-plugins list` on every node, or a startup check that the `x-delayed-message` exchange type exists. Without the plugin the bus still starts normally.
+- **Check that the plugin is there before you use delayed redelivery.** `rabbitmq-plugins list` on every node, or a startup check that the `x-delayed-message` exchange type exists. Without the plugin the bus still starts normally, and the first message that needs a redelivery then [can hold up the other queues on that bus](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#blocked).
 - **With MassTransit 8, take `UseDelayedRedelivery` out before you upgrade to RabbitMQ 4.3 or later.** The plugin's [last release](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases) is for RabbitMQ 4.2, and RabbitMQ 4.4 [does not replace it](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#plugin). Do it in this order, because [disabling the plugin deletes every message that still waits in it](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange#disabling-the-plugin) (lost in 5 of 5 runs on 4.1.8). First replace every instance of the service with a version without `UseDelayedRedelivery`. Then keep the plugin on for longer than your longest redelivery interval: in my test the new version handled the waiting message. Only then disable the plugin and upgrade.
 - **Prefer delayed over scheduled redelivery if you track by `MessageId`.** Scheduled redelivery gave each redelivery a new one.
 - **Watch the error queue.** Alert on its depth. `MT-Fault-ExceptionType`, `MT-Fault-Message` and `MT-Host-MachineName` tell you what failed and where, so you can fix the cause and move the messages back. More on that in [RabbitMQ dead-letter queues in .NET](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html).
@@ -196,7 +212,7 @@ Redelivery on RabbitMQ needs the `rabbitmq_delayed_message_exchange` plugin. The
 
 ### The runs
 
-The numbers here come from two runs of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs); the whole class took about 2 minutes each time. I have since made its checks less sensitive to a busy computer, and that version passed five of five runs. Earlier versions with the same configuration ran five more times with the same call counts and error queue contents (apart from the no-plugin case, which an earlier version watched for only 12 s), except one early run where a bus left running by a failed case added two calls to another case. That was a bug in the test, fixed since.
+The numbers here come from two runs of [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs); the whole class took about 2 minutes each time. I have since made its checks less sensitive to a busy computer, and that version passed five of five local runs. On GitHub's machines its no-plugin case failed in 2 of 6 runs, because the test expected the first restart after about 21 seconds and it came after 1.0 second. The second queue, the shorter timeout and `PublishFaults = false` were checked in a separate small program, not in this test. Earlier versions with the same configuration ran five more times with the same call counts and error queue contents (apart from the no-plugin case, which an earlier version watched for only 12 s), except one early run where a bus left running by a failed case added two calls to another case. That was a bug in the test, fixed since.
 
 ## What this test does not cover
 
