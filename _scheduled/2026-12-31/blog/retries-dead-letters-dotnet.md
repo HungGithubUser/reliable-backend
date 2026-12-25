@@ -117,6 +117,7 @@ Within about half a minute the log says `Applied C`. Nothing was parked. To clea
 
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Npgsql;
@@ -137,7 +138,7 @@ await using (var create = app.Services.GetRequiredService<NpgsqlDataSource>().Cr
     create table if not exists processed_messages (message_id text primary key);
 
     create table if not exists dead_letters (
-        seq         bigint generated always as identity primary key,  -- the order in which a replay applies them
+        seq         bigint generated always as identity primary key,  -- the order in which they were parked
         message_id  text        not null unique,                      -- the same message is parked only once
         key         text        not null,                             -- the Kafka key: here, the order id
         payload     bytea       not null,                             -- the exact bytes, also when they are not text
@@ -189,11 +190,13 @@ All of this is in one small class, below your handler:
 static class Handler   // your code goes here
 {
     static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
-    record OrderEvent(string Type, string OrderId, decimal Amount);
+    // Without JsonRequired, a missing amount would silently become 0.
+    record OrderEvent([property: JsonRequired] string Type, [property: JsonRequired] string OrderId, [property: JsonRequired] decimal Amount);
 
     public static async Task HandleAsync(Incoming message, NpgsqlConnection conn, CancellationToken ct)
     {
         var e = JsonSerializer.Deserialize<OrderEvent>(message.Payload, Json) ?? throw new JsonException("the payload is null");
+        if (e.OrderId is null) throw new JsonException("the orderId is null");   // JsonRequired lets a null through
         var sql = e.Type switch
         {
             "placed" => "insert into orders (id, amount) values ($1, $2)",
@@ -476,7 +479,8 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
         Incoming m;
         await using (var row = await conn.Sql("""
             select message_id, key, payload, headers, topic, partition, "offset" from dead_letters
-            where key = $1 and resolved_at is null order by seq limit 1
+            where key = $1 and resolved_at is null   -- in the order of Kafka, also if an older message was parked later
+            order by min(seq) over (partition by topic, partition), "offset" limit 1
             """, key).ExecuteReaderAsync(ct))
         {
             if (!await row.ReadAsync(ct)) return false;    // nothing open any more
@@ -507,7 +511,7 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
 
     static async Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct)
     {
-        // Replayed before, and now it fails again: it gets a new row, at the end of the queue. A skipped message stays closed.
+        // Replayed before, and now it fails again: it gets a new row, so that you see it again. A skipped message stays closed.
         await conn.Sql("delete from dead_letters where message_id = $1 and resolution = 'replayed'", m.Id).ExecuteNonQueryAsync(ct);
         await conn.Sql("""
             insert into dead_letters (message_id, key, payload, headers, topic, partition, "offset", failed, error)
@@ -558,10 +562,13 @@ static class SqlExtensions
 }
 ```
 
-- **One lock per order.** The consumer and the replay take the same lock. So a message can never be parked behind an order just as the replay reports it as done.
+- **One lock per order.** The consumer and the replay take the same lock. So a message can never be parked behind an order just as the replay reports it as done. The lock also makes it safe to look for the message id first and to save it last. If you take the lock out, [insert the id first](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#processed-messages), or two copies at the same moment can both run your handler.
+- **One consumer group per database.** The ids are saved without a consumer name. A second consumer group with this code in the same database skips every message that the first one has handled, and so loses it. Give each group its own database, or its own schema with `Search Path` in the connection string.
 - **The replay stops at the first message that still fails,** and goes on with the next order. It never jumps over one.
 - **The replay may stop or run twice.** The change and the mark "replayed" are one transaction.
-- **A replayed message can be parked again.** Say you empty `orders` and `processed_messages` and read the topic again from the start, to build your data again. A message that failed the first time may fail again. It then gets a new row at the end of the queue, so you see it and can replay it in order. If the old row just stayed closed, nobody would notice.
+- **A replayed message can be parked again.** Say you empty `orders` and `processed_messages` and read the topic again from the start, to build your data again. A message that failed the first time may fail again. It then gets a new row, so you see it and can replay it in order. If the old row just stayed closed, nobody would notice.
+- **Before you empty the tables, replay or skip every open dead letter.** If you cannot, because the bug is not fixed yet, wait with the next replay until the consumer has read everything again (`LAG` is 0). The older messages of that order are then parked too, and the replay applies all of them in the order of Kafka. If you replay too early, the messages that are not read yet are applied after newer ones.
+- **A change that arrives before its order blocks the replay.** This can happen when the two come from different topics. The change is parked first, the order behind it, and each replay stops at the change. This file cannot turn them around: skip the change, replay the order, and then make the change by hand. The [replay in reliable-orders](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/DeadLetterReplayer.cs) does it by itself: it applies the parked `OrderPlaced` first.
 - **To drop a message for good,** call `/dead-letters/skip?id=...` and then replay the key. The skipped id is remembered, so a second copy from Kafka does nothing. This is also true after you empty `processed_messages`, as long as the skipped row stays in `dead_letters`.
 - **The payload is stored as bytes.** PostgreSQL refuses a NUL character in text, and then the parking itself would fail for ever.
 - **Every retry and every replay runs your handler again.** When I froze an API for 200 seconds, one message reached it up to 11 times. If your handler calls a payment API, it must [send the same key each time](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#downstream-keys), or the customer can pay twice. The API may forget the key after a day or so: before a later replay, check whether the payment was made.
@@ -620,6 +627,9 @@ Retry code runs only when something breaks, so it is easy to ship it broken. A s
 | Replay after the fix, killed with `kill -9` after 132 to 135 messages, then two replays at the same time | All 300 orders had each change once, in the right order |
 | Replay of one order with 400 parked messages while 1,100 more arrived for it | All applied once, none out of order, nothing left parked |
 | Seven messages were replayed and two were skipped. Then the orders and the processed ids were deleted, and the topic was read again from the start. The replayed ones failed again | All seven were open again, in the right order, and a second replay applied each one once. The two skipped ones stayed skipped |
+| Messages without an amount, an order id or a type, and with `null` instead, with both serializer settings of this page | Each one was parked after one try, and no amount changed. The good messages were applied |
+| The orders and the processed ids were deleted while two changes of an order were still parked. The topic was read again, and then the order was replayed | The order and its two changes were applied in the right order. When I replayed before the consumer had read everything, one change was applied too late |
+| A second consumer group on the same database, started after the first | It skipped all 20 messages that the first one had applied. With its own database or its own schema, it applied all 120 |
 | Kafka frozen for 70 seconds in the middle of 3,000 messages | All 3,000 applied once. In two of the three rounds one message came twice and was skipped |
 | A second instance started while the first waited for a locked row | The partition moved to the second instance. All 53 messages were applied once, in the right order |
 | Six partitions, two instances, 3,000 messages for 600 orders. The database was frozen for about two minutes, and one instance was killed during that time | All 3,000 applied once, in the right order. Two messages came twice and were skipped. Without the check of the message id, one or two were applied twice |
@@ -773,6 +783,8 @@ Measured: [what the RabbitMQ quorum delivery limit does to a poison message](htt
 Redis Streams has no built-in dead-letter queue: [what that looks like, measured](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html).
 
 A message that fails before the handler runs, in the deserializer: [a Kafka poison message in .NET, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html).
+
+Corrected, 25 December 2026: a message without an amount set the amount of the order to 0. It is now parked after one try, like every message with a missing value. And if you emptied your tables while a dead letter was still open, the replay got stuck or ran in the wrong order. It now follows the order of Kafka. If you copied the file before, copy the `using` lines, the class `Handler` and the query in `ReplayNextAsync` again. Added: what to do with two consumers in one database, and when a change arrives before its order.
 
 Corrected, 25 December 2026: if you emptied your tables and read the topic again, a message that had been replayed before and failed again was not parked, and nobody could see it. A skipped message could be applied after all. Both are fixed in two places of the class `Inbox`: at the start of `ReceiveAsync`, and in `InsertDeadLetterAsync`. If you copied the file before, copy these two again.
 

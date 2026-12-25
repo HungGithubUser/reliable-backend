@@ -79,7 +79,7 @@ An easy way to get there is a `catch (OperationCanceledException)` around the lo
 
 ### What to do
 
-- Catch exceptions inside the loop. When the database or the network is down, wait and retry until it is back. With Kafka, a wait longer than `max.poll.interval.ms` (5 minutes by default) costs the consumer its partitions, and the next `Consume` throws. Keep that call inside the `try` as well ([tested here](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html)), or [pause and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html#fix). Send a bad message to a [dead-letter](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) path. Only an error that the consumer cannot recover from, such as a fatal Kafka client error, should escape the loop.
+- Catch exceptions inside the loop. When the database or the network is down, wait and retry the same message until it is back. With Kafka, `Seek` back to it before the next `Consume`: otherwise you get the message after it, and [committing that one skips the failed one](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html#the-trap-a-success-after-a-failure-commits-past). A wait longer than `max.poll.interval.ms` (5 minutes by default) costs the consumer its partitions, and the next `Consume` throws. Keep that call inside the `try` as well ([tested here](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html)), or [pause and keep polling](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html#fix). Send a bad message to a [dead-letter](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html) path. Only an error that the consumer cannot recover from, such as a fatal Kafka client error, should escape the loop.
 - Keep `StopHost` and make sure a fatal error exits non-zero.
 - If you use `Ignore`, a health check has to watch each consumer's `ExecuteTask`, or the time of its last successful poll.
 
@@ -181,7 +181,7 @@ One exception: with static membership (`group.instance.id`), closing does not le
 
 ## Checklist
 
-- [ ]  Exceptions are caught inside the consumer loop, and an outage is waited out there; only an error that the consumer cannot recover from reaches the host.
+- [ ]  Exceptions are caught inside the consumer loop, and an outage is waited out there, with the same message tried again; only an error that the consumer cannot recover from reaches the host.
 - [ ]  A faulted consumer either stops the host with a non-zero exit code, or a health check notices it.
 - [ ]  On .NET 8 or 9, the first line of `ExecuteAsync` yields before anything blocking.
 - [ ]  Every handler is awaited inside `ExecuteAsync`, with a deliberate shutdown policy: finish within a budget and commit, or cancel, with auto-commit off and an idempotent handler. With the default auto-commit, a cancelled message can be lost.

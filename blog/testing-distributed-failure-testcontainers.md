@@ -359,7 +359,7 @@ The test now passes, and it will keep the bug from coming back.
 **Parking a message can fail too.** The call above is outside the retry `try`, so an exception there still stops the host. Handle two cases, as [the repository](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) does:
 
 - **A NUL character.** A PostgreSQL `text` column refuses it, and values from Confluent's Schema Registry serializers start with one by default. Replace `'\0'` in every text you insert, or [store the raw bytes](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
-- **The database is down.** Catch the exception in the consume loop, `Seek` back to the message, wait a few seconds and try again.
+- **The database is down.** Catch the exception in the consume loop, `Seek` back to the message, wait a few seconds and try again. Do not count an outage as one of the five attempts either, or a short one parks healthy messages.
 
 ## Writing assertions for an asynchronous system
 

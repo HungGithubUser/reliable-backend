@@ -5,6 +5,7 @@
 
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Npgsql;
@@ -25,7 +26,7 @@ await using (var create = app.Services.GetRequiredService<NpgsqlDataSource>().Cr
     create table if not exists processed_messages (message_id text primary key);
 
     create table if not exists dead_letters (
-        seq         bigint generated always as identity primary key,  -- the order in which a replay applies them
+        seq         bigint generated always as identity primary key,  -- the order in which they were parked
         message_id  text        not null unique,                      -- the same message is parked only once
         key         text        not null,                             -- the Kafka key: here, the order id
         payload     bytea       not null,                             -- the exact bytes, also when they are not text
@@ -62,11 +63,13 @@ app.Run();
 static class Handler   // your code goes here
 {
     static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
-    record OrderEvent(string Type, string OrderId, decimal Amount);
+    // Without JsonRequired, a missing amount would silently become 0.
+    record OrderEvent([property: JsonRequired] string Type, [property: JsonRequired] string OrderId, [property: JsonRequired] decimal Amount);
 
     public static async Task HandleAsync(Incoming message, NpgsqlConnection conn, CancellationToken ct)
     {
         var e = JsonSerializer.Deserialize<OrderEvent>(message.Payload, Json) ?? throw new JsonException("the payload is null");
+        if (e.OrderId is null) throw new JsonException("the orderId is null");   // JsonRequired lets a null through
         var sql = e.Type switch
         {
             "placed" => "insert into orders (id, amount) values ($1, $2)",
@@ -275,7 +278,8 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
         Incoming m;
         await using (var row = await conn.Sql("""
             select message_id, key, payload, headers, topic, partition, "offset" from dead_letters
-            where key = $1 and resolved_at is null order by seq limit 1
+            where key = $1 and resolved_at is null   -- in the order of Kafka, also if an older message was parked later
+            order by min(seq) over (partition by topic, partition), "offset" limit 1
             """, key).ExecuteReaderAsync(ct))
         {
             if (!await row.ReadAsync(ct)) return false;    // nothing open any more
@@ -306,7 +310,7 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
 
     static async Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct)
     {
-        // Replayed before, and now it fails again: it gets a new row, at the end of the queue. A skipped message stays closed.
+        // Replayed before, and now it fails again: it gets a new row, so that you see it again. A skipped message stays closed.
         await conn.Sql("delete from dead_letters where message_id = $1 and resolution = 'replayed'", m.Id).ExecuteNonQueryAsync(ct);
         await conn.Sql("""
             insert into dead_letters (message_id, key, payload, headers, topic, partition, "offset", failed, error)
