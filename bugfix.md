@@ -82,6 +82,6 @@ Yes, if you can give me access to the code. Tell me where it is kept (for exampl
 
 **What can I check before I order?**
 
-The example above, which you can run yourself, and a [review of Microsoft's eShop demo](https://github.com/HungGithubUser/eshop-reliability-review) with tests for each problem.
+The example above, which you can run yourself, and a [review of Microsoft's eShop demo](https://github.com/HungGithubUser/eshop-reliability-review) with tests for each problem. For TypeScript, there is [a small service with tests](https://github.com/HungGithubUser/shop-order-sample) that turns each paid Shopify order into one print job, or sends the shop owner a message. It is my own sample, made with AI tools, not client work, and it was never run against Shopify or a real printing company.
 
 [Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
