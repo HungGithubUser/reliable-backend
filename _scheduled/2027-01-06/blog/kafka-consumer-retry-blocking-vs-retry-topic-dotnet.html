@@ -147,7 +147,7 @@ else if (result is not null)
 <ul>
 <li><strong>Messages the client has already fetched for that partition.</strong> In librdkafka's source, <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/src/rdkafka_partition.c#L2048-L2049">pausing a partition</a> saves the "offset of last consumed message+1 as the next message to fetch on resume", and the test fails if <code>Consume</code> ever returns a message from a paused partition. It never did.</li>
 <li><strong>A crash during the wait.</strong> The held message's offset is not stored until the handler succeeds, so a crash delivers it again.</li>
-<li><strong>A rebalance during the wait.</strong> In the partitions-revoked handler, drop the held message and call <code>Resume</code>: in a separate check on librdkafka's mock broker, a partition that was revoked while paused came back to the same consumer still paused, and delivered nothing until <code>Resume</code>.</li>
+<li><strong>A rebalance during the wait.</strong> In the partitions-revoked handler, drop the held message and call <code>Resume</code>: in a separate check on librdkafka's mock broker, a partition that was revoked while paused came back to the same consumer still paused, and delivered nothing until <code>Resume</code>. Test your stop as well: with a revoked handler, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do"><code>Close()</code> can hang</a> when a new instance joins during the last handler.</li>
 </ul>
 <p>Because the loop keeps polling, the wait can also be longer than <code>max.poll.interval.ms</code> without the consumer being removed from the group. The test does not run that long; it follows from what the setting counts, which is time between calls to <code>Consume</code>.</p>
 

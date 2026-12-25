@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html
 - Summary: A handler slower than max.poll.interval.ms (5 minutes by default) loses its partition, and a second instance runs the same message. How to pause safely.
@@ -186,6 +186,7 @@ Whichever you choose, give every external call in a handler its own timeout, wel
 ## Related cases
 
 - [When a Kafka consumer commits offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html), [cooperative-sticky rebalancing](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html), and [processing Kafka messages in parallel](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html).
+- Copying a loop from this page into a `BackgroundService` on .NET 8 or 9? Make `await Task.Yield();` the first line of `ExecuteAsync`. Without it, `Consume` [holds up the start of the host](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks) while the topic is empty.
 - What the .NET host does to a consumer loop like this one when a handler throws or the service is stopped mid-message: [BackgroundService consumers: exceptions, startup and graceful shutdown](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html).
 - A slow handler during shutdown: [what SIGTERM and SIGKILL do to the message in flight](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html).
 - Measured: [a consumer stuck in Commit during a frozen broker, and the 45-second stall after it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html).

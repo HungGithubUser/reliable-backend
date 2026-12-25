@@ -17,7 +17,7 @@ Something must read the outbox rows your transactions wrote and publish them to 
 
 **If your team already runs Kafka Connect, Debezium is usually the better relay.** If it does not, a polling relay with the right query gives you most of the benefit for a fraction of the operational work, and LISTEN/NOTIFY adds low latency below about 1,000 commits a second. Both are correct when done right, but they fail in different places.
 
-The polling side comes from running it in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The Debezium side comes from its documentation (version 3.x). I tested only one part of it: what [the publication settings](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html#switching-from-polling-to-debezium-later) do to tables without a primary key.
+The polling side comes from running it in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). The Debezium side comes from its documentation (version 3.x). I tested two parts of it, both [about the switch](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html#switching-from-polling-to-debezium-later): what the publication settings do to tables without a primary key, and whether events stay in order.
 
 ## The short answer
 
@@ -96,7 +96,13 @@ Create the publication first, for the outbox table only (`create publication dbz
 
 If you let Debezium create the publication, set `publication.autocreate.mode` to `filtered` and list the outbox table with its schema in `table.include.list` (`public.outbox`). The default, `all_tables`, publishes every table, and PostgreSQL then [refuses updates and deletes](https://www.postgresql.org/docs/17/logical-replication-publication.html) on any table without a primary key or another replica identity. With Debezium 3.8 and PostgreSQL 17, updates and deletes on such a table failed with SQLSTATE 55000 in 3 of 3 runs.
 
-Stop the polling relay only after it has published every row older than the slot: with `no_data`, Debezium starts at the slot and never sees those rows. Expect duplicates while both run, and a router warning for each row the relay marks as published.
+If order matters, do not start Debezium while events from before the slot are still on their way: a newer event of the same order can overtake them. The same key can also go to another partition, because Kafka Connect uses the Java producer's partitioner, and [Confluent.Kafka uses a different one by default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html). So switch in this order:
+
+1. Create the slot. Let the polling relay publish every row older than the slot: with `no_data`, Debezium starts at the slot and never sees those rows. Then stop the relay in all instances.
+2. Wait until every consumer group has handled everything in the topic. New events wait in the outbox table and in the WAL.
+3. Start Debezium. Expect duplicates of what the relay published after the slot was created, and a router warning for each row it marked as published.
+
+I tested this with 100 orders, Debezium 3.8 and a consumer that skips events it has already handled, five runs per case. With these steps, every order stayed in order and nothing was lost. When Debezium started while the relay still had a backlog of 4,000 older rows, all 100 orders were handled out of order. When those rows were published but not yet handled, it was 27 to 41 orders.
 
 ## Checklist
 

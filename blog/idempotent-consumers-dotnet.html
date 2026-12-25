@@ -296,6 +296,7 @@ finally
     consumer.Close();   // leave the group now; without it the partitions wait for the session timeout
 }
 </code></pre>
+<p>In a <code>BackgroundService</code> on .NET 8 or 9, make <code>await Task.Yield();</code> the first line of <code>ExecuteAsync</code>. Without it, <code>Consume</code> <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks">holds up the start of the host</a> while the topic is empty.</p>
 <p>Committing after every message costs throughput, because a synchronous commit is a round trip to the broker. For higher volumes, commit every N messages or every few hundred milliseconds. Because the handler is idempotent, committing <em>less</em> often is always safe: it only means more redelivery after a crash.</p>
 <p>The consumer in reliable-orders leaves the commits to the client: it keeps <code>EnableAutoCommit = true</code>, sets <code>EnableAutoOffsetStore = false</code>, and calls <code>consumer.StoreOffset(result)</code> only after the handler returned, so only handled messages are committed.</p>
 

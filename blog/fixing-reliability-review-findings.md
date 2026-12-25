@@ -106,6 +106,8 @@ private static bool IsTransient(Exception ex) => ex switch
 };
 ```
 
+This service only talks to PostgreSQL. If your handler also calls an API, add the errors of an API outage too: connection refused, 429, 502, 503 and 504. [The post on idempotent consumers has that code](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#poison-messages-when-retrying-forever-is-the-bug). Without them, the loop below dead-letters a healthy message about every three seconds while the API is down. In a test with a 20-second outage (connection refused, or 503) that was 6 messages in 5 of 5 runs, and none with those errors added.
+
 The retry loop then has one counter per kind of failure:
 
 ```csharp

@@ -163,7 +163,7 @@ foreach (var delivery in deliveries) await delivery; // first failure wins; the 
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> If your relay awaits each <code>ProduceAsync</code>, its producer sets <code>LingerMs = 0</code> and is not shared.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> You know your relay&#39;s throughput, measured, and how long it needs to drain the backlog of your longest plausible broker outage.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> If you pipeline, your consumers tolerate reordering after a failed send, or <code>message.timeout.ms</code> is longer than any outage you expect.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> If you pipeline, your consumers tolerate reordering after a failed send. A <code>message.timeout.ms</code> longer than any outage also prevents that reordering, but then the relay's transaction stays open for the whole outage.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> An alert fires when the oldest unpublished outbox row is older than a few minutes.</li>
 </ul>
 <p>The full pattern, with the table design, the relay and the idempotent consumer, is in <a href="outbox-pattern-dotnet.html">The outbox pattern in .NET without a framework</a>. If you already use MassTransit, Wolverine or NServiceBus, their outboxes publish for you. Still check how they produce to Kafka, and how fast they are with your settings.</p>

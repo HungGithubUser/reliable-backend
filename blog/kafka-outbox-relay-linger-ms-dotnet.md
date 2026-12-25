@@ -118,7 +118,7 @@ Whether 180 messages a second is enough depends on your traffic. The real proble
 
 - [ ]  If your relay awaits each `ProduceAsync`, its producer sets `LingerMs = 0` and is not shared.
 - [ ]  You know your relay's throughput, measured, and how long it needs to drain the backlog of your longest plausible broker outage.
-- [ ]  If you pipeline, your consumers tolerate reordering after a failed send, or `message.timeout.ms` is longer than any outage you expect.
+- [ ]  If you pipeline, your consumers tolerate reordering after a failed send. A `message.timeout.ms` longer than any outage also prevents that reordering, but then the relay's transaction stays open for the whole outage.
 - [ ]  An alert fires when the oldest unpublished outbox row is older than a few minutes.
 
 The full pattern, with the table design, the relay and the idempotent consumer, is in [The outbox pattern in .NET without a framework](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). If you already use MassTransit, Wolverine or NServiceBus, their outboxes publish for you. Still check how they produce to Kafka, and how fast they are with your settings.
