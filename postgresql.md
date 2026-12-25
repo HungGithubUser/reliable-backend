@@ -140,7 +140,7 @@ I reply in writing within one working day: which size below fits, what I still n
 
 You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.
 
-$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. One slow page or query can be a $60 order. First we agree what "fast enough" means. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you. [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 ### One code path · €180
 
@@ -148,7 +148,7 @@ Three days. I check one handler, job or endpoint for duplicate runs, concurrent 
 
 ### One service · €450
 
-One week. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
+One week; two weeks if you do not want AI tools used on your code. Transactions, concurrency, retries, connection use, slow queries, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.
 
 For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.
 

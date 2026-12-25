@@ -64,7 +64,7 @@ Three days. Is it safe to run twice, what happens when it fails, and where do it
 
 ### One service · €450
 
-One week. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 30-minute walkthrough call. Start here if unsure.
+One week; two weeks if you do not want AI tools used on your code. Publishing, consuming, ordering, retries, concurrency and operations. Includes a 30-minute walkthrough call. Start here if unsure.
 
 ### One flow across services · €950
 

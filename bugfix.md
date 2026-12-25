@@ -27,7 +27,7 @@ It comes and goes, for example when two people click at the same moment. 5 days.
 
 ### Two services · $300
 
-The bug crosses two services, or a queue and a database. 7 days.
+The bug crosses two services, or a queue and a database. 7 days. A double charge through a payment company costs $150 when only your own code has to change.
 
 Not sure which one fits? [Ask me](mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits) before you order.
 
@@ -79,7 +79,7 @@ Yes.
 
 **My developer has left. Can I still order?**
 
-Yes, if you can get to the code. Tell me where it is kept (for example GitHub), and I will explain how to send me a copy.
+Yes, if you can get to the code. Tell me where it is kept (for example GitHub), and I will explain how to send me a copy. I do not put the fix live, so you also need someone who can.
 
 **What can I check before I order?**
 
