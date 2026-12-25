@@ -75,7 +75,7 @@ The order of the two lines is one way. I ran the others on MassTransit 8.5.13 wi
 **The transaction is rolled back, but the message is sent:**
 
 - **`IBus`.** Use `IPublishEndpoint`.
-- **A second bus (MultiBus).** The outbox [does not work with it](https://github.com/MassTransit/MassTransit/issues/4934). Publish on the default bus.
+- **A second bus (MultiBus).** The outbox [does not work with it](https://github.com/MassTransit/MassTransit/issues/4934) on version 8 ([9.1 added support](https://masstransit.massient.com/reference/change-log/#version-91)). Publish on the default bus.
 
 **The consumer fails, but every attempt sends a message:**
 
@@ -155,7 +155,7 @@ Read, not run. `PassExpiredEvent` is meant to reach [PassExpiredEventConsumer](h
 
 The consumer also [saves the offer and then publishes directly](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/blob/441a7cd94d3acfbac7d210a95ea8e78429fc9f47/Chapter-4-applying-tactical-domain-driven-design/Fitnet/Src/Offers/Fitnet.Offers.Api/Prepare/PassExpiredEventConsumer.cs#L18-L21), without the outbox the Passes consumer uses. If the publish fails, the offer is stored without its event, and running the consumer again stores a second offer. The `UseEntityFrameworkOutbox` setup of the Passes consumer fixes both the lost event and the duplicate.
 
-Offers has its own DbContext, so it needs its own `AddEntityFrameworkOutbox` registration and its own inbox and outbox tables. Leave `UseBusOutbox()` out of that second registration: the last one wins, so the Passes endpoint would lose its events ([tested in a small program](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#other-ways), not in this project). MassTransit's maintainer calls [two registrations unsupported](https://github.com/MassTransit/MassTransit/issues/6152). In my test they worked with the bus outbox on only one of them and `UsePostgres(enableSchemaCaching: false)` on both. With the default, and the tables in different schemas, the second module's consumer saved nothing and sent nothing.
+Offers has its own DbContext, so it needs its own `AddEntityFrameworkOutbox` registration and its own inbox and outbox tables. Leave `UseBusOutbox()` out of that second registration: the last one wins, so the Passes endpoint would lose its events ([tested in a small program](https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html#other-ways), not in this project). MassTransit's maintainer calls [two registrations unsupported](https://github.com/MassTransit/MassTransit/issues/6152) on version 8; version 9.2 [added support](https://masstransit.massient.com/reference/change-log/#version-92). In my test they worked with the bus outbox on only one of them and `UsePostgres(enableSchemaCaching: false)` on both. With the default, and the tables in different schemas, only the module whose consumer ran first after the start worked. The other one saved nothing and sent nothing, and its messages went to the `_error` queue.
 
 ## 3. The Contracts service publishes without an outbox
 
