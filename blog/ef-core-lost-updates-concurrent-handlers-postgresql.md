@@ -5,11 +5,11 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Author: Duong Quang Hung
 - Published: 2026-12-16
 - Updated: 2026-12-25
-- Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers)
+- Tested: Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 and 10.0.4 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html
 - Summary: Without a concurrency token, 19 of 20 concurrent stock updates vanished with no error. One atomic ExecuteUpdateAsync gave the right total, no retries.
 
-Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs)
+Duong Quang Hung · 16 December 2026 · Tested with EF Core 10 and Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 and 10.0.4 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs)
 
 A burst of `OrderPlaced` messages is handled in parallel, and each handler reserves stock for the same product with the usual EF Core code: load the row, subtract, `SaveChangesAsync`. Every handler succeeds, nothing is logged, and the stock count is wrong. How wrong, and what do the fixes cost? I let twenty handlers each take one unit from a stock of 100, so the right answer is 80:
 
@@ -17,7 +17,7 @@ A burst of `OrderPlaced` messages is handled in parallel, and each handler reser
 - **[An `xmin` token with retries](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#xmin):** 80, at the price of 84 and 86 conflicts in two runs, and 151 to 159 with durable commits. With a short random wait before each retry it was 29 to 35.
 - **[One atomic `ExecuteUpdateAsync`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#atomic):** 80, with no conflicts and no retries. Use this for stock, counters and balances.
 
-Measured with EF Core 10 and Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs). A `Barrier` makes all twenty handlers overlap, so it is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers. The concept, and how it applies to event sourcing, is in [optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
+Measured with EF Core 10 and Npgsql against real PostgreSQL 17, in [three tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/LostUpdateTests.cs). An async barrier makes all twenty handlers overlap, so it is guaranteed rather than left to timing. Real traffic overlaps less neatly, but it only takes two handlers. The concept, and how it applies to event sourcing, is in [optimistic concurrency in event sourcing](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html).
 
 ## Without a concurrency token: 19 of 20 reservations disappear
 

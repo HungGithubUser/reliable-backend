@@ -395,7 +395,7 @@ The order is accepted at once, and `Applied OrderPlaced` appears when Kafka is b
 docker exec outbox-db psql -U postgres -c "update outbox set published_at = null"
 ```
 
-For your own service, write these as automated tests with [Testcontainers](https://dotnet.testcontainers.org/): [how to freeze a broker in a test](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html). The repo has them: `dotnet test tests/Orders.Tests` starts PostgreSQL and Kafka itself, and takes 11 to 17 minutes in CI.
+For your own service, write these as automated tests with [Testcontainers](https://dotnet.testcontainers.org/): [how to freeze a broker in a test](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html). The repo has them: `dotnet test tests/Orders.Tests` starts PostgreSQL and Kafka itself. In CI these tests run as two parallel jobs of 8 to 11 minutes.
 
 ## Four mistakes that still lose or swap messages
 

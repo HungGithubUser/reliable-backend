@@ -39,7 +39,7 @@ PgBouncer's docs agree. Its [SQL feature map](https://www.pgbouncer.org/features
 
 ### How it was tested
 
-- **Versions:** `postgres:17-alpine` (PostgreSQL 17.12), `edoburu/pgbouncer:v1.26.1-p1` (`SHOW VERSION` on the admin console: PgBouncer 1.26.1), and Npgsql 10.0.2, which comes with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1.
+- **Versions:** `postgres:17-alpine` (PostgreSQL 17.12), `edoburu/pgbouncer:v1.26.1-p1` (`SHOW VERSION` on the admin console: PgBouncer 1.26.1), and Npgsql 10.0.2, which comes with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1. The test in the repository now uses 10.0.4.
 - **Setup:** `pool_mode = transaction` on a Testcontainers network. Each scenario gets its own database alias with a pool of 1 or 2 server connections, so sharing is forced and easy to see. Each "instance" is its own `NpgsqlDataSource`, standing in for a separate app instance.
 - **Reading the output:** every command also selects `pg_backend_pid()`, so the pid shows which server connection ran it. Lock holders are read from `pg_locks` over a direct connection that bypasses PgBouncer.
 - **Setting:** every scenario except section 4 ran with `No Reset On Close=true`. Section 4 compares it with the default.

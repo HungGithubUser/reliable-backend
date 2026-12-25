@@ -63,11 +63,6 @@
     main { padding-top:24px; } .brand { margin-bottom:18px; }
     h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
   }
-  @media (max-width:700px) {
-    figure.wide { overflow-x:auto; }
-    figure.wide img { max-width:none; width:760px; }
-    figure.wide figcaption { position:sticky; left:0; max-width:calc(100vw - 48px); }
-  }
   .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
   .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
   .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
@@ -104,18 +99,8 @@
 <p><strong>This page is for you if</strong> you have a .NET service with EF Core and PostgreSQL, it publishes to Kafka without a messaging framework, and you have to build the outbox this week. All the code is here: <a href="code/outbox.cs" download>one file</a> that you start with <a href="#run">three commands</a>, and then <a href="#testing">break on purpose</a>.</p>
 <figure style="max-width:480px;margin-left:auto;margin-right:auto"><a href="img/outbox-flow.svg" title="Open full size"><img src="img/outbox-flow.svg" alt="A request writes a row in orders and a row in outbox in one transaction. A relay sends the row to Kafka, then marks it. The consumer saves the message id together with its own change. A crash before the commit leaves neither row. While Kafka is down the rows wait. A crash before the mark sends the same message again, and the consumer skips it." width="480" height="560"></a><figcaption>Left: the normal path. Right: what happens when something stops.</figcaption></figure>
 
-<h2 id="choose">Build it, or use one that exists?</h2>
-<div style="overflow-x:auto"><table>
-<thead><tr><th>Your situation</th><th>My advice</th></tr></thead>
-<tbody>
-<tr><td>You already use Wolverine, MassTransit or NServiceBus</td><td>Turn on the outbox they ship. With Wolverine on RabbitMQ, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms">turn on publisher confirms too</a>: they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen.</td></tr>
-<tr><td>Your team already runs Kafka Connect</td><td><a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>.</td></tr>
-<tr><td>You use the Kafka or RabbitMQ client directly</td><td>Build a small one: this page. For RabbitMQ, keep the table and the relay's lock, and publish <a href="rabbitmq-publisher-confirms-dotnet.html">with confirms</a>.</td></tr>
-<tr id="not-needed"><td>Nothing outside the database needs the change, or a lost message now and then is fine (an analytics ping)</td><td>You need no outbox.</td></tr>
-</tbody>
-</table></div>
-
 <nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#choose">Build it, or use one that exists?</a></li>
 <li><a href="#bugs">Why you cannot just save and publish</a></li>
 <li><a href="#run">Run it first</a></li>
 <li><a href="#table">Step 1: the table</a></li>
@@ -127,6 +112,17 @@
 <li><a href="#throughput">How fast is this relay? Measured</a></li>
 <li><a href="#checklist">Before it goes to production</a></li>
 </ol></details></nav>
+
+<h2 id="choose">Build it, or use one that exists?</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Your situation</th><th>My advice</th></tr></thead>
+<tbody>
+<tr><td>You already use Wolverine, MassTransit or NServiceBus</td><td>Turn on the outbox they ship. With Wolverine on RabbitMQ, <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms">turn on publisher confirms too</a>: they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen.</td></tr>
+<tr><td>Your team already runs Kafka Connect</td><td><a href="outbox-polling-vs-debezium-dotnet.html">Debezium is usually the better relay</a>.</td></tr>
+<tr><td>You use the Kafka or RabbitMQ client directly</td><td>Build a small one: this page. For RabbitMQ, keep the table and the relay's lock, and publish <a href="rabbitmq-publisher-confirms-dotnet.html">with confirms</a>.</td></tr>
+<tr id="not-needed"><td>Nothing outside the database needs the change, or a lost message now and then is fine (an analytics ping)</td><td>You need no outbox.</td></tr>
+</tbody>
+</table></div>
 
 <h2 id="bugs">Why you cannot just save and publish</h2>
 <pre><code class="language-csharp">await db.SaveChangesAsync(ct);
@@ -464,7 +460,7 @@ docker unpause outbox-kafka
 <p>The order is accepted at once, and <code>Applied OrderPlaced</code> appears when Kafka is back. Now do what a crash before the mark does, and watch <code>Skipped a duplicate</code> appear:</p>
 <pre><code class="language-bash">docker exec outbox-db psql -U postgres -c "update outbox set published_at = null"
 </code></pre>
-<p>For your own service, write these as automated tests with <a href="https://dotnet.testcontainers.org/">Testcontainers</a>: <a href="testing-distributed-failure-testcontainers.html">how to freeze a broker in a test</a>. The repo has them: <code>dotnet test tests/Orders.Tests</code> starts PostgreSQL and Kafka itself, and takes 11 to 17 minutes in CI.</p>
+<p>For your own service, write these as automated tests with <a href="https://dotnet.testcontainers.org/">Testcontainers</a>: <a href="testing-distributed-failure-testcontainers.html">how to freeze a broker in a test</a>. The repo has them: <code>dotnet test tests/Orders.Tests</code> starts PostgreSQL and Kafka itself. In CI these tests run as two parallel jobs of 8 to 11 minutes.</p>
 
 <h2 id="mistakes">Four mistakes that still lose or swap messages</h2>
 <p>If you already have an outbox, check it for these:</p>

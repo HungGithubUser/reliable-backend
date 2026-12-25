@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PostgreSQL help for .NET teams · Reliable Backend</title>
-<meta name="description" content="Fixed-price help when a .NET application on PostgreSQL loses updates, writes rows twice or runs out of connections. Serious findings come with a failing test or a scenario.">
+<title>PostgreSQL locked up? Help for .NET and Rails teams · Reliable Backend</title>
+<meta name="description" content="App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a .NET review for €180 or €450.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/postgresql.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/postgresql.md">
-<meta property="og:title" content="PostgreSQL help for .NET teams: lost updates, duplicates, pool errors">
-<meta property="og:description" content="Fixed-price help when a .NET application on PostgreSQL loses updates, writes rows twice or runs out of connections. Serious findings come with a failing test or a scenario.">
+<meta property="og:title" content="PostgreSQL locked up? Three queries to run now, and fixed-price help">
+<meta property="og:description" content="App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET or Rails bug from $60, a .NET review for €180 or €450.">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/postgresql.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
 <meta property="og:image:width" content="1200">
@@ -73,6 +73,10 @@
   .price { border:2px solid var(--accent); border-radius:12px; background:#fff; padding:20px 22px; margin-top:16px; }
   .price .big { font-size:1.6rem; font-weight:700; }
   ol.week li { margin:6px 0; }
+  .small { color:var(--muted); font-size:.95rem; }
+  .who { display:flex; gap:14px; align-items:center; margin:22px 0 0; font-size:.95rem; }
+  .who img { border-radius:50%; flex:0 0 64px; }
+  h3.q { margin:28px 0 6px; }
   details { border:1px solid var(--line); border-radius:8px; background:#fff; padding:10px 14px; margin:8px 0; }
   summary { cursor:pointer; font-weight:600; }
   details p { margin:8px 0 2px; color:var(--muted); }
@@ -82,42 +86,121 @@
 <body>
 <main>
   <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
-  <h1>Your .NET application and PostgreSQL disagree about what was saved</h1>
-  <p class="lead">Updates that vanish, rows written twice, "the connection pool has been exhausted". I find the cause in your code and SQL, reproduce it on a real PostgreSQL where I can, and give you the smallest fix.</p>
-  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=PostgreSQL%20and%20.NET&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AHow%20often%2C%20and%20when%20it%20started%3A%20%0AVersions%20(.NET%2C%20Npgsql%20or%20EF%20Core%2C%20PostgreSQL)%3A%20%0A" data-goatcounter-click="postgresql/cta-top">Describe your problem</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="postgresql/call-top">Book a 30-min call</a></p>
-  <p style="margin-top:10px;color:#555;font-size:.95em">Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. <a href="#pricing">Compare the sizes</a></p>
+  <h1>Your app on PostgreSQL gets stuck or saves the wrong data</h1>
+  <p class="lead">I find the cause in your code and SQL and give you the smallest fix, at a fixed price: one bug in a .NET or Rails app from $60, a written review of a .NET service from €180.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&amp;body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20(PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record)%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20(ANALYZE%2C%20BUFFERS)%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A" data-goatcounter-click="postgresql/cta-top">Describe your problem</a></p>
+  <p class="small" style="margin:10px 0 0">Or write to hungduong150698@gmail.com. I reply to every email within one working day. One bug fixed costs from $60 (ordered on Upwork); if I cannot reproduce it, I do not charge you. A written review costs €180 or €450; if nothing in it is worth acting on, you do not pay. <a href="#pricing">Compare the sizes</a></p>
+  <p class="note" style="margin-top:18px"><b>Stuck right now?</b> <a href="#check">Run these three free queries first</a>, then send me what they show.</p>
+  <div class="who"><img src="hung.jpg" alt="Duong Quang Hung" width="64" height="64"><div><b>I do the work myself.</b> Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. I have worked with PostgreSQL in both .NET and Ruby on Rails systems. <a href="en.html" data-goatcounter-click="postgresql/cv">More about me</a></div></div>
 
-  <h2>What you see, and what I have measured</h2>
-  <table>
-    <tr><th>What you see</th><th>What my tests showed</th></tr>
-    <tr><td>Stock, balances or counters are wrong after a busy moment</td><td>Twenty handlers were made to update one row at the same moment with EF Core and no concurrency check: 19 of 20 updates vanished without an error. <a href="blog/ef-core-lost-updates-concurrent-handlers-postgresql.html" data-goatcounter-click="postgresql/ef-core-lost-updates-concurrent-handlers-postgresql">Test and fixes</a></td></tr>
-    <tr><td>A row appears twice after a database hiccup</td><td>PostgreSQL froze during SaveChanges. With EnableRetryOnFailure and a database-generated key, the retry inserted the row a second time and reported success. <a href="blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html" data-goatcounter-click="postgresql/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert">Test and fix</a></td></tr>
-    <tr><td>"The connection pool has been exhausted"</td><td>30 parallel handlers, a pool of 10, a 3-second wait limit for a connection, and each connection held during a 5-second API call: 20 of 30 failed. With the call made outside the connection, all 30 succeeded. <a href="blog/npgsql-connection-pool-exhausted-parallel-handlers.html" data-goatcounter-click="postgresql/npgsql-connection-pool-exhausted-parallel-handlers">Test and fix</a></td></tr>
-    <tr><td>A background job runs twice</td><td>Hangfire on PostgreSQL ran a killed worker's job again after its timeout, 30 minutes by default. <a href="blog/hangfire-postgresql-duplicate-job-execution-dotnet.html" data-goatcounter-click="postgresql/hangfire-postgresql-duplicate-job-execution-dotnet">When it happens</a></td></tr>
-    <tr><td>Strange results after adding PgBouncer</td><td>In transaction mode with one server connection, two instances both got the same session advisory lock. <a href="blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html" data-goatcounter-click="postgresql/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements">What is unsafe</a></td></tr>
-  </table>
-  <p>These are my own tests, not client results. More of them are in the <a href="blog/ef-core-postgresql-reliability-guide.html" data-goatcounter-click="postgresql/ef-core-postgresql-reliability-guide">EF Core and PostgreSQL reliability guide</a>, and the code is in <a href="https://github.com/HungGithubUser/reliable-orders" data-goatcounter-click="postgresql/github">reliable-orders on GitHub</a>.</p>
+  <h2>What you get: an example you can run</h2>
+  <p>This is one of the six findings in my <a href="https://github.com/HungGithubUser/postgresql-review-sample/blob/main/REPORT.md" data-goatcounter-click="postgresql/sample-report">sample PostgreSQL report</a>, shortened. Yours will have the same parts.</p>
+  <div class="finding">
+    <h3>A slow payment provider uses up every database connection <span class="sev High">High</span></h3>
+    <dl>
+      <dt>You notice</dt><dd>On a busy day, checkout hangs for 15 seconds and then fails.</dd>
+      <dt>Evidence</dt><dd>The code opens a transaction, calls the payment provider, then commits, so each checkout holds a connection during the call. With 120 checkouts at once, a pool of 20 and a provider that needs 4 seconds, 40 failed with "The connection pool has been exhausted".</dd>
+      <dt>Fix</dt><dd>Read the order, call the provider with no connection held, then mark the order paid in one short statement.</dd>
+      <dt>Result</dt><dd>0 of 120 failed. The run took 4.1 to 4.5 seconds instead of 16.0 to 16.4.</dd>
+      <dt>Risk</dt><dd>Medium. If the update fails after the charge, the order stays unpaid. It could before too; the report says what to add.</dd>
+      <dt>Effort</dt><dd>About 2 hours.</dd>
+    </dl>
+  </div>
+  <p>Two more from the same report: 20 buyers got 10 units of stock; after the fix, 10 got them and 10 were told "out of stock". And two workers sent each of 200 messages twice; after the fix, none went out twice.</p>
+  <p class="small">This is a sample, not client work. I wrote the service for it with AI tools and put four of the six problems in on purpose; a later check found the other two. The tests, fixes and saved output are all in the repository.</p>
+
+  <h2 id="check">Three queries to run now</h2>
+  <p>They only read PostgreSQL's own statistics, not your tables' contents, and they need no extension. Run them in psql, pgAdmin or any SQL tool, <b>while the app is slow or stuck</b>. I ran them on PostgreSQL 14 to 19.</p>
+  <p><b>Best is a user with the role <code>pg_read_all_stats</code>.</b> Your app's own user works too, but the details of other users' sessions stay hidden: an empty <code>blocker_state</code> means another user. With an unrelated user, query 1 returned no rows in my test while updates were stuck.</p>
+  <p>Run each query by hand, a few times at most. Do not put query 1 in a loop or a dashboard: it briefly locks PostgreSQL's own list of locks.</p>
+
+  <h3 class="q">1. Who is waiting for whom?</h3>
+<pre><code>SELECT w.pid AS waiting_pid,
+       date_trunc('second', now() - w.query_start) AS waiting_for,
+       left(w.query, 60) AS waiting_query,
+       b.pid AS blocked_by,
+       b.state AS blocker_state,
+       date_trunc('second', now() - b.xact_start) AS blocker_open_for,
+       left(b.query, 60) AS blocker_last_query
+FROM pg_stat_activity w
+CROSS JOIN LATERAL unnest(pg_blocking_pids(w.pid)) AS x(pid)
+LEFT JOIN pg_stat_activity b ON b.pid = x.pid
+WHERE w.wait_event_type = 'Lock'
+ORDER BY waiting_for DESC;</code></pre>
+  <p>No rows means nobody is waiting for a lock at this moment. From my test, some columns left out:</p>
+<pre><code> waiting_pid | waiting_for | blocked_by | blocker_state       | blocker_open_for
+         683 | 00:00:07    |        610 | idle in transaction | 00:00:10
+         685 | 00:00:07    |        683 | active              | 00:00:07</code></pre>
+  <p>Follow <code>blocked_by</code> to the session that is not waiting itself. Here it is 610: it changed a row, never committed, and is doing nothing. Copy the output first: <code>blocker_last_query</code> is the best clue to the code that left the transaction open.</p>
+  <p><b>Before you end a session, find out what it is.</b> It can be a migration, an import or a colleague's work, and everything in its open transaction is undone. Only if losing that is fine: <code>SELECT pg_terminate_backend(610);</code> with the number from your own output. In my test both updates then went through. <code>pg_cancel_backend</code> did not help, because it only stops a running query. It can happen again until the code is fixed.</p>
+
+  <h3 class="q">2. What are the connections doing?</h3>
+<pre><code>SELECT state, application_name, count(*) AS connections,
+       date_trunc('second', max(now() - state_change)) AS longest,
+       current_setting('max_connections') AS server_limit
+FROM pg_stat_activity
+WHERE backend_type = 'client backend'
+GROUP BY state, application_name
+ORDER BY connections DESC;</code></pre>
+  <p>Look at <code>idle in transaction</code>. If it stays there for seconds, your code opened a transaction and is busy with something else, often a call to another service. That can cause both locks and <a href="blog/npgsql-connection-pool-exhausted-parallel-handlers.html" data-goatcounter-click="postgresql/npgsql-connection-pool-exhausted-parallel-handlers">"The connection pool has been exhausted"</a>. If all connections together are close to <code>server_limit</code>, add up the pool sizes of all your app instances.</p>
+
+  <h3 class="q">3. Which tables are read from start to end?</h3>
+<pre><code>SELECT relname AS table_name,
+       n_live_tup AS estimated_rows,
+       seq_scan AS full_scans,
+       seq_tup_read AS rows_read_by_full_scans,
+       idx_scan AS index_scans
+FROM pg_stat_user_tables
+ORDER BY seq_tup_read DESC
+LIMIT 10;</code></pre>
+  <p>A large table with a very high <code>rows_read_by_full_scans</code> may be missing an index. In my test one page query without an index ran 50 times on 2,000,000 orders: 100,000,000 rows read. On a small table a full scan is normal, and a nightly export also counts. The numbers add up since the statistics were last reset. Do not add or drop an index on these numbers alone: check the query itself first.</p>
+  <p>Then take the slow SELECT from your application log and run it once with <code>EXPLAIN (ANALYZE, BUFFERS)</code> in front of it. This really runs the query, with the same load on the server. Do not do it with an UPDATE, INSERT or DELETE, a <code>SELECT ... FOR UPDATE</code>, or a SELECT that calls a function that changes data.</p>
+
+  <h2 id="send">What to send me</h2>
+  <p>One email is enough. Send what you have; the first line alone is fine.</p>
+  <ul>
+    <li><b>What users see,</b> since when, and whether it happens every time.</li>
+    <li><b>Versions:</b> PostgreSQL, .NET or Rails, and the database library.</li>
+    <li><b>The output of the three queries.</b> The third one shows how many rows your tables have.</li>
+    <li><b>The <code>EXPLAIN (ANALYZE, BUFFERS)</code> output</b> of the slow SELECT, if you know which one it is.</li>
+  </ul>
+  <p><b>Please send no personal data:</b> no table rows, passwords or connection strings. Query texts and plans can contain a name, email address or customer number, so replace those with made-up values.</p>
+  <p>I reply in writing within one working day: which size below fits, what I still need, or that I cannot help. You decide after that.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&amp;body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20(PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record)%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20(ANALYZE%2C%20BUFFERS)%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A" data-goatcounter-click="postgresql/cta-send">Describe your problem</a></p>
 
   <h2 id="pricing">Pick a size</h2>
   <div class="grid3">
-    <div class="card"><h3>One bug · from $60</h3><p>You can describe what goes wrong. If you know how to trigger it, tell me. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p><p>$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing. <a href="bugfix.html" data-goatcounter-click="bugfix/postgresql">How it works and an example</a></p></div>
+    <div class="card"><h3>One bug · from $60</h3><p>You can describe what goes wrong. You get a test that fails because of it, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check.</p><p style="margin-top:8px">$60 if you can trigger it every time, $150 if it only happens sometimes, $300 across two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you. <a href="bugfix.html" data-goatcounter-click="bugfix/postgresql">How it works and an example</a></p></div>
     <div class="card"><h3>One code path · €180</h3><p>Three days. I check one handler, job or endpoint for duplicate runs, concurrent updates, transactions and retries. You get written findings, each with the smallest fix.</p></div>
     <div class="card tier-main"><h3>One service · €450</h3><p>One week. Transactions, concurrency, retries, connection use, jobs and outbox. You get a written report with prioritised fixes. Includes a 30-minute walkthrough call.</p></div>
   </div>
-  <p>See what a report looks like: <a href="https://github.com/HungGithubUser/postgresql-review-sample/blob/main/REPORT.md" data-goatcounter-click="postgresql/sample-report">a sample PostgreSQL report</a>, with tests and fixes you can run. The service was written for the sample, four of its six problems were put in on purpose (a later check found the other two), and AI tools were used to make it. There is also <a href="sample-review.html" data-goatcounter-click="postgresql/sample">a full sample review</a> of my own open-source service. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.</p>
-  <p>For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery.</p>
+  <p>For the €180 and €450 reviews: if the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Serious findings come with a failing test where your setup allows it, otherwise a step-by-step scenario.</p>
+  <p><b>On Rails?</b> The one-bug order covers .NET and Rails. The two reviews are for .NET only.</p>
+  <p><b>Only slow, not stuck or wrong?</b> General speed work is not one of these sizes. Send me the output anyway: I will tell you if it fits a one-bug order, or that I cannot help.</p>
 
-  <h2>What I do not do</h2>
-  <p>I am a backend developer, not a database administrator. For replication, backups, major-version upgrades, server tuning or 24/7 cover, choose a PostgreSQL DBA company. I work on the side where your application meets the database: Npgsql, EF Core, Marten and SQL.</p>
+  <h2>When this is not the right offer</h2>
+  <p>I am a backend developer, not a database administrator. For replication, backups, major-version upgrades, server tuning or 24/7 cover, choose a PostgreSQL DBA company. If production is down and you need someone on the line now, that is also them. I work on the side where your application meets the database: SQL, Npgsql, EF Core, Marten and Active Record.</p>
+
+  <h2>Wrong data instead of a stuck app?</h2>
+  <table>
+    <tr><th>What you see</th><th>What my tests showed</th></tr>
+    <tr><td>Stock, balances or counters are wrong after a busy moment</td><td>Twenty handlers updated one row at the same moment with EF Core and no concurrency check: 19 of 20 updates vanished without an error. <a href="blog/ef-core-lost-updates-concurrent-handlers-postgresql.html" data-goatcounter-click="postgresql/ef-core-lost-updates-concurrent-handlers-postgresql">Test and fixes</a></td></tr>
+    <tr><td>A row appears twice after a database hiccup</td><td>PostgreSQL froze during SaveChanges. With EnableRetryOnFailure and a database-generated key, the retry inserted the row a second time and reported success. <a href="blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html" data-goatcounter-click="postgresql/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert">Test and fix</a></td></tr>
+    <tr><td>A background job runs twice</td><td>Hangfire on PostgreSQL ran a killed worker's job again after its timeout, 30 minutes by default. <a href="blog/hangfire-postgresql-duplicate-job-execution-dotnet.html" data-goatcounter-click="postgresql/hangfire-postgresql-duplicate-job-execution-dotnet">When it happens</a></td></tr>
+    <tr><td>Strange results after adding PgBouncer</td><td>In transaction mode with one server connection, two instances both got the same session advisory lock. <a href="blog/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html" data-goatcounter-click="postgresql/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements">What is unsafe</a></td></tr>
+  </table>
+  <p>These are my own tests, not client results. More are in the <a href="blog/ef-core-postgresql-reliability-guide.html" data-goatcounter-click="postgresql/ef-core-postgresql-reliability-guide">EF Core and PostgreSQL reliability guide</a>, and the code is in <a href="https://github.com/HungGithubUser/reliable-orders" data-goatcounter-click="postgresql/github">reliable-orders on GitHub</a>.</p>
 
   <h2>Questions</h2>
-  <details><summary>What do you need from me?</summary><p>Read-only access to the code and the table definitions, with passwords and keys removed. It also helps to know your PostgreSQL version, rough row counts, the connection pool settings and how many instances run. I never need production data or credentials.</p></details>
-  <details><summary>What if you cannot reproduce the problem?</summary><p>Then I say so. The report keeps apart what a test proved and what I only suspect, and says what to log or measure to settle it. For the one-bug order: if I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing.</p></details>
+  <details><summary>What do you need once we start?</summary><p>Read-only access to the code and the table definitions, with passwords and keys removed. It also helps to know your PostgreSQL version, rough row counts, the connection pool settings and how many instances run. I never need production data or credentials.</p></details>
+  <details><summary>What if you cannot reproduce the problem?</summary><p>Then I say so. The report keeps apart what a test proved and what I only suspect, and says what to log or measure to settle it. For the one-bug order: if I cannot reproduce it, I tell you what I tried, cancel the order, and do not charge you.</p></details>
   <details><summary>Do you use AI tools?</summary><p>Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, so I ask before we start. If you say no, or say nothing, I work without them. Either way I check every finding myself.</p></details>
   <details><summary>Will you sign an NDA?</summary><p>Yes. I delete my copy of your code after the work.</p></details>
-  <details><summary>Who does the work?</summary><p>I do: Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks (<a href="en.html" data-goatcounter-click="postgresql/cv">more about me</a>). No subcontracting. I work during the afternoon in Central Europe (about 12:00–17:00 CET), in English or Vietnamese.</p></details>
+  <details><summary>Who does the work, and when?</summary><p>I do, with no subcontracting. I work during the afternoon in Central Europe (about 12:00–17:00 CET), in English or Vietnamese.</p></details>
+  <details><summary>Can I see a report on a whole messaging service?</summary><p>Yes: <a href="sample-review.html" data-goatcounter-click="postgresql/sample">a full sample review</a> of my own open-source service.</p></details>
 
-  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=PostgreSQL%20and%20.NET&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AHow%20often%2C%20and%20when%20it%20started%3A%20%0AVersions%20(.NET%2C%20Npgsql%20or%20EF%20Core%2C%20PostgreSQL)%3A%20%0A" data-goatcounter-click="postgresql/cta-bottom">Describe your problem</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="postgresql/call-bottom">Book a 30-min call</a></p>
+  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=PostgreSQL%20problem&amp;body=Hi%20Hung%2C%0D%0A%0D%0AWhat%20users%20see%2C%20and%20since%20when%3A%20%0D%0AEvery%20time%20or%20only%20sometimes%3A%20%0D%0AVersions%20(PostgreSQL%2C%20.NET%20or%20Rails%2C%20EF%20Core%20%2F%20Npgsql%20%2F%20Active%20Record)%3A%20%0D%0A%0D%0AOutput%20of%20the%20three%20queries%2C%20if%20I%20could%20run%20them%3A%0D%0A%0D%0AEXPLAIN%20(ANALYZE%2C%20BUFFERS)%20of%20the%20slow%20SELECT%2C%20if%20I%20know%20which%20one%3A%0D%0A" data-goatcounter-click="postgresql/cta-bottom">Describe your problem</a></p>
+  <p class="small">Rather talk first? <a href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="postgresql/call-bottom">Book a 30-min call</a>.</p>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
 </main>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>

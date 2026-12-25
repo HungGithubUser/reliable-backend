@@ -21,7 +21,7 @@ Twenty message handlers reserve stock on the same product at the same moment. Ea
 
 For a plain counter, stock or balance, [an atomic `UPDATE`](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html#what-to-do) is simpler and had no conflicts at all.
 
-I measured this with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (Npgsql 10.0.2, EF Core 10.0.4) on the `postgres:17-alpine` image in Testcontainers. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs) has seven cases in four methods, and the final version passed twice in a row. The numbers below are from those two runs. PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. Figures with durable commits are from separate runs with all three settings on; the linked test does not turn them on.
+I measured this with Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1 (Npgsql 10.0.2, EF Core 10.0.4) on the `postgres:17-alpine` image in Testcontainers; the test in the repository now uses 10.0.4. [The test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs) has seven cases in four methods, and the final version passed twice in a row. The numbers below are from those two runs. PostgreSQL ran with the Testcontainers defaults, which turn off `fsync`, `full_page_writes` and `synchronous_commit`, so commits did not wait for the disk. Figures with durable commits are from separate runs with all three settings on; the linked test does not turn them on.
 
 ## The results
 
