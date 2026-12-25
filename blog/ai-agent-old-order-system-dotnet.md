@@ -178,7 +178,7 @@ If you have an AI feature that writes to another system, start with break 2. Let
 
 I check this kind of code for a fixed price: [what I look at and what it costs](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html).
 
-Written with AI tools.
+Written with AI tools. Test results come from code that was actually run.
 
 * * *
 
