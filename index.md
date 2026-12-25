@@ -1,24 +1,28 @@
-# Backend .NET chạy ổn định, không mất dữ liệu.
+# Tìm và sửa lỗi phần mềm: đơn hàng bị trùng, dữ liệu bị mất.
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/ (cite that URL).
 
 - Language: vi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/
-- Summary: Studio backend .NET: API, microservice, xử lý message với Kafka, tích hợp hệ thống và AI. Làm việc từ xa, trọn gói theo giai đoạn.
+- Summary: Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: mình tìm nguyên nhân và sửa. Mình cũng nhận viết API, microservice .NET, kết nối hệ thống và tích hợp AI. Làm từ xa.
 
-Đơn hàng bị xử lý hai lần, message bị mất, lỗi production không ai tái hiện được. Mình là Dương Quang Hưng, backend engineer, từng làm tại Thoughtworks. Mình xây dựng và sửa các hệ thống .NET cần độ tin cậy cao: thanh toán, hoàn tiền, đặt chỗ, xử lý message. Reliable Backend là studio một người, nên bạn làm việc trực tiếp với mình.
+Khách bị trừ tiền hai lần, đơn hàng biến mất, lỗi lúc có lúc không: bạn chỉ cần kể chuyện gì đang xảy ra, không cần biết nguyên nhân. Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code.
 
-[Gửi email trao đổi dự án](mailto:hungduong150698@gmail.com?subject=D%E1%BB%B1%20%C3%A1n%20backend)
+**Công ty bạn cần người làm backend .NET?** Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa.
 
-Mình trả lời mọi email trong vòng một ngày làm việc.
+[Gửi email kể việc bạn cần](mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20h%E1%BB%97%20tr%E1%BB%A3%20ph%E1%BA%A7n%20m%E1%BB%81m&body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AV%E1%BA%A5n%20%C4%91%E1%BB%81%20%C4%91ang%20g%E1%BA%B7p%20ho%E1%BA%B7c%20vi%E1%BB%87c%20c%E1%BA%A7n%20l%C3%A0m%3A%20%0AK%E1%BA%BFt%20qu%E1%BA%A3%20mong%20mu%E1%BB%91n%3A%20%0AN%E1%BA%BFu%20l%C3%A0%20l%E1%BB%97i%2C%20l%C3%BAc%20n%C3%A0o%20c%C5%A9ng%20b%E1%BB%8B%20hay%20ch%E1%BB%89%20th%E1%BB%89nh%20tho%E1%BA%A3ng%3A%20%0APh%E1%BA%A7n%20m%E1%BB%81m%20vi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20%28n%E1%BA%BFu%20bi%E1%BA%BFt%29%3A%20%0A)
+
+hungduong150698@gmail.com. Mình trả lời mọi email trong vòng một ngày làm việc.
+
+Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails, Node.js/TypeScript và cơ sở dữ liệu PostgreSQL. Không rõ phần mềm của bạn viết bằng gì? Cứ hỏi mình.
 
 ## Dịch vụ
 
-**Review và sửa lỗi hệ thống**Dữ liệu bị mất hoặc bị trùng, truy vấn chậm, lỗi production khó tái hiện: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
+**Tìm và sửa lỗi, review hệ thống**Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
 
 400.000–500.000 VND/giờ hoặc trọn gói
 
-**Tích hợp hệ thống và AI**Kết nối API, webhook, hàng đợi message (Kafka), tích hợp OpenAI / Claude vào sản phẩm có sẵn.
+**Kết nối hệ thống và tích hợp AI**Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn.
 
 Từ 3.000.000 VND cho một tích hợp nhỏ
 
@@ -28,12 +32,18 @@ Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút
 
 ## Kinh nghiệm tiêu biểu
 
-- **Phát hiện gian lận hoàn tiền** (Thoughtworks, công ty điện lực tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
+- **Phát hiện gian lận hoàn tiền** (Thoughtworks, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
 - **Đặt và huỷ xe, thanh toán** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
 - **Từ monolith hướng tới microservices** (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 
 C# · .NET · ASP.NET Core · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes
+
+## Sau khi bạn gửi email
+
+1. Mình trả lời trong vòng một ngày làm việc. Nếu không giúp được, mình sẽ nói thẳng.
+2. Để tìm lỗi, mình chỉ cần quyền đọc mã nguồn, đã xoá mật khẩu và khoá bí mật. Mình không cần dữ liệu thật hay mật khẩu của hệ thống đang chạy. Người viết phần mềm đã nghỉ? Cho mình biết mã nguồn lưu ở đâu (ví dụ GitHub), mình sẽ hướng dẫn cách cấp quyền.
+3. Mình chỉ dùng công cụ AI trên mã nguồn của bạn nếu bạn đồng ý trước.
 
 ## Cách làm việc
 
