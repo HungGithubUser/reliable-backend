@@ -317,12 +317,17 @@ while (true)
 {
     try
     {
+        // Somebody skipped this message: it stays skipped, also after you empty the id table to rebuild the read model.
+        // Text() is the payload as the dead-letter table stores it. Another payload means another message.
+        var (keyHasOpen, skippedPayload) = message.Key is null ? (false, null) : await FindDeadLettersAsync(message.Key, messageId, ct);
+        if (skippedPayload == Text(message.Value)) return;
+
         // An earlier message of this entity is parked: park this one behind it, or it is applied out of order.
-        if (message.Key is { } key &amp;&amp; await HasOpenDeadLettersAsync(key, ct))
+        if (message.Key is { } key &amp;&amp; keyHasOpen)
         {
             // Inserts only while an earlier message is still open, and locks that row, so a replay cannot finish in between.
             if (await ParkBehindOpenAsync(messageId, key, type, message.Value, ct)) return;
-            if (await HasOpenDeadLettersAsync(key, ct)) return;   // an earlier delivery parked it already
+            if ((await FindDeadLettersAsync(key, messageId, ct)).KeyHasOpen) return;   // an earlier delivery parked it already
             // Otherwise a replay has just resolved the last open message: handle this one.
         }
 
@@ -365,7 +370,7 @@ static bool IsTransient(Exception ex) =&gt; ex switch
     _ =&gt; ex.InnerException is { } inner &amp;&amp; IsTransient(inner),
 };
 </code></pre>
-<p>This is <code>HandleWithRetryAsync</code> from the loop above. It ran against a real Kafka broker and PostgreSQL, 3 runs per case. (The parking lines are newer. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">A test in reliable-orders</a> covers them.) Its limits:</p>
+<p>This is <code>HandleWithRetryAsync</code> from the loop above. It ran against a real Kafka broker and PostgreSQL, 3 runs per case. (The lines for parked and skipped messages are newer. In reliable-orders, tests cover <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">parking</a> and <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterSkippedTests.cs">skipping</a>.) Its limits:</p>
 <ul>
 <li><strong>One message can look like an outage.</strong> A query that is always too slow for it ends in a timeout, and this loop would repeat it forever. Before you wait without a limit, <a href="retries-dead-letters-dotnet.html#give-up">check that the database is really down</a>.</li>
 <li><strong>It does not poll Kafka while it waits.</strong> An outage longer than <code>max.poll.interval.ms</code> (5 minutes by default) costs the consumer its partitions. The next commit then throws, which ends the consume loop, so something has to start the consumer again. The message comes again, and the id table skips it if it was applied. See <a href="kafka-max-poll-interval-slow-handler-dotnet.html">what happens when a handler is too slow</a>.</li>
@@ -374,7 +379,7 @@ static bool IsTransient(Exception ex) =&gt; ex switch
 </ul>
 </details>
 <p><strong>Later messages of the same order must wait behind a dead letter</strong>, or they are applied out of order. The loop above parks them too, so you can replay them in order. If the parked message was itself waiting for a later one, replay that one first. The replay in reliable-orders does this for an <code>OrderPaid</code> or <code>OrderCancelled</code> that arrived before its <code>OrderPlaced</code> (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">tested</a>).</p>
-<p>Check and insert in one statement, with a row lock (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">the SQL of <code>ParkBehindOpenAsync</code></a>, and <a href="retries-dead-letters-dotnet.html#dead-letters">the table it needs</a>). If a replay finishes between a check and a plain insert, the message stays parked and nobody replays it. Store the message key with each dead letter. A crash before the offset commit repeats the insert, so it must accept a row that is there already. Do not use a plain <code>on conflict do nothing</code> for that if you keep replayed rows: when you rebuild the read model and the message fails again, its closed row stays closed, and nobody sees the failure. Use <code>on conflict (message_id) do update</code> to open a replayed row again.</p>
+<p>Check and insert in one statement, with a row lock (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">the SQL of <code>ParkBehindOpenAsync</code></a>, and <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Infrastructure/Schema.cs">the table it needs</a>; the example in the next article has its own table with other column names). If a replay finishes between a check and a plain insert, the message stays parked and nobody replays it. Store the message key with each dead letter. A crash before the offset commit repeats the insert, so it must accept a row that is there already. Do not use a plain <code>on conflict do nothing</code> for that if you keep replayed rows: when you rebuild the read model and the message fails again, its closed row stays closed, and nobody sees the failure. Use <code>on conflict (message_id) do update</code> to open a replayed row again, and give it a new number at the end of the queue. With its old number, the replay could apply it before an older message. Leave a row that somebody skipped closed. And before you rebuild, replay or skip every open dead letter: otherwise older messages are parked behind it.</p>
 <p>A dead-letter table needs an owner, an alert when it is not empty, and a way to replay. The next article goes deeper: <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</p>
 
 <h2 id="how-long-do-you-keep-processed-ids">How long do you keep processed ids?</h2>
@@ -425,7 +430,7 @@ public async Task Projector_applies_a_redelivered_message_only_once()
 <li>Hangfire: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">a job ran twice after a killed worker, a shutdown and a job longer than the invisibility timeout</a>.</li>
 </ul>
 <h2 id="corrections">Corrections and changes</h2>
-<p>25 December 2026: rewritten. New: how to find the cause, the tests with a refund API, SQL Server and a frozen copy, and what to do before you deploy.</p>
+<p>25 December 2026: rewritten. New: how to find the cause, the tests with a refund API, SQL Server and a frozen copy, and what to do before you deploy. Also corrected: if you emptied the id table and read the topic again, the dead-letter loop could apply a message that somebody had skipped.</p>
 <p>24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock.</p>
 <p>23 December 2026: the dead-letter loop counted every exception, so an outage of an API that the handler calls would have dead-lettered healthy messages; it now has the separate <code>catch</code> for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>

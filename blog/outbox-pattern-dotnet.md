@@ -182,7 +182,7 @@ class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options)
 - **Keep the `[Timestamp]` line.** On a `uint` property, Npgsql's EF Core provider (10.0.3 here) [maps it to `xmin`](https://www.npgsql.org/efcore/modeling/concurrency.html), a hidden column that PostgreSQL changes at every update. So the table needs no extra column, and the second of two concurrent saves of one order fails. In a test, 8 requests at once tried to pay the same order, 200 orders per run. Without this line, 198 to 200 orders got more than one "paid" message, each with its own id, so the consumer cannot see that they are duplicates. With it, none did (six runs each). It only guards orders that the save itself changes: if you add a message without changing the order, nothing is checked.
 - **`EnableRetryOnFailure` with your own transaction** can write a message for an order that does not exist: [how to retry it safely](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
 
-Without EF Core, send both inserts in one `NpgsqlTransaction`, as [reliable-orders](https://github.com/HungGithubUser/reliable-orders) does, the sample service behind most tests on this page.
+Without EF Core, nothing checks for two changes at once. If a change updates an existing order, run that `update` first and insert its message after it. A second change then waits for the first one, and `seq` follows the order of the changes. Send both statements in one `NpgsqlTransaction`, as [reliable-orders](https://github.com/HungGithubUser/reliable-orders) does, the sample service behind most tests on this page.
 
 ## Step 3: the relay
 
@@ -437,7 +437,7 @@ The file above is complete, but small. Add these:
   select now() - min(created_at) as oldest_unsent from outbox where published_at is null;
   ```
 
-- [ ]  **Clean up sent rows** on a schedule. The repo's [OutboxCleanup](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxCleanup.cs) deletes rows sent more than 7 days ago in batches of 1,000, and never touches unsent rows. Keep the consumer's message ids longer than Kafka keeps its messages.
+- [ ]  **Clean up sent rows** on a schedule. The repo's [OutboxCleanup](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxCleanup.cs) deletes rows sent more than 7 days ago in batches of 1,000, and never touches unsent rows. Keep the consumer's message ids [longer than the oldest message that can still come back](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#how-long-do-you-keep-processed-ids), from Kafka, from this outbox or from a dead letter. To delete them by age, add `processed_at timestamptz not null default now()` to `processed_messages`.
 
 - [ ]  **Create the topic yourself,** with 3 replicas and `min.insync.replicas` of 2. The sample lets Kafka create it on first use.
 
@@ -453,7 +453,7 @@ Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders
 
 Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction; the table now has a `seq` identity column and the relay orders by it. The producer settings now include `MessageTimeoutMs`: without it, a publish to an unreachable broker hangs for 5 minutes with the relay's transaction open.
 
-Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off `fsync`, `full_page_writes` and `synchronous_commit` by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers are lower than in the first version because the machine was busier.
+Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off `fsync`, `full_page_writes` and `synchronous_commit` by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers were lower than in the first version because the machine was busier. Since then the table was replaced once more: it now shows the six runs on GitHub's machines.
 
 Written with AI tools. Test results come from code that was actually run.
 
