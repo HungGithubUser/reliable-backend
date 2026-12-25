@@ -75,7 +75,7 @@ if (!_slots.Wait(TimeSpan.FromMilliseconds(100), ct))
     {
         consumer.Pause(consumer.Assignment);         // each time: a rebalance may have added a partition
         paused = true;
-        if (consumer.Consume(TimeSpan.Zero) is { IsPartitionEOF: false } early)
+        if (Poll(consumer, TimeSpan.Zero) is { IsPartitionEOF: false } early)   // Consume, but it logs errors that pass, such as a missing topic
         {
             _slots.Wait(ct);                         // very rare: from a partition added in this very call
             Dispatch(early, ct);
