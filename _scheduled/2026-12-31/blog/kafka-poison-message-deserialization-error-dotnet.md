@@ -16,7 +16,7 @@ One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong 
 
 - **Catch and continue:** 99 handled, offset 100 committed. The message is gone and the lag is 0.
 - **Crash, with the default auto-commit and a consumer that is closed on the way out:** also skipped. `Close()` committed offset 41 and the restart began at message 41.
-- **Crash, with auto-commit off and commit after handling:** the partition is blocked. 5 starts, 5 crashes, lag 60.
+- **Crash, with auto-commit off and commit after handling:** the partition is blocked. 5 starts, 5 crashes, lag 60. Blocked right now? [Four steps](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#blocked) move it on by hand.
 - **[The fix](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html#fix), raw bytes to a dead-letter topic and then commit:** the rest was handled and the bad message was kept byte for byte.
 
 I ran these loops against a real broker: Confluent.Kafka 2.16.0, .NET 10, Kafka from `confluentinc/cp-kafka:7.7.1`.
@@ -91,7 +91,7 @@ Scenarios 5 and 6 are the careful versions: `EnableAutoCommit = false` with `Com
 
 Nothing is lost here, which is better than scenario 4. But the partition does not move until someone changes the code or moves the offset by hand, and a restart loop does not fix it.
 
-To move it by hand, save the bad message first, stop every consumer in the group, and run `kafka-consumer-groups.sh --reset-offsets` with `--topic name:partition`, `--to-offset` set to the bad offset + 1, and `--execute`. Without the partition number the same offset is applied to every partition of the topic, and without `--execute` it is only a dry run ([Kafka documentation](https://kafka.apache.org/37/operations/basic-kafka-operations/), and [KIP-122](https://cwiki.apache.org/confluence/display/KAFKA/KIP-122%3A+Add+Reset+Consumer+Group+Offsets+tooling) for the partition form; not tested here).
+To move it by hand, save the bad message first, stop every consumer in the group, and run `kafka-consumer-groups.sh --reset-offsets` with `--topic name:partition`, `--to-offset` set to the bad offset + 1, and `--execute`. Without the partition number the same offset is applied to every partition of the topic, and without `--execute` it is only a dry run ([Kafka documentation](https://kafka.apache.org/37/operations/basic-kafka-operations/), and [KIP-122](https://cwiki.apache.org/confluence/display/KAFKA/KIP-122%3A+Add+Reset+Consumer+Group+Offsets+tooling) for the partition form). The commands to copy, also for saving the message, are in [four steps for a blocked queue](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#blocked).
 
 ## The fix: dead-letter the raw bytes, then commit
 
@@ -164,7 +164,7 @@ In scenario 7, with poison messages at offsets 40 and 99, the consumer handled 9
 - **Schema Registry.** The Avro, Protobuf and JSON Schema deserializers were not tested, and neither was a registry that cannot be reached, which is not a poison message. The loop above would dead-letter it all the same.
 - **Rebalances and more partitions.** One partition, one consumer, no rebalance during a run.
 - **Duplicates on the dead-letter topic.** The step is produce-then-commit. A crash between the two would dead-letter the same record twice on the next start. That is at-least-once, and it was not tested.
-- **Handler failures.** A message that deserializes and then fails in business logic is a different case, where retrying can help. See [Retries, backoff and dead letters in .NET](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
+- **Handler failures.** A message that deserializes and then fails in business logic is a different case, where retrying can help. See [A message keeps failing in .NET: retry it, park it, replay it safely](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
 - **Other clients and versions.** These results are for Confluent.Kafka 2.16.0. I did not test the Java client or a framework on top of Confluent.Kafka.
 
 More: [Kafka consumer offsets in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html), [Kafka consumer shutdown in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html) and [Kafka in .NET, tested: where messages get lost, duplicated or stuck](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).

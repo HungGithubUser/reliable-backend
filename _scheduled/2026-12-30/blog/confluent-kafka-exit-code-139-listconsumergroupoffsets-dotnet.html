@@ -114,10 +114,10 @@
 <pre><code class="language-bash">kubectl get pod &lt;pod&gt; -o jsonpath='{.status.containerStatuses[*].lastState.terminated.exitCode}'
 kubectl logs &lt;pod&gt; --previous --tail=20</code></pre>
 <p><strong>2. The call.</strong> Look in lag monitors, health checks and test helpers.</p>
-<pre><code class="language-bash">grep -rn "ListConsumerGroupOffsetsAsync" --include=*.cs .
+<pre><code class="language-bash">grep -rn "ListConsumerGroupOffsetsAsync" --include="*.cs" .
 dotnet list package --include-transitive | grep Confluent.Kafka
 # published folder: packages that make the call
-grep -rl "ListConsumerGroupOffsetsAsync" --include=*.dll .</code></pre>
+grep -rl "ListConsumerGroupOffsetsAsync" --include="*.dll" .</code></pre>
 <p><code>Confluent.Kafka.dll</code> itself always matches. <strong>If nothing else does, look for another bug.</strong> (A single-file publish hides the match.)</p>
 <p><strong>3. The moment.</strong> It fits if Kafka was just starting or restarting.</p>
 <p>For proof you need a native stack, from an operating system core dump or <code>gdb</code>. Another bug names another library. .NET's own <code>DOTNET_DbgEnableMiniDump=1</code> wrote no dump here.</p>
@@ -143,7 +143,7 @@ grep -rl "ListConsumerGroupOffsetsAsync" --include=*.dll .</code></pre>
 
 <h2 id="why-it-happens">Why it happens</h2>
 <p>Confluent.Kafka runs on librdkafka, a C library. When the broker answers "not the coordinator for this group", librdkafka tells the client's own consumer group to look for the coordinator again. An admin client has no consumer group, so it follows a null pointer. One built on a producer's handle has none either, and died in 2 of 2 runs.</p>
-<p><a href="https://github.com/confluentinc/librdkafka/pull/5611">The fix</a> was merged on 14 October 2026, after 2.16.0. It is in librdkafka 2.17.0-RC1, a release candidate. Older versions will not get it.</p>
+<p><a href="https://github.com/confluentinc/librdkafka/pull/5611">The fix</a> was merged on 14 October 2026, after 2.16.0. It is in the release candidates of librdkafka 2.17.0. Confluent.Kafka 2.16.0 and older do not have it.</p>
 
 <h2 id="the-workaround">The workaround</h2>
 <p>Ask through a consumer that has the group's id but never subscribes. It does not join the group, so it causes no rebalance. <code>partitions</code> is your list of <code>TopicPartition</code>:</p>

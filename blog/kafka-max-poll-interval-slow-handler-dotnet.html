@@ -130,7 +130,7 @@
 <p>To keep the test short, I set <code>max.poll.interval.ms</code> to 6 seconds and made one handler take 12. (<code>session.timeout.ms</code>, 45 seconds by default, has to go down with it: librdkafka refuses a poll interval shorter than the session timeout.) Two consumers, X and Y, share a group and a one-partition topic, and run identical code. The group is stable (X owns the partition, Y is idle) before any message is produced.</p>
 
 <h2 id="the-usual-loop-the-same-message-twice-while">The usual loop: the same message, twice, while the first is still working</h2>
-<pre><code class="language-csharp">// config: EnableAutoCommit = false (with the default true, a crash in Handle can lose the message)
+<pre><code class="language-csharp">// config: AutoOffsetReset = Earliest, EnableAutoCommit = false (with the default true, a crash in Handle can lose the message)
 while (!stoppingToken.IsCancellationRequested)
 {
     var result = consumer.Consume(stoppingToken);
@@ -150,6 +150,7 @@ while (!stoppingToken.IsCancellationRequested)
  15.1s Y revoked [0], X assigned [0], Y assigned []</code></pre>
 <p>Eight seconds after X picked up order-1 (7.9 to 8.0 s in all runs), Y received it too: the 6-second interval, plus about two seconds of rebalance. With the default interval that would be five minutes plus the rebalance.</p>
 <p>Y's handler is instant in the test, so Y processed and committed order-1 while X was still four seconds from finishing it. The log shows every message reached Y, so nothing was lost. But if the handler sends an email, charges a card or calls a non-idempotent API, that happened twice.</p>
+<p>Nothing was lost because the test sets <code>AutoOffsetReset.Earliest</code>. With <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">the default</a>, and no offset committed on the partition yet, Y started at the end of the partition: 4 of 5 messages were never handled, in 3 of 3 runs of a separate test. The fix below needs the setting too. For a group that already runs, <a href="kafka-dotnet-reliability-guide.html#first">check its offsets first</a>, or old messages can be handled again.</p>
 <h3>The errors come late, and they can stop your consumer</h3>
 <ul>
 <li><strong>X's commit fails with <code>UnknownMemberId</code></strong>, because X is no longer a member. Only its next <code>Consume</code> reports why, with <code>Local_MaxPollExceeded</code>. Both are exceptions. The test catches them; a loop that does not, ends here.</li>
@@ -159,7 +160,7 @@ while (!stoppingToken.IsCancellationRequested)
 </ul>
 
 <h2 id="fix">The fix: keep polling while the handler runs</h2>
-<pre><code class="language-csharp">// config: EnableAutoCommit = true, EnableAutoOffsetStore = false
+<pre><code class="language-csharp">// config: AutoOffsetReset = Earliest, EnableAutoCommit = true, EnableAutoOffsetStore = false
 try
 {
     while (!ct.IsCancellationRequested)

@@ -40,7 +40,7 @@ To keep the test short, I set `max.poll.interval.ms` to 6 seconds and made one h
 ## The usual loop: the same message, twice, while the first is still working
 
 ```csharp
-// config: EnableAutoCommit = false (with the default true, a crash in Handle can lose the message)
+// config: AutoOffsetReset = Earliest, EnableAutoCommit = false (with the default true, a crash in Handle can lose the message)
 while (!stoppingToken.IsCancellationRequested)
 {
     var result = consumer.Consume(stoppingToken);
@@ -71,6 +71,8 @@ Eight seconds after X picked up order-1 (7.9 to 8.0 s in all runs), Y received i
 
 Y's handler is instant in the test, so Y processed and committed order-1 while X was still four seconds from finishing it. The log shows every message reached Y, so nothing was lost. But if the handler sends an email, charges a card or calls a non-idempotent API, that happened twice.
 
+Nothing was lost because the test sets `AutoOffsetReset.Earliest`. With [the default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html), and no offset committed on the partition yet, Y started at the end of the partition: 4 of 5 messages were never handled, in 3 of 3 runs of a separate test. The fix below needs the setting too. For a group that already runs, [check its offsets first](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html#first), or old messages can be handled again.
+
 ### The errors come late, and they can stop your consumer
 
 - **X's commit fails with `UnknownMemberId`**, because X is no longer a member. Only its next `Consume` reports why, with `Local_MaxPollExceeded`. Both are exceptions. The test catches them; a loop that does not, ends here.
@@ -81,7 +83,7 @@ Y's handler is instant in the test, so Y processed and committed order-1 while X
 ## The fix: keep polling while the handler runs
 
 ```csharp
-// config: EnableAutoCommit = true, EnableAutoOffsetStore = false
+// config: AutoOffsetReset = Earliest, EnableAutoCommit = true, EnableAutoOffsetStore = false
 try
 {
     while (!ct.IsCancellationRequested)

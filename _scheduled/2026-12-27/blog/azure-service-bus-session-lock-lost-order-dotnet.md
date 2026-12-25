@@ -17,7 +17,7 @@ You use sessions in Azure Service Bus because you want messages for one key, an 
 - **One processor:** the session stalled for the 30 s I watched. This is [a bug in SDK version 7.21.0](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#stuck). On 7.20.2 the session came back by itself, but the slow message was still applied twice.
 - **Two processors:** a message was applied twice, and the stale copy landed after the newer ones. [A guard in the handler](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#guard) fixes this one.
 
-So keep renewal on, for longer than you hold one session, not only one message. Renewal can also fail, so add the guard too. If you run 7.21.0 with session processors, read about the bug first: a lost connection can trigger it as well.
+So keep renewal on, for longer than you hold one session, not only one message. Renewal can also fail, so add the guard too. If you run 7.21.0 with session processors, go back to 7.20.2 or [replace a stuck processor](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#stuck): a lost connection can trigger the bug as well.
 
 I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in [five tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs). I then ran the same scenarios three times on 7.20.2 to compare. Unless a section says otherwise, the results are from 7.21.0. All timings below (5.1 s, 8.5 s, 6.0 s) are from the emulator, not from the cloud service.
 
@@ -73,7 +73,7 @@ The text is from [Azure SDK issue 63538](https://github.com/Azure/azure-sdk-for-
 
 I ran the same case on 7.20.2, three times. The complete threw a `ServiceBusException` with `SessionLockLost`, `ProcessErrorAsync` was called once, and the processor took the session again. At about 9.8 s m1 was redelivered, and by 10.8 s all three messages were completed. The side effects were m1, m1, m2, m3: no stall, but m1 was still applied twice.
 
-**The issue is closed, but the fix is not on NuGet yet.** It was [merged on 19 November 2026](https://github.com/Azure/azure-sdk-for-net/pull/63611). On 24 December 2026, 7.21.0 is still the newest release, and the [changelog](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md) lists the fix under 7.22.0-beta.1, marked as unreleased. Until it is out, the issue gives two ways around it:
+**The issue is closed, but the fix is not on NuGet yet.** It was [merged on 19 November 2026](https://github.com/Azure/azure-sdk-for-net/pull/63611). On 25 December 2026, 7.21.0 is still the newest release, and the [changelog](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/servicebus/Azure.Messaging.ServiceBus/CHANGELOG.md) lists the fix under 7.22.0-beta.1, marked as unreleased. Until it is out, the issue gives two ways around it:
 
 - **Stay on 7.20.2** if you use session processors. Another package can bring in 7.21.0 for you: [MassTransit 9.3.1](https://www.nuget.org/packages/MassTransit.Azure.ServiceBus.Core/9.3.1), for example, needs 7.21.0 or newer; 9.2.0 still accepts 7.20.2. `dotnet list package --include-transitive` shows the version you really use.
 - **Replace the processor.** When `ProcessErrorAsync` gets an `ObjectDisposedException` with `ErrorSource` equal to `Receive`, dispose the processor and create a new one, outside the error handler. The error keeps coming, so make sure that you replace the processor only once. This also interrupts the sessions that still work. According to the issue, stopping and starting the same processor does not help. One user there [confirms that replacing it works](https://github.com/Azure/azure-sdk-for-net/issues/63538#issuecomment-6607095172). I did not test this one.
@@ -197,7 +197,7 @@ The tests are in [`ServiceBusSessionLockLostTests.cs`](https://github.com/HungGi
 - `Ordered_idempotent_guard_under_lock_loss`
 - `Plain_session_receiver_complete_after_lock_expiry`
 
-Each test prints its timeline, but the output shows only with `dotnet test --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"`. I ran the suite four times on 7.21.0 and all five passed each time. On 7.20.2 the four tests that lose a lock fail, because they assert the 7.21.0 behaviour; the 7.20.2 results above come from the printed timelines.
+Each test prints its timeline, but the output shows only with `dotnet test tests/AzureServiceBus.Tests --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"`. I ran the suite four times on 7.21.0 and all five passed each time. On 7.20.2 the four tests that lose a lock fail, because they assert the 7.21.0 behaviour; the 7.20.2 results above come from the printed timelines.
 
 Related: [Azure Service Bus peek-lock with a slow handler](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html). All the checks in one place: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 

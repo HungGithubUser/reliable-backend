@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html
 - Summary: Confluent.Kafka has idempotence off by default. After a 70 s broker freeze, 50 successful sends left 52 messages. With EnableIdempotence = true: 50.
@@ -58,7 +58,7 @@ Idempotence needs other settings, which librdkafka adjusts for you:
 
 If your own configuration conflicts, for example with `acks=1`, creating the producer fails. Brokers older than 2.8.0 also [require the `IDEMPOTENT_WRITE` permission](https://kafka.apache.org/39/getting-started/upgrade/), if you use ACLs.
 
-If a running idempotent producer reports an error with `IsFatal`, create a new one: the old producer cannot send any more.
+After a fatal error, a running idempotent producer cannot send any more: create a new one. Check `IsFatal` in `SetErrorHandler`, not in the exception from `ProduceAsync`. When I injected a fatal error, it was true in the handler and false in every exception, in 5 of 5 runs. In the handler, only log the error and set a flag; replace the producer before your next send. `Dispose` inside the handler would wait for itself (from the source, not tested).
 
 ## What to do
 

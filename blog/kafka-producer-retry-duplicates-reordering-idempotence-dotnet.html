@@ -82,7 +82,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs","description":"Confluent.Kafka has idempotence off by default. After a 70 s broker freeze, 50 successful sends left 52 messages. With EnableIdempotence = true: 50.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka producer retries without idempotence: 50 successes, 52 messages, reordered in 2 of 3 runs","description":"Confluent.Kafka has idempotence off by default. After a 70 s broker freeze, 50 successful sends left 52 messages. With EnableIdempotence = true: 50.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -125,7 +125,7 @@ idempotence on:
 <li>retries enabled.</li>
 </ul>
 <p>If your own configuration conflicts, for example with <code>acks=1</code>, creating the producer fails. Brokers older than 2.8.0 also <a href="https://kafka.apache.org/39/getting-started/upgrade/">require the <code>IDEMPOTENT_WRITE</code> permission</a>, if you use ACLs.</p>
-<p>If a running idempotent producer reports an error with <code>IsFatal</code>, create a new one: the old producer cannot send any more.</p>
+<p id="fatal">After a fatal error, a running idempotent producer cannot send any more: create a new one. Check <code>IsFatal</code> in <code>SetErrorHandler</code>, not in the exception from <code>ProduceAsync</code>. When I injected a fatal error, it was true in the handler and false in every exception, in 5 of 5 runs. In the handler, only log the error and set a flag; replace the producer before your next send. <code>Dispose</code> inside the handler would wait for itself (from the source, not tested).</p>
 
 <h2 id="what-to-do">What to do</h2>
 <ul>

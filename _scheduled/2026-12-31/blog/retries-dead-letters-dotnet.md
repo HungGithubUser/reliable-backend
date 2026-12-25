@@ -330,7 +330,7 @@ class OrderConsumer(Inbox inbox, ILogger<OrderConsumer> log) : BackgroundService
 }
 ```
 
-- **It reads raw bytes.** With a JSON or Avro deserializer in the consumer, a bad payload fails inside `Consume`, before your code can catch it with its bytes.
+- **It reads raw bytes.** With a JSON or Avro deserializer in the consumer, a bad payload fails inside `Consume`. The raw bytes are then only in `ConsumeException.ConsumerRecord`, and the `catch` above would log the error and skip the message.
 - **It commits the offset only after the message is applied or parked.** A crash in between brings the message back, and its id is already known: [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). More about [which offset to commit](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html).
 - **While one message waits, all partitions of this instance wait.** That is simple, and right for a database outage. If slow single messages are normal for you, [work on several keys at once](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html).
 

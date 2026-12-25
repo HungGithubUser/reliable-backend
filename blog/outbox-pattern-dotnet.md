@@ -289,7 +289,7 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
 
 `Acks.All` waits only for the replicas that are in sync at that moment. Set `min.insync.replicas` to 2 on a topic with 3 replicas: [the default is 1](https://kafka.apache.org/39/generated/topic_config.html), so one broker's copy can be enough to mark the row as sent. With only 2 replicas, losing one broker stops publishing to its partitions.
 
-With idempotence on, a rare error can be fatal (`Error.IsFatal`), and that producer [cannot send any more](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors) (from the docs, not tested). This sample then fails on every pass until a restart. [The repo's publisher](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/Kafka.cs) builds a new producer instead.
+With idempotence on, a rare error can be fatal, and that producer [cannot send any more](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors). This sample then fails on every pass until a restart. To recover without one, build a new producer. [The exception does not show that the error is fatal](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html#fatal): only the error handler does.
 
 ## Step 4: a consumer that skips duplicates
 

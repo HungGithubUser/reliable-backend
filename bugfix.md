@@ -55,7 +55,7 @@ I built this example to show the method. It is not client work, and AI tools hel
 
 ## How it goes
 
-1. **You describe the problem** and give read-only access to the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.
+1. **You describe the problem** first, without code. If I can take it, you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.
 2. **I reproduce it in a test.** If I cannot, I tell you what I tried, cancel the order, and do not charge you.
 3. **I fix it** and run your other tests too, if they can be run.
 4. **You get the test, the fix and the note.**
@@ -65,6 +65,7 @@ I built this example to show the method. It is not client work, and AI tools hel
 - **Messages get lost or doubled and nobody knows where.** Start with a [one-week review of one .NET service](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, no useful findings, no fee.
 - **You need new features, front-end work or someone to work on your live system.** Those are not included. For more .NET backend work than one bug, see [part-time help at €40/hour](https://hunggithubuser.github.io/reliable-backend/en.html).
 - **Your app is built with something else.** I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL. If you do not know what yours is, ask.
+- **It is a healthcare system.** I do not take those.
 
 ## Questions
 

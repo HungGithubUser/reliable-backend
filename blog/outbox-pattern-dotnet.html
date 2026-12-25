@@ -370,7 +370,7 @@ class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
 </ul>
 <h3 id="producer">Producer settings</h3>
 <p><code>Acks.All</code> waits only for the replicas that are in sync at that moment. Set <code>min.insync.replicas</code> to 2 on a topic with 3 replicas: <a href="https://kafka.apache.org/39/generated/topic_config.html">the default is 1</a>, so one broker's copy can be enough to mark the row as sent. With only 2 replicas, losing one broker stops publishing to its partitions.</p>
-<p>With idempotence on, a rare error can be fatal (<code>Error.IsFatal</code>), and that producer <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors">cannot send any more</a> (from the docs, not tested). This sample then fails on every pass until a restart. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/Kafka.cs">The repo's publisher</a> builds a new producer instead.</p>
+<p>With idempotence on, a rare error can be fatal, and that producer <a href="https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors">cannot send any more</a>. This sample then fails on every pass until a restart. To recover without one, build a new producer. <a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html#fatal">The exception does not show that the error is fatal</a>: only the error handler does.</p>
 
 <h2 id="consumer">Step 4: a consumer that skips duplicates</h2>
 <p>The outbox sends every message <strong>at least</strong> once. So the consumer saves the message id <strong>in the same transaction</strong> as its own change, and commits its Kafka offset only after that.</p>

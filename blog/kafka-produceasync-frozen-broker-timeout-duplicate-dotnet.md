@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html
 - Summary: With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.
@@ -148,7 +148,7 @@ Nothing removes the message from librdkafka's queue. Cancelling stops your wait,
 
 ## What to do
 
-- **Set `EnableIdempotence = true`.** It needs no code change, but it requires `acks=all` (already librdkafka's default), at most 5 requests in flight and retries enabled; conflicting settings fail at startup. It only deduplicates librdkafka's internal retries, not the ones your own code makes.
+- **Set `EnableIdempotence = true`.** It requires `acks=all` (already librdkafka's default), at most 5 requests in flight and retries enabled; conflicting settings fail at startup. It only deduplicates librdkafka's internal retries, not the ones your own code makes. After a rare [fatal error](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html#fatal), your code must create a new producer.
 - **Set `MessageTimeoutMs` to what your caller can wait.** The default is 5 minutes. A relay that holds a database transaction or a lease should fail sooner, for example in 10 to 30 seconds, and try again. The trade-off: this turns librdkafka's internal retries, which idempotence deduplicates, into retries by your code, which it cannot. If nothing waits for the result, follow librdkafka's manual, which [recommends a large value](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#message-timeout-considerations) to have fewer timeouts. Consumers must deduplicate either way.
 - **A transactional producer with `read_committed` consumers** is the other way to handle the timeout. It is a bigger change, and a relay that crashes after the Kafka commit but before it marks the row still sends the message twice.
 - **Treat `Local_MsgTimedOut` (even with status `NotPersisted`) and cancellation as "maybe delivered".** Decide on the error code, not on the status, and send the message again with the same id.

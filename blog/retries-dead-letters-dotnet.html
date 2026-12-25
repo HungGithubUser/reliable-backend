@@ -387,7 +387,7 @@ static class Failure
 }
 </code></pre>
 <ul>
-<li><strong>It reads raw bytes.</strong> With a JSON or Avro deserializer in the consumer, a bad payload fails inside <code>Consume</code>, before your code can catch it with its bytes.</li>
+<li><strong>It reads raw bytes.</strong> With a JSON or Avro deserializer in the consumer, a bad payload fails inside <code>Consume</code>. The raw bytes are then only in <code>ConsumeException.ConsumerRecord</code>, and the <code>catch</code> above would log the error and skip the message.</li>
 <li><strong>It commits the offset only after the message is applied or parked.</strong> A crash in between brings the message back, and its id is already known: <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>. More about <a href="kafka-consumer-offset-commit-dotnet.html">which offset to commit</a>.</li>
 <li><strong>While one message waits, all partitions of this instance wait.</strong> That is simple, and right for a database outage. If slow single messages are normal for you, <a href="kafka-parallel-consumer-dotnet.html">work on several keys at once</a>.</li>
 </ul>

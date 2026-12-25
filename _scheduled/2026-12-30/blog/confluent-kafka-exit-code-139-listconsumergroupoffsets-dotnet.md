@@ -29,10 +29,10 @@ kubectl logs <pod> --previous --tail=20
 **2. The call.** Look in lag monitors, health checks and test helpers.
 
 ```bash
-grep -rn "ListConsumerGroupOffsetsAsync" --include=*.cs .
+grep -rn "ListConsumerGroupOffsetsAsync" --include="*.cs" .
 dotnet list package --include-transitive | grep Confluent.Kafka
 # published folder: packages that make the call
-grep -rl "ListConsumerGroupOffsetsAsync" --include=*.dll .
+grep -rl "ListConsumerGroupOffsetsAsync" --include="*.dll" .
 ```
 
 `Confluent.Kafka.dll` itself always matches. **If nothing else does, look for another bug.** (A single-file publish hides the match.)
@@ -70,7 +70,7 @@ The versions in between contain the same faulty code. 2.16.0 also died in 5 of 5
 
 Confluent.Kafka runs on librdkafka, a C library. When the broker answers "not the coordinator for this group", librdkafka tells the client's own consumer group to look for the coordinator again. An admin client has no consumer group, so it follows a null pointer. One built on a producer's handle has none either, and died in 2 of 2 runs.
 
-[The fix](https://github.com/confluentinc/librdkafka/pull/5611) was merged on 14 October 2026, after 2.16.0. It is in librdkafka 2.17.0-RC1, a release candidate. Older versions will not get it.
+[The fix](https://github.com/confluentinc/librdkafka/pull/5611) was merged on 14 October 2026, after 2.16.0. It is in the release candidates of librdkafka 2.17.0. Confluent.Kafka 2.16.0 and older do not have it.
 
 ## The workaround
 
