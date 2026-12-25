@@ -15,7 +15,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Kafka[`group.instance.id`: a restart without a rebalance, but a member that is gone holds its partitions for 45 to 48 s](https://hunggithubuser.github.io/reliable-backend/blog/kafka-static-membership-group-instance-id-dotnet.html) 4 Jan 2027
 - Kafka[MsgSizeTooLarge: the client rejects at 999,958 bytes, the broker at 1,048,510](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html) 2 Jan 2027
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
-- EF Core[At 100 ms latency: `SaveChanges` of one row is 1 round trip, 4 inside your own transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html) 29 Dec 2026
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 
 ## A message was lost
 
@@ -68,6 +68,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
 - Kafka[MsgSizeTooLarge: the client rejects at 999,958 bytes, the broker at 1,048,510](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html) 2 Jan 2027
 - Kafka[One message fails four times: blocking retry, paused partition or retry topic, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html) 6 Jan 2027
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 
 ## The broker or the database went down or froze
 

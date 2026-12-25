@@ -12,10 +12,10 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 ## Newest posts
 
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 - EF Core[At 100 ms latency: `SaveChanges` of one row is 1 round trip, 4 inside your own transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html) 29 Dec 2026
 - MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
-- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 
 ## A message was lost
 
@@ -66,6 +66,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Kafka[One hung transaction held back all later messages on its partition for 17 s, with a 10 s timeout](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html) 17 Dec 2026
 - Npgsql["The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html) 17 Dec 2026
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 
 ## The broker or the database went down or froze
 

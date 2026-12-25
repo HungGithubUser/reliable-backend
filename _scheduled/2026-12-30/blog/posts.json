@@ -1,0 +1,92 @@
+[
+  {
+    "slug": "outbox-listen-notify-dotnet",
+    "date": "16 December 2026",
+    "title": "Outbox relay latency in .NET: polling vs PostgreSQL LISTEN/NOTIFY, measured",
+    "description": "A polling outbox relay adds half its interval to every message. Measured in .NET with Npgsql and PostgreSQL 17: 99–114 ms median with 200 ms polling, under 1 ms with LISTEN/NOTIFY, and the cost: NOTIFY serializes commits, halving throughput at 32 concurrent writers."
+  },
+  {
+    "slug": "outbox-commit-order-postgresql",
+    "date": "16 December 2026",
+    "title": "The outbox relay that silently skips messages: sequence ids and commit order in PostgreSQL",
+    "description": "A relay or projection that reads \"id > last seen id\" loses rows that commit late, with no error. Why sequence order is not commit order in PostgreSQL, and three fixes (unpublished rows, an xid8 and pg_snapshot_xmin watermark, the WAL), each proven with tests on PostgreSQL 17."
+  },
+  {
+    "slug": "kafka-parallel-consumer-dotnet",
+    "date": "16 December 2026",
+    "title": "Per-key parallel Kafka consumers in .NET: over 20x throughput without breaking order or losing offsets",
+    "description": "A Kafka consumer handles one message per partition at a time. How to run different keys in parallel in .NET with Confluent.Kafka while each key stays in order, commit only offsets that are safe, and drain in-flight work on rebalance, with tests on a real broker."
+  },
+  {
+    "slug": "kafka-outbox-relay-linger-ms-dotnet",
+    "date": "16 December 2026",
+    "title": "One line made my .NET Kafka outbox relay over 10 times faster",
+    "description": "An outbox relay that awaits each Confluent.Kafka ProduceAsync pays librdkafka's default linger.ms of 5 ms per message. Measured in .NET: under 200 msg/s with the default, 2,400 to 5,400 with linger.ms=0, 10,000 to 42,000 pipelined, and the ordering catch that comes with pipelining."
+  },
+  {
+    "slug": "rabbitmq-dead-letter-queue-dotnet",
+    "date": "16 December 2026",
+    "title": "RabbitMQ dead-letter queues in .NET: setup, delayed retries, and the nack that keeps looping",
+    "description": "How to set up a RabbitMQ dead-letter queue in .NET with RabbitMQ.Client 7, add delayed retries with x-death counts, and avoid two traps confirmed on RabbitMQ 4.4: PRECONDITION_FAILED on existing queues, and requeue: true looping past the delivery limit."
+  },
+  {
+    "slug": "eshop-messaging-reliability-review",
+    "date": "16 December 2026",
+    "title": "Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop",
+    "description": "A reliability review of the messaging path in dotnet/eShop: failed messages acked and lost, an outbox that never re-sends, no publisher confirms, and a handler that removes stock twice. Each finding proven by a failing test, with the fix."
+  },
+  {
+    "slug": "fixing-reliability-review-findings",
+    "date": "15 December 2026",
+    "title": "Fixing reliability findings in a .NET Kafka service: failing test first, then the smallest fix that holds",
+    "description": "Three findings from a reliability review, fixed the way a fix sprint should: a test that fails for the right reason, the smallest change that makes it pass, and why the obvious alternatives were worse. Transient errors vs poison messages, the Seek that keeps a consumer from skipping a message, and one relay at a time with an advisory lock."
+  },
+  {
+    "slug": "reliability-review-checklist",
+    "date": "15 December 2026",
+    "title": "How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase",
+    "description": "A one-week reliability review in five steps, with the code searches that find most lost, duplicated and reordered messages, a severity scale, and the seven findings it produced in a service written to demonstrate good practice."
+  },
+  {
+    "slug": "testing-distributed-failure-testcontainers",
+    "date": "15 December 2026",
+    "title": "Testing distributed failure in .NET with Testcontainers: freeze the broker, replay the duplicates, feed it poison",
+    "description": "Happy-path integration tests prove almost nothing about reliability. How to break real Kafka and PostgreSQL on purpose in xUnit tests, how to assert that something did not happen, and the bug these tests found in my own example code."
+  },
+  {
+    "slug": "optimistic-concurrency-event-sourcing-dotnet",
+    "date": "15 December 2026",
+    "title": "Optimistic concurrency in event sourcing: how two requests both \"succeed\" and break your data",
+    "description": "The lost update is the oldest concurrency bug in business software, and event sourcing does not prevent it by itself. Expected versions, retrying the decision instead of the write, and the same idea in EF Core and Marten."
+  },
+  {
+    "slug": "kafka-ordering-dotnet",
+    "date": "15 December 2026",
+    "title": "Ordering with Kafka in .NET: partitions, keys and what \"in order\" really means",
+    "description": "Kafka promises order, with conditions. Where messages get reordered between your database and your consumer, the .NET partitioner default that surprises Java teams, and how to design so that order matters less."
+  },
+  {
+    "slug": "retries-dead-letters-dotnet",
+    "date": "15 December 2026",
+    "title": "Retries, backoff and dead letters in .NET: failing without losing messages",
+    "description": "A retry loop is the easiest reliability code to write and the easiest to get wrong. When to retry, how long to wait, when to give up, and how to build a dead-letter store someone can actually work with."
+  },
+  {
+    "slug": "idempotent-consumers-dotnet",
+    "date": "15 December 2026",
+    "title": "Idempotent consumers in .NET: making at-least-once delivery safe",
+    "description": "Every reliable message pipeline delivers some messages twice. Here is how to make duplicates harmless in a .NET Kafka consumer, why a Redis \"seen\" cache is not enough, and where idempotency quietly breaks."
+  },
+  {
+    "slug": "outbox-pattern-dotnet",
+    "date": "15 December 2026",
+    "title": "The outbox pattern in .NET without a framework (and the 3 bugs it prevents)",
+    "description": "Your service saved the order but the event never reached Kafka. Here is a transactional outbox in plain ASP.NET Core, Npgsql and Confluent.Kafka, with tests."
+  },
+  {
+    "slug": "confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet",
+    "date": "30 December 2026",
+    "title": "Exit code 139 with Confluent.Kafka: the admin call that kills a .NET process",
+    "description": "ListConsumerGroupOffsetsAsync can end your .NET process without an exception, in Confluent.Kafka 2.0.2 to 2.16.0. How to recognise and avoid it."
+  }
+]

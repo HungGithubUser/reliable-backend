@@ -69,6 +69,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Kafka[MsgSizeTooLarge: the client rejects at 999,958 bytes, the broker at 1,048,510](https://hunggithubuser.github.io/reliable-backend/blog/kafka-message-size-too-large-dotnet.html) 2 Jan 2027
 - Kafka[One message fails four times: blocking retry, paused partition or retry topic, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-retry-blocking-vs-retry-topic-dotnet.html) 6 Jan 2027
 - Kafka[A consumer behind on a backlog queued 65 MB outside the managed heap and grew by 96 MB](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-memory-queued-max-messages-dotnet.html) 8 Jan 2027
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 
 ## The broker or the database went down or froze
 

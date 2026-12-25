@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog: Kafka, RabbitMQ and PostgreSQL reliability in .NET</title>
+<meta name="description" content="Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/index.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Blog: Kafka, RabbitMQ and PostgreSQL reliability in .NET">
+<meta property="og:description" content="Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  .jump { border:1px solid var(--line); border-radius:10px; padding:14px 18px; background:#fff; margin:0 0 8px; }
+  .jump p { margin:0 0 6px; } .jump p:last-child { margin:0; }
+  .jump a { display:inline-block; margin:2px 14px 2px 0; }
+  .topics li { margin:9px 0; }
+  .tech { display:inline-block; font-size:.8rem; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 6px; margin-right:6px; background:#fff; white-space:nowrap; }
+  .when { color:var(--muted); font-size:.8rem; white-space:nowrap; }
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <h1>Blog</h1>
+  <p class="lead">Practical notes on making .NET backends reliable. Every example is runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. Follow new posts by <a href="feed.xml">RSS</a> or <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/blog-index">email</a> (one short email per new article, unsubscribe any time).</p>
+  <p><b>Is this happening in your own system?</b> Send me one consumer or handler and I reply in writing within 3 working days, free. <a href="../review.html?utm_source=blog&amp;utm_campaign=blog-index#free" data-goatcounter-click="free/blog-index">How the free first look works</a> · <a href="../en.html" data-goatcounter-click="services/blog-index">All services and prices</a></p>
+  <nav class="jump" aria-label="Find a post">
+    <p><b>What went wrong?</b></p>
+    <p><a href="#lost">A message was lost</a><a href="#twice">It ran twice</a><a href="#stuck">Consumer stuck or failing</a><a href="#outage">Broker or database outage</a><a href="#shutdown">Shutdown and deploy</a><a href="#outbox">Outbox</a><a href="#order">Ordering and throughput</a><a href="#database">PostgreSQL writes and locks</a></p>
+    <p><b>Or start from the technology:</b> <a href="kafka-dotnet-reliability-guide.html">Kafka</a><a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ</a><a href="masstransit-dotnet-reliability-guide.html">MassTransit</a><a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL</a></p>
+    <p><b>Also:</b> <a href="#reviews">Code reviews and test methods</a><a href="#ai">AI-written code</a><a href="#owners">Not a developer?</a></p>
+  </nav>
+  <h2 id="newest">Newest posts</h2>
+  <ul class="post-list topics" id="newest-list">
+      <li><span class="tech">Kafka</span><a href="confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html">Exit code 139 and no exception: <code>ListConsumerGroupOffsetsAsync</code> killed the process in 5 of 5 runs</a> <span class="when">30 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> of one row is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
+      <li><span class="tech">MassTransit to Wolverine</span><a href="migrate-masstransit-v8-to-wolverine-dotnet.html">Leaving MassTransit v8: Wolverine took over the queue, but not the rows in <code>OutboxMessage</code> or the messages in <code>_error</code></a> <span class="when">28 Dec 2026</span></li>
+      <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
+      <li><span class="tech">Claude Code</span><a href="claude-code-jira-ticket-to-pr.html">Claude Code + Jira: from ticket to pull request, with approval steps</a> <span class="when">25 Dec 2026</span></li>
+  </ul>
+  <h2 id="lost">A message was lost</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Kafka</span><a href="kafka-consumer-offset-commit-dotnet.html">The default offset settings can commit a message you never processed; <code>Commit</code> per message managed 1,600–3,500 msg/s</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">SIGKILL mid-handler under auto-commit: the message was already committed, and lost</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">A new consumer group skipped all 10 existing messages (default <code>auto.offset.reset</code>)</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-publisher-confirms-dotnet.html">Without publisher confirms, 20 publishes succeed and 10 messages vanish</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">With <code>autoAck</code>, none of the 10 pushed messages came back after a consumer crash</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">Quorum queue delivery limit: 21 deliveries, then the message is dropped</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Wolverine</span><a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">RabbitMQ outage: Buffered sending dropped the oldest 100 of 200 messages without an error</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="evolutionary-architecture-masstransit-outbox-review.html">With the bus outbox, Publish after SaveChanges silently drops the event</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="outbox-commit-order-postgresql.html">An outbox relay that reads "id &gt; last seen id" loses rows that commit late, with no error</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Redis Streams</span><a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">A crashed consumer's message stays pending until <code>XAUTOCLAIM</code></a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Interactive</span><a href="crash-map.html">Crash map: enter your handler's steps and see what the customer gets if it stops after each one</a> <span class="when">24 Dec 2026</span></li>
+      <li><span class="tech">MassTransit to Wolverine</span><a href="migrate-masstransit-v8-to-wolverine-dotnet.html">Leaving MassTransit v8: Wolverine took over the queue, but not the rows in <code>OutboxMessage</code> or the messages in <code>_error</code></a> <span class="when">28 Dec 2026</span></li>
+  </ul>
+  <h2 id="twice">A message or job ran twice</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Any broker</span><a href="idempotent-consumers-dotnet.html">Idempotent consumers: making at-least-once delivery safe</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-max-poll-interval-slow-handler-dotnet.html">A 12 s handler with <code>max.poll.interval.ms</code> at 6 s: a second instance processed the same message</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">Producer retries without idempotence: 50 successes, 52 messages in the partition</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">Frozen broker: <code>ProduceAsync</code> was still pending after 120 s and the message was written twice</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html">After a broker freeze <code>Commit</code> threw UnknownMemberId, and the message was sometimes processed twice</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">SIGKILL mid-handler: with <code>StoreOffset</code> or <code>Commit</code> the message ran twice</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html">A consumer crash with prefetch 5 requeues exactly the 5 held messages, flagged Redelivered</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-consumer-timeout-dotnet.html">With a 5 s consumer timeout, RabbitMQ 4.4 redelivered after about 5 s, and the late ack raised no error</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">A message that keeps coming back is delivered 21 times before the delivery limit stops it</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">The connection closed before the ack: both messages ran again, 4 side effects for 2 messages</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">EF Core inbox: a duplicate after the detection window (30 min by default) ran the consumer twice</a> <span class="when">19 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">EF Core inbox: concurrent duplicates ran the consumer once, and each losing copy went to <code>_error</code></a> <span class="when">21 Dec 2026</span></li>
+      <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-peek-lock-slow-handler-dotnet.html">Lock renewal off: an 8-second handler on a 5-second lock ran 10 times</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Hangfire</span><a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">A job longer than the invisibility timeout (30 min by default) was started a second time</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">HttpClient</span><a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html"><code>AddStandardResilienceHandler</code> defaults: a 12 s server made 3 orders from one POST</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html"><code>EnableRetryOnFailure</code> against a frozen PostgreSQL: the retry doubled a row and reported success</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Redis Streams</span><a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">A consumer slower than the claim's min-idle-time gets its message processed twice</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: a naive select-then-update ran each job 5 to 7 times</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
+      <li><span class="tech">Interactive</span><a href="crash-map.html">Crash map: enter your handler's steps and see what the customer gets if it stops after each one</a> <span class="when">24 Dec 2026</span></li>
+  </ul>
+  <h2 id="stuck">The consumer is stuck, slow or keeps failing</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Any broker</span><a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters: failing without losing messages</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-consumer-timeout-dotnet.html">Consumer timeout: RabbitMQ 4.1 acted after 60 s and closed the whole channel</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-dead-letter-queue-dotnet.html">Dead-letter queues: setup, delayed retries, and the nack that keeps looping</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">Poison messages: <code>Interval(3, 1 s)</code> delayed every message behind it by at least 3 s</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-transactions-read-committed-dotnet.html">One hung transaction held back all later messages on its partition for 17 s, with a 10 s timeout</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Npgsql</span><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html">Exit code 139 and no exception: <code>ListConsumerGroupOffsetsAsync</code> killed the process in 5 of 5 runs</a> <span class="when">30 Dec 2026</span></li>
+  </ul>
+  <h2 id="outage">The broker or the database went down or froze</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">MassTransit</span><a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">Publish without a token on a frozen RabbitMQ never threw (pending 150+ s), and a cancelled publish was still delivered</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Wolverine</span><a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">20 s RabbitMQ outage: the durable outbox delivered 200 of 200, Inline and Buffered lost messages</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html"><code>ProduceAsync</code> on a frozen broker with a 10 s timeout: NotPersisted, yet the message was in the topic</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html"><code>Commit</code> blocked for the full 20, 60 or 90 s broker freeze</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Npgsql</span><a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html">Frozen PostgreSQL: a 30-second command timeout takes 60 s, and a COMMIT that failed had committed</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Npgsql</span><a href="npgsql-connection-pool-after-postgresql-restart.html">After a PostgreSQL restart: 1 of 20 sequential requests failed, and all 10 of a concurrent burst</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html"><code>EnableRetryOnFailure</code> against a frozen PostgreSQL: 23505 for a row that was saved</a> <span class="when">17 Dec 2026</span></li>
+  </ul>
+  <h2 id="shutdown">Shutdown, crash and deploy</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Kafka</span><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">Without <code>Close()</code>, the partition waited 44–47 s for the session timeout</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">.NET 10</span><a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">One unhandled exception in a BackgroundService stopped the whole host with exit code 0</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">Cooperative-sticky: a rolling switch fails with InconsistentGroupProtocol and the new pods sit idle</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Hangfire</span><a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">Graceful shutdown re-ran the job at once; a killed worker's job ran again after the invisibility timeout (30 min by default)</a> <span class="when">17 Dec 2026</span></li>
+  </ul>
+  <h2 id="outbox">Outbox: save the data and publish the message together</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Kafka, PostgreSQL</span><a href="outbox-pattern-dotnet.html">The outbox pattern without a framework, and the 3 bugs it prevents</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="outbox-publish-failure-strategies-dotnet.html">When a publish fails: marking the row processed lost a message, stopping left 3 stuck</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="outbox-commit-order-postgresql.html">The relay that silently skips messages: sequence order is not commit order</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-retry-strategy-transaction-outbox-dotnet.html"><code>EnableRetryOnFailure</code> around an outbox transaction left 1 order and 2 outbox messages</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Wolverine</span><a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Durable outbox: 200 orders committed during a 20 s RabbitMQ outage, all 200 delivered</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="evolutionary-architecture-masstransit-outbox-review.html">Bus outbox: Publish after SaveChanges drops the event, on MassTransit 8.3.2 and 8.5.13</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="outbox-listen-notify-dotnet.html">Relay latency: 106–110 ms median with 200 ms polling, about 1 ms with LISTEN/NOTIFY, which caps commits</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="outbox-polling-vs-debezium-dotnet.html">Relay: polling vs Debezium, and when each is worth it</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-outbox-relay-linger-ms-dotnet.html"><code>linger.ms = 0</code> made the outbox relay over 10 times faster</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">MassTransit to Wolverine</span><a href="migrate-masstransit-v8-to-wolverine-dotnet.html">Leaving MassTransit v8: Wolverine took over the queue, but not the rows in <code>OutboxMessage</code> or the messages in <code>_error</code></a> <span class="when">28 Dec 2026</span></li>
+  </ul>
+  <h2 id="order">Ordering and throughput</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Kafka</span><a href="kafka-ordering-dotnet.html">Partitions, keys and what "in order" really means</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-adding-partitions-key-ordering-dotnet.html">Going from 3 to 6 partitions moved 508 of 1,000 keys</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">Producer retries without idempotence reordered messages in 2 of 3 runs</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-parallel-consumer-dotnet.html">Per-key parallel consumers: over 20x throughput without breaking order or losing offsets</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
+  </ul>
+  <h2 id="database">Concurrent writes, locks and retries on PostgreSQL</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">EF Core</span><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">20 concurrent handlers without a concurrency token: 19 of 20 updates vanish silently</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html">SERIALIZABLE gives 40001 instead of lost updates; retrying only the write still lost 19</a> <span class="when">18 Dec 2026</span></li>
+      <li><span class="tech">Event sourcing</span><a href="optimistic-concurrency-event-sourcing-dotnet.html">Optimistic concurrency: how two requests both "succeed" and break your data</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">Npgsql</span><a href="npgsql-transient-errors-retries-dotnet.html">What <code>IsTransient</code> covers, and a retry inside an aborted transaction that fails with 25P02</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="postgresql-advisory-lock-leader-election-dotnet.html">Leader election with an advisory lock: which connection holds it matters</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">PgBouncer</span><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">PgBouncer 1.26.1 in transaction mode: two instances both got one session advisory lock</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">PostgreSQL</span><a href="postgresql-job-queue-skip-locked-dotnet.html">Job queue: <code>FOR UPDATE SKIP LOCKED</code> ran each of 400 jobs once, 4 to 8 times faster</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">EF Core</span><a href="ef-core-npgsql-round-trips-latency-toxiproxy-dotnet.html">At 100 ms latency: <code>SaveChanges</code> of one row is 1 round trip, 4 inside your own transaction</a> <span class="when">29 Dec 2026</span></li>
+  </ul>
+  <h2 id="guides">Guides: every post for one technology</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Kafka</span><a href="kafka-dotnet-reliability-guide.html">Kafka in .NET, tested: where messages get lost, duplicated or stuck</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">RabbitMQ</span><a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested: where messages get lost, duplicated or stuck</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">MassTransit</span><a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability: what the tests showed</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">EF Core, PostgreSQL</span><a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability: what the tests showed</a> <span class="when">17 Dec 2026</span></li>
+  </ul>
+  <h2 id="reviews">Code reviews and test methods</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Review</span><a href="eshop-messaging-reliability-review.html">Microsoft's eShop: four ways a .NET RabbitMQ app loses or duplicates messages</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Review</span><a href="eshop-modular-monoliths-outbox-review.html">EshopModularMonoliths' outbox: two overlapping processors delivered 20 checkouts 40 times</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Review</span><a href="evolutionary-architecture-masstransit-outbox-review.html">evolutionary-architecture-by-example: a MassTransit outbox bug worth checking for</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Review</span><a href="modular-monolith-with-ddd-outbox-review.html">modular-monolith-with-ddd: what I would change in its outbox and inbox before production</a> <span class="when">16 Dec 2026</span></li>
+      <li><span class="tech">Method</span><a href="reliability-review-checklist.html">A one-week reliability review in five steps, and the seven findings it produced</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">Method</span><a href="fixing-reliability-review-findings.html">Fixing review findings: failing test first, then the smallest fix that holds</a> <span class="when">15 Dec 2026</span></li>
+      <li><span class="tech">Testing</span><a href="testing-distributed-failure-testcontainers.html">Testcontainers: freeze the broker, replay the duplicates, feed it poison</a> <span class="when">15 Dec 2026</span></li>
+  </ul>
+  <h2 id="ai">AI-written code and coding agents</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Tested</span><a href="ai-written-code-in-production.html">30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">Claude Code</span><a href="claude-code-jira-ticket-to-pr.html">Claude Code + Jira: from ticket to pull request, with approval steps</a> <span class="when">25 Dec 2026</span></li>
+  </ul>
+  <h2 id="owners">Not a developer? For founders and product owners</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">No code</span><a href="charged-or-emailed-twice.html">Customers are charged or emailed twice: how to find out why</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">No code</span><a href="breaks-when-everyone-joins-at-once.html">It works in testing and breaks when everyone joins at once</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">No code</span><a href="is-the-bug-really-fixed.html">Is the bug really fixed? Ask for the test that failed before</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">No code</span><a href="what-a-backend-review-should-find.html">Paying for a backend review? Check these five things first</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">No code</span><a href="ai-written-code-in-production.html">Is AI-written code ready for production? 30 versions of one payment service, tested</a> <span class="when">23 Dec 2026</span></li>
+  </ul>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-index-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

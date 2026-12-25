@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka in .NET: messages lost, duplicated or out of order</title>
+<meta name="description" content="Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Kafka in .NET: messages lost, duplicated or out of order">
+<meta property="og:description" content="Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-30","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Kafka in .NET, tested: where messages get lost, duplicated or stuck</h1>
+  <p class="meta">Duong Quang Hung · 17 December 2026 · A guide to the Kafka articles on this site · <a href="https://github.com/HungGithubUser/reliable-orders">the tests</a></p>
+<p>What do you see in your .NET service? Find the symptom, read the one-line answer, and open the post for the test and the fix.</p>
+<ul>
+<li><a href="#lost"><b>Messages are missing</b></a>: the offset was committed before the handler finished, a new group started at the end of the topic, or the event was never published.</li>
+<li><a href="#twice"><b>Messages are processed twice</b></a>: a slow handler, a producer retry, or a timeout that was taken for a failure.</li>
+<li><a href="#stuck"><b>The consumer is stuck or stopped</b></a>: a frozen broker, an open transaction, an unhandled exception, or a deploy without <code>Close()</code>.</li>
+<li><a href="#order"><b>Messages arrive out of order</b></a>: a changed partition count, two partitioners, or two outbox relays.</li>
+<li><a href="#slow"><b>It is too slow</b></a>: one wait per message, in the producer or in the consumer.</li>
+<li><a href="#database"><b>The database behind the consumer fails</b></a>: lost updates, or "The connection pool has been exhausted".</li>
+</ul>
+<p>Starting a new service? Go straight to <a href="#settings">the settings that matter most</a>.</p>
+<p>The posts use Confluent.Kafka. Every post that makes a measured claim links its tests, which run against a real broker with Testcontainers, and gives their limits.</p>
+
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#lost">Messages are missing</a></li>
+<li><a href="#twice">Messages are processed twice</a></li>
+<li><a href="#stuck">The consumer is stuck or stopped</a></li>
+<li><a href="#order">Messages arrive out of order</a></li>
+<li><a href="#slow">It is too slow</a></li>
+<li><a href="#database">The database behind the consumer fails</a></li>
+<li><a href="#settings">The settings that matter most</a></li>
+<li><a href="#checking-your-own-service">Checking your own service</a></li>
+</ol></details></nav>
+
+<h2 id="lost">Messages are missing</h2>
+<ul>
+<li><a href="kafka-consumer-offset-commit-dotnet.html">A message was never handled after a crash</a>: with the default settings, the offset can be committed while your handler is still running. Set <code>EnableAutoOffsetStore = false</code>, call <code>StoreOffset</code> after the handler, and <code>Seek</code> back when it fails. Only adding <code>Commit</code> after the handler does not help: auto-commit is still on, and the message was lost in 5 of 5 runs.</li>
+<li><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">The pod was killed in the middle of a message</a>: with the default settings, a SIGKILL during the handler lost the message. With the offset stored after the handler, or committed there with <code>EnableAutoCommit = false</code>, the next consumer got it again.</li>
+<li><a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">A new consumer group does not see the old messages</a>: a group without committed offsets starts at the end of the partition, because <code>auto.offset.reset</code> defaults to <code>latest</code>. Set <code>AutoOffsetReset = Earliest</code> if it must not miss anything.</li>
+<li><a href="outbox-pattern-dotnet.html">The order was saved, but its event never reached Kafka</a>: saving and publishing are two writes, and a crash between them loses the event. Write it to an outbox table in the same transaction, and let a relay publish it.</li>
+<li><a href="outbox-commit-order-postgresql.html">The outbox relay skips a row</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, because sequence order is not commit order in PostgreSQL. Ask for unpublished rows instead.</li>
+</ul>
+
+<h2 id="twice">Messages are processed twice</h2>
+<ul>
+<li><a href="kafka-max-poll-interval-slow-handler-dotnet.html">A handler is slow</a>: when it outruns <code>max.poll.interval.ms</code>, a second instance gets the same message. Pause the whole assignment and keep polling; pausing only one partition skipped 4 of 20 messages.</li>
+<li><a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">The topic itself holds a message twice</a>: after a broker freeze, 50 successful <code>ProduceAsync</code> calls left 52 messages. With <code>EnableIdempotence = true</code> there were 50, in order.</li>
+<li><a href="kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html"><code>ProduceAsync</code> timed out, so you sent it again</a>: the error said <code>NotPersisted</code>, but the message was in the topic. Treat a timeout as "maybe delivered", and retry with the same message id.</li>
+<li><a href="idempotent-consumers-dotnet.html">Whatever the cause</a>: a pipeline that loses nothing delivers some messages twice. Insert the message id in the same transaction as the change, and skip the message if the id is already there.</li>
+</ul>
+
+<h2 id="stuck">The consumer is stuck or stopped</h2>
+<ul>
+<li><a href="retries-dead-letters-dotnet.html">One message keeps failing: when to retry, and when to give up</a>: retry only what a later attempt can fix, wait longer each time, then park the message where someone looks at it, so that the partition can move on.</li>
+<li><a href="kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html"><code>Commit</code> hangs, or throws <code>UnknownMemberId</code></a>: <code>Commit</code> has no timeout and blocked for the whole broker freeze, up to 90 seconds. After the exception, the offset may or may not be saved.</li>
+<li><a href="kafka-transactions-read-committed-dotnet.html">Some partitions stop, and the producers look healthy</a>: one unfinished Kafka transaction holds back every later message on its partition for <code>read_committed</code> consumers, until the broker times it out. <code>read_uncommitted</code> consumers do not wait, but they also see aborted messages.</li>
+<li><a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">The whole service stopped, with exit code 0</a>: one unhandled exception in a <code>BackgroundService</code> stops the host. Up to .NET 10 the exit code is still 0, so some supervisors do not restart it.</li>
+<li><a href="confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html">The process died with exit code 139 and no exception</a>: in Confluent.Kafka 2.0.2 to 2.16.0, <code>ListConsumerGroupOffsetsAsync</code> on an admin client can crash it while Kafka is starting. Read the offsets with <code>Consumer.Committed</code>.</li>
+<li><a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html">Partitions wait after each deploy</a>: <code>Dispose</code> does not leave the group. Without <code>Close()</code> the partition waited 44 to 47 seconds, with it 2 seconds.</li>
+<li><a href="kafka-cooperative-sticky-rebalancing-dotnet.html">New pods get no partitions during a rolling deploy</a>: you cannot switch a running group from the default to cooperative-sticky that way. Stop every old consumer, wait until the group is empty, then start the new ones. A move from cooperative-sticky to <code>group.protocol=consumer</code> needs the same stop; from the default setting, a rolling deploy worked on Kafka 4.1.</li>
+</ul>
+
+<h2 id="order">Messages arrive out of order</h2>
+<ul>
+<li><a href="kafka-ordering-dotnet.html">Events of one order swap places</a>: Kafka keeps order inside one partition only. Use the same key, publish and handle one after another per key, and let the consumer check a version.</li>
+<li><a href="kafka-adding-partitions-key-ordering-dotnet.html">It started after adding partitions, or next to a Java producer</a>: going from 3 to 6 partitions moved 508 of 1,000 keys. librdkafka's default partitioner and the Java-compatible murmur2 option disagree on 839 of them.</li>
+<li><a href="postgresql-advisory-lock-leader-election-dotnet.html">Two outbox relays publish at the same time</a>: a leader that lost its lock connection kept publishing next to the new one. Take the lock on its own connection, and do the relay's database work through it.</li>
+</ul>
+
+<h2 id="slow">It is too slow</h2>
+<ul>
+<li><a href="kafka-outbox-relay-linger-ms-dotnet.html">The outbox relay stays under 200 messages a second</a>: awaiting each <code>ProduceAsync</code> pays the 5 ms default <code>linger.ms</code> per message. <code>LingerMs = 0</code> gave 2,400 to 5,400, depending on the machine.</li>
+<li><a href="kafka-consumer-offset-commit-dotnet.html">The consumer stays at a few thousand messages a second</a>: a <code>Commit</code> per message capped it at 1,600–3,500. <code>StoreOffset</code> with a background commit does not wait for the broker.</li>
+<li><a href="kafka-parallel-consumer-dotnet.html">One partition cannot keep up</a>: run different keys in parallel, keep each key in order, and commit only up to the lowest message still running.</li>
+<li><a href="outbox-listen-notify-dotnet.html">Events leave the outbox late</a>: the median wait was 106–110 ms with a poll every 200 ms, and about 1 ms with LISTEN/NOTIFY. But commits that notify run one at a time: about 1,000 a second on the test SSD, where 32 writers without the trigger reached 4,600 to 8,900.</li>
+<li><a href="outbox-polling-vs-debezium-dotnet.html">Should Debezium replace the relay?</a> Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation, not from a test.</li>
+</ul>
+
+<h2 id="database">The database behind the consumer fails</h2>
+<ul>
+<li><a href="ef-core-lost-updates-concurrent-handlers-postgresql.html">Totals are wrong after a burst</a>: read-modify-write in EF Core lost 19 of 20 reservations. An atomic update lost none.</li>
+<li><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted"</a>: holding a connection across a slow call failed 20 of 30 handlers. Making the call outside the connection served all 30.</li>
+<li><a href="postgresql-job-queue-skip-locked-dotnet.html">Jobs in a PostgreSQL table run more than once</a>: with a plain select each job ran 5 to 7 times on average. <code>FOR UPDATE SKIP LOCKED</code> ran each once, with all 8 workers busy.</li>
+<li><a href="npgsql-transient-errors-retries-dotnet.html">Which database errors should you retry?</a> Those that Npgsql marks as transient. Retry the whole transaction, never one statement.</li>
+</ul>
+<p>More of these are in <a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL reliability in .NET</a>.</p>
+
+<h2 id="settings">The settings that matter most</h2>
+<p>Names are those of Confluent.Kafka and the .NET host. They do not replace an idempotent handler.</p>
+<div style="overflow-x:auto"><table>
+<tr><th>Setting (default)</th><th>Set it to</th><th>Otherwise</th></tr>
+<tr><td><code>EnableAutoOffsetStore</code> (true)</td><td><code>false</code>, and <code>StoreOffset</code> after the handler. Never store past a message that failed</td><td>A crash can skip the message being handled</td></tr>
+<tr><td><code>AutoOffsetReset</code> (latest)</td><td><code>Earliest</code> for business events</td><td>A new group skips what is already in the topic</td></tr>
+<tr><td><code>MaxPollIntervalMs</code> (5 minutes)</td><td>Above your slowest handler, or pause the whole assignment and keep polling</td><td>A slow message is handled twice</td></tr>
+<tr><td><code>Close()</code> (not called by <code>Dispose</code>)</td><td>Call it in a <code>finally</code>. With <code>StoreOffset</code>, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do">call <code>Commit()</code> just before it</a>, in its own <code>try</code>/<code>catch</code>. Without the <code>Commit()</code>, the last message ran again in a rolling deploy</td><td>The partitions wait for the session timeout, 45 s by default</td></tr>
+<tr><td><code>ShutdownTimeout</code> (30 s)</td><td>Longer than your slowest handler, with a Kubernetes grace period longer than that</td><td>A deploy cuts the handler off</td></tr>
+<tr><td><code>EnableIdempotence</code> (false)</td><td><code>true</code></td><td>The client's own retries can duplicate and reorder</td></tr>
+<tr><td><code>MessageTimeoutMs</code> (5 minutes)</td><td>What the caller can wait, for example 10 to 30 s in a relay</td><td>A frozen or stopped broker holds the relay, and its transaction, that long</td></tr>
+<tr><td><code>LingerMs</code> (5 ms)</td><td><code>0</code>, only on a producer that awaits each message</td><td>Each message waits 5 ms</td></tr>
+<tr><td><code>Partitioner</code> (CRC32)</td><td><code>Murmur2Random</code> if Java also produces to the topic. A change on an existing topic moves keys</td><td>One key lands on two partitions</td></tr>
+</table></div>
+
+<h2 id="checking-your-own-service">Checking your own service</h2>
+<p>A stuck or slow consumer often throws no error, so watch the consumer lag: how far the group is behind. Watch it <a href="https://www.confluent.io/learn/kafka-issues-production/">for each partition</a>, not only the total. Lag that grows on one partition while the others keep up points to a stuck message or a busy key. Lag does not show lost or duplicated messages. This is general advice, not one of my tests.</p>
+<p>The questions behind the problems on this page, in one list: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=kafkahub">the .NET message processing reliability checklist</a>. For a second pair of eyes on a real service: <a href="../review.html?utm_source=blog&amp;utm_campaign=kafkahub" data-goatcounter-click="review/link-kafka-dotnet-reliability-guide">the reliability review</a>.</p>
+<p>A worked example on one Kafka service: <a href="reliability-review-checklist.html">a review in five steps and its seven findings</a>, <a href="fixing-reliability-review-findings.html">the fixes for three of them</a>, two with a failing test first, and <a href="testing-distributed-failure-testcontainers.html">tests that break Kafka and PostgreSQL on purpose</a>.</p>
+<p>The RabbitMQ side is in <a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ in .NET, tested</a>.</p>
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
+  </article>
+  <aside class="series" style="background:#fff7e6"><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-kafka-dotnet-reliability-gui#free" data-goatcounter-click="free/freelook-kafka-dotnet-reliability-gui">How it works</a></aside>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built event-driven booking and payment flows at Ascenda. <p class="cta-line">Not sure what your consumers do with a message that fails? I offer a one-week <a href="../review.html" data-goatcounter-click="review/link-kafka-dotnet-reliability-guide"><b>message-processing reliability review</b></a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing. Or start smaller: one consumer checked in three days for €180. <a href="https://github.com/HungGithubUser/eshop-reliability-review">See a sample review</a> · <a href="mailto:hungduong150698@gmail.com?subject=Reliability%20review" data-goatcounter-click="contact/blog-kafka-dotnet-reliability-guide-review">Email me</a> · <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/author">New posts by email</a></p></div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/kafka-dotnet-reliability-guide/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <aside class="series" style="background:#f4f8fc"><b>Free PDF:</b> <a href="../checklist.html?utm_source=blog&utm_campaign=checklist">The .NET Message Processing Reliability Checklist</a>, 40 checks from this series on one printable page.</aside>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-kafka-dotnet-reliability-guide-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
