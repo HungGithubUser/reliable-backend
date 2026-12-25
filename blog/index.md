@@ -11,11 +11,11 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Newest posts
 
+- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 - RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 - MassTransit[EF Core inbox: concurrent duplicates ran the consumer once, and each losing copy went to `_error`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html) 21 Dec 2026
 - MassTransit[EF Core inbox: a duplicate after the detection window (30 min by default) ran the consumer twice](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html) 19 Dec 2026
-- EF Core[SERIALIZABLE gives 40001 instead of lost updates; retrying only the write still lost 19](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html) 18 Dec 2026
 
 ## A message was lost
 
@@ -129,6 +129,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 ## AI-written code and coding agents
 
 - Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
+- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 
 ## Not a developer? For founders and product owners
 

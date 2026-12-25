@@ -104,6 +104,10 @@
 - [Break it yourself: the outbox pattern, interactive](https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.md): Crash the service, take Kafka down, redeliver messages. See how "save, then publish" loses orders, and how an outbox with an idempotent consumer copes. Published 2026-12-15.
 - [Crash map: where can your message handler lose an order or charge twice?](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.md): Put your handler's steps in your order. See what the customer gets if the process stops after each step, and the smallest change that fixes it. For Kafka and RabbitMQ. Published 2026-12-24.
 
+## More articles
+
+- [Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md): A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Published 2026-12-25.
+
 ## The author and the paid services
 
 - [Blog](https://hunggithubuser.github.io/reliable-backend/blog/index.md): Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.
