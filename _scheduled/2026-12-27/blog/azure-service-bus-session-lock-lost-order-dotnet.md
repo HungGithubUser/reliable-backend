@@ -19,7 +19,7 @@ You use sessions in Azure Service Bus because you want messages for one key, an 
 
 So keep renewal on, for longer than you hold one session, not only one message. Renewal can also fail, so add the guard too. If you run 7.21.0 with session processors, go back to 7.20.2 or [replace a stuck processor](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html#stuck): a lost connection can trigger the bug as well.
 
-I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in [five tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs). I then ran the same scenarios three times on 7.20.2 to compare. Unless a section says otherwise, the results are from 7.21.0. All timings below (5.1 s, 8.5 s, 6.0 s) are from the emulator, not from the cloud service.
+I tested this with Azure.Messaging.ServiceBus 7.21.0 against the Service Bus emulator 2.0.1, in [five tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs). I then ran the same scenarios three times on 7.20.2 to compare. Unless a section says otherwise, the results are from 7.21.0. All timings below (such as 5.1 s, 8.5 s and 6.1 s) are from the emulator, not from the cloud service.
 
 ## The setup: an 8 s handler and a 5 s lock
 
@@ -80,7 +80,7 @@ I ran the same case on 7.20.2, three times. The complete threw a `ServiceBusExce
 
 ## Case 2: default renewal: all in order
 
-With the default `MaxAutoLockRenewalDuration` of 5 minutes (the test asserts that value on a fresh options object), the same 8 s handler is fine. m1 had `DeliveryCount` 1 and completed at about 8.5 s, then m2 and m3 followed in order. No lock-lost event and no errors.
+With the default `MaxAutoLockRenewalDuration` of 5 minutes (the test asserts that value on a fresh options object), the same 8 s handler is fine. m1 had `DeliveryCount` 1 and completed after 8.5 to 8.6 s, then m2 and m3 followed in order. No lock-lost event and no errors.
 
 Excerpts from the test:
 
@@ -100,7 +100,7 @@ So the default protected this 8 s handler. The danger is in turning it off, or i
 Now run two processors on the same queue, both with renewal off. Processor A starts and takes the session. B starts one second later. Timeline from the run:
 
 - A loses the session lock at about 5.1 s.
-- B acquires the session at about 5.1 s and processes m1 (`DeliveryCount` 2), m2 and m3, all done by about 6.0 s.
+- B acquires the session at about 5.1 s and processes m1 (`DeliveryCount` 2), m2 and m3, all done by about 6.1 s.
 - A is still inside its first m1. It finishes at 8 s, and its complete throws `ObjectDisposedException`.
 
 The side effects, in the order they happened: **m1, m2, m3, m1**. m1 was applied twice, and the stale m1 landed after m3. If m1 was "set the address" and m3 was "change the address again", your data now holds the old address.
@@ -173,7 +173,7 @@ Microsoft says [the emulator is for local development and testing only](https://
 - **Keep `MaxAutoLockRenewalDuration` longer than you hold one session.** The default is 5 minutes. For a session processor that time starts when it accepts the session and does not start again for each message ([source of 7.21.0](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/SessionReceiverManager.cs); not tested here). So a busy session with many short messages can outlast it. `Timeout.InfiniteTimeSpan` is allowed, but then a handler that hangs keeps its session locked, so give the handler its own timeout. Do not set it to zero.
 - **Assume you can lose the lock even with renewal on.** Microsoft's [troubleshooting guide](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-troubleshooting-guide#message-or-session-lock-is-lost-before-lock-expiration-time) says a short network failure or the 10-minute idle timeout can detach the link, and then the lock is lost before its time is up. I did not test that. Case 3 shows what can follow.
 - **Make the handler idempotent and order-aware.** Store a per-session sequence or version in the same transaction as the side effect. Skip only duplicates; on a gap, alert and park the session.
-- **Stop work when the lock is lost, but do not count on hearing it in time.** Use the `SessionLockLostAsync` event to stop before side effects. The tests' handler does not do this. After a dropped connection the event can come late: an SDK maintainer says the processor [does not know that the lock is gone](https://github.com/Azure/azure-sdk-for-net/issues/49057#issuecomment-2749222682) until its next network operation, such as a renewal. Meanwhile another receiver can already have the message. So the event saves work, and the guard protects the data. Do not rely on `args.CancellationToken` alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in one extra run on 7.21.0.
+- **Stop work when the lock is lost, but do not count on hearing it in time.** Use the `SessionLockLostAsync` event to stop before side effects. The tests' handler does not do this. After a dropped connection the event can come late: an SDK maintainer says the processor [does not know that the lock is gone](https://github.com/Azure/azure-sdk-for-net/issues/49057#issuecomment-2749222682) until its next network operation, such as a renewal. Meanwhile another receiver can already have the message. So the event saves work, and the guard protects the data. Do not rely on `args.CancellationToken` alone: in case 1 the lock was lost at about 5 s and the token was still not cancelled at 8 s, in all three runs on 7.20.2 and in all three on 7.21.0.
 - **Handle both exception types** when you complete a message: `ServiceBusException` (check `Reason`) and `ObjectDisposedException`. A failed complete after the side effect means the message may come back, so the idempotent handler is what makes that safe.
 - **Log `SessionLockLostAsync` and watch `ProcessErrorAsync`.** In case 1 these two, and one failed complete, were the only signs of a stalled session. The SDK's remarks on `MaxAutoLockRenewalDuration` say renewal can go on briefly after a message completes and cause a few false `SessionLockLost` exceptions, so a lock-lost error in `ProcessErrorAsync` is a reason to look, not proof of a duplicate.
 - **Alert on a session that stops moving.** A queue with messages and nobody completing them is the outside view of case 1. That test handles one session at a time. With more (the default of `MaxConcurrentSessions` is 8), users in the SDK issue saw only some of the slots get stuck while the others kept working. So on 7.21.0, also alert on repeated `ObjectDisposedException` with `ErrorSource` `Receive`.
@@ -197,7 +197,7 @@ The tests are in [`ServiceBusSessionLockLostTests.cs`](https://github.com/HungGi
 - `Ordered_idempotent_guard_under_lock_loss`
 - `Plain_session_receiver_complete_after_lock_expiry`
 
-Each test prints its timeline, but the output shows only with `dotnet test tests/AzureServiceBus.Tests --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"`. I ran the suite four times on 7.21.0 and all five passed each time. On 7.20.2 the four tests that lose a lock fail, because they assert the 7.21.0 behaviour; the 7.20.2 results above come from the printed timelines.
+Each test prints its timeline, but the output shows only with `dotnet test tests/AzureServiceBus.Tests --filter "FullyQualifiedName~ServiceBusSessionLockLost" --logger "console;verbosity=detailed"`. On 7.21.0 all five passed in every run, more than 40 in all. On 7.20.2 the four tests that lose a lock fail, because they assert the 7.21.0 behaviour; the 7.20.2 results above come from the printed timelines.
 
 Related: [Azure Service Bus peek-lock with a slow handler](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html). All the checks in one place: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 
