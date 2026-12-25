@@ -215,7 +215,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
         .Sum(d =&gt; (long)d["count"]!);
 }</code></pre>
 <p>Header strings arrive as <code>byte[]</code> in RabbitMQ.Client, not <code>string</code>.</p>
-<p>Three refinements:</p>
+<p>Four refinements:</p>
 <ul>
 <li><strong>Classify errors first.</strong> A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>, with Kafka examples; the decisions are the same for RabbitMQ.</li>
 <li><strong>An outage uses up the attempts too.</strong> The code on this page counts every failure. If your database is down for longer than all the waits together (about 6 seconds with the quorum queue settings below), healthy messages end up in the parking queue or the DLQ. For longer outages, stop consuming with <code>BasicCancelAsync</code> until the database answers, so that new messages wait in the queue. Messages that were already prefetched can still use up their attempts, so be ready to replay them (by reasoning, not tested).</li>

@@ -176,7 +176,7 @@ static long RejectedCount(IReadOnlyBasicProperties props, string queue)
 
 Header strings arrive as `byte[]` in RabbitMQ.Client, not `string`.
 
-Three refinements:
+Four refinements:
 
 - **Classify errors first.** A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), with Kafka examples; the decisions are the same for RabbitMQ.
 - **An outage uses up the attempts too.** The code on this page counts every failure. If your database is down for longer than all the waits together (about 6 seconds with the quorum queue settings below), healthy messages end up in the parking queue or the DLQ. For longer outages, stop consuming with `BasicCancelAsync` until the database answers, so that new messages wait in the queue. Messages that were already prefetched can still use up their attempts, so be ready to replay them (by reasoning, not tested).
