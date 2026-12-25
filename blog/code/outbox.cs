@@ -173,14 +173,14 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
                 sent.Add(seq);
             }
         }
-        catch (ProduceException<string, string> ex) { failure = ex; }   // stop here: later messages must not overtake this one
+        catch (Exception ex) { failure = ex; }   // also when the app stops. Later messages must not overtake this one
 
         if (sent.Count > 0)
         {
             await using var mark = new NpgsqlCommand("update outbox set published_at = now() where seq = any($1)", conn, tx);
             mark.Parameters.Add(new NpgsqlParameter { Value = sent.ToArray() });
-            await mark.ExecuteNonQueryAsync(ct);
-            await tx.CommitAsync(ct);                    // a crash before this line sends the batch again
+            await mark.ExecuteNonQueryAsync(CancellationToken.None);   // not ct: a stop must not undo the marks
+            await tx.CommitAsync(CancellationToken.None);              // a crash before this line sends the batch again
         }
         return failure is null ? sent.Count : throw failure;
     }

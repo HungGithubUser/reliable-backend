@@ -262,14 +262,14 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
                 sent.Add(seq);
             }
         }
-        catch (ProduceException<string, string> ex) { failure = ex; }   // stop here: later messages must not overtake this one
+        catch (Exception ex) { failure = ex; }   // also when the app stops. Later messages must not overtake this one
 
         if (sent.Count > 0)
         {
             await using var mark = new NpgsqlCommand("update outbox set published_at = now() where seq = any($1)", conn, tx);
             mark.Parameters.Add(new NpgsqlParameter { Value = sent.ToArray() });
-            await mark.ExecuteNonQueryAsync(ct);
-            await tx.CommitAsync(ct);                    // a crash before this line sends the batch again
+            await mark.ExecuteNonQueryAsync(CancellationToken.None);   // not ct: a stop must not undo the marks
+            await tx.CommitAsync(CancellationToken.None);              // a crash before this line sends the batch again
         }
         return failure is null ? sent.Count : throw failure;
     }
@@ -282,6 +282,7 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
 - **A time limit on that lock.** If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four `set_config` settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test ([VanishedRelayTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs)). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.
 - **Stop at the first failure.** If message 3 of 10 fails, 1 and 2 are marked, and 4 to 10 wait. Otherwise "paid" could arrive before "placed".
 - **Mark after sending, never before.** A crash in between sends the message again. The other way round, it would be lost.
+- **A normal stop still marks what was sent.** So the last two calls do not take `ct`. When I stopped the app in the middle of 100 messages, only the last one was sent twice. With a frozen database, the app ended after 30 seconds, .NET's default `ShutdownTimeout`. The batch then goes out again, and nothing is lost (6 runs each).
 - **Ask for unsent rows, never for rows newer than the last one.** A row gets its number at the insert, but others see it only after the commit. A relay that asks for newer rows [skips the ones that commit late](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html).
 - **Catch exceptions inside the loop.** Since .NET 6, one that escapes a `BackgroundService` [stops the whole host](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling) by default.
 
@@ -448,6 +449,8 @@ A larger version, event-sourced, with parking, dead letters, cleanup, metrics an
 *I help teams make their .NET message processing reliable: reviews and part-time backend work. More at [hunggithubuser.github.io](https://hunggithubuser.github.io/).*
 
 Related: [Wolverine's durable outbox delivered 200 of 200 through a RabbitMQ outage](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html), and what its Inline and Buffered modes lost.
+
+Correction, 25 December 2026: a normal stop, such as a deploy, in the middle of a batch undid the marks, so every message of that batch that was already sent went out again. The consumer skipped them, and nothing was lost. If you copied the relay before, copy the end of `PublishBatchAsync` again, from `catch` on: changing only the two tokens does not help.
 
 Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file with EF Core. Its relay marks the messages that did go out before a failure; the earlier sample sent those again.
 

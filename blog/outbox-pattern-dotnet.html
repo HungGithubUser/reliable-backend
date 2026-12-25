@@ -345,14 +345,14 @@ class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
                 sent.Add(seq);
             }
         }
-        catch (ProduceException&lt;string, string&gt; ex) { failure = ex; }   // stop here: later messages must not overtake this one
+        catch (Exception ex) { failure = ex; }   // also when the app stops. Later messages must not overtake this one
 
         if (sent.Count &gt; 0)
         {
             await using var mark = new NpgsqlCommand(&quot;update outbox set published_at = now() where seq = any($1)&quot;, conn, tx);
             mark.Parameters.Add(new NpgsqlParameter { Value = sent.ToArray() });
-            await mark.ExecuteNonQueryAsync(ct);
-            await tx.CommitAsync(ct);                    // a crash before this line sends the batch again
+            await mark.ExecuteNonQueryAsync(CancellationToken.None);   // not ct: a stop must not undo the marks
+            await tx.CommitAsync(CancellationToken.None);              // a crash before this line sends the batch again
         }
         return failure is null ? sent.Count : throw failure;
     }
@@ -365,6 +365,7 @@ class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
 <li><strong>A time limit on that lock.</strong> If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four <code>set_config</code> settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs">VanishedRelayTests.cs</a>). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.</li>
 <li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, 1 and 2 are marked, and 4 to 10 wait. Otherwise "paid" could arrive before "placed".</li>
 <li><strong>Mark after sending, never before.</strong> A crash in between sends the message again. The other way round, it would be lost.</li>
+<li><strong>A normal stop still marks what was sent.</strong> So the last two calls do not take <code>ct</code>. When I stopped the app in the middle of 100 messages, only the last one was sent twice. With a frozen database, the app ended after 30 seconds, .NET's default <code>ShutdownTimeout</code>. The batch then goes out again, and nothing is lost (6 runs each).</li>
 <li><strong>Ask for unsent rows, never for rows newer than the last one.</strong> A row gets its number at the insert, but others see it only after the commit. A relay that asks for newer rows <a href="outbox-commit-order-postgresql.html">skips the ones that commit late</a>.</li>
 <li><strong>Catch exceptions inside the loop.</strong> Since .NET 6, one that escapes a <code>BackgroundService</code> <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling">stops the whole host</a> by default.</li>
 </ul>
@@ -511,7 +512,8 @@ docker unpause outbox-kafka
 <p><em>I help teams make their .NET message processing reliable: reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io">hunggithubuser.github.io</a>.</em></p>
 
 <p>Related: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine's durable outbox delivered 200 of 200 through a RabbitMQ outage</a>, and what its Inline and Buffered modes lost.</p>
-<p id="corrections">Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file with EF Core. Its relay marks the messages that did go out before a failure; the earlier sample sent those again.</p>
+<p id="corrections">Correction, 25 December 2026: a normal stop, such as a deploy, in the middle of a batch undid the marks, so every message of that batch that was already sent went out again. The consumer skipped them, and nothing was lost. If you copied the relay before, copy the end of <code>PublishBatchAsync</code> again, from <code>catch</code> on: changing only the two tokens does not help.</p>
+<p>Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file with EF Core. Its relay marks the messages that did go out before a failure; the earlier sample sent those again.</p>
 <p>Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction; the table now has a <code>seq</code> identity column and the relay orders by it. The producer settings now include <code>MessageTimeoutMs</code>: without it, a publish to an unreachable broker hangs for 5 minutes with the relay's transaction open.</p>
 <p>Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code> by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers were lower than in the first version because the machine was busier. Since then the table was replaced once more: it now shows the six runs on GitHub's machines.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>

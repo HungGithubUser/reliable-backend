@@ -116,7 +116,7 @@ With the original handler, but only ten running at once: **30 of 30 succeeded, a
 
 This is the right fix when a handler genuinely needs one connection (never two) the whole time and nothing else in the process shares the pool. In message processing it is often simply the consumer's concurrency setting. But it caps throughput at pool size divided by handler time.
 
-Why never two: if each of the ten handlers holds one connection and asks for a second, such as a second `DbContext` inside a transaction, all of them wait for each other until `Timeout`. Use one connection for both (by reasoning, not run).
+Why never two: if each of the ten handlers holds one connection and asks for a second, such as a second `DbContext` inside a transaction, all of them wait for each other until `Timeout`. In a separate test with `Timeout=15`, 30 handlers and a limit of 10, nothing finished in the first 15 seconds, and 13 to 26 of the 30 handlers failed with the pool error. With one connection for both, all 30 succeeded within a second (6 runs each). So use one connection for both. If you cannot, keep the limit below the pool size: with a limit of 9 or 5, all 30 succeeded.
 
 ## Raising `Max Pool Size` works until PostgreSQL is full
 
