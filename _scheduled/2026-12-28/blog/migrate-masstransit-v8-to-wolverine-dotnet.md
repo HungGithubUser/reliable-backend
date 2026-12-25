@@ -128,7 +128,7 @@ A normal rolling update in Kubernetes lets both consume at once. In the test tha
 | Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add the `InteropFriendly` setting from [step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before). Do not use `DisableDeadLetterQueueing()` instead: without message storage, Wolverine then lost the message that failed |
 | Wolverine does not start, `MissingPreBuiltTypesException` in the log | Nothing is lost: the messages stay in the queue. [Generate the handler code](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#generated-code) in the build and deploy again |
 | The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()`. If you have it, look for a second message type in the queue ([step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before)) |
-| Rows are left in `OutboxMessage` | Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once |
+| Rows are left in `OutboxMessage` | Rows with an `OutboxId`: start v8 once more, with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an `InboxMessageId`: v8 does not send them any more once Wolverine has taken the message. Some were already sent, some not. Look up each `MessageId` at the receiver, publish what is missing yourself, then delete the row |
 | An order was handled twice | Wolverine does not read v8's `InboxState`, so a late copy of an old message runs again. Only a check on your own key stops it |
 | Rows in `wolverine_dead_letters` | Fix the cause, then [mark them as replayable](https://wolverinefx.net/guide/durability/dead-letter-storage.html) (from the documentation, not tested) |
 
@@ -156,7 +156,8 @@ After this there is no way back to v8. If EF Core migrations manage these tables
 Ten test cases gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.
 
 - **Small numbers:** 10 to 14 messages per scenario, and one message type. Not a load test.
-- **Not tested:** MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.
+- **Not tested:** MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash of Wolverine, RabbitMQ or PostgreSQL in the middle of the switch.
+- **Stopping and killing v8, and both consuming at once:** [separate tests](https://github.com/HungGithubUser/reliable-orders/tree/106d03c5dca2514f120994d99d4e1f2e350d5f18/lab) with two processes, 3 runs each, up to about 4,400 orders per run.
 - **One process:** the old and the new service ran one after the other in the same test process, so they shared one version of RabbitMQ.Client.
 - **Checked outside those tests:** the start without generated code, the database right, and RabbitMQ 4.3.9. A test project cannot show the first one, because Wolverine keeps compiling at startup when a test framework is loaded. I used small published programs, 3 runs for each setting. They are not on GitHub.
 

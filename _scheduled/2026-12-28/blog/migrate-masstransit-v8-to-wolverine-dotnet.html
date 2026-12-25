@@ -177,7 +177,7 @@ rabbitmqctl list_queues name messages_ready messages_unacknowledged</code></pre>
 <tr><td>Wolverine does not start, <code>PRECONDITION_FAILED</code> in the log</td><td>Nothing is lost: the messages stay in the queue. Add the <code>InteropFriendly</code> setting from <a href="#before">step 2</a>. Do not use <code>DisableDeadLetterQueueing()</code> instead: without message storage, Wolverine then lost the message that failed</td></tr>
 <tr><td>Wolverine does not start, <code>MissingPreBuiltTypesException</code> in the log</td><td>Nothing is lost: the messages stay in the queue. <a href="#generated-code">Generate the handler code</a> in the build and deploy again</td></tr>
 <tr><td>The handler runs with empty fields</td><td>Stop Wolverine at once: messages it has handled are gone from the queue. Add <code>UseMassTransitInterop()</code>. If you have it, look for a second message type in the queue (<a href="#before">step 2</a>)</td></tr>
-<tr><td>Rows are left in <code>OutboxMessage</code></td><td>Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once</td></tr>
+<tr><td>Rows are left in <code>OutboxMessage</code></td><td>Rows with an <code>OutboxId</code>: start v8 once more, with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an <code>InboxMessageId</code>: v8 does not send them any more once Wolverine has taken the message. Some were already sent, some not. Look up each <code>MessageId</code> at the receiver, publish what is missing yourself, then delete the row</td></tr>
 <tr><td>An order was handled twice</td><td>Wolverine does not read v8's <code>InboxState</code>, so a late copy of an old message runs again. Only a check on your own key stops it</td></tr>
 <tr><td>Rows in <code>wolverine_dead_letters</code></td><td>Fix the cause, then <a href="https://wolverinefx.net/guide/durability/dead-letter-storage.html">mark them as replayable</a> (from the documentation, not tested)</td></tr>
 </tbody></table></div>
@@ -195,7 +195,8 @@ where status &lt;&gt; 'Handled';</code></pre>
 <p>Ten test cases gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.</p>
 <ul>
 <li><strong>Small numbers:</strong> 10 to 14 messages per scenario, and one message type. Not a load test.</li>
-<li><strong>Not tested:</strong> MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.</li>
+<li><strong>Not tested:</strong> MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash of Wolverine, RabbitMQ or PostgreSQL in the middle of the switch.</li>
+<li><strong>Stopping and killing v8, and both consuming at once:</strong> <a href="https://github.com/HungGithubUser/reliable-orders/tree/106d03c5dca2514f120994d99d4e1f2e350d5f18/lab">separate tests</a> with two processes, 3 runs each, up to about 4,400 orders per run.</li>
 <li><strong>One process:</strong> the old and the new service ran one after the other in the same test process, so they shared one version of RabbitMQ.Client.</li>
 <li><strong>Checked outside those tests:</strong> the start without generated code, the database right, and RabbitMQ 4.3.9. A test project cannot show the first one, because Wolverine keeps compiling at startup when a test framework is loaded. I used small published programs, 3 runs for each setting. They are not on GitHub.</li>
 </ul>
