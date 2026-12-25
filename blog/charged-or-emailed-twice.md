@@ -128,15 +128,15 @@ Leave out customer names, card details and passwords. Then copy this:
 
 ## An example you can run
 
-I built this small shop app to show the method; it is not a client's system. A customer pays 50.00 once, and the order shows 100.00 paid. The payment message arrived twice at the same moment. The app did check for doubles, but both copies were checked before either was saved. The same 19 tests, before and after the fix (amounts in cents):
+I built this small shop app to show the method; it is not a client's system. A customer pays 50.00 once, and the order shows 100.00 paid. The payment message arrived twice at the same moment. The app did check for doubles, but both copies were checked before either was saved. The same 35 tests, before and after the fix (amounts in cents):
 
 ```
 Before   order was credited twice.
          Expected: 5000
            Actual: 10000
-         19 runs, 1 failure
+         35 runs, 1 failure
 
-After    19 runs, 0 failures
+After    35 runs, 0 failures
 ```
 
 Your developer can run it: [the code, the failing test, the fix, and how to correct the wrong totals](https://github.com/HungGithubUser/rails-payment-webhook-bugfix). Also for your developer: the [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) shows where a restart leads to a second charge, and in another test automatic retries turned [one call into four orders](https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html).

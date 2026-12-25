@@ -113,13 +113,13 @@
   </ul>
 
   <h2>An example you can run</h2>
-  <p>A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 19 tests, before and after the fix (amounts in cents):</p>
+  <p>A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 35 tests, before and after the fix (amounts in cents):</p>
 <pre><code>Before   order was credited twice.
          Expected: 5000
            Actual: 10000
-         19 runs, 1 failure
+         35 runs, 1 failure
 
-After    19 runs, 0 failures</code></pre>
+After    35 runs, 0 failures</code></pre>
   <p>I built this example to show the method. It is not client work, and AI tools helped write it. <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-bugfix">The code, the failing test and the fix</a> · <a href="blog/is-the-bug-really-fixed.html">Why to ask for the test that failed before</a></p>
 
   <h2>How it goes</h2>

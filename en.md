@@ -22,7 +22,7 @@ hungduong150698@gmail.com. I reply to every email within one working day. Did we
 This service is new, so I have no client reviews to show. You can check these instead:
 
 - **Four problems found in Microsoft's demo shop, eShop.** One of them: 10 items in stock, an order of 2, and the same "order paid" message handled twice. 6 items are left, not 8. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
-- **One payment bug, before and after the fix.** A customer pays 50.00 once, and the order shows 100.00 paid. The same 19 tests: 1 fails before the fix, 0 after. I built [this Ruby on Rails example](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) to show the method. It is not client work, and AI tools helped write it.
+- **One payment bug, before and after the fix.** A customer pays 50.00 once, and the order shows 100.00 paid. The same 35 tests: 1 fails before the fix, 0 after. I built [this Ruby on Rails example](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) to show the method. It is not client work, and AI tools helped write it.
 - **A .NET order service.** [reliable-orders](https://github.com/HungGithubUser/reliable-orders) is built so that no message is lost and a message that arrives twice counts once. Its tests run against a real PostgreSQL and Kafka.
 
 ## What you can hire me for

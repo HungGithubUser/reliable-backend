@@ -44,15 +44,15 @@ A double charge through a payment company costs $150 when only your own code has
 
 ## An example you can run
 
-A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 19 tests, before and after the fix (amounts in cents):
+A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 35 tests, before and after the fix (amounts in cents):
 
 ```
 Before   order was credited twice.
          Expected: 5000
            Actual: 10000
-         19 runs, 1 failure
+         35 runs, 1 failure
 
-After    19 runs, 0 failures
+After    35 runs, 0 failures
 ```
 
 I built this example to show the method. It is not client work, and AI tools helped write it. [The code, the failing test and the fix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) · [Why to ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)

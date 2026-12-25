@@ -176,13 +176,13 @@
 <blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Some payments are [charged / counted] twice. I have [number] cases with payment IDs and exact times.<br>1. Please find the cause, and show it with an automated test that fails on the code we have now and passes after the fix.<br>2. Tell me what happens if the customer clicks twice, if a call to the payment provider is retried, and if the same payment message arrives twice at the same moment.<br>3. Tell me how to find the duplicates we already have, and what the fix does not prevent.<br>4. What do I pay if you cannot find the cause?</blockquote>
 
 <h2 id="an-example-from-my-own-tests-one-call-four-orders">An example you can run</h2>
-<p>I built this small shop app to show the method; it is not a client's system. A customer pays 50.00 once, and the order shows 100.00 paid. The payment message arrived twice at the same moment. The app did check for doubles, but both copies were checked before either was saved. The same 19 tests, before and after the fix (amounts in cents):</p>
+<p>I built this small shop app to show the method; it is not a client's system. A customer pays 50.00 once, and the order shows 100.00 paid. The payment message arrived twice at the same moment. The app did check for doubles, but both copies were checked before either was saved. The same 35 tests, before and after the fix (amounts in cents):</p>
 <pre><code>Before   order was credited twice.
          Expected: 5000
            Actual: 10000
-         19 runs, 1 failure
+         35 runs, 1 failure
 
-After    19 runs, 0 failures</code></pre>
+After    35 runs, 0 failures</code></pre>
 <p>Your developer can run it: <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-charged-or-emailed-twice">the code, the failing test, the fix, and how to correct the wrong totals</a>. Also for your developer: the <a href="crash-map.html">crash map</a> shows where a restart leads to a second charge, and in another test automatic retries turned <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">one call into four orders</a>.</p>
 
 <h2 id="what-this-page-cannot-tell-you">What this page cannot tell you</h2>
