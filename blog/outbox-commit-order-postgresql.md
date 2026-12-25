@@ -82,7 +82,7 @@ So the outbox is not read in strict `seq` order (`seq` is an identity column, ha
 - **Between transactions:** two transactions appending to the same order collide on the unique `(stream_id, version)` constraint. A test checks that the second one waits until the first commits and then fails, so events of one order always commit in sequence. The outbox rows do too: each transaction inserts its event first, so it takes its `seq` numbers only after it got past that constraint.
 - **Within one transaction:** rows keep the order of their inserts.
 
-If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.
+If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards. For an entity that already has a row, [update that row first and insert the message after it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#write), in one transaction: the second writer then waits before it takes its `seq`.
 
 ## Fix 2: a watermark that is safe
 
@@ -106,7 +106,7 @@ limit 100;
 
 `pg_snapshot_xmin` is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair `(tx, id)` of the last row you published. Save it only after the broker confirmed that row.
 
-Rows that were in the table before you added `tx` all get 0, which is lower than any real transaction id. Start with the watermark `(0, last id)`, where the last id is the last row your old reader published. Starting at `(0, 0)` publishes all old rows again. Do not add the column with `pg_current_xact_id()` as its only default: old rows then get the id of the `alter table`, and a transaction that was already open has a lower one. In my test the reader skipped its row in 10 of 10 runs. With the statement above, it read that row once in 10 of 10.
+Rows that were in the table before you added `tx` all get 0, which is lower than any real transaction id. Start with the watermark `(0, last id)`, where the last id is the last row your old reader published. Starting at `(0, 0)` publishes all old rows again. With `(0, last id)`, rows below that id that the old reader skipped stay lost, also one that committed just after you stopped it. So compare the old rows with what the consumers received, and publish the missing ones yourself. Do not add the column with `pg_current_xact_id()` as its only default: old rows then get the id of the `alter table`, and a transaction that was already open has a lower one. In my test the reader skipped its row in 10 of 10 runs. With the statement above, it read that row once in 10 of 10.
 
 ### The filter alone still loses rows
 
@@ -136,7 +136,7 @@ It is worth it when you already run Kafka Connect or need very low latency. For 
 
 - [ ]  No reader asks for "id > last seen" or "timestamp > last seen" on rows written by concurrent transactions.
 - [ ]  The outbox relay selects unpublished rows, or its watermark is `(xid8, id)` with a `pg_snapshot_xmin` filter.
-- [ ]  Writes to one entity are serialized: a unique version is enough for Fix 1; Fix 2 needs an advisory lock on the entity as the first statement.
+- [ ]  Writes to one entity are serialized: for Fix 1, a unique version or a row lock is enough if the outbox row is inserted after it; Fix 2 needs an advisory lock on the entity as the first statement.
 - [ ]  There is an alert on long-running transactions, and on the oldest unpublished outbox row.
 - [ ]  There is a test with two open transactions that commit out of id order. Single-connection tests cannot find this bug.
 

@@ -142,7 +142,7 @@ commit;                                 -- a crash before this publishes the bat
 <li><strong>Between transactions:</strong> two transactions appending to the same order collide on the unique <code>(stream_id, version)</code> constraint. A test checks that the second one waits until the first commits and then fails, so events of one order always commit in sequence. The outbox rows do too: each transaction inserts its event first, so it takes its <code>seq</code> numbers only after it got past that constraint.</li>
 <li><strong>Within one transaction:</strong> rows keep the order of their inserts.</li>
 </ul>
-<p>If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards.</p>
+<p>If your write model has no such constraint, two writers to the same entity can commit in either order, and no relay can fix that afterwards. For an entity that already has a row, <a href="outbox-pattern-dotnet.html#write">update that row first and insert the message after it</a>, in one transaction: the second writer then waits before it takes its <code>seq</code>.</p>
 
 <h2 id="watermark">Fix 2: a watermark that is safe</h2>
 <p>Sometimes a watermark is what you want: a reader that cannot write to the table, a projection over an events table, many independent consumers each with their own position. Then the watermark may only pass a row when no earlier row can still appear.</p>
@@ -160,7 +160,7 @@ order by tx, id
 limit 100;
 </code></pre>
 <p><code>pg_snapshot_xmin</code> is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair <code>(tx, id)</code> of the last row you published. Save it only after the broker confirmed that row.</p>
-<p>Rows that were in the table before you added <code>tx</code> all get 0, which is lower than any real transaction id. Start with the watermark <code>(0, last id)</code>, where the last id is the last row your old reader published. Starting at <code>(0, 0)</code> publishes all old rows again. Do not add the column with <code>pg_current_xact_id()</code> as its only default: old rows then get the id of the <code>alter table</code>, and a transaction that was already open has a lower one. In my test the reader skipped its row in 10 of 10 runs. With the statement above, it read that row once in 10 of 10.</p>
+<p>Rows that were in the table before you added <code>tx</code> all get 0, which is lower than any real transaction id. Start with the watermark <code>(0, last id)</code>, where the last id is the last row your old reader published. Starting at <code>(0, 0)</code> publishes all old rows again. With <code>(0, last id)</code>, rows below that id that the old reader skipped stay lost, also one that committed just after you stopped it. So compare the old rows with what the consumers received, and publish the missing ones yourself. Do not add the column with <code>pg_current_xact_id()</code> as its only default: old rows then get the id of the <code>alter table</code>, and a transaction that was already open has a lower one. In my test the reader skipped its row in 10 of 10 runs. With the statement above, it read that row once in 10 of 10.</p>
 <h3>The filter alone still loses rows</h3>
 <p>Both halves matter. Two tests use a nasty interleaving: an <em>older</em> transaction takes the <em>higher</em> id and commits while a younger one, holding the lower id, is still open. With the xmin filter but a watermark on the id alone, the reader publishes id 2, remembers 2, and loses id 1 again. Ordered and remembered by <code>(tx, id)</code>, it publishes both.</p>
 <p>(Comparing <code>xid8</code> to a parameter takes a typed one in .NET: <code>NpgsqlDbType.Xid8</code> with a <code>ulong</code>. The test casts with <code>tx::text::numeric</code> instead, which cannot use an index on <code>(tx, id)</code> to find the starting point.)</p>
@@ -179,7 +179,7 @@ limit 100;
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> No reader asks for &quot;id &gt; last seen&quot; or &quot;timestamp &gt; last seen&quot; on rows written by concurrent transactions.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The outbox relay selects unpublished rows, or its watermark is <code>(xid8, id)</code> with a <code>pg_snapshot_xmin</code> filter.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Writes to one entity are serialized: a unique version is enough for Fix 1; Fix 2 needs an advisory lock on the entity as the first statement.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Writes to one entity are serialized: for Fix 1, a unique version or a row lock is enough if the outbox row is inserted after it; Fix 2 needs an advisory lock on the entity as the first statement.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> There is an alert on long-running transactions, and on the oldest unpublished outbox row.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> There is a test with two open transactions that commit out of id order. Single-connection tests cannot find this bug.</li>
 </ul>
