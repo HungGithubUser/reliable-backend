@@ -658,7 +658,7 @@ public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10
 .AddRetry(new RetryStrategyOptions
 {
     MaxRetryAttempts = 3,
-    ShouldHandle = args => ValueTask.FromResult(args.AttemptNumber < 3 && IsTransient(args.Outcome.Exception) && budget.TryWithdraw()),
+    ShouldHandle = args => ValueTask.FromResult(args.AttemptNumber < 3 && args.Outcome.Exception is { } ex && IsTransient(ex) && budget.TryWithdraw()),
 })
 ```
 

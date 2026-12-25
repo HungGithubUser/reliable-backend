@@ -683,7 +683,7 @@ public sealed class RetryBudget(double ratio = 0.1, int minRetriesPerSecond = 10
 .AddRetry(new RetryStrategyOptions
 {
     MaxRetryAttempts = 3,
-    ShouldHandle = args =&gt; ValueTask.FromResult(args.AttemptNumber &lt; 3 &amp;&amp; IsTransient(args.Outcome.Exception) &amp;&amp; budget.TryWithdraw()),
+    ShouldHandle = args =&gt; ValueTask.FromResult(args.AttemptNumber &lt; 3 &amp;&amp; args.Outcome.Exception is { } ex &amp;&amp; IsTransient(ex) &amp;&amp; budget.TryWithdraw()),
 })
 </code></pre>
 <p>For the count above, the floor (<code>minRetriesPerSecond</code>) was set to zero. Marc Brooker describes a similar limit in <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Timeouts, retries, and backoff with jitter</a>. <code>Microsoft.Extensions.Http.Resilience</code> 11 has one built in, <code>o.Retry.UseBudgetedRetries()</code> (experimental, not tested here).</p>

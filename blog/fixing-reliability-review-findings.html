@@ -168,6 +168,7 @@ private static bool IsTransient(Exception ex) =&gt; ex switch
     _ =&gt; ex.InnerException is { } inner &amp;&amp; IsTransient(inner),
 };
 </code></pre>
+<p>If your server sets a <code>statement_timeout</code>, add <code>PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } =&gt; true</code>. Npgsql <a href="npgsql-transient-errors-retries-dotnet.html">does not call that error transient</a>, so a slow database would dead-letter healthy messages. Then also <a href="retries-dead-letters-dotnet.html#give-up">set a limit for a message that is always too slow</a>.</p>
 <p>This service only talks to PostgreSQL. If your handler also calls an API, add the errors of an API outage too: connection refused, 429, 502, 503 and 504. <a href="idempotent-consumers-dotnet.html#poison-messages-when-retrying-forever-is-the-bug">The post on idempotent consumers has that code</a>. Without them, the loop below dead-letters a healthy message about every three seconds while the API is down. In a test with a 20-second outage (connection refused, or 503) that was 6 messages in 5 of 5 runs, and none with those errors added.</p>
 <p>The retry loop then has one counter per kind of failure:</p>
 <pre><code class="language-csharp">var attempts = 0;
