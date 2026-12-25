@@ -396,7 +396,11 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
         await using var conn = await db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
         await LockKeyAsync(conn, m.Key, ct);
-        if (await conn.Sql("select 1 from processed_messages where message_id = $1", m.Id).ExecuteScalarAsync(ct) is not null)
+        // A skipped message stays skipped, also if you empty processed_messages to build your tables again.
+        if (await conn.Sql("""
+            select 1 from processed_messages where message_id = $1
+            union all select 1 from dead_letters where message_id = $1 and resolution = 'skipped'
+            """, m.Id).ExecuteScalarAsync(ct) is not null)
             return "Skipped a duplicate for";
 
         var behind = await conn.Sql("select 1 from dead_letters where key = $1 and resolved_at is null limit 1", m.Key).ExecuteScalarAsync(ct) is not null;
@@ -501,11 +505,15 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
             insert into processed_messages select message_id from done
             """, id, how).ExecuteNonQueryAsync(ct) == 1;
 
-    static Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct) =>
-        conn.Sql("""
+    static async Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct)
+    {
+        // Replayed before, and now it fails again: it gets a new row, at the end of the queue. A skipped message stays closed.
+        await conn.Sql("delete from dead_letters where message_id = $1 and resolution = 'replayed'", m.Id).ExecuteNonQueryAsync(ct);
+        await conn.Sql("""
             insert into dead_letters (message_id, key, payload, headers, topic, partition, "offset", failed, error)
             values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (message_id) do nothing
             """, m.Id, m.Key, m.Payload, m.Headers, m.Topic, m.Partition, m.Offset, failed, Incoming.Clean(error)).ExecuteNonQueryAsync(ct);
+    }
 
     // One transaction at a time per key, until it commits. The consumer and a replay use the same lock.
     static Task LockKeyAsync(NpgsqlConnection conn, string key, CancellationToken ct) =>
@@ -553,7 +561,8 @@ static class SqlExtensions
 - **One lock per order.** The consumer and the replay take the same lock. So a message can never be parked behind an order just as the replay reports it as done.
 - **The replay stops at the first message that still fails,** and goes on with the next order. It never jumps over one.
 - **The replay may stop or run twice.** The change and the mark "replayed" are one transaction.
-- **To drop a message for good,** call `/dead-letters/skip?id=...` and then replay the key. The skipped id is remembered, so a second copy from Kafka does nothing.
+- **A replayed message can be parked again.** Say you empty `orders` and `processed_messages` and read the topic again from the start, to build your data again. A message that failed the first time may fail again. It then gets a new row at the end of the queue, so you see it and can replay it in order. If the old row just stayed closed, nobody would notice.
+- **To drop a message for good,** call `/dead-letters/skip?id=...` and then replay the key. The skipped id is remembered, so a second copy from Kafka does nothing. This is also true after you empty `processed_messages`, as long as the skipped row stays in `dead_letters`.
 - **The payload is stored as bytes.** PostgreSQL refuses a NUL character in text, and then the parking itself would fail for ever.
 - **Every retry and every replay runs your handler again.** When I froze an API for 200 seconds, one message reached it up to 11 times. If your handler calls a payment API, it must [send the same key each time](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#downstream-keys), or the customer can pay twice. The API may forget the key after a day or so: before a later replay, check whether the payment was made.
 
@@ -610,6 +619,7 @@ Retry code runs only when something breaks, so it is easy to ship it broken. A s
 | Replay of 600 messages before the fix | Nothing changed |
 | Replay after the fix, killed with `kill -9` after 132 to 135 messages, then two replays at the same time | All 300 orders had each change once, in the right order |
 | Replay of one order with 400 parked messages while 1,100 more arrived for it | All applied once, none out of order, nothing left parked |
+| Seven messages were replayed and two were skipped. Then the orders and the processed ids were deleted, and the topic was read again from the start. The replayed ones failed again | All seven were open again, in the right order, and a second replay applied each one once. The two skipped ones stayed skipped |
 | Kafka frozen for 70 seconds in the middle of 3,000 messages | All 3,000 applied once. In two of the three rounds one message came twice and was skipped |
 | A second instance started while the first waited for a locked row | The partition moved to the second instance. All 53 messages were applied once, in the right order |
 | Six partitions, two instances, 3,000 messages for 600 orders. The database was frozen for about two minutes, and one instance was killed during that time | All 3,000 applied once, in the right order. Two messages came twice and were skipped. Without the check of the message id, one or two were applied twice |
@@ -761,6 +771,8 @@ A larger service with an outbox and tests: **[github.com/HungGithubUser/reliable
 Measured: [what the RabbitMQ quorum delivery limit does to a poison message](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html).
 
 Redis Streams has no built-in dead-letter queue: [what that looks like, measured](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html).
+
+Corrected, 25 December 2026: if you emptied your tables and read the topic again, a message that had been replayed before and failed again was not parked, and nobody could see it. A skipped message could be applied after all. Both are fixed in two places of the class `Inbox`: at the start of `ReceiveAsync`, and in `InsertDeadLetterAsync`. If you copied the file before, copy these two again.
 
 Added, 25 December 2026: a check for an API that is down, and tests with a stopped API, six partitions, and an instance that vanishes with a lock. Corrected: with the default settings of Confluent.Kafka, a blocked group shows the offset after the bad message. With one instance, the limit of 20 does not stop the parking of healthy messages when the database is overloaded. In the example with A, B and C, C gets 16 calls, not 64.
 

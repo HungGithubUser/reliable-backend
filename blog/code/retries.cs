@@ -195,7 +195,11 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
         await using var conn = await db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
         await LockKeyAsync(conn, m.Key, ct);
-        if (await conn.Sql("select 1 from processed_messages where message_id = $1", m.Id).ExecuteScalarAsync(ct) is not null)
+        // A skipped message stays skipped, also if you empty processed_messages to build your tables again.
+        if (await conn.Sql("""
+            select 1 from processed_messages where message_id = $1
+            union all select 1 from dead_letters where message_id = $1 and resolution = 'skipped'
+            """, m.Id).ExecuteScalarAsync(ct) is not null)
             return "Skipped a duplicate for";
 
         var behind = await conn.Sql("select 1 from dead_letters where key = $1 and resolved_at is null limit 1", m.Key).ExecuteScalarAsync(ct) is not null;
@@ -300,11 +304,15 @@ class Inbox(NpgsqlDataSource db, ILogger<Inbox> log)
             insert into processed_messages select message_id from done
             """, id, how).ExecuteNonQueryAsync(ct) == 1;
 
-    static Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct) =>
-        conn.Sql("""
+    static async Task InsertDeadLetterAsync(NpgsqlConnection conn, Incoming m, bool failed, string error, CancellationToken ct)
+    {
+        // Replayed before, and now it fails again: it gets a new row, at the end of the queue. A skipped message stays closed.
+        await conn.Sql("delete from dead_letters where message_id = $1 and resolution = 'replayed'", m.Id).ExecuteNonQueryAsync(ct);
+        await conn.Sql("""
             insert into dead_letters (message_id, key, payload, headers, topic, partition, "offset", failed, error)
             values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (message_id) do nothing
             """, m.Id, m.Key, m.Payload, m.Headers, m.Topic, m.Partition, m.Offset, failed, Incoming.Clean(error)).ExecuteNonQueryAsync(ct);
+    }
 
     // One transaction at a time per key, until it commits. The consumer and a replay use the same lock.
     static Task LockKeyAsync(NpgsqlConnection conn, string key, CancellationToken ct) =>
