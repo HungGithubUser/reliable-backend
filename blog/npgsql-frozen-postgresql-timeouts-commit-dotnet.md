@@ -85,6 +85,7 @@ The caller also waits longer. With the defaults the first attempt takes a minute
 ### The fixes are the ones for any unknown commit
 
 - Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is [tested here](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#client-key), and the [EF Core retry post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html) shows why the key must be stable across attempts.
+- An update that adds or subtracts has no such key: a retry took stock twice, without an error. [Save the message id in the same transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#twice).
 - With that key in place, you can also check before a retry whether the commit happened. EF Core's `ExecuteInTransaction` with a `verifySucceeded` callback does this. The check alone is not enough: [a COMMIT that arrives after it](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify) still gives a second row.
 - Keep side effects out of the transaction's retry loop. Put them in an [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), written in the same transaction.
 

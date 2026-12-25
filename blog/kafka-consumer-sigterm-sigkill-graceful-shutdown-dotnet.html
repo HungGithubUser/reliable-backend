@@ -99,7 +99,7 @@
 <p><strong>Yes, if the handler finishes in time and you call <code>consumer.Close()</code>.</strong> The next consumer then had the partition in about 2 seconds, and the message was handled once. Two things went wrong without that:</p>
 <ul>
 <li><strong>No <code>Close()</code>, only <code>using</code>:</strong> a clean exit still left the partition unread for <a href="#close">44 to 47 seconds</a>. With <code>StoreOffset</code>, the last message was also delivered again.</li>
-<li><strong>SIGKILL while the handler runs:</strong> with the default offset settings <a href="#sigkill">the message was lost</a>. With the offset stored or committed after the handler, it ran again.</li>
+<li><strong>SIGKILL while the handler runs:</strong> with the default offset settings <a href="#sigkill">the message was lost</a>. With the offset stored after the handler, or committed there with <code>EnableAutoCommit = false</code>, it ran again.</li>
 </ul>
 <p>One case is different: if a new instance joins while the last handler is running, as in a rolling deploy, <code>Close()</code> alone is not enough and <a href="#do">the last message runs again</a>.</p>
 <p>So close the consumer in a <code>finally</code>, store the offset only after the handler succeeded, and keep the handler <a href="#do">shorter than both shutdown limits</a>: the host's <code>ShutdownTimeout</code> and the pod's grace period, each 30 seconds by default. The loop to copy is in <a href="kafka-consumer-offset-commit-dotnet.html#the-short-answer">the offset commit post</a>; for a rolling deploy, add <a href="#do">a <code>Commit()</code> before its <code>Close()</code></a>.</p>

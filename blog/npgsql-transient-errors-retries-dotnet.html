@@ -148,6 +148,7 @@ await strategy.ExecuteAsync(async ct =&gt;
 <p>The fix is to make the transaction safe to run twice. Give the row a key the caller chooses (an order id, a message id, an idempotency key from the request) instead of one the database generates, and let the second attempt find it:</p>
 <pre><code class="language-sql">insert into orders (id, customer_id, total) values (@id, @customer, @total)
 on conflict (id) do nothing;</code></pre>
+<p>An update that adds or subtracts, such as <code>stock = stock - 1</code>, has no key to collide on. <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html#twice">Insert the message id in the same transaction</a> first, in the same way.</p>
 <p><strong>Then look at the number of rows inserted.</strong> If it is 0, an earlier attempt already committed, so stop there: <code>do nothing</code> protects this one row, and an outbox message or a stock update later in the same transaction would be written a second time.</p>
 <p>The whole unit with plain Npgsql and Polly 8. In a separate test I cut the connection before, during and after the <code>COMMIT</code>: the order and its outbox message were saved exactly once, in 9 of 9 runs. With an id made by the database, a cut during or after the commit saved both twice:</p>
 <pre><code class="language-csharp">var retry = new ResiliencePipelineBuilder()
@@ -181,7 +182,8 @@ await retry.ExecuteAsync(async token =&gt;
 <ul class="contains-task-list">
 <li><input aria-hidden="true" disabled="" type="checkbox"> Retries decide on <code>IsTransient</code> (or EF Core's strategy), not on a hand-made list of messages.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The retried unit is the whole transaction, never a statement inside one.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Writes that can be retried are keyed by the caller, so a second attempt after an unknown commit is a no-op.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Writes that can be retried are keyed by the caller, so a second attempt after an unknown commit is a no-op. Updates that add or subtract save the message id in the same transaction.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Only one place retries: if <a href="retries-dead-letters-dotnet.html#give-up">the consumer already retries the whole message</a>, a second retry inside it multiplies the attempts.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Retries are bounded, with backoff, and the last failure is logged with the original error. EF Core logs each retry as <code>ExecutionStrategyRetrying</code>, at Information level: a log filter set to Warning hides it.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Someone has decided whether <code>statement_timeout</code> failures should be retried.</li>
 </ul>

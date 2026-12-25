@@ -16,7 +16,7 @@ Kubernetes stops a pod in two steps: first SIGTERM, then SIGKILL after the grace
 **Yes, if the handler finishes in time and you call `consumer.Close()`.** The next consumer then had the partition in about 2 seconds, and the message was handled once. Two things went wrong without that:
 
 - **No `Close()`, only `using`:** a clean exit still left the partition unread for [44 to 47 seconds](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#close). With `StoreOffset`, the last message was also delivered again.
-- **SIGKILL while the handler runs:** with the default offset settings [the message was lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#sigkill). With the offset stored or committed after the handler, it ran again.
+- **SIGKILL while the handler runs:** with the default offset settings [the message was lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#sigkill). With the offset stored after the handler, or committed there with `EnableAutoCommit = false`, it ran again.
 
 One case is different: if a new instance joins while the last handler is running, as in a rolling deploy, `Close()` alone is not enough and [the last message runs again](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do).
 

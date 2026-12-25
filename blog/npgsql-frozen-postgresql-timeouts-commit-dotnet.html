@@ -146,6 +146,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <h3>The fixes are the ones for any unknown commit</h3>
 <ul>
 <li>Make the write idempotent with a client-generated key, so the retry gets a unique violation (23505), which you treat as saved after reading the row. That case is <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#client-key">tested here</a>, and the <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">EF Core retry post</a> shows why the key must be stable across attempts.</li>
+<li>An update that adds or subtracts has no such key: a retry took stock twice, without an error. <a href="ef-core-lost-updates-concurrent-handlers-postgresql.html#twice">Save the message id in the same transaction</a>.</li>
 <li>With that key in place, you can also check before a retry whether the commit happened. EF Core's <code>ExecuteInTransaction</code> with a <code>verifySucceeded</code> callback does this. The check alone is not enough: <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html#verify">a COMMIT that arrives after it</a> still gives a second row.</li>
 <li>Keep side effects out of the transaction's retry loop. Put them in an <a href="outbox-pattern-dotnet.html">outbox</a>, written in the same transaction.</li>
 </ul>

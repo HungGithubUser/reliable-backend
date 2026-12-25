@@ -172,6 +172,7 @@ while (!stop.IsCancellationRequested)
 <li><strong>A, if it is still running, does not notice that its idle lock connection is dead.</strong> Npgsql's <code>Keepalive</code> and <code>Tcp Keepalive</code> are both off by default.</li>
 </ul>
 <p>A must stop before the server gives the lock away, or there are two leaders. Npgsql's <code>Keepalive</code> gives up only after its own interval <em>plus</em> <code>Command Timeout</code>, 30 seconds by default and never less than 3. Keep that sum below the time the server needs: its idle time plus the number of probes times their interval. A failed keepalive only breaks the lock connection, so watch its <code>StateChange</code> event and stop publishing when it closes.</p>
+<p>That sum is for an idle lock connection. While a statement runs on it, <code>Keepalive</code> does nothing, and Npgsql gives up only after <a href="npgsql-frozen-postgresql-timeouts-commit-dotnet.html#timeout"><code>Command Timeout</code> plus twice <code>Timeout</code></a>: 33 seconds with <code>Command Timeout=3</code> and the default <code>Timeout</code>. If you publish in parallel with statements on that connection, lower <code>Timeout</code> too, and keep this second sum below the server's time as well (calculated, not run).</p>
 <p>I checked this once on 23 December 2026, by cutting a client container off the network (PostgreSQL 17.12, Npgsql 10.0.2). The server probed after 5 seconds idle, then 3 times, 2 seconds apart:</p>
 <ul>
 <li>The server released the lock within 6 seconds of the cut.</li>
@@ -193,7 +194,15 @@ while (!stop.IsCancellationRequested)
 <h3 id="fence">If the leader must write through other connections: a term number</h3>
 <p>Skip this part if all the leader's writes go through the lock connection. If they must use other connections, give them their own fence: a table row with a term number that each new leader raises. Every write reads that row <code>for share</code> in its own transaction, and stops if the term is no longer its own. In 30 takeovers in a separate test, no row by the old leader was committed after the new leader had raised the term. Without the fence there were 211 to 230 such rows per ten takeovers, and with a plain <code>select</code> of the term still 6 to 10.</p>
 <p>In that test the old leader wrote one row at a time. If your leader writes in parallel, raise the term with a table lock. Do it on the lock connection, in one transaction, after you get the advisory lock and before your first write. On another connection, an instance that has just lost the lock could still raise the term and shut out the real leader.</p>
-<pre><code class="language-sql">begin;
+<pre><code class="language-sql">-- once
+create table fence (id int primary key, term bigint not null);
+insert into fence values (1, 0);
+
+-- first in the transaction of every write; stop if it is not your own term
+select term from fence where id = 1 for share;
+
+-- a new leader, on the lock connection
+begin;
 lock table fence in exclusive mode;   -- waits for running writes, and makes new ones wait
 update fence set term = term + 1 where id = 1 returning term;
 commit;</code></pre>

@@ -123,7 +123,7 @@ while (true)
     var id = await pick.ExecuteScalarAsync();
     if (id is null) return;          // the test stops here; a real worker waits and asks again
 
-    await Task.Delay(Work);          // the job itself, inside the transaction
+    await Task.Delay(Work);          // the job itself; its database changes must use conn and tx
 
     await using var mark = new NpgsqlCommand("update jobs set done = true where id = @id", conn, tx);
     mark.Parameters.AddWithValue("id", id);
@@ -131,6 +131,8 @@ while (true)
     await tx.CommitAsync();
 }
 ```
+
+**Save the job's own changes through `conn` and `tx`.** A `DbContext` with its own connection commits separately: if the claim is then rolled back, that save stays, and the next run saves it again.
 
 If the job throws, the transaction is rolled back and the job is free again. The exception also ends this loop, so a real worker catches it, logs it, waits a moment and goes on. It also checks the service's stopping token before each job. This loop does not, so a shutdown can end it in the middle of a job, and that job then runs again.
 
@@ -154,7 +156,7 @@ If a job takes minutes, the worker holds a connection and an open transaction fo
 Two settings on the server help:
 
 - **Keepalive:** set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count`. Set `tcp_user_timeout` too, for a machine that vanishes while a statement runs: [keepalive does not cover that](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#silent). Alone it is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.
-- **`idle_in_transaction_session_timeout`** ends sessions that sit idle inside an open transaction. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a value that is too short kills healthy workers and the job runs again. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role.
+- **`idle_in_transaction_session_timeout`** ends sessions that sit idle inside an open transaction. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a value that is too short kills healthy workers and the job runs again. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role, and restart them: [open connections do not get it](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#fence).
 
 An outbox relay that hits this timeout notices only after publishing: its next command fails with SQLSTATE 25P03, which Npgsql does not mark as transient. The rows stay marked as unpublished, so the next pass should send them again. I tested the error on Npgsql 10.0.2 with a wait in place of the publish, not the second pass.
 

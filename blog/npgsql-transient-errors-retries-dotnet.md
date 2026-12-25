@@ -86,6 +86,8 @@ insert into orders (id, customer_id, total) values (@id, @customer, @total)
 on conflict (id) do nothing;
 ```
 
+An update that adds or subtracts, such as `stock = stock - 1`, has no key to collide on. [Insert the message id in the same transaction](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#twice) first, in the same way.
+
 **Then look at the number of rows inserted.** If it is 0, an earlier attempt already committed, so stop there: `do nothing` protects this one row, and an outbox message or a stock update later in the same transaction would be written a second time.
 
 The whole unit with plain Npgsql and Polly 8. In a separate test I cut the connection before, during and after the `COMMIT`: the order and its outbox message were saved exactly once, in 9 of 9 runs. With an id made by the database, a cut during or after the commit saved both twice:
@@ -124,7 +126,8 @@ The last of the six linked tests runs the same keyed insert twice, as a retry af
 
 - [ ]  Retries decide on `IsTransient` (or EF Core's strategy), not on a hand-made list of messages.
 - [ ]  The retried unit is the whole transaction, never a statement inside one.
-- [ ]  Writes that can be retried are keyed by the caller, so a second attempt after an unknown commit is a no-op.
+- [ ]  Writes that can be retried are keyed by the caller, so a second attempt after an unknown commit is a no-op. Updates that add or subtract save the message id in the same transaction.
+- [ ]  Only one place retries: if [the consumer already retries the whole message](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up), a second retry inside it multiplies the attempts.
 - [ ]  Retries are bounded, with backoff, and the last failure is logged with the original error. EF Core logs each retry as `ExecutionStrategyRetrying`, at Information level: a log filter set to Warning hides it.
 - [ ]  Someone has decided whether `statement_timeout` failures should be retried.
 

@@ -126,6 +126,8 @@ A killed session is the easy case, because PostgreSQL knows at once. If A's mach
 
 A must stop before the server gives the lock away, or there are two leaders. Npgsql's `Keepalive` gives up only after its own interval *plus* `Command Timeout`, 30 seconds by default and never less than 3. Keep that sum below the time the server needs: its idle time plus the number of probes times their interval. A failed keepalive only breaks the lock connection, so watch its `StateChange` event and stop publishing when it closes.
 
+That sum is for an idle lock connection. While a statement runs on it, `Keepalive` does nothing, and Npgsql gives up only after [`Command Timeout` plus twice `Timeout`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html#timeout): 33 seconds with `Command Timeout=3` and the default `Timeout`. If you publish in parallel with statements on that connection, lower `Timeout` too, and keep this second sum below the server's time as well (calculated, not run).
+
 I checked this once on 23 December 2026, by cutting a client container off the network (PostgreSQL 17.12, Npgsql 10.0.2). The server probed after 5 seconds idle, then 3 times, 2 seconds apart:
 
 - The server released the lock within 6 seconds of the cut.
@@ -154,6 +156,14 @@ Skip this part if all the leader's writes go through the lock connection. If the
 In that test the old leader wrote one row at a time. If your leader writes in parallel, raise the term with a table lock. Do it on the lock connection, in one transaction, after you get the advisory lock and before your first write. On another connection, an instance that has just lost the lock could still raise the term and shut out the real leader.
 
 ```sql
+-- once
+create table fence (id int primary key, term bigint not null);
+insert into fence values (1, 0);
+
+-- first in the transaction of every write; stop if it is not your own term
+select term from fence where id = 1 for share;
+
+-- a new leader, on the lock connection
 begin;
 lock table fence in exclusive mode;   -- waits for running writes, and makes new ones wait
 update fence set term = term + 1 where id = 1 returning term;
