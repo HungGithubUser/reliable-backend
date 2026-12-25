@@ -92,16 +92,16 @@ Tracing goes deep in one flow. Searching covers the rest of the code quickly, an
 
 | Search | What it finds | Why it matters |
 |---|---|---|
-| `rg -n "SaveChanges(Async)?\(" -A 15` and look for `Produce`, `Publish`, `SendAsync` in the next lines | **Dual writes**: save, then publish, in one method | A crash between the two lines loses the message; publish-first creates phantom events. See the [outbox article](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). |
+| `rg -n "SaveChanges(Async)?\(" -C 15` and look for `Produce`, `Publish`, `SendAsync` in the lines around it | **Dual writes**: save and publish in one method | A crash between the two lines loses the message; publish-first creates phantom events. See the [outbox article](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html). |
 | `rg -n "ConsumerConfig" -A 10` and check `EnableAutoCommit` with `EnableAutoOffsetStore` | Consumers that commit offsets **before** processing | The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message. |
-| `rg -n "catch \(Exception" -g "*Consumer*.cs" -g "*Worker*.cs" -g "*Service*.cs"` | What consumers and background services do with errors | Swallowed exceptions lose messages; rethrown ones stop the host. Read every `catch` body, and whatever it calls. |
+| `rg -n "catch\s*(\(Exception\|\{\|$)" -g "*.cs"` | What consumers and background services do with errors | Swallowed exceptions lose messages; ones that escape a `BackgroundService` stop the host. Read every `catch` body, and whatever it calls. |
 | `rg -n "Task\.Delay" -B 5` | **Hand-written retry loops** | Check for a bound on attempts and total time, error classification, and jitter. |
-| `rg -n "AddStandardResilienceHandler\|AddPolicyHandler\|AddResilienceHandler"` | HTTP retries, especially on `POST` | The standard handler retries unsafe methods by default; on a payment call that can charge twice. See the [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). |
+| `rg -n "AddStandardResilienceHandler\|AddStandardHedgingHandler\|AddPolicyHandler\|AddTransientHttpErrorPolicy\|AddResilienceHandler"` | HTTP retries, especially on `POST` | The standard handler retries unsafe methods by default; on a payment call that can charge twice. See the [retries article](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html). |
 | `rg -n "new Message<" -A 6` and check for `Key =` | Messages produced **without a key** | No key, no per-entity order. |
 | `rg -n "ProducerConfig" -A 10` and check `EnableIdempotence`, `MessageTimeoutMs` | Producer settings | Without idempotence, producer retries can duplicate or reorder; without a message timeout, a hanging or stopped broker blocks for five minutes. |
 | `rg -n "Parallel\.ForEach\|Task\.WhenAll\|Task\.Run" -g "*Consumer*.cs"` | Parallel processing inside a consumer | Breaks per-key order and offset tracking unless parallelism is strictly across keys, offsets are committed only up to the oldest unfinished message, and in-flight work is drained on rebalance. See [per-key parallel consumers](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html). |
-| `rg -n "AddHostedService<"` | Background workers that run in **every** replica | Relays, schedulers and pollers that must run once, but run once per instance. |
-| `rg -n "select .* from .*processed\|Exists(Async)?\(" -i` | Deduplication by "check, then insert" | Two instances can both see "not processed". The insert must be the check. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). |
+| `rg -n "AddHostedService"` | Background workers that run in **every** replica | Relays, schedulers and pollers that must run once, but run once per instance. |
+| `rg -n "select .* from .*processed\|Exists(Async)?\(\|AnyAsync\(" -i` | Deduplication by "check, then insert" | Two instances can both see "not processed". The insert must be the check. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html). |
 | `rg -n "StringSetAsync\|SETNX\|IDistributedCache" -i` | Processed-message ids kept in Redis or a cache | A separate "seen" store cannot commit atomically with the side effect. |
 | `rg -n "\.Version\b\|RowVersion\|xmin\|ExpectedVersion" -i` | Whether concurrent writes are detected at all | No hits on a write-heavy model usually means lost updates. See [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html). |
 | `rg -n "await .*ProduceAsync" -B 4` inside a `foreach`, then check `LingerMs` | A producer that **awaits every message** | Each message then waits out librdkafka's default `linger.ms` of 5 ms: I measured under 200 messages a second instead of 2,400 to 5,400, depending on the machine. See [the linger.ms post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html). |
@@ -115,7 +115,7 @@ Tracing goes deep in one flow. Searching covers the rest of the code quickly, an
 
 ### The two searches that found the most serious problems in my service
 
-- `AddHostedService<` showed that the outbox relay runs in every API instance. Combined with `FOR UPDATE SKIP LOCKED`, that lets two instances publish events of the same order in parallel.
+- `AddHostedService` showed that the outbox relay runs in every API instance. Combined with `FOR UPDATE SKIP LOCKED`, that lets two instances publish events of the same order in parallel.
 - Reading the `catch` bodies in the consumer showed a dead-letter write that depends on the database whose failure it is handling.
 
 ## Step 4: break the scariest thing (one day)

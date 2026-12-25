@@ -212,7 +212,7 @@ EF Core goes through the same Npgsql connection, so the connection string settin
 - Why the notification was lost. I saw that no client got it, not what PgBouncer did with it.
 - That Npgsql's reset was `DISCARD ALL` comes from its docs. I saw its effect, not the statement.
 - Real load. Pools of 1 and 2 make sharing certain. With a bigger pool the same things happen less often, which makes them harder to find, not safe.
-- One machine, Docker on WSL2.
+- One machine, Docker on WSL2, except for the 40 later runs in section 5.
 
 More: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 

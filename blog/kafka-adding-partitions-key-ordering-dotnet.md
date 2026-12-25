@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-adding-partitions-key-ordering-dotnet.html
 - Summary: Going from 3 to 6 partitions moved 508 of 1,000 keys. By default Confluent.Kafka and Java also place keys differently. How to add partitions safely.
@@ -75,6 +75,8 @@ Create topics with enough partitions for the expected consumer parallelism from 
 
 You cannot go back: Kafka [does not support reducing the number of partitions](https://kafka.apache.org/37/operations/basic-kafka-operations/) of a topic.
 
+These steps keep the order per key. They do not move state. A Kafka Streams app with state [can stop with an error](https://github.com/apache/kafka/blob/4.1.0/streams/src/main/java/org/apache/kafka/streams/processor/internals/InternalTopicManager.java#L666-L673), because its internal topics keep the old partition count. A consumer that keeps state per key in memory or on its own disk can get a key without its state. And topics that are joined by key need the same number of partitions. Solve this for those readers first (from the source and the design, not tested).
+
 1. **Set `auto.offset.reset = earliest` on the consumers first.** The new partitions have no committed offset, and librdkafka's default is `largest`. Messages written there before the group has a position are then skipped without an error. In my test that happened even when the producers waited for step 5: up to 51 messages were lost, in 2 of 3 runs. Check first that the group has a committed offset on every old partition: one without it is read from the start.
 2. **Stop the producers gracefully**, all of them, with a flush, so no retries are pending.
 3. **Drain:** let every consumer group finish: zero lag on every partition, empty retry topics, no work still running. Adding the partitions before the group was drained put 38 of 100 keys out of order.
@@ -84,11 +86,11 @@ You cannot go back: Kafka [does not support reducing the number of partitions](h
 
 Draining protects only groups that are caught up. Kafka [does not move the existing messages](https://kafka.apache.org/37/operations/basic-kafka-operations/), so a group that later reads the topic from the start, or a compacted topic, still finds one key in two partitions, in no fixed order. Such a reader needs the version check below, or a new topic filled from the old one.
 
-### If you cannot stop producing: switch to a new topic
+### If you can stop producing only briefly: switch to a new topic
 
 Create a new topic with the new partition count. Stop all producers of the old topic before the first write to the new one: in a rolling switch, a later event can still go to the old topic and be read first. Have consumers start on the new topic only once every producer has switched and the old topic is drained: tested, 0 of 100 keys out of order, against 66 when a consumer started there at once. They need `earliest` here too: with the default, they skip everything written to the new topic before they start.
 
-That needs an explicit cut-over signal, and new messages wait during the switch: you trade a producer stop for consumer latency.
+That needs an explicit cut-over signal, and new messages wait during the switch: the producers do not have to wait for the drain, but the consumers get new messages later.
 
 ### Consumers that must tolerate it anyway
 

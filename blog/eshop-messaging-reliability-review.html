@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop","description":"eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","datePublished":"2026-12-16","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop","description":"eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -190,7 +190,7 @@ foreach (var logEvt in pendingLogEvents)
 
 <p><b>The tests</b> check the channel options and the return handler: confirms are not requested, and nothing listens for returned messages. They prove the precondition. The loss itself follows from how the RabbitMQ protocol works and was not reproduced, and the report says so.</p>
 
-<p><b>The fix:</b> turn on <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a> with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again.</p>
+<p><b>The fix:</b> turn on <a href="rabbitmq-publisher-confirms-dotnet.html">publisher confirms</a> with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again. An event that no service subscribes to comes back every time, so limit the attempts and raise an alert.</p>
 
 <h2 id="a-redelivered-order-paid-removes-stock-twice">4. A redelivered "order paid" removes stock twice</h2>
 
@@ -210,6 +210,8 @@ await catalogContext.SaveChangesAsync();</code></pre>
 <p><b>The fix:</b> record processed event ids per handler in the same transaction as the stock change, and skip ids already seen. My <a href="idempotent-consumers-dotnet.html">idempotent consumers post</a> walks through it.</p>
 
 <p><b>Do this before fixes 1 and 2, or together with them.</b> Retries and a relay deliver some events twice by design, so duplicates stop being rare.</p>
+
+<p><b>Check your payment handler too.</b> eShop only simulates the payment, so a repeated "stock confirmed" event does no harm there. If your copy calls a real payment provider, a repeat can charge the customer twice. Pass the order id as the provider's idempotency key, and check how long the provider remembers it.</p>
 
 <h2 id="what-was-checked-and-was-fine">What was checked and was fine</h2>
 

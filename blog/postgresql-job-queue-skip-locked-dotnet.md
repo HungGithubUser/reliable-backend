@@ -142,13 +142,13 @@ Use this for short jobs. For long ones, [claim with a lease](https://hunggithubu
 
 Each job here committed exactly once in a run without failures. If a job calls an external API and the transaction then fails, the job runs again, so external effects still need an idempotency key.
 
-A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside. Save the count after the rollback: inside the job's transaction it is rolled back too, and never reaches the limit. With several workers a job can still run a few times more than the limit, because another worker can take it before the count is saved.
+A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside. Save the count after the rollback: inside the job's transaction it is rolled back too, and never reaches the limit. With several workers a job can still run a few times more than the limit, because another worker can take it before the count is saved. A job that kills the whole process is never counted this way: for that, use [a lease](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html#lease) and count in the claim.
 
 ### The lock lasts as long as the transaction
 
 If a job takes minutes, the worker holds a connection and an open transaction for minutes (see [connection pool exhaustion](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html)). What happens to the lock when a worker is gone:
 
-- **The worker process crashes:** the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again.
+- **The worker process crashes:** the operating system closes its socket. PostgreSQL then rolls the transaction back at once, and the job is free again. If a query was still running, that can wait until the query ends.
 - **The machine disappears or the network is cut:** the server may not notice for a long time. On Linux, TCP keepalive by default starts checking only after 2 hours.
 
 Two settings on the server help:

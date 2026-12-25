@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"AI wrote one payment service 30 times. With a strict test provider, 14 versions charged twice","description":"29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"AI wrote one payment service 30 times. With a strict test provider, 14 versions charged twice","description":"29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -173,7 +173,7 @@
 <pre><code>// After an earlier attempt the customer may already have been charged, so look first.
 if (claim.Attempt &gt; 1) chargeId = await payments.FindSucceededChargeAsync(reference);
 chargeId ??= (await payments.ChargeAsync(claim.CustomerId, claim.AmountCents, reference)).ChargeId;</code></pre>
-<p>In my test the lookup was always up to date. If yours can be late, "nothing found" does not prove that nothing was charged.</p>
+<p>In my test the lookup was always up to date. If yours can be late, "nothing found" does not prove that nothing was charged. A-1 also never stops the repeats, so add that limit yourself.</p>
 <h2 id="what-this-means-if-your-team-uses-ai-tools">What this means if your team uses AI tools</h2>
 <p><b>The well-known traps were handled, as long as the provider behaved as the request said.</b> All 30 versions saved the booking before charging, sent the provider a key against double charges, and added a background job for unfinished bookings. Neither the detailed request nor the ordinary ticket asked for that job. With the stricter provider, that same job charged the customer twice in 14 versions.</p>
 <p><b>The AI had to go by what the request said about the other system, and that was not how Stripe describes it.</b> So check that part yourself, in the provider's documentation.</p>

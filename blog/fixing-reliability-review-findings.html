@@ -218,7 +218,7 @@ catch (Exception ex)
 }
 </code></pre>
 <p>The Kafka client tracks its position in memory. After a failure, the next <code>Consume</code> returns the <strong>next</strong> message. When that one succeeds, <code>Commit</code> stores its offset, and the committed position moves past the message that failed. It is skipped, silently, forever. &quot;The service crashed&quot; has become &quot;the service lost a message without telling anyone&quot;, which is worse.</p>
-<p>The fix is one line: rewind the consumer to the message that failed, so it is read again. This needs an offset that moves only after the message is handled. Here that is <code>EnableAutoCommit = false</code> with <code>Commit</code>. The service now uses <code>EnableAutoOffsetStore = false</code> with <code>StoreOffset</code> (<a href="kafka-consumer-offset-commit-dotnet.html">why</a>). With the default settings, the client can commit the message before it is handled.</p>
+<p>The fix is one line: rewind the consumer to the message that failed, so it is read again. This needs an offset that moves only after the message is handled. Here that is <code>EnableAutoCommit = false</code> with <code>Commit</code>. The service now uses <code>EnableAutoOffsetStore = false</code> with <code>StoreOffset</code> (<a href="kafka-consumer-offset-commit-dotnet.html">why</a>). With the default settings, the client can commit the message before it is handled. Read strings or bytes, as here, and parse them in the handler. With a JSON or Avro deserializer, the loop below skips a message that cannot be read: <code>Consume</code> itself throws, so <code>result</code> is null and there is no <code>Seek</code>.</p>
 <pre><code class="language-csharp">ConsumeResult&lt;string, string&gt;? result = null;
 try
 {

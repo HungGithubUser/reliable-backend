@@ -122,7 +122,7 @@
 
 <h2 id="blocked">Your queue is blocked now: four steps</h2>
 <p>These commands are for Kafka in the example's container. Use your own broker, group and topic names.</p>
-<p><strong>1. Find the message.</strong> A partition is stuck when <code>LAG</code> grows and <code>CURRENT-OFFSET</code> stays the same. That offset is the message to look at.</p>
+<p><strong>1. Find the message.</strong> A partition is stuck when <code>LAG</code> grows and <code>CURRENT-OFFSET</code> stays the same. That offset is the message to look at, <strong>if your error log shows the same one</strong>. If the log shows a lower offset, your consumer commits before the work is done, as Confluent.Kafka does by default. Then save the message from the log, and leave out step 4: any restart skips that message, and step 4 would skip a healthy one.</p>
 <pre><code class="language-bash">docker exec retries-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group order-service
 </code></pre>
 <p><strong>2. Save it before you do anything else.</strong> Kafka deletes it when the topic's retention time ends. Here the partition is 0 and the offset is 17:</p>
@@ -132,7 +132,7 @@
 <p><strong>4. Step over it.</strong> Stop every instance of the consumer first: the tool refuses to move a group that is running. Then move this one partition forward by one message, and start the consumer again.</p>
 <pre><code class="language-bash">docker exec retries-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group order-service --topic orders:0 --reset-offsets --shift-by 1 --execute
 </code></pre>
-<p>It must print <code>NEW-OFFSET</code> 18, one more than the message you saved. If it answers that assignments can only be reset when the group is inactive, a consumer is still running, or one was killed less than a minute ago.</p>
+<p>It must print <code>NEW-OFFSET</code> 18, one more than the message you saved. <strong>Run it only once:</strong> each run skips one more message. If you are not sure that it worked, look at <code>CURRENT-OFFSET</code> with the command of step 1. If it went too far, run it again with <code>--to-offset 18</code> instead of <code>--shift-by 1</code>. If it answers that assignments can only be reset when the group is inactive, a consumer is still running, or one was killed less than a minute ago.</p>
 <p>You now owe somebody that message. Later messages of the same order are applied without it, so check that order by hand. The rest of this page shows how to avoid doing this by hand.</p>
 <p>On another broker: <a href="rabbitmq-dead-letter-queue-dotnet.html">RabbitMQ</a>, <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">MassTransit</a>. Azure Service Bus moves a message to its dead-letter queue by itself, <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues">after 10 deliveries by default</a>, and never cleans that queue up.</p>
 
@@ -396,13 +396,24 @@ static class Failure
 <h3>Count tries only while the database answers</h3>
 <p>After each failure the example sends <code>select 1</code>. No answer means an outage, and then nothing counts. With PostgreSQL stopped for a minute while 100 orders arrived, all 100 were applied afterwards and none was parked, in 3 of 3 rounds.</p>
 <p>The other side matters as much. A query that is too slow for this one message also ends in a timeout, and "wait until the outage is over" would then block the partition for ever. Here the database answers, so the tries count. In a test, one message could never get its row lock. It was parked after 10 tries, and the 20 orders behind it were done about two minutes after the start. Until then they had to wait.</p>
-<p><strong>If your handler needs an API, check that API in the same place.</strong> As it stands, the file only knows about the database. When the API is down, it tries each message up to 10 times and then parks it, although the message is fine. I did not test API outages.</p>
+<p><strong>If your handler needs an API, check that API in the same place.</strong> As it stands, the file only knows about the database. When the API is down, it tries each message up to 10 times and then parks it, although the message is fine. I stopped an API for 200 seconds, three times. Each time 2 or 3 of the 40 orders were parked and needed a replay.</p>
+<p>The limit in the next section does not prevent this. Ten tries take about a minute, so one instance cannot park 20 such messages in 10 minutes. In one run of 26 minutes, 25 healthy messages were parked.</p>
+<p><strong>The fix:</strong> add this to the class <code>OrderConsumer</code>, with the health address of your API:</p>
+<pre><code class="language-csharp">static readonly HttpClient Api = new() { Timeout = TimeSpan.FromSeconds(2) };
+
+static async Task&lt;bool&gt; ApiAnswersAsync(CancellationToken ct)
+{
+    try { using var answer = await Api.GetAsync(&quot;http://localhost:7000/health&quot;, ct); return answer.IsSuccessStatusCode; }
+    catch (Exception) when (!ct.IsCancellationRequested) { return false; }
+}
+</code></pre>
+<p>Then change the condition in <code>FinishAsync</code> to <code>if (!await inbox.DatabaseAnswersAsync(ct) || !await ApiAnswersAsync(ct))</code>, and the text "Database down" in the log line below it. With this check, the same test parked nothing in 3 of 3 rounds. It does not help if the health address answers while the real call fails.</p>
 <h3>Stop parking when everything fails</h3>
 <p>A bad deployment makes every message fail. Then "park it and go on" moves your whole topic into the dead-letter table. So the example counts: <strong>after 20 open failures in 10 minutes it stops parking and waits,</strong> with a critical log line.</p>
 <p>In a test, a bug made 200 of 200 orders fail. The example parked 20 and left 180 in Kafka. After the fix and a restart, the 180 were applied without any extra work, and one replay did the other 20. Without the limit, all 200 were in the dead-letter table.</p>
 <p>This has a price: with 20 really bad messages in 10 minutes, the good ones behind them wait too, until a person looks or the 10 minutes pass. After that it can park up to 20 more, so answer the alert. Choose the number from your own traffic. If one stopped partition is worse for you than a full table, leave the check out.</p>
 <h3>Retries multiply, so retry in one place only</h3>
-<p>Service A calls B, and B calls C. Each of them retries 3 times. When C is down, one request becomes 4 × 4 × 4 = 64 calls to C. In a consumer, let the consumer retry the whole message, and turn retries off below it: in <code>HttpClient</code>, and EF Core's <code>EnableRetryOnFailure</code>.</p>
+<p>Service A calls B, and B calls C. A and B each retry 3 times. When C is down, one request becomes 4 × 4 = 16 calls to C. In a consumer, let the consumer retry the whole message, and turn retries off below it: in <code>HttpClient</code>, and EF Core's <code>EnableRetryOnFailure</code>.</p>
 <p>If you use a framework, look up its default first. NServiceBus tries a message <a href="https://docs.particular.net/nservicebus/recoverability/">24 times</a> on one instance. With a standard HTTP handler inside, which makes up to 4 calls, that is up to 96 calls for one message.</p>
 
 <h2 id="dead-letters">Park and replay without mixing up the order</h2>
@@ -579,7 +590,7 @@ static class SqlExtensions
 <li><strong>The replay may stop or run twice.</strong> The change and the mark "replayed" are one transaction.</li>
 <li><strong>To drop a message for good,</strong> call <code>/dead-letters/skip?id=...</code> and then replay the key. The skipped id is remembered, so a second copy from Kafka does nothing.</li>
 <li><strong>The payload is stored as bytes.</strong> PostgreSQL refuses a NUL character in text, and then the parking itself would fail for ever.</li>
-<li><strong>A replay is a second delivery.</strong> If your handler calls a payment API, it must <a href="idempotent-consumers-dotnet.html#downstream-keys">send a key with the call</a>.</li>
+<li><strong>Every retry and every replay runs your handler again.</strong> When I froze an API for 200 seconds, one message reached it up to 11 times. If your handler calls a payment API, it must <a href="idempotent-consumers-dotnet.html#downstream-keys">send the same key each time</a>, or the customer can pay twice. The API may forget the key after a day or so: before a later replay, check whether the payment was made.</li>
 </ul>
 <p>Put your admin login in front of the three dead-letter endpoints, and remove the <code>/demo</code> one. The example has no login.</p>
 
@@ -592,7 +603,7 @@ static class SqlExtensions
 from dead_letters where resolved_at is null and failed
 group by 1 order by 2 desc;
 </code></pre></li>
-<li><strong>Ask the owner of the data about each group:</strong> replay, skip, or repair by hand? An old "send a reminder" message should often not be sent any more. If a newer change to the same order has been applied, skip or repair.</li>
+<li><strong>Ask the owner of the data about each group:</strong> replay, skip, or repair by hand? An old "send a reminder" message should often not be sent any more. If a newer change to the same order has been applied, skip or repair. Then call <code>/dead-letters/skip?id=...</code> for each message that you skip or have repaired by hand: the next two steps replay every message that is still open.</li>
 <li><strong>Fix one cause and replay one key.</strong> Look at the result in the data, not only at the answer of the call.</li>
 <li><strong>Then replay the rest.</strong> Without <code>key</code>, the endpoint of the example goes through all of them, one by one.</li>
 <li><strong>Delete what is done.</strong> Payloads can hold personal data, so give resolved rows an end date, for example 30 days.</li>
@@ -625,6 +636,9 @@ group by 1 order by 2 desc;
 <tr><td>Replay of one order with 400 parked messages while 1,100 more arrived for it</td><td>All applied once, none out of order, nothing left parked</td></tr>
 <tr><td>Kafka frozen for 70 seconds in the middle of 3,000 messages</td><td>All 3,000 applied once. In two of the three rounds one message came twice and was skipped</td></tr>
 <tr><td>A second instance started while the first waited for a locked row</td><td>The partition moved to the second instance. All 53 messages were applied once, in the right order</td></tr>
+<tr><td>Six partitions, two instances, 3,000 messages for 600 orders. The database was frozen for about two minutes, and one instance was killed during that time</td><td>All 3,000 applied once, in the right order. Two messages came twice and were skipped. Without the check of the message id, one or two were applied twice</td></tr>
+<tr><td>An instance lost its network while it held the lock of an order. Then a second instance was started</td><td>PostgreSQL freed the lock after 31 to 39 seconds. The second instance applied the order 48 to 51 seconds after the cut</td></tr>
+<tr><td>The same without the keepalive settings in the connection string</td><td>With an idle connection, the lock was still held after 10 minutes, when I stopped. With a query running, it was freed after 16 to 18 minutes</td></tr>
 <tr><td>The four steps for <a href="#blocked">a blocked queue</a>, on a consumer that retried for ever</td><td>The one message was skipped, and the order behind it was applied</td></tr>
 </tbody>
 </table></div>
@@ -748,10 +762,11 @@ async Task PublishToRetryAsync(ConsumeResult&lt;string, string&gt; r, int failed
 </ul>
 <p><strong>What the example leaves out:</strong></p>
 <ul>
-<li>Its tests ran on one machine with one broker and one partition. They count messages. They do not say how fast it is.</li>
-<li>Not tested: several partitions, an API that is down, and a machine that vanishes while it holds the lock of an order. The connection settings at the top of the file are meant for that last case.</li>
-<li>If the database is only overloaded, it still answers <code>select 1</code>. Healthy messages are then parked after 10 tries, up to the limit of 20. Replay them afterwards.</li>
-<li>A message without a <code>message-id</code> header gets its place in Kafka as its id. If the producer sends it twice, it is applied twice.</li>
+<li>Its tests ran on one machine with one broker, and all but one of them with one partition. They count messages. They do not say how fast it is.</li>
+<li>It does not check an API that your handler needs. <a href="#give-up">Add that check yourself</a>.</li>
+<li>Not tested: several brokers, a slow network or one that loses packets, and a connection pooler such as PgBouncer in front of PostgreSQL.</li>
+<li>If the database is only overloaded, it still answers <code>select 1</code>. Healthy messages are then parked after 10 tries, and with one instance the limit of 20 is too slow to stop that. Replay them afterwards.</li>
+<li>A message without a <code>message-id</code> header gets its place in Kafka as its id. If the producer sends it twice, it is applied twice. If you create the topic again or move to a new cluster, the offsets start again, and new messages can be skipped as duplicates. Use a new topic name then, or let the producer send the header.</li>
 <li>If the message that fails is large or secret, the table now holds a copy of it.</li>
 <li>It has no clean-up job, no login and no metrics.</li>
 </ul>
@@ -761,7 +776,8 @@ async Task PublishToRetryAsync(ConsumeResult&lt;string, string&gt; r, int failed
 <p>Measured: <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">what the RabbitMQ quorum delivery limit does to a poison message</a>.</p>
 <p>Redis Streams has no built-in dead-letter queue: <a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">what that looks like, measured</a>.</p>
 <p>A message that fails before the handler runs, in the deserializer: <a href="kafka-poison-message-deserialization-error-dotnet.html">a Kafka poison message in .NET, measured</a>.</p>
-<p id="corrections">Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file that you can run. New: the steps for a blocked queue and a full dead-letter queue, the limit on parking, and the tests. The earlier loop used <code>Task.Delay</code> for its waits. In an outage longer than 5 minutes such a loop loses its partition; the new one keeps polling.</p>
+<p id="corrections">Added, 25 December 2026: a check for an API that is down, and tests with a stopped API, six partitions, and an instance that vanishes with a lock. Corrected: with the default settings of Confluent.Kafka, a blocked group shows the offset after the bad message. With one instance, the limit of 20 does not stop the parking of healthy messages when the database is overloaded. In the example with A, B and C, C gets 16 calls, not 64.</p>
+<p>Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file that you can run. New: the steps for a blocked queue and a full dead-letter queue, the limit on parking, and the tests. The earlier loop used <code>Task.Delay</code> for its waits. In an outage longer than 5 minutes such a loop loses its partition; the new one keeps polling.</p>
 <p>Correction, 24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock. (The new file uses one lock per order for this.)</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>

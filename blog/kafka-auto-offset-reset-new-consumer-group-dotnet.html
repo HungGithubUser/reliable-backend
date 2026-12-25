@@ -131,9 +131,9 @@ kafka-consumer-groups --bootstrap-server $BROKER --group new-group \
 </code></pre>
 <p>To read skipped messages again, rewind the group to a time, with its consumers stopped. The time is UTC, also when your machine is in another time zone, unless you add an offset such as <code>+07:00</code>. Everything after that time comes again (tested on Kafka 3.7).</p>
 <pre><code class="language-bash">kafka-consumer-groups --bootstrap-server $BROKER --group my-group --topic my-topic \
-  --reset-offsets --to-datetime 2026-12-23T08:00:00.000 --execute
+  --reset-offsets --to-datetime 2026-12-23T08:00:00.000 --dry-run
 </code></pre>
-<p>Run the command with <code>--dry-run</code> instead of <code>--execute</code> first, and check the new offsets. A time that is too late moves the group forward, and it skips messages: with a time after the last message, the group went to the end of the partition.</p>
+<p>This changes nothing yet. Compare the new offsets with <code>CURRENT-OFFSET</code> from <code>--describe</code>: where the new one is higher, the group moves forward and skips messages that were never handled. In my test that happened to a partition that was behind, and to one that had no message after that time. Leave such a partition out: <code>--topic my-topic:0,3</code> resets only partitions 0 and 3. Then run it again with <code>--execute</code> instead of <code>--dry-run</code>.</p>
 <p>The tool refuses while a consumer is running, or was killed less than its session timeout ago (45 seconds by default). It then prints an error and changes nothing, but still ends with exit code 0. So a script must read the output.</p>
 <h3>Adding partitions has the same gap</h3>
 <p>After <a href="kafka-adding-partitions-key-ordering-dotnet.html">adding partitions</a>, the new partitions have no committed offset either. Consumers find them on their metadata refresh (<code>topic.metadata.refresh.interval.ms</code>, 5 minutes by default). With <code>latest</code>, up to that long of writes to the new partitions can be skipped.</p>

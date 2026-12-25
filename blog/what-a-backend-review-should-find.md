@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/what-
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html
 - Summary: Fixed-price code audit offers look alike. Five things to check in a sample report before you pay, with examples from a public review of Microsoft's eShop.
 
@@ -66,7 +66,7 @@ Keep the finished report private too: it lists your weak spots.
 
 ## My own answers
 
-The [full eShop report and its ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. Seven of the ten fail on purpose: they prove the four findings. A review of one .NET service [costs €450 and takes a week](https://hunggithubuser.github.io/reliable-backend/review.html). Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. If nothing in the report is worth acting on, you don't pay.
+The [full eShop report and its ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. Seven of the ten fail on purpose: they prove the four findings. A review of one .NET service [costs €450 and takes a week](https://hunggithubuser.github.io/reliable-backend/review.html), or two weeks if you do not want AI tools used on your code. Serious findings come with a test or a scenario. I read the code myself and use AI tools on it only if you say yes first. If nothing in the report is worth acting on, you don't pay.
 
 Not a developer? Start with [this second sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), a review of my own open-source service: its first section is written for whoever decides. Not sure a review is what you need? [Email me what worries you](mailto:hungduong150698@gmail.com?subject=Do%20I%20need%20a%20review%3F&body=Hi%20Hung%2C%0A%0AWhat%20worries%20me%20about%20our%20app%3A%20%0AWhat%20it%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). I reply within one working day.
 

@@ -202,7 +202,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <li>Other failures than a frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.</li>
 <li>Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws <code>DbUpdateConcurrencyException</code> for an update that succeeded.</li>
 <li>That the first INSERT ran when the server resumed is inferred from the row counts and the 23505, not observed on the server.</li>
-<li>The <code>verifySucceeded</code> case with the frozen server ran twice, and in both its check connected with about 0.1 seconds to spare.</li>
+<li>The <code>verifySucceeded</code> times above come from two runs. In both, the check connected with about 0.1 seconds to spare.</li>
 <li>One machine, Docker on WSL2, short timeouts.</li>
 </ul>
 <p>More: <a href="../checklist.html?utm_source=blog&amp;utm_campaign=efretryfrozen">the .NET message processing reliability checklist</a>.</p>

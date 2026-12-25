@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-wr
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html
 - Summary: 29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.
 
@@ -112,7 +112,7 @@ if (claim.Attempt > 1) chargeId = await payments.FindSucceededChargeAsync(refere
 chargeId ??= (await payments.ChargeAsync(claim.CustomerId, claim.AmountCents, reference)).ChargeId;
 ```
 
-In my test the lookup was always up to date. If yours can be late, "nothing found" does not prove that nothing was charged.
+In my test the lookup was always up to date. If yours can be late, "nothing found" does not prove that nothing was charged. A-1 also never stops the repeats, so add that limit yourself.
 
 ## What this means if your team uses AI tools
 

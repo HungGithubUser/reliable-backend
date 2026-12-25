@@ -97,7 +97,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-31","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -136,7 +136,7 @@ var producerConfig = new ProducerConfig
 <p>The first setting needs one more line: call <code>consumer.StoreOffset(result)</code> when the handler is done. Without that call, nothing is committed. The whole loop, with errors and shutdown, is in <a href="kafka-consumer-offset-commit-dotnet.html#the-short-answer">the offset commit post</a>. All other values are in <a href="#settings">the settings table</a>.</p>
 <p><b>Does the service already run in production?</b> Check these first:</p>
 <ul>
-<li><b><code>EnableAutoOffsetStore</code>:</b> release it together with the <code>StoreOffset</code> call. With the setting alone, and no <code>Commit</code> in your code, the group commits nothing more, and each restart handles the same messages again.</li>
+<li><b><code>EnableAutoOffsetStore</code>:</b> release it together with the <code>StoreOffset</code> call. With the setting alone, and no <code>Commit(result)</code> in your code, the group commits nothing more, and each restart handles the same messages again. A <code>Commit()</code> without arguments does not help: it commits only stored offsets, and throws when there are none.</li>
 <li><b><code>AutoOffsetReset</code>:</b> a partition with a committed offset does not change. A partition without one is read from the start, so old messages can cause old emails or bookings again. <a href="#lag">The command below</a> shows <code>-</code> for such a partition. A group that was stopped for more than 7 days can also have lost its offsets (the broker's default).</li>
 <li><b><code>EnableIdempotence</code>:</b> creating the producer fails if your code also sets <code>Acks</code> to something other than <code>All</code>, or <code>MaxInFlight</code> above 5. If the brokers are older than 2.8 and use ACLs, the producer also needs the <code>IdempotentWrite</code> permission.</li>
 </ul>
@@ -150,7 +150,7 @@ var producerConfig = new ProducerConfig
 <tr><th>You see</th><th>It means</th></tr>
 <tr><td><code>LAG</code> is 0, but a message was never handled</td><td>The group has moved past it, or it was never published: see <a href="#lost">missing messages</a></td></tr>
 <tr><td><code>CURRENT-OFFSET</code> is <code>-</code></td><td>Nothing is committed on this partition, so <code>AutoOffsetReset</code> decides where the group starts: see <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">new consumer groups</a></td></tr>
-<tr><td>"has no active members"</td><td>No consumer of this group is running: see <a href="#stuck">stopped consumers</a></td></tr>
+<tr><td>"has no active members"</td><td>No consumer of this group is running (see <a href="#stuck">stopped consumers</a>), or its handler took longer than <code>max.poll.interval.ms</code>, 5 minutes by default, and the client <a href="kafka-max-poll-interval-slow-handler-dotnet.html">left the group</a></td></tr>
 <tr><td><code>CURRENT-OFFSET</code> stands still, and <code>LAG</code> grows or stays high</td><td>A consumer is there, but does not finish: a slow or failing handler, or an open transaction. In a normal loop, one slow message holds up every partition of that consumer. See <a href="#stuck">stuck consumers</a></td></tr>
 <tr><td><code>CURRENT-OFFSET</code> moves, but <code>LAG</code> still grows</td><td>Producers are faster than your consumers. On one partition only: often a busy key. See <a href="#slow">too slow</a></td></tr>
 </table></div>
@@ -260,7 +260,7 @@ var producerConfig = new ProducerConfig
 <p><b>1. Find the version, and the call that can crash the process</b> (1 minute). Any version from 2.0.2 to 2.16.0 together with a hit for the call: read the offsets with <code>Consumer.Committed</code> instead, on a consumer with the same group id that never subscribes. On Windows, run these commands in Git Bash.</p>
 <pre><code class="language-bash">dotnet list package --include-transitive | grep Confluent.Kafka
 grep -rn "ListConsumerGroupOffsetsAsync" --include="*.cs" .</code></pre>
-<p><b>2. Find the settings</b> (2 minutes). The first command lists your consumers and producers, the second their settings. A setting that you do not find has its default value. A consumer with <code>EnableAutoCommit = false</code> and <code>Commit(result)</code> after the handler is safe too, but <a href="#slow">slower</a>.</p>
+<p><b>2. Find the settings</b> (2 minutes). The first command lists your consumers and producers, the second their settings. A setting that you do not find has its default value, unless a framework or an environment variable sets it. A consumer with <code>EnableAutoCommit = false</code> and <code>Commit(result)</code> after the handler is safe too, but <a href="#slow">slower</a>.</p>
 <pre><code class="language-bash">grep -rnE "(Consumer|Producer)Builder&lt;" --include="*.cs" .
 grep -rniE "enable\.?auto\.?(offset\.?store|commit)|auto\.?offset\.?reset|enable\.?idempotence" \
   --include="*.cs" --include="*.json" --include="*.y*ml" .</code></pre>
@@ -270,7 +270,7 @@ grep -rniE "enable\.?auto\.?(offset\.?store|commit)|auto\.?offset\.?reset|enable
 <li>When a message fails, does the code <code>Seek</code> back or park the message? If it only logs the error and goes on, <a href="kafka-consumer-offset-commit-dotnet.html#the-trap-a-success-after-a-failure-commits-past">the next success commits past it</a>.</li>
 <li>Is <code>Close()</code> in a <code>finally</code>?</li>
 </ul>
-<p><b>4. Prove it</b> (4 minutes). On a test topic without other traffic, let the handler wait for 60 seconds. Start one consumer, wait until it has its partitions, and send one message. 15 seconds after the handler has started, while it still waits, run <a href="#lag">the command from above</a>:</p>
+<p><b>4. Prove it</b> (4 minutes). On a test topic without other traffic, let the handler wait for 60 seconds. Start one consumer, wait until it has its partitions, and send one message. 15 seconds after the handler has started, while it still waits, run <a href="#lag">the command from above</a>. Read only the line of the partition that got the message:</p>
 <ul>
 <li><b><code>LAG</code> is 0:</b> Kafka already counts the message as done. A crash now loses it.</li>
 <li><b><code>LAG</code> is 1 or <code>-</code>:</b> good. With <code>AutoOffsetReset = Earliest</code>, the message is read again after a crash.</li>

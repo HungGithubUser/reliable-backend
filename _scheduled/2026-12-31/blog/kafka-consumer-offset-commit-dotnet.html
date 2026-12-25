@@ -128,7 +128,10 @@ try
         }
         catch (Exception ex) when (!ct.IsCancellationRequested &amp;&amp; ex is not KafkaException { Error.IsFatal: true })
         {
+            // NOT safe with a typed deserializer (JSON, Avro): a message it cannot read is dropped here, see "Why Consume is inside the try"
             log.LogError(ex, "Failed at {Position}", result?.TopicPartitionOffset);
+            // result is null if Consume threw. With a typed deserializer (JSON, Avro), a message
+            // it cannot read is then skipped: see "Why Consume is inside the try".
             try { if (result is not null) consumer.Seek(result.TopicPartitionOffset); }  // read it again, never step over it
             catch (KafkaException) { }         // the partition was taken away: its next owner reads the message again
             await Task.Delay(TimeSpan.FromSeconds(5), ct);
@@ -185,7 +188,7 @@ finally
 <p>Lower <code>AutoCommitIntervalMs</code> if a smaller replay window matters to you. It still commits per interval, not per message.</p>
 
 <h2 id="the-trap-a-success-after-a-failure-commits-past">The trap: a success after a failure commits past the failed message</h2>
-<p>Manual offset store has one sharp edge. Suppose offset 5 fails: the handler throws, you log it and carry on. The next <code>Consume</code> returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.</p>
+<p>Manual offset store has one sharp edge, and <code>Commit(result)</code> after each message has the same one. Suppose offset 5 fails: the handler throws, you log it and carry on. The next <code>Consume</code> returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.</p>
 <p>Some people expect Kafka to send offset 5 again, because it was never stored (<a href="https://stackoverflow.com/questions/60588283/consume-the-same-message-again-if-processing-of-the-message-fails">Stack Overflow</a>, <a href="https://github.com/confluentinc/confluent-kafka-dotnet/issues/1635">GitHub</a>). It does not. A running consumer keeps its own position and moves on. The committed offset is only used when a consumer starts on the partition.</p>
 <p>The third test skips offset 5 this way and finds the committed offset at <strong>7</strong>. Offset 5 was never processed and will never be delivered again. Storing an offset means "everything before this is done", not "this one message is done".</p>
 <p>The fix is a <code>Seek</code> back to the failed message before the next <code>Consume</code>. The fourth test checks it: after the seek, <code>Consume</code> returns offset 5 again and the committed offset stays at 5.</p>
@@ -194,7 +197,7 @@ finally
 <h2 id="consume-throws">Why <code>Consume</code> is inside the <code>try</code></h2>
 <p><code>Consume</code> reports the consumer's own errors as a <code>ConsumeException</code>. Outside the inner <code>try</code>, that would end the loop, and in a <code>BackgroundService</code> <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">the whole host then stops</a> by default.</p>
 <p>A long outage is enough. If the handler keeps retrying while the database is down and nothing calls <code>Consume</code> for <code>max.poll.interval.ms</code> (5 minutes by default), the consumer is removed from the group, and the next <code>Consume</code> throws. I checked this separately on reliable-orders, with the limit lowered to 10 seconds and PostgreSQL paused for 40 seconds. With <code>Consume</code> outside the <code>try</code> the host stopped. With the loop above the service stayed up: the call threw once, the consumer joined the group again, and the message was applied.</p>
-<p>Two exceptions to that <code>catch</code>. A fatal client error, such as a fenced <code>group.instance.id</code>, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a <code>ConsumeException</code>: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in <a href="kafka-poison-message-deserialization-error-dotnet.html">the poison message post</a>.</p>
+<p>Two exceptions to that <code>catch</code>. A fatal client error, such as a fenced <code>group.instance.id</code>, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a <code>ConsumeException</code>: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in <a href="kafka-poison-message-deserialization-error-dotnet.html">the poison message post</a>. If the deserializer needs Schema Registry, an outage there can drop good messages the same way (from the source, not tested).</p>
 <p>The <code>Seek</code> has its own <code>catch</code> because it throws a <code>KafkaException</code> when the client is no longer fetching that partition (<code>rd_kafka_toppar_seek</code> in librdkafka 2.16.0). I did not see that happen in the check. If the partition is gone, its next owner starts from the committed offset and reads the message again.</p>
 
 <h2 id="limit-this-assumes-one-message-at-a-time-per">Limit: this assumes one message at a time per partition</h2>

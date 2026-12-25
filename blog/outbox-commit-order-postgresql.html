@@ -133,7 +133,7 @@ commit;                                 -- a crash before this publishes the bat
 <p><strong>Changing an existing "last id" relay?</strong> A new <code>published_at</code> column <a href="https://www.postgresql.org/docs/17/sql-altertable.html">is null in every old row</a>. Two ways to deal with that (by reasoning, not tested):</p>
 <ul>
 <li><strong>Let the relay publish the whole table again.</strong> That brings back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late.</li>
-<li><strong>Stop the old relay, then mark only the rows up to its last id as published.</strong> Rows above that id were never published, so leave them unmarked. The skipped rows stay lost, so before you mark, compare the table with what the consumers received.</li>
+<li><strong>Stop the old relay, and compare the table with what the consumers received.</strong> Mark only the rows that arrived as published, before the new relay starts. It then sends the rest, also the skipped rows, so the consumers must be able to handle old events arriving late. If you cannot compare, mark the rows up to the old relay's last id: the skipped ones then stay lost.</li>
 </ul>
 <p>Run one relay at a time. <code>skip locked</code> stops two relays publishing the same row twice, but they can still publish one order&#39;s events out of order (<a href="postgresql-advisory-lock-leader-election-dotnet.html">one relay with an advisory lock</a>). The lock needs a time limit for a machine that vanishes, or no relay publishes for about two hours with Linux defaults: <a href="postgresql-advisory-lock-leader-election-dotnet.html#alternatives">how to set it per transaction</a>.</p>
 <h3>Rows that commit late are published late</h3>
@@ -148,7 +148,9 @@ commit;                                 -- a crash before this publishes the bat
 <p>Sometimes a watermark is what you want: a reader that cannot write to the table, a projection over an events table, many independent consumers each with their own position. Then the watermark may only pass a row when no earlier row can still appear.</p>
 <p>PostgreSQL 13 and later expose what you need. Store the id of the inserting transaction on each row, and read only rows from transactions older than every transaction still running:</p>
 <pre><code class="language-sql">-- id is the sequence here (seq in the Fix 1 table)
-alter table outbox add column tx xid8 not null default pg_current_xact_id();
+-- stop the old reader first; rows that are already there get 0
+alter table outbox add column tx xid8 not null default '0',
+  alter column tx set default pg_current_xact_id();
 create index on outbox (tx, id);   -- on a large live table: create index concurrently
 
 select tx, id, type, payload from outbox
@@ -158,7 +160,7 @@ order by tx, id
 limit 100;
 </code></pre>
 <p><code>pg_snapshot_xmin</code> is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair <code>(tx, id)</code> of the last row you published. Save it only after the broker confirmed that row.</p>
-<p>Rows that were in the table before you added <code>tx</code> all get the id of the <code>alter table</code> transaction. A reader that starts at zero publishes them all again, so choose the first watermark on purpose.</p>
+<p>Rows that were in the table before you added <code>tx</code> all get 0, which is lower than any real transaction id. Start with the watermark <code>(0, last id)</code>, where the last id is the last row your old reader published. Starting at <code>(0, 0)</code> publishes all old rows again. Do not add the column with <code>pg_current_xact_id()</code> as its only default: old rows then get the id of the <code>alter table</code>, and a transaction that was already open has a lower one. In my test its row was never published.</p>
 <h3>The filter alone still loses rows</h3>
 <p>Both halves matter. Two tests use a nasty interleaving: an <em>older</em> transaction takes the <em>higher</em> id and commits while a younger one, holding the lower id, is still open. With the xmin filter but a watermark on the id alone, the reader publishes id 2, remembers 2, and loses id 1 again. Ordered and remembered by <code>(tx, id)</code>, it publishes both.</p>
 <p>(Comparing <code>xid8</code> to a parameter takes a typed one in .NET: <code>NpgsqlDbType.Xid8</code> with a <code>ulong</code>. The test casts with <code>tx::text::numeric</code> instead, which cannot use an index on <code>(tx, id)</code> to find the starting point.)</p>

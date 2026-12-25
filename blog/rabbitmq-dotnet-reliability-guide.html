@@ -146,7 +146,7 @@
 
 <h2 id="stuck">The queue is stuck, slow, or one message loops</h2>
 <ul>
-<li><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">The consumer looks healthy but gets no messages</a>: catch the exception and nack with <code>requeue: false</code>. A handler that throws leaves its message unacked until the channel closes, and with prefetch 1 that stops the consumer.</li>
+<li><a href="rabbitmq-async-consumer-exception-unacked-dotnet.html">The consumer looks healthy but gets no messages</a>: first give the queue <a href="rabbitmq-dead-letter-queue-dotnet.html">a dead-letter exchange</a>, then catch the exception and nack with <code>requeue: false</code>. Without that exchange, the nack deletes the message. A handler that throws leaves its message unacked until the channel closes, and with prefetch 1 that stops the consumer.</li>
 <li><a href="rabbitmq-dead-letter-queue-dotnet.html">A failing message comes back at once, again and again</a>: do not nack with <code>requeue: true</code>. Use a dead-letter exchange. From RabbitMQ 4.3 the delivery limit no longer stops this loop (confirmed on 4.3.9 and 4.4.2; 4.2.9 still stops it).</li>
 <li><a href="rabbitmq-dead-letter-queue-dotnet.html#built-in-retry">You want to retry after a delay</a>: use the retry built into quorum queues from 4.3 (requeue with reject, not nack), and a wait queue on older brokers and classic queues. <a href="retries-dead-letters-dotnet.html">Retry only what a later attempt can fix</a>, then park the message where someone looks at it.</li>
 <li><a href="rabbitmq-dead-letter-queue-dotnet.html">PRECONDITION_FAILED after adding a dead-letter exchange</a>: you cannot add arguments to an existing queue. Set the exchange with a policy.</li>
@@ -169,7 +169,7 @@
 <tr><td><code>autoAck</code> (you must choose)</td><td><code>false</code>, and ack after the work is committed</td><td>With <code>true</code>, a crash loses everything the consumer had received</td></tr>
 <tr><td>Prefetch (0, no limit)</td><td>An explicit number. RabbitMQ's guidance is <a href="https://www.rabbitmq.com/docs/confirms">100 to 300</a> for speed; 1 is the most careful</td><td>A crash sends back up to this many messages per consumer</td></tr>
 <tr><td><code>consumerDispatchConcurrency</code> (1)</td><td>1 if order matters. Otherwise more, with a prefetch at least as high, and handlers that can run side by side</td><td>A prefetch of 5 does not run 5 handlers at once</td></tr>
-<tr><td><code>requeue</code> on a nack (you must choose)</td><td><code>false</code></td><td>A message that always fails comes back at full speed</td></tr>
+<tr><td><code>requeue</code> on a nack (you must choose)</td><td><code>false</code>, once the queue has a dead-letter exchange</td><td>A message that always fails comes back at full speed</td></tr>
 <tr><td><code>AutomaticRecoveryEnabled</code> and <code>TopologyRecoveryEnabled</code> (on)</td><td>Leave both on, and do not subscribe again after a normal reconnect</td><td>The client restores the consumer itself. A second subscribe gives you two</td></tr>
 <tr><td colspan="3"><strong>The queue</strong></td></tr>
 <tr><td><code>x-queue-type</code> (classic)</td><td><code>quorum</code>, if you cannot lose the message</td><td>It can survive the loss of a broker node, if you run three nodes (from the docs)</td></tr>
@@ -178,7 +178,7 @@
 </table></div>
 
 <h3 id="settings-code">The same settings as code</h3>
-<p>For new queues. On an existing queue these arguments fail with <code>PRECONDITION_FAILED</code>. <code>connection</code>, <code>body</code>, <code>messageId</code>, <code>stoppingToken</code>, <code>HandleAsync</code> and <code>LogError</code> are yours. To keep it short, publisher and consumer share one connection here. In a service, use two.</p>
+<p>For new queues. On an existing queue these arguments fail with <code>PRECONDITION_FAILED</code>. <code>connection</code>, <code>body</code>, <code>messageId</code>, <code>stoppingToken</code>, <code>HandleAsync</code> and <code>LogError</code> are yours. To keep it short, publisher and consumer share one connection here. In a service, use two. When the handler fails, the message goes to <code>orders.dlq</code> at once. So while your database is down, every message ends up there, unless you <a href="rabbitmq-dead-letter-queue-dotnet.html#delayed-retries">retry such errors after a delay</a>.</p>
 <pre><code class="language-csharp">// Publisher: confirms and tracking on
 await using var publisher = await connection.CreateChannelAsync(new CreateChannelOptions(
     publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true));

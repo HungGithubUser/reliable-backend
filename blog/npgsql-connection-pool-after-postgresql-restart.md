@@ -141,14 +141,14 @@ With `EnableRetryOnFailure()`, no request failed. The interceptor saw 2 failures
 
 ## What this test does not cover
 
-- A restart that takes longer than a second, such as a managed database failover. The pool behaves the same once the server is back, but more requests fail during the outage, and retries may run out.
+- A restart that takes longer than about two seconds, such as a managed database failover. The pool behaves the same once the server is back, but more requests fail during the outage, and retries may run out.
 - A server that disappears without closing connections, such as a network partition, a host that loses power, or many managed failovers. There the client gets no 57P01 and no end of stream; it waits for a timeout instead, and `Tcp Keepalive` may matter.
 - A failover to a different host, DNS changes, multiple hosts in the connection string, or a proxy such as PgBouncer between the client and the server. The advice on 25006 above is therefore not tested.
 - `Minimum Pool Size` above 0. The docs say idle pruning stops at that size. `Clear` closes all idle connections regardless, so I expect the same one failure, but I did not test it.
 - Requests inside an explicit transaction, and writes in general. A transaction that started before the restart is gone; I only sent single queries.
 - Multiplexing (`Multiplexing=true`), which uses the pool differently. [Npgsql 11 removed it](https://www.npgsql.org/doc/release-notes/11.0.html).
 - Where the extra 136 to 200 milliseconds of EF's retried request went.
-- One machine, Docker on WSL2, a tiny database, five runs. The counts of the 20-request scenarios were the same in every run; the counts during the restart and the times varied a little. The test asserts the failure counts, not the error types or timings, which come from its output.
+- The tables come from one machine, Docker on WSL2, a tiny database, five runs. The counts of the 20-request scenarios were the same in all five; the counts during the restart and the times varied a little. The test asserts the failure counts, not the error types or timings, which come from its output.
 
 More: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).
 

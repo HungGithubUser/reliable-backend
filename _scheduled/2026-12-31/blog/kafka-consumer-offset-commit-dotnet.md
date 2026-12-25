@@ -45,7 +45,10 @@ try
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is not KafkaException { Error.IsFatal: true })
         {
+            // NOT safe with a typed deserializer (JSON, Avro): a message it cannot read is dropped here, see "Why Consume is inside the try"
             log.LogError(ex, "Failed at {Position}", result?.TopicPartitionOffset);
+            // result is null if Consume threw. With a typed deserializer (JSON, Avro), a message
+            // it cannot read is then skipped: see "Why Consume is inside the try".
             try { if (result is not null) consumer.Seek(result.TopicPartitionOffset); }  // read it again, never step over it
             catch (KafkaException) { }         // the partition was taken away: its next owner reads the message again
             await Task.Delay(TimeSpan.FromSeconds(5), ct);
@@ -101,7 +104,7 @@ Lower `AutoCommitIntervalMs` if a smaller replay window matters to you. It still
 
 ## The trap: a success after a failure commits past the failed message
 
-Manual offset store has one sharp edge. Suppose offset 5 fails: the handler throws, you log it and carry on. The next `Consume` returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.
+Manual offset store has one sharp edge, and `Commit(result)` after each message has the same one. Suppose offset 5 fails: the handler throws, you log it and carry on. The next `Consume` returns offset 6, it succeeds, and you store it. The stored offset is now 7, and the next background commit moves the group past offset 5 for good.
 
 Some people expect Kafka to send offset 5 again, because it was never stored ([Stack Overflow](https://stackoverflow.com/questions/60588283/consume-the-same-message-again-if-processing-of-the-message-fails), [GitHub](https://github.com/confluentinc/confluent-kafka-dotnet/issues/1635)). It does not. A running consumer keeps its own position and moves on. The committed offset is only used when a consumer starts on the partition.
 
@@ -117,7 +120,7 @@ Combine the seek with a delay or a retry limit. A message that fails for its own
 
 A long outage is enough. If the handler keeps retrying while the database is down and nothing calls `Consume` for `max.poll.interval.ms` (5 minutes by default), the consumer is removed from the group, and the next `Consume` throws. I checked this separately on reliable-orders, with the limit lowered to 10 seconds and PostgreSQL paused for 40 seconds. With `Consume` outside the `try` the host stopped. With the loop above the service stayed up: the call threw once, the consumer joined the group again, and the message was applied.
 
-Two exceptions to that `catch`. A fatal client error, such as a fenced `group.instance.id`, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a `ConsumeException`: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in [the poison message post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html).
+Two exceptions to that `catch`. A fatal client error, such as a fenced `group.instance.id`, never goes away by itself, so the filter lets it end the loop and the host can restart. And with a typed deserializer, a message that cannot be read also arrives as a `ConsumeException`: this loop logs it and goes on, so that message is dropped. Send its raw bytes to a dead-letter topic first, as in [the poison message post](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html). If the deserializer needs Schema Registry, an outage there can drop good messages the same way (from the source, not tested).
 
 The `Seek` has its own `catch` because it throws a `KafkaException` when the client is no longer fetching that partition (`rd_kafka_toppar_seek` in librdkafka 2.16.0). I did not see that happen in the check. If the partition is gone, its next owner starts from the committed offset and reads the message again.
 

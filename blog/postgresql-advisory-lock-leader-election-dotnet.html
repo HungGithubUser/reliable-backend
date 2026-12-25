@@ -113,7 +113,7 @@ lock held after the using block:        True       True
 2 s later:                              True       True
 after the pooled connection was reused: False      True</code></pre>
 <p>Disposing the connection returns it to the pool but keeps the physical connection open. The session stays alive in the pool, and so does the lock. The instance that took it thinks it no longer holds anything, and every other instance keeps getting <code>false</code>.</p>
-<p>The lock goes away only when:</p>
+<p>Restarting the instance that took it releases the lock. While that instance runs, the lock goes away only when:</p>
 <ul>
 <li><strong>the connection is reused.</strong> Npgsql then resets it with <code>DISCARD ALL</code>, or an equivalent list of commands when prepared statements are in use. In PostgreSQL that includes <code>pg_advisory_unlock_all()</code>. According to Npgsql's <a href="https://www.npgsql.org/doc/performance.html">performance docs</a>, the reset is sent with the first statement after the connection is reopened, not when it is closed;</li>
 <li><strong>or the pool closes idle connections</strong>, after <code>Connection Idle Lifetime</code>, 300 seconds by default, and only above <code>Minimum Pool Size</code>.</li>
@@ -185,7 +185,7 @@ while (!stop.IsCancellationRequested)
 <h3 id="failover-pgbouncer">Failover and PgBouncer</h3>
 <p>Two more failures that my tests on this page do not cover:</p>
 <ul>
-<li><strong>A database failover</strong> kills all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well.</li>
+<li><strong>A database failover</strong> normally ends all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well. If the old primary keeps running, A can keep its lock there while B takes the same lock on the new one: two leaders.</li>
 <li><strong>PgBouncer in transaction mode</strong> hands a client a different server connection for every transaction. A session-level advisory lock is meaningless behind it.</li>
 </ul>
 

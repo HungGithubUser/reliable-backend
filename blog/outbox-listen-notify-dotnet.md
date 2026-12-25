@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Npgsql 10 on PostgreSQL 17
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html
 - Summary: LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.
@@ -46,14 +46,14 @@ One writer pays little. Eight writers lost half to two thirds of their throughpu
 
 Normally one flush of the write-ahead log commits many waiting transactions together. At 32 writers without the trigger, PostgreSQL needed 230 to 890 flushes for the 8,000 commits. With the trigger it needed 7,300 to 8,400, about one for each commit, because the lock is held during the flush.
 
-So the ceiling depends on your disk, and more writers do not raise it. My flushes took 0.6 to 1.6 ms on average. In an earlier run, while other work kept the disk busy, a flush took 6 ms and 32 writers with the trigger reached only 160 commits a second. To find your own ceiling, run `pg_test_fsync` on the database's disk: it is at most one second divided by the time of one `fdatasync`.
+So the ceiling depends on your disk, and more writers do not raise it. My flushes took 0.6 to 1.6 ms on average. In an earlier run, while other work kept the disk busy, a flush took 6 ms and 32 writers with the trigger reached only 160 commits a second. To find your own ceiling, run `pg_test_fsync` on the database's disk: it is at most one second divided by the time of one `fdatasync`. With synchronous replication it is lower: each commit also waits for the standby while it holds the lock (from the source, not tested).
 
 **Upgrading to PostgreSQL 19 does not remove this ceiling**, although you may read that it does. [The change in 19](https://github.com/postgres/postgres/commit/282b1cde9dedf456ecf02eb27caf086023a7bb71) stops waking sessions that do not listen on the channel, which helps when many sessions listen on different channels. Outbox relays all listen on the same one, and the [source of 19](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/commands/async.c) still takes the same lock at commit. (From the source; I measured only 17.)
 
 ## Which one to use
 
 - **Your peak of transactions that write to the outbox is well below the ceiling:** LISTEN/NOTIFY. A wait of about 1 ms, no busy polling, a fallback for safety. It is the default in reliable-orders.
-- **Your peak is near the ceiling, or you do not know it**: drop the trigger and poll (`Outbox:ListenForNotifications=false`). Turning off the option alone is not enough: the trigger is what costs. A 50 ms poll on a partial index of unpublished rows is cheap, and it should give a median of about 25 ms, half the interval, as in the 200 ms row.
+- **Your peak is near the ceiling, or you do not know it**: poll (`Outbox:ListenForNotifications=false`), and then drop the trigger. Turning off the option alone is not enough: the trigger is what costs. In reliable-orders, also remove it from `Schema.cs`, which creates it again at every start. A 50 ms poll on a partial index of unpublished rows is cheap, and it should give a median of about 25 ms, half the interval, as in the 200 ms row.
 - **You need both, and can change the writers**: drop the trigger, and let each app instance send one `NOTIFY` for many commits, in its own transaction after they have committed. Only that transaction takes the lock. If the app crashes first, the notification is lost and the fallback poll finds the row. [DBOS describes this](https://dbos.dev/blog/postgres-listen-notify-scalability) for its own streams; I have not tested it.
 - **You need both, and cannot change the writers**: read the write-ahead log with logical replication or Debezium. That costs no extra lock on the write path and is low-latency, at the price of a connector and a replication slot to operate. The trade-offs in detail: [polling vs Debezium](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html).
 

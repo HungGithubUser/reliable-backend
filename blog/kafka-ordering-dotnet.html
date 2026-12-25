@@ -158,7 +158,7 @@ for update skip locked
 <p>Two properties protect order here:</p>
 <ul>
 <li>Rows are published in <code>seq</code> order, an identity column, so in the order they were inserted. A row whose transaction commits late is published late. For two events of one order that cannot happen, because of the version check in step 1 (<a href="outbox-commit-order-postgresql.html">sequence ids and commit order in PostgreSQL</a>).</li>
-<li>The relay <strong>stops at the first failure</strong>. If message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage. Messages 1 and 2 are sent again on the next pass, which is why the consumer has to tolerate duplicates.</li>
+<li>The relay <strong>stops at the first failure</strong>. If message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage. Messages 1 and 2 are sent again on the next pass, which is why the consumer has to tolerate duplicates. One exception: a message that Kafka will never accept, for example because it is too large, would stop every order. <a href="outbox-publish-failure-strategies-dotnet.html#park">Park that message</a>, and hold back only the later ones of its order. Never park because of an outage.</li>
 </ul>
 <h3>Two relays at once break order, and every replica runs one</h3>
 <p><code>SKIP LOCKED</code> lets two relay instances pick different rows. That is bad for order: instance A takes <code>OrderPlaced</code> for order 42, instance B takes <code>OrderCancelled</code> for order 42, and B is faster.</p>
@@ -178,7 +178,7 @@ for update skip locked
 </code></pre>
 <p>With it, the producer numbers each message per partition and the broker rejects anything out of sequence, so retries cannot reorder or duplicate within a partition. librdkafka (the library underneath <code>Confluent.Kafka</code>) also caps in-flight requests at 5 per connection.</p>
 <p>The old advice was <code>MaxInFlight = 1</code>, which preserves order at a large throughput cost. There is little reason to run a producer without idempotence. Measured: <a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">what producer retries without idempotence did to 50 messages after a frozen broker</a>.</p>
-<p>Idempotence covers the retries librdkafka makes by itself. A message that your own code sends again after a timeout is a new message to the broker and can land behind newer ones. The version check below covers that.</p>
+<p>Idempotence covers the retries librdkafka makes by itself. A message that your own code sends again after a timeout is a new message to the broker and can land behind newer ones. The version check below covers that for a status, but not for data that only the late message carries.</p>
 
 <h2 id="the-partition-the-key-decides-and-net-and-java-can">4. The partition: the key decides, and .NET and Java can disagree</h2>
 <p>Messages with the same key go to the same partition, so the key must be the thing you need ordered by. In reliable-orders it is the order id:</p>
@@ -291,7 +291,7 @@ where order_summaries.version &lt; excluded.version;
 <p>A row at version 0 accepts any event, also an old one that is delivered again. When I sent the first event of 200 orders once more, all 200 went back to Placed and stayed there until their next event. With the real versions filled in, none changed.</p>
 <p>So fill in the real versions if you can, in this order:</p>
 <ol>
-<li>Stop the services that write events. Let the outbox relay publish what is left.</li>
+<li>Stop writing new events, but keep the outbox relay running until no row is unpublished. A parked row counts too. If the relay runs inside the service that writes, stop the writes and not the service. An event that is still in the outbox at step 3 is ignored later.</li>
 <li>Let the consumer handle every event, also those in a retry topic or parked as dead letters. Then stop all its instances.</li>
 <li>Add the column as above, and set each row to the newest version of its order in the event store.</li>
 <li>Start the consumer with the new write, then the other services.</li>
@@ -320,7 +320,7 @@ where order_summaries.version &lt; excluded.version;
 <li><input aria-hidden="true" disabled="" type="checkbox"> <code>EnableIdempotence = true</code> on every producer (.NET default: <code>false</code>).</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> All producers to a topic use the same partitioner (set <code>Partitioner.Murmur2Random</code> in .NET if any Java client produces too). On a topic in use, that change is made only after stopping the producers and draining.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> The partition count has headroom; adding partitions is treated as an event that breaks per-key order.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure; <code>SKIP LOCKED</code> alone does not keep order.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure, except for a message that Kafka will never accept; <code>SKIP LOCKED</code> alone does not keep order.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Each key is processed in order; parallel consumers commit no further than the oldest unfinished message.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Retry topics are used only for messages where order does not matter.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Consumers carry and check a version, so a late or replayed event cannot move state backwards. The version column is <code>not null</code>.</li>

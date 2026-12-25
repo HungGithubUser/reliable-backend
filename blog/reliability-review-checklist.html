@@ -187,8 +187,8 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><code>rg -n &quot;SaveChanges(Async)?\(&quot; -A 15</code> and look for <code>Produce</code>, <code>Publish</code>, <code>SendAsync</code> in the next lines</td>
-<td><strong>Dual writes</strong>: save, then publish, in one method</td>
+<td><code>rg -n &quot;SaveChanges(Async)?\(&quot; -C 15</code> and look for <code>Produce</code>, <code>Publish</code>, <code>SendAsync</code> in the lines around it</td>
+<td><strong>Dual writes</strong>: save and publish in one method</td>
 <td>A crash between the two lines loses the message; publish-first creates phantom events. See the <a href="outbox-pattern-dotnet.html">outbox article</a>.</td>
 </tr>
 <tr>
@@ -197,9 +197,9 @@
 <td>The Confluent client defaults to auto-commit with automatic offset storage: a crash after the commit and before your transaction loses the message.</td>
 </tr>
 <tr>
-<td><code>rg -n &quot;catch \(Exception&quot; -g &quot;*Consumer*.cs&quot; -g &quot;*Worker*.cs&quot; -g &quot;*Service*.cs&quot;</code></td>
+<td><code>rg -n &quot;catch\s*(\(Exception|\{|$)&quot; -g &quot;*.cs&quot;</code></td>
 <td>What consumers and background services do with errors</td>
-<td>Swallowed exceptions lose messages; rethrown ones stop the host. Read every <code>catch</code> body, and whatever it calls.</td>
+<td>Swallowed exceptions lose messages; ones that escape a <code>BackgroundService</code> stop the host. Read every <code>catch</code> body, and whatever it calls.</td>
 </tr>
 <tr>
 <td><code>rg -n &quot;Task\.Delay&quot; -B 5</code></td>
@@ -207,7 +207,7 @@
 <td>Check for a bound on attempts and total time, error classification, and jitter.</td>
 </tr>
 <tr>
-<td><code>rg -n &quot;AddStandardResilienceHandler|AddPolicyHandler|AddResilienceHandler&quot;</code></td>
+<td><code>rg -n &quot;AddStandardResilienceHandler|AddStandardHedgingHandler|AddPolicyHandler|AddTransientHttpErrorPolicy|AddResilienceHandler&quot;</code></td>
 <td>HTTP retries, especially on <code>POST</code></td>
 <td>The standard handler retries unsafe methods by default; on a payment call that can charge twice. See the <a href="retries-dead-letters-dotnet.html">retries article</a>.</td>
 </tr>
@@ -227,12 +227,12 @@
 <td>Breaks per-key order and offset tracking unless parallelism is strictly across keys, offsets are committed only up to the oldest unfinished message, and in-flight work is drained on rebalance. See <a href="kafka-parallel-consumer-dotnet.html">per-key parallel consumers</a>.</td>
 </tr>
 <tr>
-<td><code>rg -n &quot;AddHostedService&lt;&quot;</code></td>
+<td><code>rg -n &quot;AddHostedService&quot;</code></td>
 <td>Background workers that run in <strong>every</strong> replica</td>
 <td>Relays, schedulers and pollers that must run once, but run once per instance.</td>
 </tr>
 <tr>
-<td><code>rg -n &quot;select .* from .*processed|Exists(Async)?\(&quot; -i</code></td>
+<td><code>rg -n &quot;select .* from .*processed|Exists(Async)?\(|AnyAsync\(&quot; -i</code></td>
 <td>Deduplication by &quot;check, then insert&quot;</td>
 <td>Two instances can both see &quot;not processed&quot;. The insert must be the check. See <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>.</td>
 </tr>
@@ -289,7 +289,7 @@
 </tbody></table></div>
 <h3>The two searches that found the most serious problems in my service</h3>
 <ul>
-<li><code>AddHostedService&lt;</code> showed that the outbox relay runs in every API instance. Combined with <code>FOR UPDATE SKIP LOCKED</code>, that lets two instances publish events of the same order in parallel.</li>
+<li><code>AddHostedService</code> showed that the outbox relay runs in every API instance. Combined with <code>FOR UPDATE SKIP LOCKED</code>, that lets two instances publish events of the same order in parallel.</li>
 <li>Reading the <code>catch</code> bodies in the consumer showed a dead-letter write that depends on the database whose failure it is handling.</li>
 </ul>
 

@@ -48,7 +48,8 @@ try
 }
 catch (PublishException e) when (!e.IsReturn)
 {
-    // basic.nack: the broker did not take the message. Retry, park it, or fail the operation.
+    // basic.nack: a queue did not take the message. With several queues, others may have it.
+    // Retry with the same MessageId, park it, or fail the operation.
 }
 ```
 
@@ -78,7 +79,7 @@ The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blo
 | Confirms, await each publish | 1.2–2.5 s | about 2,000–4,100 msg/s |
 | Confirms, batches of 100 | 0.08–0.17 s | about 29,000–62,000 msg/s |
 
-The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network the round trip alone is often a few milliseconds.
+The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network, every awaited publish also pays for that round trip.
 
 Publishes that are outstanding together share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
 
@@ -99,7 +100,7 @@ foreach (var (row, publish) in pending)
     try { await publish; }
     catch (Exception e)             // nack or return (PublishException), or the connection was lost
     {
-        await RecordFailureAsync(row, e);   // retried on the next pass; count only a PublishException as an attempt
+        await RecordFailureAsync(row, e);   // retried on the next pass; what counts as an attempt: see below
         continue;
     }
     await MarkSentAsync(row);       // outside the try: a database error is not a failed publish
@@ -108,7 +109,8 @@ foreach (var (row, publish) in pending)
 
 Check each task, not `Task.WhenAll`, which only gives you the first exception; you need to know which rows failed. Then decide on purpose about:
 
-- **A lost connection.** If the connection drops before a confirm arrives, the message may or may not be stored, so a retry can create a duplicate. That is normal at-least-once delivery, and why consumers [must be idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) anyway. In RabbitMQ.Client 7.3.1 the publish then throws an `AlreadyClosedException`, which is not a `PublishException`: catch it too, and do not count it as an attempt against the message.
+- **A lost connection.** If the connection drops before a confirm arrives, the message may or may not be stored, so a retry can create a duplicate. That is normal at-least-once delivery, and why consumers [must be idempotent](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) anyway. In RabbitMQ.Client 7.3.1 the publish then throws an `AlreadyClosedException`, which is not a `PublishException`: catch it too. If the connection was lost, do not count it as an attempt against the message.
+- **A message the broker refuses.** If a message is too large (over 16 MiB by default in RabbitMQ 4.1), the broker closes the channel. Every publish still waiting on it then gets the same `AlreadyClosedException`, with `ShutdownReason.ReplyCode` 406. Open a new channel, send those rows one at a time, and count an attempt only for the row that fails this way again. Otherwise that row blocks its batch on every pass (from the source, not tested).
 - **Order.** Retrying a failed message after later ones succeeded changes the order. In a batch like this, the later ones are already sent when you see the failure. If consumers rely on per-key order, send at most one message per key in a batch, and hold back the rest of that key until it is confirmed.
 - **How many confirms are outstanding.** A loop that does not await can have any number in flight, so the batch size is your limit. The `RateLimiter` in `CreateChannelOptions` does not do this: it [limits publishes being sent, not unconfirmed messages](https://github.com/rabbitmq/rabbitmq-dotnet-client/blob/v7.3.1/projects/RabbitMQ.Client/CreateChannelOptions.cs).
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-21
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html
 - Summary: Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.
@@ -20,7 +20,7 @@ MassTransit's Entity Framework Core inbox drops a duplicate that arrives after t
 
 The fix is a message retry on the endpoint, configured before `UseEntityFrameworkOutbox`. With `UseMessageRetry(r => r.Interval(5, TimeSpan.FromMilliseconds(500)))`, [the losing copy was skipped on its third attempt](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#retry) and nothing went to `_error`. That is enough for up to three copies at once; [more copies need more retries](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#what-to-do).
 
-If you use `ConfigureEndpoints`, set both for every endpoint in [the endpoint callback](https://masstransit.massient.com/configuration/middleware/outbox). I tested this form with two copies at once: the consumer ran once and nothing went to `_error`, in 5 of 5 runs. It comes on top of the usual `AddEntityFrameworkOutbox` registration and the inbox tables, which you [map in your `DbContext`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html#setup):
+If you use `ConfigureEndpoints`, set both for every endpoint in [the endpoint callback](https://masstransit.massient.com/configuration/middleware/outbox). I tested this form with two copies at once: the consumer ran once and nothing went to `_error`, in 5 of 5 runs. **The retry also repeats a consumer that fails by itself.** Its work in the `DbContext` is rolled back, but an email or payment call made before the error is made again, so [give such calls a key](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#downstream-keys). The callback below comes on top of the usual `AddEntityFrameworkOutbox` registration and the inbox tables, which you [map in your `DbContext`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html#setup):
 
 ```
 x.AddConfigureEndpointsCallback((context, name, cfg) =>
@@ -78,7 +78,7 @@ The losing copies left nothing behind either. The unique key kept it to one `Inb
 
 ## 2. Copies that arrive together: a unique key violation, then `_error`
 
-When the copies were released together, both failed on the insert, not on the lock. One insert won. The other failed with `DbUpdateException`, inner `PostgresException` `23505`, "duplicate key value violates unique constraint "AK_InboxState_MessageId_ConsumerId"". With no retry, MassTransit moved that copy to `ship-order_error`.
+When two copies were released together, the loser failed on the insert, not on the lock. One insert won. The other failed with `DbUpdateException`, inner `PostgresException` `23505`, "duplicate key value violates unique constraint "AK_InboxState_MessageId_ConsumerId"". With no retry, MassTransit moved that copy to `ship-order_error`.
 
 That is consistent with the source: both ran the lock query before either had inserted the row, found nothing, and inserted. The test did not capture what the lock query returned.
 
@@ -116,7 +116,7 @@ attempt copy 1 retry 2: entered 2.52s, left 2.53s: skipped
 
 Nothing was in `_error`. The sequence was the same in all three runs, with every time within 0.02 seconds. Instead of `R-FAULT`, MassTransit logged an `R-RETRY` warning, and EF Core still logged the failed commands at error level.
 
-So the inbox gives you "the consumer runs once" on its own. It only gives you "the duplicate is dropped quietly" if a retry runs the losing copy again after the winner has finished.
+So when the first run succeeds, the inbox gives you "the consumer runs once" on its own. It only gives you "the duplicate is dropped quietly" if a retry runs the losing copy again after the winner has finished.
 
 ## 5. Without a retry, a processed message sits in `_error`
 

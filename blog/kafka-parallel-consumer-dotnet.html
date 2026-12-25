@@ -206,7 +206,7 @@ void DrainAndRelease(IConsumer&lt;string, string&gt; c, List&lt;TopicPartition&g
     c.Resume(parts);                     // the client remembers a pause, also after the partition is gone
 }
 </code></pre>
-<p>&quot;Lost&quot; is different from &quot;revoked&quot;: this instance is already out of the group, because it missed its session timeout. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.</p>
+<p>&quot;Lost&quot; is different from &quot;revoked&quot;: this instance is already out of the group, because it missed its session timeout or did not call <code>Consume</code> within <code>max.poll.interval.ms</code>. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.</p>
 <h3>The test: a second instance joins in the middle of the work</h3>
 <p>In six runs, no key ever ran on both instances at once, every key&#39;s messages were seen in order, and nothing was lost. Because A drained before handing over, nothing even had to be redelivered. B handled between 212 and 716 of the messages.</p>
 <p>The test uses three partitions and 1,500 messages over 150 keys, with a slower handler (20 ms, at most 4 in flight) so the work lasts several seconds. Instance A starts on the first 900 messages. After it has handled 300, instance B joins the group. The last 600 messages are produced only once B owns partitions, so the test cannot pass without a real handover. Every handler checks a shared dictionary to see whether the same key is already running anywhere.</p>
@@ -235,7 +235,7 @@ consumer.Close();
 <ul>
 <li><strong>Retries are the handler&#39;s job.</strong> An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts, so finished messages behind it in the partition run again after the restart. Put retries, backoff and dead-lettering inside the handler, as in <a href="retries-dead-letters-dotnet.html">Retries, backoff and dead letters</a>, including parking later messages of a key whose earlier message was dead-lettered.</li>
 <li><strong>The drain timeout is a promise you choose.</strong> If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below <code>max.poll.interval.ms</code>, a few seconds below the host's <code>ShutdownTimeout</code> and the Kubernetes grace period (all three are 30 s by default, so change one), and long enough for the longest queue of one key, not only for your slowest normal handler.</li>
-<li><strong>Hot keys stay serial.</strong> One key with most of the traffic still runs one message at a time; parallelism comes from many keys.</li>
+<li><strong>Hot keys stay serial.</strong> One key with most of the traffic still runs one message at a time; parallelism comes from many keys. The class treats all messages without a key as one key.</li>
 <li><strong>It is a building block.</strong> In reliable-orders the read-model projector is fast enough serially, so the API does not use it.</li>
 </ul>
 <h3 id="libraries">For production, look at a library first</h3>

@@ -156,7 +156,7 @@ void DrainAndRelease(IConsumer<string, string> c, List<TopicPartition> parts, bo
 }
 ```
 
-"Lost" is different from "revoked": this instance is already out of the group, because it missed its session timeout. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.
+"Lost" is different from "revoked": this instance is already out of the group, because it missed its session timeout or did not call `Consume` within `max.poll.interval.ms`. Another instance may own the partitions by now. Committing then would be wrong, so lost partitions are dropped without a commit and their messages are redelivered.
 
 ### The test: a second instance joins in the middle of the work
 
@@ -197,7 +197,7 @@ For a simple loop without a revoked handler, `Commit()` before `Close()` is the 
 
 - **Retries are the handler's job.** An exception that escapes the handler stops the consumer, leaves that message uncommitted, and runs no later message of the same key. At shutdown, no queued message starts, so finished messages behind it in the partition run again after the restart. Put retries, backoff and dead-lettering inside the handler, as in [Retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), including parking later messages of a key whose earlier message was dead-lettered.
 - **The drain timeout is a promise you choose.** If the running work takes longer, the partition moves anyway. Queued messages no longer start then, but a handler that is already running goes on, so for that long the same key can run on two instances. Lost partitions have the same problem, without any wait. Keep the timeout below `max.poll.interval.ms`, a few seconds below the host's `ShutdownTimeout` and the Kubernetes grace period (all three are 30 s by default, so change one), and long enough for the longest queue of one key, not only for your slowest normal handler.
-- **Hot keys stay serial.** One key with most of the traffic still runs one message at a time; parallelism comes from many keys.
+- **Hot keys stay serial.** One key with most of the traffic still runs one message at a time; parallelism comes from many keys. The class treats all messages without a key as one key.
 - **It is a building block.** In reliable-orders the read-model projector is fast enough serially, so the API does not use it.
 
 ### For production, look at a library first

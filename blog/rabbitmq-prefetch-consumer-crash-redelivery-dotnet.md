@@ -46,7 +46,7 @@ Some of those 5 may have been fully processed, with only the ack missing. `Redel
 
 ### Quorum queues limit redeliveries to 20
 
-The tests use a classic queue. On a quorum queue, from RabbitMQ 4.0, a crash also counts towards [a delivery limit of 20](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). A message that keeps killing its consumer is then dropped, or dead-lettered if the queue has a dead-letter exchange.
+The tests use a classic queue. On a quorum queue, from RabbitMQ 4.0, a crash also counts towards [a delivery limit of 20](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). A message that keeps killing its consumer is then dropped, or dead-lettered if the queue has a dead-letter exchange. The other messages in the prefetch are counted at every crash too, so good messages can be dropped with it. Give the queue a dead-letter exchange (from the docs, not tested).
 
 ## autoAck: the broker pushes everything, and a crash loses it
 

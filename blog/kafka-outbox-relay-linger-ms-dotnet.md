@@ -102,7 +102,7 @@ librdkafka has a setting that sounds like the cure, `enable.gapless.guarantee`. 
 
 **If order matters only within one order, there is a middle way:** send different orders at the same time, but await each message before you produce the next one of the same order. Then N+1 is never on its way while N can still time out. The gain depends on how many different orders are in a batch. I have not built or measured this.
 
-Because pipelining can reorder, in reliable-orders it is a switch (`Kafka:PipelinedPublish`) and off by default. Turn it on when the sequential relay is too slow and the consumers check a per-entity version, or can otherwise tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an `OrderPaid` that arrives before its `OrderPlaced`.
+Because pipelining can reorder, in reliable-orders it is a switch (`Kafka:PipelinedPublish`) and off by default. Turn it on only when the sequential relay is too slow and the consumers can tolerate the rare reordering. The read model in reliable-orders cannot: it refuses an `OrderPaid` that arrives before its `OrderPlaced`. A version check is enough only if every event carries the full state: it skips the late message, and [data that only that message carried is lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html#version).
 
 ## On a real network, expect well under 1,000 a second without pipelining
 

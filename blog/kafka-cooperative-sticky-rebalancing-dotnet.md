@@ -62,7 +62,7 @@ The Java client avoids this with a two-step rollout: first deploy with both assi
 
 In the fourth test, once every eager member has left the group, a CooperativeSticky consumer with the **same group id** joins cleanly and gets all partitions, with no errors. The group keeps its committed offsets.
 
-So scale the consumers to zero (or deploy with a recreate strategy), wait until the group is empty (`kafka-consumer-groups --describe --group my-group --state` shows `Empty`), then start the new version. A consumer that was killed, or stopped without `Close()`, still counts as a member until its session times out, 45 seconds by default. In my test the new version got `InconsistentGroupProtocol` for about 45 seconds after such an exit, and its partition within about a second after a `Close()`.
+So scale the consumers to zero (or deploy with a recreate strategy), wait until the group is empty (`kafka-consumer-groups --bootstrap-server $BROKER --describe --group my-group --state` shows `Empty`), then start the new version. A consumer that was killed, or stopped without `Close()`, still counts as a member until its session times out, 45 seconds by default. In my test the new version got `InconsistentGroupProtocol` for about 45 seconds after such an exit, and its partition within about a second after a `Close()`.
 
 If a short stop is not acceptable, run the new version under a new group id with offsets copied over, which is more work and easy to get wrong.
 
@@ -92,7 +92,7 @@ If your broker is 4.0 or later, look at this *before* you switch to CooperativeS
 
 For such a group, stop all consumers, wait until the group is [empty](https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html#switch), and then start the new version. With a stop in between, the new consumers went on at the committed offsets, in 3 of 3 runs.
 
-In the same change that sets `group.protocol=consumer`, remove `session.timeout.ms`, `heartbeat.interval.ms` and `partition.assignment.strategy`. With any of them the consumer does not start (`InvalidOperationException`). Do not remove `CooperativeSticky` in a rolling deploy of its own: that is a switch back to the default, with the same `InconsistentGroupProtocol`.
+In the same change that sets `group.protocol=consumer`, remove `session.timeout.ms`, `heartbeat.interval.ms` and `partition.assignment.strategy`. With any of them the consumer does not start (`InvalidOperationException`). Do not remove `CooperativeSticky` in a rolling deploy of its own: that is a switch back to the default, with the same `InconsistentGroupProtocol`. If you subscribe with a regex, it must now match the whole topic name: `^topic` gets no partitions, `^topic.*` does (from librdkafka's docs, not tested).
 
 The [configuration reference](https://github.com/confluentinc/librdkafka/blob/v2.16.0/CONFIGURATION.md) says the default is still `classic`, but will change to `consumer` in a later release. Then a package upgrade alone would change the protocol. I cannot test that yet, but from the results above I expect:
 

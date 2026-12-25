@@ -71,7 +71,7 @@ A row that commits late is simply picked up by the next poll (test `Asking_for_u
 **Changing an existing "last id" relay?** A new `published_at` column [is null in every old row](https://www.postgresql.org/docs/17/sql-altertable.html). Two ways to deal with that (by reasoning, not tested):
 
 - **Let the relay publish the whole table again.** That brings back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late.
-- **Stop the old relay, then mark only the rows up to its last id as published.** Rows above that id were never published, so leave them unmarked. The skipped rows stay lost, so before you mark, compare the table with what the consumers received.
+- **Stop the old relay, and compare the table with what the consumers received.** Mark only the rows that arrived as published, before the new relay starts. It then sends the rest, also the skipped rows, so the consumers must be able to handle old events arriving late. If you cannot compare, mark the rows up to the old relay's last id: the skipped ones then stay lost.
 
 Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)). The lock needs a time limit for a machine that vanishes, or no relay publishes for about two hours with Linux defaults: [how to set it per transaction](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#alternatives).
 
@@ -92,7 +92,9 @@ PostgreSQL 13 and later expose what you need. Store the id of the inserting tran
 
 ```sql
 -- id is the sequence here (seq in the Fix 1 table)
-alter table outbox add column tx xid8 not null default pg_current_xact_id();
+-- stop the old reader first; rows that are already there get 0
+alter table outbox add column tx xid8 not null default '0',
+  alter column tx set default pg_current_xact_id();
 create index on outbox (tx, id);   -- on a large live table: create index concurrently
 
 select tx, id, type, payload from outbox
@@ -104,7 +106,7 @@ limit 100;
 
 `pg_snapshot_xmin` is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair `(tx, id)` of the last row you published. Save it only after the broker confirmed that row.
 
-Rows that were in the table before you added `tx` all get the id of the `alter table` transaction. A reader that starts at zero publishes them all again, so choose the first watermark on purpose.
+Rows that were in the table before you added `tx` all get 0, which is lower than any real transaction id. Start with the watermark `(0, last id)`, where the last id is the last row your old reader published. Starting at `(0, 0)` publishes all old rows again. Do not add the column with `pg_current_xact_id()` as its only default: old rows then get the id of the `alter table`, and a transaction that was already open has a lower one. In my test its row was never published.
 
 ### The filter alone still loses rows
 

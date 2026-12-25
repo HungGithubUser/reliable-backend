@@ -70,10 +70,10 @@ To read skipped messages again, rewind the group to a time, with its consumers s
 
 ```bash
 kafka-consumer-groups --bootstrap-server $BROKER --group my-group --topic my-topic \
-  --reset-offsets --to-datetime 2026-12-23T08:00:00.000 --execute
+  --reset-offsets --to-datetime 2026-12-23T08:00:00.000 --dry-run
 ```
 
-Run the command with `--dry-run` instead of `--execute` first, and check the new offsets. A time that is too late moves the group forward, and it skips messages: with a time after the last message, the group went to the end of the partition.
+This changes nothing yet. Compare the new offsets with `CURRENT-OFFSET` from `--describe`: where the new one is higher, the group moves forward and skips messages that were never handled. In my test that happened to a partition that was behind, and to one that had no message after that time. Leave such a partition out: `--topic my-topic:0,3` resets only partitions 0 and 3. Then run it again with `--execute` instead of `--dry-run`.
 
 The tool refuses while a consumer is running, or was killed less than its session timeout ago (45 seconds by default). It then prints an error and changes nothing, but still ends with exit code 0. So a script must read the output.
 

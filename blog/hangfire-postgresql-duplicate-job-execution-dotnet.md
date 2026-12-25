@@ -42,7 +42,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with `IsLightweightServer`, and it can fail with [Npgsql's legacy timestamp switch](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html#legacy-timestamp-switch).
 
-- **Then lower `InvisibilityTimeout`.** With sliding on, it is how long a crashed job waits before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
+- **Then lower `InvisibilityTimeout`.** With sliding on, it is about how long a crashed job waits (longer with a backlog) before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
 
   I ran these lines once, with two servers and a job of 6 minutes 40 seconds, longer than the timeout. The job ran once. That is one run, not proof. Choose your own minutes:
 
@@ -144,7 +144,7 @@ No warning or error was logged by Hangfire on B. The only trace is the state his
 
 **To see whether this happened to one of your jobs**, look at that history. Two Processing states in a row, with nothing between them, mean a second worker took the job without a failure being recorded. After a normal retry there is a Scheduled or Enqueued state in between.
 
-I measured with 10 seconds. The default is 30 minutes, and the SQL above is the same, so with defaults a crashed job should wait up to 30 minutes plus the queue poll interval before it runs again. I did not wait 30 minutes to check.
+I measured with 10 seconds. The default is 30 minutes, and the SQL above is the same, so with defaults a crashed job should wait up to 30 minutes plus the queue poll interval before it runs again. With a backlog it waits longer, because jobs that were never fetched go first (`ORDER BY "fetchedat" NULLS FIRST`, from the source). I tested neither.
 
 ## 2. A slow job with sliding off: started again while it is still running
 

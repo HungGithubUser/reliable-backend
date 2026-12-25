@@ -13,7 +13,7 @@ Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on a 
 
 The usual Kafka loop in .NET calls `Consume`, handles the message, commits, and repeats. Then one message takes longer than usual: a slow API call, a large report. What happens when it takes longer than `max.poll.interval.ms`, five minutes by default?
 
-**A second instance gets the same message while the first is still working on it.** Nothing is lost, but an email is sent twice or a card is charged twice. The slow instance sees errors only after its handler has finished. Three tests with Confluent.Kafka 2.16 on a real broker show it:
+**A second instance gets the same message while the first is still working on it.** An email is sent twice or a card is charged twice. With the default `AutoOffsetReset`, and no offset committed yet, messages can also [be lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html#the-usual-loop-the-same-message-twice-while). The slow instance sees errors only after its handler has finished. Three tests with Confluent.Kafka 2.16 on a real broker show it:
 
 - **The usual loop:** the message was processed twice.
 - **[The fix](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html#fix):** pause everything the consumer owns and keep calling `Consume` while the handler runs. All 20 messages were handled once.
@@ -71,7 +71,12 @@ Eight seconds after X picked up order-1 (7.9 to 8.0 s in all runs), Y received i
 
 Y's handler is instant in the test, so Y processed and committed order-1 while X was still four seconds from finishing it. The log shows every message reached Y, so nothing was lost. But if the handler sends an email, charges a card or calls a non-idempotent API, that happened twice.
 
-Nothing was lost because the test sets `AutoOffsetReset.Earliest`. With [the default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html), and no offset committed on the partition yet, Y started at the end of the partition: 4 of 5 messages were never handled, in 3 of 3 runs of a separate test. The fix below needs the setting too. For a group that already runs, [check its offsets first](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html#first), or old messages can be handled again.
+Nothing was lost because of two settings in the test:
+
+- **`EnableAutoCommit = false`.** With the default offset settings, the client [commits order-1 in the background](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html#the-default-commits-a-message-before-your-handler) while X still works on it. Y then does not get it, and if X fails, order-1 is lost (from librdkafka's source, not tested with a slow handler). The fix below uses `EnableAutoOffsetStore = false` instead, which also prevents this.
+- **`AutoOffsetReset.Earliest`.** With [the default](https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html), and no offset committed on the partition yet, Y started at the end of the partition: 4 of 5 messages were never handled, in 3 of 3 runs of a separate test. The fix below needs this setting too.
+
+For a group that already runs, [check its offsets first](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html#first), or old messages can be handled again.
 
 ### The errors come late, and they can stop your consumer
 

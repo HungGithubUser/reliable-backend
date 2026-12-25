@@ -46,7 +46,7 @@ after the pooled connection was reused: False      True
 
 Disposing the connection returns it to the pool but keeps the physical connection open. The session stays alive in the pool, and so does the lock. The instance that took it thinks it no longer holds anything, and every other instance keeps getting `false`.
 
-The lock goes away only when:
+Restarting the instance that took it releases the lock. While that instance runs, the lock goes away only when:
 
 - **the connection is reused.** Npgsql then resets it with `DISCARD ALL`, or an equivalent list of commands when prepared statements are in use. In PostgreSQL that includes `pg_advisory_unlock_all()`. According to Npgsql's [performance docs](https://www.npgsql.org/doc/performance.html), the reset is sent with the first statement after the connection is reopened, not when it is closed;
 - **or the pool closes idle connections**, after `Connection Idle Lifetime`, 300 seconds by default, and only above `Minimum Pool Size`.
@@ -142,7 +142,7 @@ The publish does not go through the database connection. A deposed leader in the
 
 Two more failures that my tests on this page do not cover:
 
-- **A database failover** kills all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well.
+- **A database failover** normally ends all of A's connections, not only the lock connection. A reconnects to the new primary, and unless the relay re-checks the lock, it carries on next to B there as well. If the old primary keeps running, A can keep its lock there while B takes the same lock on the new one: two leaders.
 - **PgBouncer in transaction mode** hands a client a different server connection for every transaction. A session-level advisory lock is meaningless behind it.
 
 ### If the leader must write through other connections: a term number

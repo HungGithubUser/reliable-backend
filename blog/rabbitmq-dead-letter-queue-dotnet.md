@@ -77,7 +77,7 @@ in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is non
 
 In a service that declares its queue at startup, that means the consumer never starts after you deploy the fix. Three ways out:
 
-- **Use a policy instead of queue arguments** (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything: `rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx","dead-letter-routing-key":"orders"}' --apply-to queues`. Create the exchange, the DLQ and the binding first, and leave the code's queue arguments as they were. Only one policy applies to a queue, so add these keys to the policy it already has. Without the routing key, a message published with another key, such as `order.created`, matches no binding and is lost when you reject it.
+- **Use a policy instead of queue arguments** (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything: `rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx","dead-letter-routing-key":"orders"}' --apply-to queues`. Create the exchange, the DLQ and the binding first, and leave the code's queue arguments as they were. Only one policy applies to a queue, so add these keys to the policy it already has. Look at `rabbitmqctl list_policies` first: a name that is already in use is overwritten without a warning, and the queue that needed it loses its policy. Afterwards, `rabbitmqctl list_queues name policy` must show the right policy next to `orders`. For a queue in another virtual host, all three commands need `-p`: without it, `set_policy` succeeds and changes nothing for that queue. Without the routing key, a message published with another key, such as `order.created`, matches no binding and is lost when you reject it.
 - **Move to a new queue name** (`orders.v2`) with the arguments: bind it, unbind the old one, drain the old one, then delete it. Messages can go to both queues for a moment, so the consumer must be idempotent.
 - **Delete and recreate** the queue. Only acceptable in development, since any messages in it are lost.
 
@@ -115,7 +115,7 @@ For transient errors, a timeout or a deadlock, you want "try again in a second",
 | A classic queue, or RabbitMQ before 4.3 | A wait queue, below |
 | An error that will never pass, such as bad JSON | No retry: [dead-letter it](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#setting-up-a-dead-letter-queue) at once |
 
-A wait queue has a message TTL and dead-letters back to the work queue:
+A wait queue has a message TTL and dead-letters back to the work queue. The code below is for one work queue and one routing key, `work`. If you publish with other keys, such as `order.created`, bind both queues with each of them, or those messages are lost at the first rejection. Do not bind another queue to `work.main` with the same key: it gets a copy of every retry (both from the docs, not tested).
 
 ```
 await channel.ExchangeDeclareAsync("work.main", "direct", durable: true);
@@ -192,7 +192,7 @@ await channel.QueueDeclareAsync("orders", durable: true, exclusive: false, autoD
 await channel.BasicRejectAsync(ea.DeliveryTag, requeue: true);   // reject, not nack
 ```
 
-This needs a new queue: if `orders` already exists with other arguments, you get the 406 of [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). On an existing quorum queue, set `delayed-retry-type`, `delayed-retry-min` and `delayed-retry-max` by policy instead (from RabbitMQ 4.3.1).
+This needs a new queue: if `orders` already exists with other arguments, you get the 406 of [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). On an existing quorum queue, set `delayed-retry-type`, `delayed-retry-min` and `delayed-retry-max` by policy instead (from RabbitMQ 4.3.1). If the queue has no dead-letter exchange yet, add `dead-letter-exchange` and `dead-letter-routing-key` to the same policy, as in [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). Without an exchange, a message that passes the delivery limit (20 by default) is deleted.
 
 Make `orders.dlq` a quorum queue too. A classic one, as in the first example, [lost the message when a broker restart was the last failure](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). You cannot change the type of an existing queue, so replace a classic one with a new queue.
 

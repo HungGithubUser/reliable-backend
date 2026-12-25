@@ -211,7 +211,7 @@ public class Order
 }
 ```
 
-`SaveChangesAsync` then includes the original value in the `WHERE` clause and throws `DbUpdateConcurrencyException` when no row matched. The retry rule is the same: catch it, reload the entity, re-apply the *command* (not the old property values), save again. Use a new `DbContext` for each attempt. In the old one, the same query [does not overwrite the values it already tracks](https://learn.microsoft.com/en-us/ef/core/querying/tracking), so you would decide on the old state again (from the docs, not tested here).
+`SaveChangesAsync` then includes the original value in the `WHERE` clause and throws `DbUpdateConcurrencyException` when no row matched. It checks only the rows that the save updates or deletes. If you only add an order line in another table, a cancellation at the same moment is not noticed, so change a column of the `Order` row in the same save (from the docs, not tested). The retry rule is the same: catch it, reload the entity, re-apply the *command* (not the old property values), save again. Use a new `DbContext` for each attempt. In the old one, the same query [does not overwrite the values it already tracks](https://learn.microsoft.com/en-us/ef/core/querying/tracking), so you would decide on the old state again (from the docs, not tested here).
 
 **Marten**, the PostgreSQL-backed document and event store, supports expected versions on stream appends and has `FetchForWriting`, which loads the current state of a stream and appends with an optimistic check against the version it loaded. On a conflict, `SaveChangesAsync` throws a `ConcurrencyException`; load the stream again in a new session and decide again.
 

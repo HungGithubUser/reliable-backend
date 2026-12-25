@@ -60,6 +60,7 @@ await tx.CommitAsync(ct);
 return true;
 ```
 
+- **Use a new `DbContext` for every attempt**, also in your own retry loop. After a failed attempt the old one still holds the changed entities: the next attempt can subtract the 30 dollars twice, or save the id without the change (by reasoning, not tested here).
 - **If you use `EnableRetryOnFailure`**, EF Core refuses this transaction unless you wrap it in the retry strategy, and [every attempt needs an empty change tracker](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#fix).
 - **SQL Server** has no `on conflict`. Do a plain insert, and treat [error 2627 or 2601](https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-2000-to-2999) (duplicate key) from that insert as "already processed". It arrives as a `SqlException`, not a `DbUpdateException`. In a test on SQL Server 2022 with two copies at once, one was applied and the other got error 2627, in 10 of 10 runs.
 
@@ -353,7 +354,7 @@ To see it without code, the [consumer simulator](https://hunggithubuser.github.i
 - [ ]  Offsets are committed, or stored for auto-commit, after the transaction, never before.
 - [ ]  Calls to other systems pass a key made from the message id, and the other system checks it.
 - [ ]  Messages that fail by themselves are retried, then go to a dead-letter store that someone is alerted about. During an outage the consumer waits and dead-letters nothing.
-- [ ]  Processed ids are kept longer than the topic keeps its messages.
+- [ ]  Processed ids are kept longer than [the oldest message that can still come back](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#how-long-do-you-keep-processed-ids).
 - [ ]  A test delivers the same message twice, also at the same time, and checks that it was applied once.
 
 The full service, with the outbox that sends these messages, is **[reliable-orders on GitHub](https://github.com/HungGithubUser/reliable-orders)**.

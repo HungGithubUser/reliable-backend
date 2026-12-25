@@ -293,7 +293,9 @@ private async Task WaitForConsumerToCatchUpAsync()
 
 It compares the consumer group's committed offsets with the end of each partition (the high watermark). Because the consumer commits only after its database transaction commits, "committed offset reached the end" means "every message was handled". Only then are the negative assertions meaningful: two processed-message rows, not four, and no order row.
 
-This helper is worth having in any Kafka test suite. The alternative, `Task.Delay(5000)` followed by the assertions, is slow when the system is fast and wrong when it is slow.
+Two set-ups break this helper (from the source, not tested). With the default automatic commit, an offset can be committed before its message is handled, so the helper can return too early. With a transactional producer, the commit marker takes an offset too, so the helper can wait until it times out.
+
+The usual alternative, `Task.Delay(5000)` followed by the assertions, is slow when the system is fast and wrong when it is slow.
 
 Until 25 December 2026 this helper called `ListConsumerGroupOffsetsAsync` on an admin client. In Confluent.Kafka 2.0.2 to 2.16.0 that call can end the whole process, without an exception, while Kafka has no coordinator ready for the group, for example just after it starts. This helper never crashed in these tests, but the sample service did, with exit code 139. The [fix in librdkafka](https://github.com/confluentinc/librdkafka/pull/5611) was merged after 2.16.0.
 
@@ -353,6 +355,11 @@ private static Guid IdFromPosition(TopicPartitionOffset position) =>
 ```
 
 The test now passes, and it will keep the bug from coming back.
+
+**Parking a message can fail too.** The call above is outside the retry `try`, so an exception there still stops the host. Handle two cases, as [the repository](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) does:
+
+- **A NUL character.** A PostgreSQL `text` column refuses it, and values from Confluent's Schema Registry serializers start with one by default. Replace `'\0'` in every text you insert, or [store the raw bytes](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
+- **The database is down.** Catch the exception in the consume loop, `Seek` back to the message, wait a few seconds and try again.
 
 ## Writing assertions for an asynchronous system
 

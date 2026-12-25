@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/backg
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html
 - Summary: On .NET 10, one unhandled exception in a BackgroundService stops the whole host, still with exit code 0. Also tested: blocked startup and slow shutdown.
@@ -17,7 +17,7 @@ On .NET 10, with the default settings:
 
 - **The loop throws:** the whole host stops, healthy services included, and the process still exits with code 0. Set `Environment.ExitCode = 1` yourself, and do not end `Program.cs` with `return 0;`. In a Windows Service that is not enough: see the section on exceptions.
 - **The loop blocks before its first `await`:** startup is no longer held up. On .NET 8 and 9 it is.
-- **The host stops while a message is being handled:** it waits up to `ShutdownTimeout`, 30 seconds by default. If the handler needs longer (tested with a 3-second timeout), the message is left uncommitted and the consumer is still in its group. Make the timeout longer than your slowest handler.
+- **The host stops while a message is being handled:** it waits up to `ShutdownTimeout`, 30 seconds by default. If the handler needs longer (tested with a 3-second timeout), the message is left uncommitted and the consumer is still in its group. That is with `EnableAutoCommit = false`: with Kafka's default settings [the message can be lost](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html). Make the timeout longer than your slowest handler.
 
 All three were tested in [one test class](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs): exceptions and startup with plain hosted services, shutdown with a Confluent.Kafka consumer on a real broker. Every result was the same in each run, as expected: most of the timings come from fixed delays in the test.
 
@@ -99,7 +99,7 @@ On .NET 10 startup is not held up. This is a deliberate change, documented as ["
 
 If your service still targets .NET 8 or 9, make `await Task.Yield()` the very first line of `ExecuteAsync`, before building the consumer or calling `Subscribe`, which can block too. Alternatively, wrap the loop in `Task.Run`.
 
-Either way, a blocking `Consume` occupies a thread-pool thread while it waits. That is fine for one consumer. If you run many, give each one a dedicated thread instead, with `new Thread` and a synchronous loop. `TaskCreationOptions.LongRunning` does not help an `async` loop: it leaves its thread at the first real `await`.
+Either way, a blocking `Consume` occupies a thread-pool thread while it waits. That is fine for one consumer. If you run many, give each one a dedicated thread instead: write a synchronous loop, and in `ExecuteAsync` return `Task.Factory.StartNew(() => Loop(stoppingToken), stoppingToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)`. `Loop` must not be `async`: it would leave its thread at the first real `await`, and the host would then not wait for it or see its exceptions. A plain `new Thread` is worse: the host does not wait for it at shutdown, and an exception in it ends the process at once (from the .NET source, not tested).
 
 ## Shutdown while a message is being handled
 
@@ -137,7 +137,7 @@ With enough time, the host waits for the service's `ExecuteAsync` task to comple
 
 Work that is not awaited inside that task is not waited for: fire-and-forget handlers, or messages handed to a `Channel` with its own workers.
 
-The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in `Program.cs`, here to 60 seconds (the test uses the same line with 3 and 15):
+The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in `Program.cs`, here to 60 seconds (the test uses the same line with 3 and 15). On Kubernetes, [raise the grace period too](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#kubernetes-can-kill-the-pod-before-shutdowntimeout), or the pod is killed after 30 seconds:
 
 ```csharp
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(60));

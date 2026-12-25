@@ -140,7 +140,7 @@ If that open times out, EF retries the check: it runs `verifySucceeded` through 
 - Other failures than a frozen server. A server that refuses connections, or a dropped connection that resets the socket, takes other paths; there the first statement may never arrive.
 - Updates. An increment repeated is wrong and has no key to collide on. Even an update that sets a value can overwrite a newer value written in between, as late as case 3's row, which landed 40 seconds after the caller gave up. With a concurrency token, the retry finds 0 rows and throws `DbUpdateConcurrencyException` for an update that succeeded.
 - That the first INSERT ran when the server resumed is inferred from the row counts and the 23505, not observed on the server.
-- The `verifySucceeded` case with the frozen server ran twice, and in both its check connected with about 0.1 seconds to spare.
+- The `verifySucceeded` times above come from two runs. In both, the check connected with about 0.1 seconds to spare.
 - One machine, Docker on WSL2, short timeouts.
 
 More: [the .NET message processing reliability checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html).

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html
 - Summary: One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.
 
@@ -102,7 +102,7 @@ The outbox row has a stable id, but it is not sent with the event. MassTransit's
 - The consumer must use that id instead of `Guid.NewGuid()`.
 - `CreateOrderHandler` must honour it: today it ignores the DTO's id and calls `Order.Create(id: Guid.NewGuid(), ...)` itself, so fixing the consumer alone changes nothing.
 
-Then a second insert hits the primary key. Alternatively, record processed event ids in the same transaction as the order. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
+Then a second insert hits the primary key. Catch that one error and treat the message as done, or MassTransit moves each duplicate to the error queue. Alternatively, record processed event ids in the same transaction as the order. See [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 
 ## The fix for the processor, tested
 
@@ -146,7 +146,7 @@ Three changes do the work:
 
 If the process dies after a publish and before the commit, or if `SaveChanges` or the commit fails, the rollback releases the rows and they go out again. A normal shutdown in the middle of a pass does this too (from reading the code, not tested): the cancelled `ct` stops the loop, and then `SaveChangesAsync(ct)` throws on the same token. Passing `CancellationToken.None` to the save and the commit closes that case.
 
-A crash can still send a message twice, which is why finding 3 matters regardless.
+A crash can still send a message twice, and so can a publish that times out: [it may still arrive](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html). That is why finding 3 matters regardless.
 
 ### Before using this snippet in a real service
 

@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 
 - Author: Duong Quang Hung
 - Published: 2026-12-16
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html
 - Summary: eShop acks a message even when its handler fails, so it is lost. Also: an outbox that never re-sends, no publisher confirms, and stock removed twice.
 
@@ -97,7 +97,7 @@ There is a second gap. eShop publishes with `mandatory: true`, which tells Rabbi
 
 **The tests** check the channel options and the return handler: confirms are not requested, and nothing listens for returned messages. They prove the precondition. The loss itself follows from how the RabbitMQ protocol works and was not reproduced, and the report says so.
 
-**The fix:** turn on [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again.
+**The fix:** turn on [publisher confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html) with tracking, and treat a returned message as a failed publish, so the relay from point 2 tries again. An event that no service subscribes to comes back every time, so limit the attempts and raise an alert.
 
 ## 4. A redelivered "order paid" removes stock twice
 
@@ -119,6 +119,8 @@ RabbitMQ delivers at least once. If Catalog saves and then crashes before the ac
 **The fix:** record processed event ids per handler in the same transaction as the stock change, and skip ids already seen. My [idempotent consumers post](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) walks through it.
 
 **Do this before fixes 1 and 2, or together with them.** Retries and a relay deliver some events twice by design, so duplicates stop being rare.
+
+**Check your payment handler too.** eShop only simulates the payment, so a repeated "stock confirmed" event does no harm there. If your copy calls a real payment provider, a repeat can charge the customer twice. Pass the order id as the provider's idempotency key, and check how long the provider remembers it.
 
 ## What was checked and was fine
 

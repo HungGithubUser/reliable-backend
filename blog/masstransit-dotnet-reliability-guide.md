@@ -57,7 +57,7 @@ Unless a line says otherwise, the tests use MassTransit 8.5 with RabbitMQ 4.1. A
 | `UseDelayedRedelivery` (none) | For longer waits, placed before the retry. Handler calls are (1 + retries) × (1 + redeliveries). On 8.5 it needs the delayed-exchange plugin on every node. The plugin is archived and keeps a delayed message on one node only. Its last release is for RabbitMQ 4.2, so [do not use this on 4.3 or later](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#todo) | Long waits hold a concurrency slot; without the plugin, the endpoint stops |
 | `Ignore<T>` (none) | Exceptions that never succeed, in the retry and in the redelivery policy | A bad message runs every attempt |
 | `DuplicateDetectionWindow` (30 minutes) | The longest time a copy can still come back, including a replay from `_error` | A late copy runs again |
-| Dead-letter exchange on a quorum queue (none) | One for every queue, by policy if the queue exists | The broker drops a message after 21 deliveries |
+| Dead-letter exchange on a quorum queue (none) | One for every queue, by policy if the queue exists. [Create the exchange, a queue and the binding first](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html): without them the message is still lost | The broker drops a message after 21 deliveries |
 
 ## MassTransit v8 after 31 December 2026: stay, pay for v9, or leave
 

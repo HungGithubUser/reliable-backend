@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-28","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"Event never sent, handler ran twice, or messages in _error? Find the symptom for MassTransit on RabbitMQ, then open the test and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -151,7 +151,7 @@
 <tr><td><code>UseDelayedRedelivery</code> (none)</td><td>For longer waits, placed before the retry. Handler calls are (1 + retries) × (1 + redeliveries). On 8.5 it needs the delayed-exchange plugin on every node. The plugin is archived and keeps a delayed message on one node only. Its last release is for RabbitMQ 4.2, so <a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html#todo">do not use this on 4.3 or later</a></td><td>Long waits hold a concurrency slot; without the plugin, the endpoint stops</td></tr>
 <tr><td><code>Ignore&lt;T&gt;</code> (none)</td><td>Exceptions that never succeed, in the retry and in the redelivery policy</td><td>A bad message runs every attempt</td></tr>
 <tr><td><code>DuplicateDetectionWindow</code> (30 minutes)</td><td>The longest time a copy can still come back, including a replay from <code>_error</code></td><td>A late copy runs again</td></tr>
-<tr><td>Dead-letter exchange on a quorum queue (none)</td><td>One for every queue, by policy if the queue exists</td><td>The broker drops a message after 21 deliveries</td></tr>
+<tr><td>Dead-letter exchange on a quorum queue (none)</td><td>One for every queue, by policy if the queue exists. <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">Create the exchange, a queue and the binding first</a>: without them the message is still lost</td><td>The broker drops a message after 21 deliveries</td></tr>
 </table></div>
 <h2 id="v8">MassTransit v8 after 31 December 2026: stay, pay for v9, or leave</h2>
 <p>Prices and licenses were read on 25 December 2026.</p>

@@ -246,7 +246,7 @@ Each round took 1.00 to 1.02 seconds. That is PostgreSQL's `deadlock_timeout`, d
 
 ## What this test does not cover
 
-- More than one hot row. More than twenty handlers ran only in the separate test described above. Everything else ran against one PostgreSQL 17 container on the same machine, in two runs of the final test.
+- More than one hot row. More than twenty handlers ran only in the separate tests described above. The numbers in the tables come from two runs of the final test, against one PostgreSQL 17 container on the same machine.
 - Normal overlap. The barrier forces the worst case: every handler reads before any writes. With less overlap there would be fewer failures and retries; how many fewer depends on your traffic.
 - Serializable failures from read/write dependencies (write skew): all 40001 failures in the linked test were write-write conflicts on the `UPDATE`. The separate test under "Repeatable read or serializable?" ran one write skew case with EF Core, and the [Npgsql transient errors post](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html) has one with plain Npgsql.
 - Reaching `RetryLimitExceededException`, and a custom `maxRetryCount` or `maxRetryDelay`. Both ran only in the separate tests described above.

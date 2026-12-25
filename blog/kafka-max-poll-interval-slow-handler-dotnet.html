@@ -96,7 +96,7 @@
   <h1>A slow Kafka handler in .NET gets the same message processed twice: max.poll.interval.ms, tested</h1>
   <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/MaxPollIntervalTests.cs">the tests</a></p>
 <p>The usual Kafka loop in .NET calls <code>Consume</code>, handles the message, commits, and repeats. Then one message takes longer than usual: a slow API call, a large report. What happens when it takes longer than <code>max.poll.interval.ms</code>, five minutes by default?</p>
-<p><strong>A second instance gets the same message while the first is still working on it.</strong> Nothing is lost, but an email is sent twice or a card is charged twice. The slow instance sees errors only after its handler has finished. Three tests with Confluent.Kafka 2.16 on a real broker show it:</p>
+<p><strong>A second instance gets the same message while the first is still working on it.</strong> An email is sent twice or a card is charged twice. With the default <code>AutoOffsetReset</code>, and no offset committed yet, messages can also <a href="#the-usual-loop-the-same-message-twice-while">be lost</a>. The slow instance sees errors only after its handler has finished. Three tests with Confluent.Kafka 2.16 on a real broker show it:</p>
 <ul>
 <li><strong>The usual loop:</strong> the message was processed twice.</li>
 <li><strong><a href="#fix">The fix</a>:</strong> pause everything the consumer owns and keep calling <code>Consume</code> while the handler runs. All 20 messages were handled once.</li>
@@ -150,7 +150,12 @@ while (!stoppingToken.IsCancellationRequested)
  15.1s Y revoked [0], X assigned [0], Y assigned []</code></pre>
 <p>Eight seconds after X picked up order-1 (7.9 to 8.0 s in all runs), Y received it too: the 6-second interval, plus about two seconds of rebalance. With the default interval that would be five minutes plus the rebalance.</p>
 <p>Y's handler is instant in the test, so Y processed and committed order-1 while X was still four seconds from finishing it. The log shows every message reached Y, so nothing was lost. But if the handler sends an email, charges a card or calls a non-idempotent API, that happened twice.</p>
-<p>Nothing was lost because the test sets <code>AutoOffsetReset.Earliest</code>. With <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">the default</a>, and no offset committed on the partition yet, Y started at the end of the partition: 4 of 5 messages were never handled, in 3 of 3 runs of a separate test. The fix below needs the setting too. For a group that already runs, <a href="kafka-dotnet-reliability-guide.html#first">check its offsets first</a>, or old messages can be handled again.</p>
+<p>Nothing was lost because of two settings in the test:</p>
+<ul>
+<li><strong><code>EnableAutoCommit = false</code>.</strong> With the default offset settings, the client <a href="kafka-consumer-offset-commit-dotnet.html#the-default-commits-a-message-before-your-handler">commits order-1 in the background</a> while X still works on it. Y then does not get it, and if X fails, order-1 is lost (from librdkafka's source, not tested with a slow handler). The fix below uses <code>EnableAutoOffsetStore = false</code> instead, which also prevents this.</li>
+<li><strong><code>AutoOffsetReset.Earliest</code>.</strong> With <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">the default</a>, and no offset committed on the partition yet, Y started at the end of the partition: 4 of 5 messages were never handled, in 3 of 3 runs of a separate test. The fix below needs this setting too.</li>
+</ul>
+<p> For a group that already runs, <a href="kafka-dotnet-reliability-guide.html#first">check its offsets first</a>, or old messages can be handled again.</p>
 <h3>The errors come late, and they can stop your consumer</h3>
 <ul>
 <li><strong>X's commit fails with <code>UnknownMemberId</code></strong>, because X is no longer a member. Only its next <code>Consume</code> reports why, with <code>Local_MaxPollExceeded</code>. Both are exceptions. The test catches them; a loop that does not, ends here.</li>

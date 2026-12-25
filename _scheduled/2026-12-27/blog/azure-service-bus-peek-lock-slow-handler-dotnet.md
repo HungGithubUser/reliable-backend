@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/azure
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Measured with an Azure Service Bus emulator Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html
 - Summary: With lock renewal off, an 8 s handler on a 5 s lock ran 10 times and was dead-lettered. With the default renewal, a 12 s handler ran once. Emulator test.
@@ -139,7 +139,7 @@ From the dead-letter queue, the two failures look the same. A handler that threw
 - The lock: in peek-lock "the service holds an exclusive lock so that other competing receivers can't see it". When "the lock expires, the message goes back to the front of the retrieval order for redelivery." The default lock duration is 1 minute and the maximum is 5 minutes. ([Message transfers, locks, and settlement](https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-transfers-locks-settlement))
 - The count: "Whenever a message is delivered under a peek-lock, but is either explicitly abandoned or the lock has expired, the delivery count on the message is incremented." The default max delivery count is 10. Past it, the message moves to the dead-letter queue with reason `MaxDeliveryCountExceeded`. ([Service Bus dead-letter queues](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues))
 - Renewal: `ServiceBusProcessorOptions.MaxAutoLockRenewalDuration` defaults to `TimeSpan.FromMinutes(5)`. Renewal is on only when the value is above zero or infinite, so `TimeSpan.Zero` turns it off. ([`ServiceBusProcessorOptions.cs`](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ServiceBusProcessorOptions.cs), [`ReceiverManager.cs`](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Messaging.ServiceBus_7.21.0/sdk/servicebus/Azure.Messaging.ServiceBus/src/Processor/ReceiverManager.cs))
-- When the handler throws, the processor abandons the message, unless the error was a lost lock. (`ProcessOneMessage` in `ReceiverManager.cs`)
+- When the handler throws, the processor abandons the message, unless the error was a lost lock. It also does not abandon after a `TaskCanceledException` while the processor is stopping: that message comes back when its lock runs out. (`ProcessOneMessage` in `ReceiverManager.cs`)
 - `MaxConcurrentCalls` defaults to 1. (`ServiceBusProcessorOptions.cs`)
 
 ## What to do

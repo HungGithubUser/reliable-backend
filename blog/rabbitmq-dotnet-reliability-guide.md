@@ -77,7 +77,7 @@ A broker restart alone does not cause this: with quick handlers, RabbitMQ.Client
 
 ## The queue is stuck, slow, or one message loops
 
-- [The consumer looks healthy but gets no messages](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html): catch the exception and nack with `requeue: false`. A handler that throws leaves its message unacked until the channel closes, and with prefetch 1 that stops the consumer.
+- [The consumer looks healthy but gets no messages](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html): first give the queue [a dead-letter exchange](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html), then catch the exception and nack with `requeue: false`. Without that exchange, the nack deletes the message. A handler that throws leaves its message unacked until the channel closes, and with prefetch 1 that stops the consumer.
 - [A failing message comes back at once, again and again](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): do not nack with `requeue: true`. Use a dead-letter exchange. From RabbitMQ 4.3 the delivery limit no longer stops this loop (confirmed on 4.3.9 and 4.4.2; 4.2.9 still stops it).
 - [You want to retry after a delay](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#built-in-retry): use the retry built into quorum queues from 4.3 (requeue with reject, not nack), and a wait queue on older brokers and classic queues. [Retry only what a later attempt can fix](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), then park the message where someone looks at it.
 - [PRECONDITION_FAILED after adding a dead-letter exchange](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html): you cannot add arguments to an existing queue. Set the exchange with a policy.
@@ -101,7 +101,7 @@ They do not replace [a handler that is safe to repeat](https://hunggithubuser.gi
 | `autoAck` (you must choose) | `false`, and ack after the work is committed | With `true`, a crash loses everything the consumer had received |
 | Prefetch (0, no limit) | An explicit number. RabbitMQ's guidance is [100 to 300](https://www.rabbitmq.com/docs/confirms) for speed; 1 is the most careful | A crash sends back up to this many messages per consumer |
 | `consumerDispatchConcurrency` (1) | 1 if order matters. Otherwise more, with a prefetch at least as high, and handlers that can run side by side | A prefetch of 5 does not run 5 handlers at once |
-| `requeue` on a nack (you must choose) | `false` | A message that always fails comes back at full speed |
+| `requeue` on a nack (you must choose) | `false`, once the queue has a dead-letter exchange | A message that always fails comes back at full speed |
 | `AutomaticRecoveryEnabled` and `TopologyRecoveryEnabled` (on) | Leave both on, and do not subscribe again after a normal reconnect | The client restores the consumer itself. A second subscribe gives you two |
 | **The queue** |  |  |
 | `x-queue-type` (classic) | `quorum`, if you cannot lose the message | It can survive the loss of a broker node, if you run three nodes (from the docs) |
@@ -110,7 +110,7 @@ They do not replace [a handler that is safe to repeat](https://hunggithubuser.gi
 
 ### The same settings as code
 
-For new queues. On an existing queue these arguments fail with `PRECONDITION_FAILED`. `connection`, `body`, `messageId`, `stoppingToken`, `HandleAsync` and `LogError` are yours. To keep it short, publisher and consumer share one connection here. In a service, use two.
+For new queues. On an existing queue these arguments fail with `PRECONDITION_FAILED`. `connection`, `body`, `messageId`, `stoppingToken`, `HandleAsync` and `LogError` are yours. To keep it short, publisher and consumer share one connection here. In a service, use two. When the handler fails, the message goes to `orders.dlq` at once. So while your database is down, every message ends up there, unless you [retry such errors after a delay](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#delayed-retries).
 
 ```csharp
 // Publisher: confirms and tracking on

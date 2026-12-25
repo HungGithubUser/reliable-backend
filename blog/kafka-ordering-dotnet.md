@@ -68,7 +68,7 @@ for update skip locked
 Two properties protect order here:
 
 - Rows are published in `seq` order, an identity column, so in the order they were inserted. A row whose transaction commits late is published late. For two events of one order that cannot happen, because of the version check in step 1 ([sequence ids and commit order in PostgreSQL](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html)).
-- The relay **stops at the first failure**. If message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage. Messages 1 and 2 are sent again on the next pass, which is why the consumer has to tolerate duplicates.
+- The relay **stops at the first failure**. If message 3 of 10 fails, messages 4 to 10 are not sent and nothing is marked, so a later message for the same order cannot overtake an earlier one during a broker outage. Messages 1 and 2 are sent again on the next pass, which is why the consumer has to tolerate duplicates. One exception: a message that Kafka will never accept, for example because it is too large, would stop every order. [Park that message](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html#park), and hold back only the later ones of its order. Never park because of an outage.
 
 ### Two relays at once break order, and every replica runs one
 
@@ -99,7 +99,7 @@ With it, the producer numbers each message per partition and the broker rejects 
 
 The old advice was `MaxInFlight = 1`, which preserves order at a large throughput cost. There is little reason to run a producer without idempotence. Measured: [what producer retries without idempotence did to 50 messages after a frozen broker](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html).
 
-Idempotence covers the retries librdkafka makes by itself. A message that your own code sends again after a timeout is a new message to the broker and can land behind newer ones. The version check below covers that.
+Idempotence covers the retries librdkafka makes by itself. A message that your own code sends again after a timeout is a new message to the broker and can land behind newer ones. The version check below covers that for a status, but not for data that only the late message carries.
 
 ## 4. The partition: the key decides, and .NET and Java can disagree
 
@@ -260,7 +260,7 @@ A row at version 0 accepts any event, also an old one that is delivered again. W
 
 So fill in the real versions if you can, in this order:
 
-1. Stop the services that write events. Let the outbox relay publish what is left.
+1. Stop writing new events, but keep the outbox relay running until no row is unpublished. A parked row counts too. If the relay runs inside the service that writes, stop the writes and not the service. An event that is still in the outbox at step 3 is ignored later.
 2. Let the consumer handle every event, also those in a retry topic or parked as dead letters. Then stop all its instances.
 3. Add the column as above, and set each row to the newest version of its order in the event store.
 4. Start the consumer with the new write, then the other services.
@@ -295,7 +295,7 @@ Run these against a real broker in a container. In-memory fakes deliver everythi
 - [ ]  `EnableIdempotence = true` on every producer (.NET default: `false`).
 - [ ]  All producers to a topic use the same partitioner (set `Partitioner.Murmur2Random` in .NET if any Java client produces too). On a topic in use, that change is made only after stopping the producers and draining.
 - [ ]  The partition count has headroom; adding partitions is treated as an event that breaks per-key order.
-- [ ]  Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure; `SKIP LOCKED` alone does not keep order.
+- [ ]  Only one outbox relay publishes at a time, also during a rolling deploy, and it stops at the first failure, except for a message that Kafka will never accept; `SKIP LOCKED` alone does not keep order.
 - [ ]  Each key is processed in order; parallel consumers commit no further than the oldest unfinished message.
 - [ ]  Retry topics are used only for messages where order does not matter.
 - [ ]  Consumers carry and check a version, so a late or replayed event cannot move state backwards. The version column is `not null`.

@@ -87,7 +87,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice","description":"One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EshopModularMonoliths' outbox, reviewed: one failed publish resends the messages before it, overlapping replicas send every message twice","description":"One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -175,7 +175,7 @@ after the second pass: 8 deliveries for 5 checkouts (3 of them delivered twice)<
 <li>The consumer must use that id instead of <code>Guid.NewGuid()</code>.</li>
 <li><code>CreateOrderHandler</code> must honour it: today it ignores the DTO's id and calls <code>Order.Create(id: Guid.NewGuid(), ...)</code> itself, so fixing the consumer alone changes nothing.</li>
 </ul>
-<p>Then a second insert hits the primary key. Alternatively, record processed event ids in the same transaction as the order. See <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>.</p>
+<p>Then a second insert hits the primary key. Catch that one error and treat the message as done, or MassTransit moves each duplicate to the error queue. Alternatively, record processed event ids in the same transaction as the order. See <a href="idempotent-consumers-dotnet.html">idempotent consumers</a>.</p>
 
 <h2 id="fix">The fix for the processor, tested</h2>
 <pre><code class="language-csharp">await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
@@ -209,7 +209,7 @@ two processors:      20 deliveries for 20 checkouts, none twice</code></pre>
 </ul>
 <h3>Duplicates are still possible</h3>
 <p>If the process dies after a publish and before the commit, or if <code>SaveChanges</code> or the commit fails, the rollback releases the rows and they go out again. A normal shutdown in the middle of a pass does this too (from reading the code, not tested): the cancelled <code>ct</code> stops the loop, and then <code>SaveChangesAsync(ct)</code> throws on the same token. Passing <code>CancellationToken.None</code> to the save and the commit closes that case.</p>
-<p>A crash can still send a message twice, which is why finding 3 matters regardless.</p>
+<p>A crash can still send a message twice, and so can a publish that times out: <a href="masstransit-rabbitmq-publish-broker-outage-dotnet.html">it may still arrive</a>. That is why finding 3 matters regardless.</p>
 <h3>Before using this snippet in a real service</h3>
 <ul>
 <li><strong>Keep the original outer <code>try</code>/<code>catch</code> and loop around it.</strong> An exception escaping <code>ExecuteAsync</code> stops the whole host by default (<a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html">measured here</a>).</li>

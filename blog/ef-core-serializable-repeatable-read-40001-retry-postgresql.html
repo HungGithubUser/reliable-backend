@@ -274,7 +274,7 @@ Failed attempt x5: at second UPDATE: PostgresException 40P01 'deadlock detected'
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>
 <ul>
-<li>More than one hot row. More than twenty handlers ran only in the separate test described above. Everything else ran against one PostgreSQL 17 container on the same machine, in two runs of the final test.</li>
+<li>More than one hot row. More than twenty handlers ran only in the separate tests described above. The numbers in the tables come from two runs of the final test, against one PostgreSQL 17 container on the same machine.</li>
 <li>Normal overlap. The barrier forces the worst case: every handler reads before any writes. With less overlap there would be fewer failures and retries; how many fewer depends on your traffic.</li>
 <li>Serializable failures from read/write dependencies (write skew): all 40001 failures in the linked test were write-write conflicts on the <code>UPDATE</code>. The separate test under "Repeatable read or serializable?" ran one write skew case with EF Core, and the <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors post</a> has one with plain Npgsql.</li>
 <li>Reaching <code>RetryLimitExceededException</code>, and a custom <code>maxRetryCount</code> or <code>maxRetryDelay</code>. Both ran only in the separate tests described above.</li>
