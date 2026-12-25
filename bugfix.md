@@ -7,13 +7,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/bugfix.htm
 
 Customers charged twice, orders that disappear, an error that only happens sometimes. Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, I do not charge you.
 
-[Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [Order on Upwork](https://www.upwork.com/services/product/2135322254013032113)
+[Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [See the prices](https://hunggithubuser.github.io/reliable-backend/bugfix.html#pricing)
 
-Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.
+I take apps built with .NET (C#), Ruby on Rails or Node.js/TypeScript. Not sure what yours is? Ask. Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. At Ascenda I built a car booking and cancellation flow in Ruby on Rails. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
+**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. There I designed and built a system that checks refund requests for fraud. At Ascenda I built a car booking and cancellation flow in Ruby on Rails, with a design that makes each transaction traceable, because refunds settle later. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
 ## What it costs
 

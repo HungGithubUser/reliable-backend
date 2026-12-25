@@ -9,7 +9,7 @@ I review one service that uses Kafka, RabbitMQ, Azure Service Bus or SQS. One we
 
 [Ask for a review](mailto:hungduong150698@gmail.com?subject=Reliability%20review&body=Hi%20Hung%2C%0A%0AWe%20run%20.NET%20with%20%28Kafka%20%2F%20RabbitMQ%20%2F%20Service%20Bus%20%2F%20SQS%29%20and%20would%20like%20a%20review%20of%20one%20service.%0A%0AWhat%20worries%20us%3A%20%0AWhen%20we%20could%20start%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-Or write to hungduong150698@gmail.com. I reply to every email within one working day. You do not need to know the cause.
+Or write to hungduong150698@gmail.com. I reply to every email within one working day. You do not need to know the cause. For the one-week review I need a 30-minute call to start and read-only access to the code and configuration. No production data. At Thoughtworks I designed and built a system that reads refund requests from Kafka and checks them for fraud.
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 

@@ -1,4 +1,4 @@
-# Your app on PostgreSQL gets stuck or saves the wrong data
+# Your app on PostgreSQL is slow, gets stuck or saves the wrong data
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/postgresql.html (cite that URL).
 
@@ -47,7 +47,7 @@ Medium. If the update fails after the charge, the order stays unpaid. It could b
 
 About 2 hours.
 
-Two more from the same report: 20 buyers got 10 units of stock; after the fix, 10 got them and 10 were told "out of stock". And two workers sent each of 200 messages twice; after the fix, none went out twice.
+Three more from the same report. A "my orders" page read a table of 2,000,000 orders to show 20; with one new index, the median query time fell from 41–391 ms to 0.7–7.4 ms. 20 buyers got 10 units of stock; after the fix, 10 got them and 10 were told "out of stock". And two workers sent each of 200 messages twice; after the fix, none went out twice.
 
 This is a sample, not client work. I wrote the service for it with AI tools and put four of the six problems in on purpose; a later check found the other two. The tests, fixes and saved output are all in the repository.
 
