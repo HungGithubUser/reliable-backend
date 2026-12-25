@@ -17,7 +17,7 @@ A .NET service on PostgreSQL usually has a retry somewhere: a Polly policy, or E
 - **Not transient:** PostgreSQL's `statement_timeout`, a unique violation, and [any statement you retry inside a failed transaction](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#transaction). Retry the whole transaction instead.
 - **Transient does not mean "nothing was saved".** [A failed commit may have committed](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit), so a write needs a key or a check before you repeat it.
 
-I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). The unknown commit is simulated there, by running the same insert twice. The two samples below ran in a separate test, where the connection was really cut during the commit.
+I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). The unknown commit is simulated there, by running the same insert twice. The two samples below ran in a separate test, where the connection was really cut during the commit (the first without the token on its last line, which I tested on its own).
 
 ## What IsTransient says, tested
 
@@ -54,7 +54,7 @@ In PostgreSQL an error aborts the whole transaction, unless a savepoint was set 
 ```csharp
 await using var outer = await factory.CreateDbContextAsync(ct);
 var strategy = outer.Database.CreateExecutionStrategy();
-await strategy.ExecuteAsync(async () =>
+await strategy.ExecuteAsync(async ct =>
 {
     await using var db = await factory.CreateDbContextAsync(ct);   // a new, empty change tracker on every attempt
     await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -64,7 +64,7 @@ await strategy.ExecuteAsync(async () =>
     db.Orders.Add(new Order { Id = message.OrderId, Customer = message.Customer });
     await db.SaveChangesAsync(ct);                                 // 23505 here: the order may already be saved, see below
     await tx.CommitAsync(ct);
-});
+}, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown
 ```
 
 **This only retries if `EnableRetryOnFailure()` is set in your `UseNpgsql` options.** Without it, the code compiles and runs, but only once: when I killed the connection during the insert, the caller got an `InvalidOperationException` and nothing was saved. With it, the second attempt saved the order. Once it is on, EF Core refuses any transaction you open outside an execution strategy, so check the rest of your code too.

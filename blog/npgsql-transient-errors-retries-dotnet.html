@@ -96,7 +96,7 @@
 <li><strong>Not transient:</strong> PostgreSQL's <code>statement_timeout</code>, a unique violation, and <a href="#transaction">any statement you retry inside a failed transaction</a>. Retry the whole transaction instead.</li>
 <li><strong>Transient does not mean "nothing was saved".</strong> <a href="#commit">A failed commit may have committed</a>, so a write needs a key or a check before you repeat it.</li>
 </ul>
-<p>I tested this on real PostgreSQL 17 with Npgsql 10, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs">six tests</a>. The unknown commit is simulated there, by running the same insert twice. The two samples below ran in a separate test, where the connection was really cut during the commit.</p>
+<p>I tested this on real PostgreSQL 17 with Npgsql 10, in <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs">six tests</a>. The unknown commit is simulated there, by running the same insert twice. The two samples below ran in a separate test, where the connection was really cut during the commit (the first without the token on its last line, which I tested on its own).</p>
 
 <h2 id="what-istransient-says-tested">What IsTransient says, tested</h2>
 <div style="overflow-x:auto"><table>
@@ -127,7 +127,7 @@
 <p>In PostgreSQL an error aborts the whole transaction, unless a savepoint was set before it (EF Core's <code>SaveChanges</code> sets one inside your transaction). So retry the whole unit of work: open a transaction, redo every step, commit. With EF Core that means putting the transaction inside the execution strategy, as the <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency">EF Core docs</a> describe; the strategy then invokes the whole delegate again:</p>
 <pre><code class="language-csharp">await using var outer = await factory.CreateDbContextAsync(ct);
 var strategy = outer.Database.CreateExecutionStrategy();
-await strategy.ExecuteAsync(async () =&gt;
+await strategy.ExecuteAsync(async ct =&gt;
 {
     await using var db = await factory.CreateDbContextAsync(ct);   // a new, empty change tracker on every attempt
     await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -137,7 +137,7 @@ await strategy.ExecuteAsync(async () =&gt;
     db.Orders.Add(new Order { Id = message.OrderId, Customer = message.Customer });
     await db.SaveChangesAsync(ct);                                 // 23505 here: the order may already be saved, see below
     await tx.CommitAsync(ct);
-});</code></pre>
+}, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown</code></pre>
 <p><strong>This only retries if <code>EnableRetryOnFailure()</code> is set in your <code>UseNpgsql</code> options.</strong> Without it, the code compiles and runs, but only once: when I killed the connection during the insert, the caller got an <code>InvalidOperationException</code> and nothing was saved. With it, the second attempt saved the order. Once it is on, EF Core refuses any transaction you open outside an execution strategy, so check the rest of your code too.</p>
 <p>The new <code>DbContext</code> per attempt matters: <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">with a reused one, the retry saved a leftover outbox message</a>. In a separate test I cut the connection before, during and after the <code>COMMIT</code>, and the order was saved exactly once each time. But the sample can still report an error for a saved order: if the first commit is still running when the retry starts, <code>AnyAsync</code> does not see the order, and the insert fails with 23505, which is not retried. Let the message be delivered again: it was then skipped. Or insert the order with <code>on conflict do nothing</code> and stop at 0 rows, <a href="#commit">as below</a>; that gave no error.</p>
 <p>With plain Npgsql and Polly the shape is the same: the policy wraps a method that opens the connection, begins the transaction and commits, never a single command inside it. In the killed-connection test the connection died before the commit, and nothing from the transaction was in the table. So that retry is safe. The next case is different.</p>

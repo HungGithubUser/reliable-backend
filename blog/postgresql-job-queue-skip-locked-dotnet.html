@@ -188,13 +188,13 @@ jobs per worker: 50 each</code></pre>
     await mark.ExecuteNonQueryAsync();
     await tx.CommitAsync();
 }</code></pre>
-<p>If the job throws, the transaction is rolled back and the job is free again. The exception also ends this loop, so a real worker catches it, logs it, waits a moment and goes on.</p>
+<p>If the job throws, the transaction is rolled back and the job is free again. The exception also ends this loop, so a real worker catches it, logs it, waits a moment and goes on. It also checks the service's stopping token before each job. This loop does not, so a shutdown can end it in the middle of a job, and that job then runs again.</p>
 <p>Use this for short jobs. For long ones, <a href="#lease">claim with a lease</a>.</p>
 
 <h2 id="before-using">Things to know before using it</h2>
 <h3>"Once" means once per committed claim</h3>
 <p>Each job here committed exactly once in a run without failures. If a job calls an external API and the transaction then fails, the job runs again, so external effects still need an idempotency key.</p>
-<p>A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside.</p>
+<p>A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside. Save the count after the rollback: inside the job's transaction it is rolled back too, and never reaches the limit. With several workers a job can still run a few times more than the limit, because another worker can take it before the count is saved.</p>
 <h3>The lock lasts as long as the transaction</h3>
 <p>If a job takes minutes, the worker holds a connection and an open transaction for minutes (see <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">connection pool exhaustion</a>). What happens to the lock when a worker is gone:</p>
 <ul>

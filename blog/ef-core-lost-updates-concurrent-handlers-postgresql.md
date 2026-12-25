@@ -117,11 +117,11 @@ Under PostgreSQL's default [READ COMMITTED isolation](https://www.postgresql.org
 
 The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. I tested the timeout case by freezing PostgreSQL as the update was sent: one message took two units, without an error, in 3 of 3 runs, with the atomic update and with the token.
 
-So write the message id to a table in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. In the same test the message then took one unit, also when the freeze hit the `COMMIT`. The code below ran in that test. `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
+So write the message id to a table in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. In the same test the message then took one unit, also when the freeze hit the `COMMIT`. The code below ran in that test, without the token on its last line (tested on its own). `processed_messages` needs a unique key on `message_id`. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:
 
 ```csharp
 await using var outer = await factory.CreateDbContextAsync(ct);
-return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
 {
     await using var db = await factory.CreateDbContextAsync(ct);
     await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -139,7 +139,7 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 
     await tx.CommitAsync(ct);
     return ReservationResult.Reserved;
-});
+}, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown
 ```
 
 ### When one statement is not enough

@@ -132,7 +132,7 @@ while (true)
 }
 ```
 
-If the job throws, the transaction is rolled back and the job is free again. The exception also ends this loop, so a real worker catches it, logs it, waits a moment and goes on.
+If the job throws, the transaction is rolled back and the job is free again. The exception also ends this loop, so a real worker catches it, logs it, waits a moment and goes on. It also checks the service's stopping token before each job. This loop does not, so a shutdown can end it in the middle of a job, and that job then runs again.
 
 Use this for short jobs. For long ones, [claim with a lease](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html#lease).
 
@@ -142,7 +142,7 @@ Use this for short jobs. For long ones, [claim with a lease](https://hunggithubu
 
 Each job here committed exactly once in a run without failures. If a job calls an external API and the transaction then fails, the job runs again, so external effects still need an idempotency key.
 
-A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside.
+A job that always fails is also first in line again after every rollback, and enough of those keep every worker busy. Count attempts, and set such a job aside. Save the count after the rollback: inside the job's transaction it is rolled back too, and never reaches the limit. With several workers a job can still run a few times more than the limit, because another worker can take it before the count is saved.
 
 ### The lock lasts as long as the transaction
 

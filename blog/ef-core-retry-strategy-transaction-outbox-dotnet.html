@@ -82,7 +82,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message","description":"Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-24","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message","description":"Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -149,10 +149,10 @@ ChangeTracker.Clear() first:        attempts 2, 1 order, 1 outbox message, 0 orp
 <li><strong><code>ChangeTracker.Clear()</code></strong> at the top of the delegate fits a scoped, injected context, but it throws away everything else tracked in that scope: entities loaded earlier, changes not yet saved, and anything a framework added before your handler ran. MassTransit's EF Core bus outbox, for example, puts its own outbox rows into your <code>DbContext</code> (see <a href="evolutionary-architecture-masstransit-outbox-review.html">the MassTransit outbox review</a>). Use it only when you know the context holds nothing but what the block itself adds.</li>
 </ul>
 <p>Either way, load what the block needs inside the block.</p>
-<p>The first option in full, for a handler whose order id comes from the message (<a href="#stable-key">why that matters</a>). The linked test does not include the check for an existing order. In a separate test I ran exactly this code and cut the connection between the two <code>SaveChanges</code> calls, and before, during and after the commit, 3 runs each. The order and its message were saved exactly once every time.</p>
+<p>The first option in full, for a handler whose order id comes from the message (<a href="#stable-key">why that matters</a>). The linked test does not include the check for an existing order. In a separate test I ran this code, without the token on its last line (tested on its own), and cut the connection between the two <code>SaveChanges</code> calls, and before, during and after the commit, 3 runs each. The order and its message were saved exactly once every time.</p>
 <pre><code>await using var outer = await factory.CreateDbContextAsync(ct);
 var strategy = outer.Database.CreateExecutionStrategy();
-await strategy.ExecuteAsync(async () =&gt;
+await strategy.ExecuteAsync(async ct =&gt;
 {
     await using var db = await factory.CreateDbContextAsync(ct);   // a new, empty change tracker on every attempt
     await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -163,7 +163,7 @@ await strategy.ExecuteAsync(async () =&gt;
     db.Outbox.Add(new OutboxMessage { OrderId = message.OrderId, Type = "OrderPlaced" });
     await db.SaveChangesAsync(ct);
     await tx.CommitAsync(ct);
-});</code></pre>
+}, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown</code></pre>
 <p><strong>This handler can still fail for an order that was saved.</strong> It did in 3 of 3 runs when I cut the connection during a commit that I had slowed down to 1 second. Two deliveries at the same moment, or a retry that starts while the first commit is still running, can both pass the check. One then fails on the primary key (23505), and the strategy does not retry that. Let the message be delivered again: it is then skipped. Or avoid the error with <a href="npgsql-transient-errors-retries-dotnet.html#commit">an insert with <code>on conflict do nothing</code></a>.</p>
 
 <h2 id="stable-key">A stable key turns the quiet failure into a loud one</h2>

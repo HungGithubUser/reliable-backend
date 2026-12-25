@@ -159,9 +159,9 @@ if (updated == 0)
 <p>Under PostgreSQL's default <a href="https://www.postgresql.org/docs/17/transaction-iso.html">READ COMMITTED isolation</a>, a concurrent <code>UPDATE</code> waits for the row lock and then re-checks the <code>WHERE</code> clause against the row as the previous writer left it. So handlers queue for a moment, and the stock rule is checked against the current value. (Under REPEATABLE READ or SERIALIZABLE the same statement raises a serialization failure instead.)</p>
 <h3 id="twice">It can still run twice</h3>
 <p>The statement commits by itself. If the same message is delivered again, or <code>EnableRetryOnFailure</code> repeats an update that <a href="ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html">timed out but was committed</a>, one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. I tested the timeout case by freezing PostgreSQL as the update was sent: one message took two units, without an error, in 3 of 3 runs, with the atomic update and with the token.</p>
-<p>So write the message id to a table in the same transaction, as an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> does. In the same test the message then took one unit, also when the freeze hit the <code>COMMIT</code>. The code below ran in that test. <code>processed_messages</code> needs a unique key on <code>message_id</code>. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:</p>
+<p>So write the message id to a table in the same transaction, as an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> does. In the same test the message then took one unit, also when the freeze hit the <code>COMMIT</code>. The code below ran in that test, without the token on its last line (tested on its own). <code>processed_messages</code> needs a unique key on <code>message_id</code>. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected:</p>
 <pre><code class="language-csharp">await using var outer = await factory.CreateDbContextAsync(ct);
-return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt;
+return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async ct =&gt;
 {
     await using var db = await factory.CreateDbContextAsync(ct);
     await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -179,7 +179,7 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt
 
     await tx.CommitAsync(ct);
     return ReservationResult.Reserved;
-});</code></pre>
+}, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown</code></pre>
 <h3>When one statement is not enough</h3>
 <p>An atomic update only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity or domain logic, the concurrency token with a retry is the right tool.</p>
 <p>The token only guards the rows you update. If the decision also depends on rows you only read, such as the total of a customer's open orders, another handler can change those and you get no conflict. For that, use a <code>SERIALIZABLE</code> transaction in every handler that reads or changes those rows, and <a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html#whole-unit">retry the whole transaction</a>. The sample there uses <code>IsolationLevel.RepeatableRead</code>, which is not enough for this case: pass <code>IsolationLevel.Serializable</code>.</p>

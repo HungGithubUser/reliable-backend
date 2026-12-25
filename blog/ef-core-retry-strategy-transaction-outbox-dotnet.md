@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Tested: Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html
 - Summary: Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.
@@ -98,12 +98,12 @@ In both, the change tracker was empty at the start of each attempt.
 
 Either way, load what the block needs inside the block.
 
-The first option in full, for a handler whose order id comes from the message ([why that matters](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#stable-key)). The linked test does not include the check for an existing order. In a separate test I ran exactly this code and cut the connection between the two `SaveChanges` calls, and before, during and after the commit, 3 runs each. The order and its message were saved exactly once every time.
+The first option in full, for a handler whose order id comes from the message ([why that matters](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#stable-key)). The linked test does not include the check for an existing order. In a separate test I ran this code, without the token on its last line (tested on its own), and cut the connection between the two `SaveChanges` calls, and before, during and after the commit, 3 runs each. The order and its message were saved exactly once every time.
 
 ```
 await using var outer = await factory.CreateDbContextAsync(ct);
 var strategy = outer.Database.CreateExecutionStrategy();
-await strategy.ExecuteAsync(async () =>
+await strategy.ExecuteAsync(async ct =>
 {
     await using var db = await factory.CreateDbContextAsync(ct);   // a new, empty change tracker on every attempt
     await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -114,7 +114,7 @@ await strategy.ExecuteAsync(async () =>
     db.Outbox.Add(new OutboxMessage { OrderId = message.OrderId, Type = "OrderPlaced" });
     await db.SaveChangesAsync(ct);
     await tx.CommitAsync(ct);
-});
+}, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown
 ```
 
 **This handler can still fail for an order that was saved.** It did in 3 of 3 runs when I cut the connection during a commit that I had slowed down to 1 second. Two deliveries at the same moment, or a retry that starts while the first commit is still running, can both pass the check. One then fails on the primary key (23505), and the strategy does not retry that. Let the message be delivered again: it is then skipped. Or avoid the error with [an insert with `on conflict do nothing`](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html#commit).

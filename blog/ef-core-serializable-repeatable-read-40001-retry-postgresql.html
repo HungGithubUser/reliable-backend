@@ -186,7 +186,7 @@ await strategy.ExecuteAsync(async () =&gt;
     await db.SaveChangesAsync();
     await tx.CommitAsync();
 });</code></pre>
-<p><code>messageId</code> comes from the incoming message, and it has to be the primary key: <code>modelBuilder.Entity&lt;ProcessedMessage&gt;().HasKey(p =&gt; p.MessageId)</code>. If two deliveries arrive at once and one fails on that key (23505), the strategy does not retry it; the redelivery is skipped. If out of stock is a normal answer for you, save that result with the message id instead of throwing.</p>
+<p><code>messageId</code> comes from the incoming message, and it has to be the primary key: <code>modelBuilder.Entity&lt;ProcessedMessage&gt;().HasKey(p =&gt; p.MessageId)</code>. If two deliveries arrive at once and one fails on that key (23505), the strategy does not retry it; the redelivery is skipped. If out of stock is a normal answer for you, save that result with the message id instead of throwing. In a service, also pass your token to the calls inside and to the strategy, as in <code>ExecuteAsync(async ct =&gt; { ... }, ct)</code>. Without it, a wait between retries (up to 30 seconds) ignores a shutdown.</p>
 <p>Each attempt starts a new transaction, reads the current quantity, decides and writes. That is what the PostgreSQL docs ask for, and what the outbox retry post found you need: an empty change tracker on every attempt.</p>
 <p>In the test, every handler succeeded, in both runs and at both levels, and the final quantity was 80. Every failed attempt was the same 40001 on <code>SaveChanges</code>, and the strategy retried each one.</p>
 <div style="overflow-x:auto"><table>

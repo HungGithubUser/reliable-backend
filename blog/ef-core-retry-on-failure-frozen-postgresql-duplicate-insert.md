@@ -97,7 +97,8 @@ The EF Core docs on [connection resiliency](https://learn.microsoft.com/en-us/ef
 ```
 await db.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
     ct => db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct),
-    ct => db.Payments.AsNoTracking().AnyAsync(p => p.Id == paymentId, ct));
+    ct => db.Payments.AsNoTracking().AnyAsync(p => p.Id == paymentId, ct),
+    ct);   // your own token: without it, nothing here can be cancelled
 db.ChangeTracker.AcceptAllChanges();
 ```
 
@@ -131,7 +132,7 @@ If that open times out, EF retries the check: it runs `verifySucceeded` through 
 - **Give rows an identity the retry cannot change.** A client-generated key, or a unique business key such as a payment reference, turns a duplicate into a 23505 error.
 - **Use `ExecuteInTransaction` with `verifySucceeded`** for writes that must not happen twice, together with that key.
 - **Or record a request id** in a table with a unique constraint, in the same transaction as the write, so a repeat of the same request fails or is skipped.
-- **Treat "failed" as "maybe".** After `RetryLimitExceededException` or a timeout, the write may still happen. Check before you tell a user it failed or retry with a new id. In a message handler, an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) handles the redelivery that follows.
+- **Treat "failed" as "maybe".** After `RetryLimitExceededException`, a timeout or a cancelled call, the write may still happen, or already be saved: EF does not call `verifySucceeded` after a cancel. Check before you tell a user it failed or retry with a new id. In a message handler, an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) handles the redelivery that follows.
 - For what counts as transient, see [Npgsql transient errors and retries](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html).
 
 ## What this test does not cover

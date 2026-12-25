@@ -165,7 +165,8 @@ open failed@12.0s; open failed@16.0s; open failed@20.0s
 <p>The EF Core docs on <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency">connection resiliency</a> cover this case. They say that if the connection drops while a transaction is committing, "the resulting state of the transaction is unknown". The fix they describe is <code>ExecuteInTransaction</code> with a <code>verifySucceeded</code> function. When the commit fails with a transient error, EF calls it to ask the database whether the commit happened:</p>
 <pre><code>await db.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
     ct =&gt; db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct),
-    ct =&gt; db.Payments.AsNoTracking().AnyAsync(p =&gt; p.Id == paymentId, ct));
+    ct =&gt; db.Payments.AsNoTracking().AnyAsync(p =&gt; p.Id == paymentId, ct),
+    ct);   // your own token: without it, nothing here can be cancelled
 db.ChangeTracker.AcceptAllChanges();</code></pre>
 <p>The payment is already added to <code>db</code>, and <code>paymentId</code> is its key, taken from the message or request. A new <code>Guid</code> per delivery protects nothing. Reusing <code>db</code> works here because the block has one <code>SaveChanges</code>, and <code>acceptAllChangesOnSuccess: false</code> keeps the payment ready for a retry. A block that does more needs <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html">a new <code>DbContext</code> per attempt</a>.</p>
 <h3>What happened when the COMMIT was frozen</h3>
@@ -192,7 +193,7 @@ SELECT@12.0s; verifySucceeded returned True@12.1s   -&gt; success, 1 row</code><
 <li><strong>Give rows an identity the retry cannot change.</strong> A client-generated key, or a unique business key such as a payment reference, turns a duplicate into a 23505 error.</li>
 <li><strong>Use <code>ExecuteInTransaction</code> with <code>verifySucceeded</code></strong> for writes that must not happen twice, together with that key.</li>
 <li><strong>Or record a request id</strong> in a table with a unique constraint, in the same transaction as the write, so a repeat of the same request fails or is skipped.</li>
-<li><strong>Treat "failed" as "maybe".</strong> After <code>RetryLimitExceededException</code> or a timeout, the write may still happen. Check before you tell a user it failed or retry with a new id. In a message handler, an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> handles the redelivery that follows.</li>
+<li><strong>Treat "failed" as "maybe".</strong> After <code>RetryLimitExceededException</code>, a timeout or a cancelled call, the write may still happen, or already be saved: EF does not call <code>verifySucceeded</code> after a cancel. Check before you tell a user it failed or retry with a new id. In a message handler, an <a href="idempotent-consumers-dotnet.html">idempotent consumer</a> handles the redelivery that follows.</li>
 <li>For what counts as transient, see <a href="npgsql-transient-errors-retries-dotnet.html">Npgsql transient errors and retries</a>.</li>
 </ul>
 

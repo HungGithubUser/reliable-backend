@@ -123,7 +123,7 @@ await strategy.ExecuteAsync(async () =>
 });
 ```
 
-`messageId` comes from the incoming message, and it has to be the primary key: `modelBuilder.Entity<ProcessedMessage>().HasKey(p => p.MessageId)`. If two deliveries arrive at once and one fails on that key (23505), the strategy does not retry it; the redelivery is skipped. If out of stock is a normal answer for you, save that result with the message id instead of throwing.
+`messageId` comes from the incoming message, and it has to be the primary key: `modelBuilder.Entity<ProcessedMessage>().HasKey(p => p.MessageId)`. If two deliveries arrive at once and one fails on that key (23505), the strategy does not retry it; the redelivery is skipped. If out of stock is a normal answer for you, save that result with the message id instead of throwing. In a service, also pass your token to the calls inside and to the strategy, as in `ExecuteAsync(async ct => { ... }, ct)`. Without it, a wait between retries (up to 30 seconds) ignores a shutdown.
 
 Each attempt starts a new transaction, reads the current quantity, decides and writes. That is what the PostgreSQL docs ask for, and what the outbox retry post found you need: an empty change tracker on every attempt.
 
