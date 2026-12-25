@@ -153,7 +153,7 @@ If a job takes minutes, the worker holds a connection and an open transaction fo
 
 Two settings on the server help:
 
-- **Keepalive:** set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count`. `tcp_user_timeout` alone is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.
+- **Keepalive:** set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count`. Set `tcp_user_timeout` too, for a machine that vanishes while a statement runs: [keepalive does not cover that](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#silent). Alone it is not enough: it limits how long sent data may stay unanswered, and an idle session sends nothing. Client-side keepalive does not help the server notice a client that has vanished.
 - **`idle_in_transaction_session_timeout`** ends sessions that sit idle inside an open transaction. With the work inside the transaction, a worker's session is idle in transaction for the whole job, so a value that is too short kills healthy workers and the job runs again. Set it longer than your longest job, and longer than any other transaction that waits for something outside the database, such as an outbox relay publishing a batch. To limit it to the workers, set it on their database role.
 
 An outbox relay that hits this timeout notices only after publishing: its next command fails with SQLSTATE 25P03, which Npgsql does not mark as transient. The rows stay marked as unpublished, so the next pass should send them again. I tested the error on Npgsql 10.0.2 with a wait in place of the publish, not the second pass.

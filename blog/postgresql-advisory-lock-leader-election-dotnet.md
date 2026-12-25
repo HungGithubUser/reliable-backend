@@ -121,7 +121,7 @@ The 0.19 seconds is not how long the session lived after the kill: the clock sta
 
 A killed session is the easy case, because PostgreSQL knows at once. If A's machine vanishes or the network splits, nobody is told.
 
-- **PostgreSQL keeps A's session and the lock until it notices.** With its `tcp_keepalives_*` settings left at 0 (use the operating system default), that takes about 2 hours 11 minutes on Linux: 7,200 seconds idle, then 9 probes 75 seconds apart. If A is gone, nothing is published meanwhile. To bound that, set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count` on the server. `tcp_user_timeout` alone does not help an idle connection.
+- **PostgreSQL keeps A's session and the lock until it notices.** With its `tcp_keepalives_*` settings left at 0 (use the operating system default), that takes about 2 hours 11 minutes on Linux: 7,200 seconds idle, then 9 probes 75 seconds apart. If A is gone, nothing is published meanwhile. To bound that, set `tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count` on the server, **and `tcp_user_timeout`**, in milliseconds, to the same total: idle time plus probes times interval. You need both. `tcp_user_timeout` alone does not help an idle connection. The keepalive settings alone do not help if A vanishes while a statement runs, because the server then waits for its answer to be acknowledged: in 5 of 5 runs the lock was still held 3 minutes after the cut, when I stopped watching. With `tcp_user_timeout` at 11 seconds as well, it was free after about 13 seconds.
 - **A, if it is still running, does not notice that its idle lock connection is dead.** Npgsql's `Keepalive` and `Tcp Keepalive` are both off by default.
 
 A must stop before the server gives the lock away, or there are two leaders. Npgsql's `Keepalive` gives up only after its own interval *plus* `Command Timeout`, 30 seconds by default and never less than 3. Keep that sum below the time the server needs: its idle time plus the number of probes times their interval. A failed keepalive only breaks the lock connection, so watch its `StateChange` event and stop publishing when it closes.
@@ -131,6 +131,8 @@ I checked this once on 23 December 2026, by cutting a client container off the n
 - The server released the lock within 6 seconds of the cut.
 - A client with `Keepalive=5` and the default `Command Timeout` saw its connection close after 31 seconds: about 25 seconds in which a second leader could work beside it. With `Command Timeout=3` it took 4 seconds.
 - On a server with only `tcp_user_timeout` set, to 5 seconds, the lock was still held 89 seconds after the cut.
+
+I repeated the first two on 25 December 2026 on GitHub's machines, with 30 cuts for each setting, at different moments. With `Command Timeout=3` the client closed its connection first every time, about 3 seconds before the server released the lock. With the default, the server released it first every time, about 24 seconds before the client noticed. With `tcp_user_timeout` set to 11 seconds too, the client with `Command Timeout=3` was still first in 30 of 30.
 
 ## What the lock fences, and what it doesn't
 

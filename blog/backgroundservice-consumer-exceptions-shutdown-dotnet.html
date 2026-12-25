@@ -172,8 +172,9 @@ handler finished: not yet; offset committed: no
 handler finished at 8.0 s; offset committed: yes (group offset 1)</code></pre>
 <p>With enough time, the host waits for the service's <code>ExecuteAsync</code> task to complete. Here that includes the handler, because the loop awaits it, commits, and then exits on the cancelled token. Nothing would be redelivered.</p>
 <p>Work that is not awaited inside that task is not waited for: fire-and-forget handlers, or messages handed to a <code>Channel</code> with its own workers.</p>
-<p>The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in <code>Program.cs</code>, here to 60 seconds (the test uses the same line with 3 and 15). On Kubernetes, <a href="#kubernetes-can-kill-the-pod-before-shutdowntimeout">raise the grace period too</a>, or the pod is killed after 30 seconds:</p>
+<p>The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in <code>Program.cs</code>, here to 60 seconds (the test uses the same line with 3 and 15):</p>
 <pre><code class="language-csharp">builder.Services.Configure&lt;HostOptions&gt;(o =&gt; o.ShutdownTimeout = TimeSpan.FromSeconds(60));</code></pre>
+<p>On Kubernetes, <a href="#kubernetes-can-kill-the-pod-before-shutdowntimeout">raise the grace period too</a>, or the pod is killed after 30 seconds.</p>
 <p><strong>With several consumers, the timeout is shared.</strong> By default the host stops services one after another, and the next one keeps consuming until its turn; <code>HostOptions.ServicesStopConcurrently = true</code> (.NET 8 and later) stops them together.</p>
 
 <h3>The handler stops on the token: fastest, but the work is thrown away</h3>

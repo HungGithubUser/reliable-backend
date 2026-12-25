@@ -166,7 +166,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <li>TCP keepalive (Npgsql's <code>Tcp Keepalive</code>) did nothing on a frozen server, because its network stack still answers. When packets were dropped, it ended a query that was already running after 23 seconds instead of 39. That was with <code>Tcp Keepalive=true</code>, <code>Tcp Keepalive Time=5</code>, <code>Tcp Keepalive Interval=1</code> and <code>Timeout=5</code>. With <code>Tcp Keepalive=true</code> alone, the operating system's times count: on Linux, about two hours before the first probe. It did not help a query sent after the cut.</li>
 <li>Npgsql's <code>Keepalive</code> is a round trip to the server on an idle connection. With <code>Keepalive=5</code> and <code>Command Timeout=3</code>, the idle connection was closed after 8 seconds, on a frozen and on an unreachable server. It did not shorten the wait of a running command.</li>
 </ul></li>
-<li><strong>On the server</strong>, the three <code>tcp_keepalives_*</code> settings let PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished. <code>tcp_user_timeout</code> alone does not help an idle one.</li>
+<li><strong>On the server</strong>, the three <code>tcp_keepalives_*</code> settings let PostgreSQL drop dead clients, for example <a href="postgresql-advisory-lock-leader-election-dotnet.html">an advisory-lock leader</a> that vanished. Set <code>tcp_user_timeout</code> too, for a client that vanishes while a statement runs. Alone it does not help an idle one.</li>
 </ul>
 
 <h2 id="what-this-test-does-not-cover">What this test does not cover</h2>

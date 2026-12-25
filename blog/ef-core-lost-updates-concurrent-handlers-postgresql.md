@@ -117,7 +117,7 @@ Under PostgreSQL's default [READ COMMITTED isolation](https://www.postgresql.org
 
 The statement commits by itself. If the same message is delivered again, or `EnableRetryOnFailure` repeats an update that [timed out but was committed](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-on-failure-frozen-postgresql-duplicate-insert.html), one more unit disappears. The token version has the same gap, because its retry reads the row again and subtracts again. I tested the timeout case by freezing PostgreSQL as the update was sent: one message took two units, without an error, in 3 of 3 runs, with the atomic update and with the token.
 
-So write the message id to a table in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. In the same test the message then took one unit, also when the freeze hit the `COMMIT`. The code below ran in that test, without the token on its last line (tested on its own). `processed_messages` needs a unique key on `message_id`. If more than one handler uses the table, add the handler's name to the key and to the insert, or the second handler skips its work. If one message has several products, insert the id once and update all products in that transaction, always in id order. If you publish a rejection, store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected. The code below does not store rejections. If yours does, return the stored result when the id already exists, because `AlreadyDone` can then also mean rejected:
+So write the message id to a table in the same transaction, as an [idempotent consumer](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html) does. In the same test the message then took one unit, also when the freeze hit the `COMMIT`. The code below ran in that test, without the token on its last line (tested on its own). `processed_messages` needs a unique key on `message_id`:
 
 ```csharp
 await using var outer = await factory.CreateDbContextAsync(ct);
@@ -142,6 +142,12 @@ return await outer.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
 }, ct);   // without this token, a wait between retries (up to 30 s) ignores a shutdown
 ```
 
+Three cases need a change to this code:
+
+- **More than one handler uses the table.** Add the handler's name to the key and to the insert, or the second handler skips its work.
+- **One message has several products.** Insert the id once and update all products in that transaction, always in id order.
+- **You publish a rejection.** Store it with the message id and commit, or a redelivery after a restock reserves stock for an order you already rejected. When the id already exists, return the stored result, because `AlreadyDone` can then also mean rejected.
+
 ### When one statement is not enough
 
 An atomic update only works when the change can be expressed as one statement on the current values. When the decision needs the loaded entity or domain logic, the concurrency token with a retry is the right tool.
@@ -164,7 +170,7 @@ Two other options also ended at the right stock of 80 in a separate test, 3 of 3
 
   In another separate test, twenty handlers with this code went from 100 to 80 and none failed. With a plain read instead, and all twenty reading before the first save, 19 of the 20 failed with `DbUpdateConcurrencyException`. Always lock several rows in the same order: with two rows locked in opposite orders, 14 to 19 of 20 handlers failed with a deadlock (40P01), and with the rows in id order none did. If `EnableRetryOnFailure` is on, EF Core refuses the transaction above with an `InvalidOperationException`: run it inside the execution strategy, with a new `DbContext` per attempt, [as in the earlier sample](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html#twice).
 
-- **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka. Keep the token or the atomic update with Kafka: when a slow handler loses its partition, [it can still be working while the new consumer starts](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
+- **Avoid the concurrency** by processing messages for the same product one at a time, for example with the product id as Kafka partition key or a per-key ordered consumer. I tested it inside one process, with every product tied to one reader, not with Kafka. If you use Kafka for this, still keep the token or the atomic update: when a slow handler loses its partition, [it can still be working while the new consumer starts](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html).
 
 ## Which one to use
 

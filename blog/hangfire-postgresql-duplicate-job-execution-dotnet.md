@@ -42,9 +42,9 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Turn on `UseSlidingInvisibilityTimeout`** with Hangfire.PostgreSql. With it on, a slow job on a healthy server ran once. With it off, a job longer than the invisibility timeout was started again while it was still running. [The option exists from 1.20.9](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.20.9/src/Hangfire.PostgreSql/PostgreSqlStorageOptions.cs); on an older package, upgrade first (from the source; I tested 1.21.1 only). The option does not help with `IsLightweightServer`, and it can fail with [Npgsql's legacy timestamp switch](https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html#legacy-timestamp-switch).
 
-- **Then lower `InvisibilityTimeout`.** With sliding on, it is about how long a crashed job waits (longer with a backlog) before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout (from the source, not run). The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
+- **Then lower `InvisibilityTimeout`.** With sliding on, it is about how long a crashed job waits (longer with a backlog) before another worker takes it. The default 30 minutes is a long time for a job to sit in Processing after a crash. Do this in a second deploy: the timeout of the server that *fetches* decides, so new servers would take jobs that old ones, still without sliding, have been running for longer than the new timeout. In five runs, a new server with a 5-second timeout started such a job a second time while the old server still ran it. The keep-alive runs every timeout / 5, so a few minutes is a reasonable trade.
 
-  I ran these lines once, with two servers and a job of 6 minutes 40 seconds, longer than the timeout. The job ran once. That is one run, not proof. Choose your own minutes:
+  I tested these lines with two servers and a job of 6 minutes 40 seconds, longer than the timeout. The job ran once in all six runs. Choose your own minutes:
 
   ```csharp
   builder.Services.AddHangfire(c => c.UsePostgreSqlStorage(
@@ -66,7 +66,7 @@ I counted the runs with Hangfire.Core 1.8.25 and Hangfire.PostgreSql 1.21.1 on P
 
 - **Set retries per job.** The default is 10 retries over 4.3 to 4.7 hours. For a job with a side effect that cannot be made idempotent, `[AutomaticRetry(Attempts = 0)]` stops the retries, as the docs show. That does not stop the crash and shutdown re-runs above.
 
-- **Do not count on `[DisableConcurrentExecution]` for long jobs.** It takes a lock before the job body runs. In Hangfire.PostgreSql that lock is a row with a start time, and another worker that wants it [deletes the row once it is older than `DistributedLockTimeout`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlDistributedLock.cs), 10 minutes by default. So a longer job can still get a second copy next to it, unless you set `DistributedLockTimeout` above your longest job. The price: that option is for every Hangfire lock in this storage, so after a crash a lock can stay that long too, also [the one for scheduled jobs and retries](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/DelayedJobScheduler.cs). And the attribute does not stop a second run after the first has ended. All of this is from the source, not tested.
+- **Do not count on `[DisableConcurrentExecution]` for long jobs.** It takes a lock before the job body runs. In Hangfire.PostgreSql that lock is a row with a start time, and another worker that wants it [deletes the row once it is older than `DistributedLockTimeout`](https://github.com/hangfire-postgres/Hangfire.PostgreSql/blob/1.21.1/src/Hangfire.PostgreSql/PostgreSqlDistributedLock.cs), 10 minutes by default. So a longer job can still get a second copy next to it, unless you set `DistributedLockTimeout` above your longest job. The price: that option is for every Hangfire lock in this storage, so after a crash a lock can stay that long too, also [the one for scheduled jobs and retries](https://github.com/HangfireIO/Hangfire/blob/v1.8.25/src/Hangfire.Core/Server/DelayedJobScheduler.cs). And the attribute does not stop a second run after the first has ended. I tested this with 30-second jobs, five runs each. With `DistributedLockTimeout` at 10 seconds, the second job started after 10 seconds, next to the first. With 120 seconds, it waited. And with sliding off and a 5-second `InvisibilityTimeout`, one 20-second job with the attribute was run again and again, one run after the other. The effect on scheduled jobs and retries is from the source, not tested.
 
 The same applies to your own background workers: see [BackgroundService exceptions and shutdown](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html).
 
@@ -236,7 +236,7 @@ Hangfire is upfront about all this:
 - `UseNativeDatabaseTransactions = false`, which uses a different fetch query (`Dequeue_UpdateCount`), and `EnableLongPolling`.
 - What happens when the host's own shutdown timeout runs out before Hangfire's.
 - More than one worker per server, or more than one job at a time.
-- Recurring jobs, continuations, batches, and the `DisableConcurrentExecution` filter.
+- Recurring jobs, continuations and batches.
 - A database outage or a network split between a server and PostgreSQL, where the keep-alive cannot reach the database.
 - Machines other than GitHub's (4 virtual processors). On yours, the timings can differ.
 

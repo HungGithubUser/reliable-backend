@@ -144,7 +144,14 @@ await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);   // outside the t
 in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is none</code></pre>
 <p>In a service that declares its queue at startup, that means the consumer never starts after you deploy the fix. Three ways out:</p>
 <ul>
-<li><b>Use a policy instead of queue arguments</b> (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything: <code>rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx","dead-letter-routing-key":"orders"}' --apply-to queues</code>. Create the exchange, the DLQ and the binding first, and leave the code's queue arguments as they were. Only one policy applies to a queue, so add these keys to the policy it already has. Look at <code>rabbitmqctl list_policies</code> first: a name that is already in use is overwritten without a warning, and the queue that needed it loses its policy. Afterwards, <code>rabbitmqctl list_queues name policy</code> must show the right policy next to <code>orders</code>. For a queue in another virtual host, all three commands need <code>-p</code>: without it, <code>set_policy</code> succeeds and changes nothing for that queue. Without the routing key, a message published with another key, such as <code>order.created</code>, matches no binding and is lost when you reject it.</li>
+<li><b>Use a policy instead of queue arguments</b> (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything. In this order:
+<ol>
+<li>Create the exchange, the DLQ and the binding. Leave the code's queue arguments as they were.</li>
+<li>Look at <code>rabbitmqctl list_policies</code>. Only one policy applies to a queue, so if <code>orders</code> already has one, add the two keys below to that policy. If not, choose a name that is not in use: an existing name is overwritten without a warning, and the queue that needed it loses its policy.</li>
+<li>Set the policy: <code>rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx","dead-letter-routing-key":"orders"}' --apply-to queues</code>. Without the routing key, a message published with another key, such as <code>order.created</code>, matches no binding and is lost when you reject it.</li>
+<li>Check that <code>rabbitmqctl list_queues name policy</code> shows the right policy next to <code>orders</code>.</li>
+</ol>
+For a queue in another virtual host, all three commands need <code>-p</code>: without it, <code>set_policy</code> succeeds and changes nothing for that queue.</li>
 <li><b>Move to a new queue name</b> (<code>orders.v2</code>) with the arguments: bind it, unbind the old one, drain the old one, then delete it. Messages can go to both queues for a moment, so the consumer must be idempotent.</li>
 <li><b>Delete and recreate</b> the queue. Only acceptable in development, since any messages in it are lost.</li>
 </ul>
@@ -173,7 +180,7 @@ in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is non
 <tr><td>An error that will never pass, such as bad JSON</td><td>No retry: <a href="#setting-up-a-dead-letter-queue">dead-letter it</a> at once</td></tr>
 </tbody>
 </table></div>
-<p>A wait queue has a message TTL and dead-letters back to the work queue. The code below is for one work queue and one routing key, <code>work</code>. If you publish with other keys, such as <code>order.created</code>, bind both queues with each of them, or those messages are lost at the first rejection. Do not bind another queue to <code>work.main</code> with the same key: it gets a copy of every retry (both from the docs, not tested).</p>
+<p>A wait queue has a message TTL and dead-letters back to the work queue. This code is for one work queue and one routing key, <code>work</code>:</p>
 <pre><code>await channel.ExchangeDeclareAsync("work.main", "direct", durable: true);
 await channel.ExchangeDeclareAsync("work.retry", "direct", durable: true);
 
@@ -190,6 +197,7 @@ await channel.QueueDeclareAsync("work.wait-1s", durable: true, exclusive: false,
         ["x-dead-letter-exchange"] = "work.main"
     });
 await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
+<p>If you publish with other keys, such as <code>order.created</code>, bind both queues with each of them, or those messages are lost at the first rejection. Do not bind another queue to <code>work.main</code> with the same key: it gets a copy of every retry (both from the docs, not tested).</p>
 <p>Now a <code>BasicNackAsync(requeue: false)</code> sends the message on a one-second detour. In the public test, attempts two and three arrived about 1,005 ms after the previous rejection, and the <code>x-death</code> header counted them: <code>queue=work reason=rejected count=2</code> on the third attempt.</p>
 <figure class="wide"><a href="img/rabbitmq-wait-queue.svg" title="Open full size"><img src="img/rabbitmq-wait-queue.svg" alt="Flow: the work queue delivers to the consumer. On a failure the consumer nacks without requeue, and the message waits one second in work.wait-1s before it returns to the work queue. After too many tries the consumer publishes it to a parking queue." loading="lazy" width="860" height="330"></a><figcaption>One failed attempt is one round trip. The consumer decides when to stop.</figcaption></figure>
 <h3>Stop after a few attempts</h3>

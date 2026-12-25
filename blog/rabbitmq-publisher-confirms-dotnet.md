@@ -79,7 +79,7 @@ The benchmark ([same file](https://github.com/HungGithubUser/reliable-orders/blo
 | Confirms, await each publish | 1.2–2.5 s | about 2,000–4,100 msg/s |
 | Confirms, batches of 100 | 0.08–0.17 s | about 29,000–62,000 msg/s |
 
-The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network, every awaited publish also pays for that round trip.
+The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network the round trip takes longer, and every awaited publish pays for it.
 
 Publishes that are outstanding together share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.
 

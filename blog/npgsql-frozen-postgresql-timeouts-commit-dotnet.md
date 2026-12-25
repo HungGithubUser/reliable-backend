@@ -105,7 +105,7 @@ A fresh connection with `Timeout=5` failed after 5.0 seconds, as configured, als
 - **Know what each keepalive can do.** I tested both separately, also with a firewall rule that drops all packets.
   - TCP keepalive (Npgsql's `Tcp Keepalive`) did nothing on a frozen server, because its network stack still answers. When packets were dropped, it ended a query that was already running after 23 seconds instead of 39. That was with `Tcp Keepalive=true`, `Tcp Keepalive Time=5`, `Tcp Keepalive Interval=1` and `Timeout=5`. With `Tcp Keepalive=true` alone, the operating system's times count: on Linux, about two hours before the first probe. It did not help a query sent after the cut.
   - Npgsql's `Keepalive` is a round trip to the server on an idle connection. With `Keepalive=5` and `Command Timeout=3`, the idle connection was closed after 8 seconds, on a frozen and on an unreachable server. It did not shorten the wait of a running command.
-- **On the server**, the three `tcp_keepalives_*` settings let PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished. `tcp_user_timeout` alone does not help an idle one.
+- **On the server**, the three `tcp_keepalives_*` settings let PostgreSQL drop dead clients, for example [an advisory-lock leader](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html) that vanished. Set `tcp_user_timeout` too, for a client that vanishes while a statement runs. Alone it does not help an idle one.
 
 ## What this test does not cover
 

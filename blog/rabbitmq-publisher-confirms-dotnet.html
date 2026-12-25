@@ -143,7 +143,7 @@ catch (PublishException e) when (!e.IsReturn)
 <tr><td>Confirms, batches of 100</td><td>0.08–0.17 s</td><td>about 29,000–62,000 msg/s</td></tr>
 </tbody>
 </table></div>
-<p>The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network, every awaited publish also pays for that round trip.</p>
+<p>The rates differ per machine, but in every run the batches were 14 to 17 times faster. Awaiting each publish costs 0.2 to 0.5 ms per message here: a full round trip, plus a write that a classic queue does not fsync. On a quorum queue, awaiting each confirm took 1.3 to 3.8 times as long in the same runs. On a real network the round trip takes longer, and every awaited publish pays for it.</p>
 <p>Publishes that are outstanding together share the round trip. In batches of 100 the cost almost disappears, and every message is still confirmed.</p>
 
 <h2 id="publish-in-batches-and-check-every-publish">Publish in batches, and check every publish</h2>

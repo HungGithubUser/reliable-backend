@@ -71,7 +71,7 @@ A row that commits late is simply picked up by the next poll (test `Asking_for_u
 **Changing an existing "last id" relay?** A new `published_at` column [is null in every old row](https://www.postgresql.org/docs/17/sql-altertable.html). Two ways to deal with that (by reasoning, not tested):
 
 - **Let the relay publish the whole table again.** That brings back the skipped rows, but only do it if every consumer is idempotent and can handle old events arriving late.
-- **Stop the old relay, and compare the table with what the consumers received.** Mark only the rows that arrived as published, before the new relay starts. It then sends the rest, also the skipped rows, so the consumers must be able to handle old events arriving late. If you cannot compare, mark the rows up to the old relay's last id: the skipped ones then stay lost.
+- **Stop the old relay, and compare the table with what the consumers received.** Before the new relay starts, set `published_at` on the rows that arrived, and on no others. The new relay then sends the rest, also the skipped rows, so the consumers must be able to handle old events arriving late. If you cannot compare, mark the rows up to the old relay's last id: the skipped ones then stay lost.
 
 Run one relay at a time. `skip locked` stops two relays publishing the same row twice, but they can still publish one order's events out of order ([one relay with an advisory lock](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html)). The lock needs a time limit for a machine that vanishes, or no relay publishes for about two hours with Linux defaults: [how to set it per transaction](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html#alternatives).
 
@@ -106,7 +106,7 @@ limit 100;
 
 `pg_snapshot_xmin` is the oldest transaction that is still running. Every transaction below it has finished, and transaction ids only go up, so no new row can ever appear below it. The watermark becomes the pair `(tx, id)` of the last row you published. Save it only after the broker confirmed that row.
 
-Rows that were in the table before you added `tx` all get 0, which is lower than any real transaction id. Start with the watermark `(0, last id)`, where the last id is the last row your old reader published. Starting at `(0, 0)` publishes all old rows again. Do not add the column with `pg_current_xact_id()` as its only default: old rows then get the id of the `alter table`, and a transaction that was already open has a lower one. In my test its row was never published.
+Rows that were in the table before you added `tx` all get 0, which is lower than any real transaction id. Start with the watermark `(0, last id)`, where the last id is the last row your old reader published. Starting at `(0, 0)` publishes all old rows again. Do not add the column with `pg_current_xact_id()` as its only default: old rows then get the id of the `alter table`, and a transaction that was already open has a lower one. In my test the reader skipped its row in 10 of 10 runs. With the statement above, it read that row once in 10 of 10.
 
 ### The filter alone still loses rows
 
@@ -116,7 +116,9 @@ Both halves matter. Two tests use a nasty interleaving: an *older* transaction t
 
 ### The order is by transaction id, not by commit
 
-A transaction gets its id at its first write. If it then waits for another writer of the same entity, its later change is published first. To keep one entity in order, lock its row with `select ... for update` before the transaction writes anything.
+A transaction gets its id at its first write. If it then waits for another writer of the same entity, its later change is published first. To keep one entity in order, every writer takes an advisory lock on it as the first statement of its transaction: `select pg_advisory_xact_lock(7, @entityId)`. The 7 is any number that nothing else in this database uses for such locks. The id must be an `int`; for a `uuid`, use `hashtext(@entityId::text)`.
+
+**`select ... for update` as the first statement is not enough.** A session can get its transaction id while it still waits for that row. With 24 writers on 10 entities, 16 to 17% of the events were read out of order. With 4 writers it was 16 to 23 of about 12,000 events. With the advisory lock there were none (5 runs each, on GitHub's machines). No event was skipped in any of them.
 
 ### One long write transaction stalls every reader
 
@@ -134,7 +136,7 @@ It is worth it when you already run Kafka Connect or need very low latency. For 
 
 - [ ]  No reader asks for "id > last seen" or "timestamp > last seen" on rows written by concurrent transactions.
 - [ ]  The outbox relay selects unpublished rows, or its watermark is `(xid8, id)` with a `pg_snapshot_xmin` filter.
-- [ ]  Writes to one entity are serialized: a unique version is enough for Fix 1; Fix 2 needs a row lock before any other write.
+- [ ]  Writes to one entity are serialized: a unique version is enough for Fix 1; Fix 2 needs an advisory lock on the entity as the first statement.
 - [ ]  There is an alert on long-running transactions, and on the oldest unpublished outbox row.
 - [ ]  There is a test with two open transactions that commit out of id order. Single-connection tests cannot find this bug.
 
@@ -143,6 +145,8 @@ The relay itself, with the table design and the idempotent consumer, is in [The 
 Part of the [EF Core and PostgreSQL reliability guide](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html).
 
 Correction, 23 December 2026: the relay query in Fix 1 was `order by created_at, id`, which can swap events written in one transaction; it is now `order by seq`, an identity column. And a long transaction stalls the Fix 2 watermark from any database on the server, not only this one.
+
+Correction, 25 December 2026: for Fix 2, this article said that `select ... for update` before any write keeps one entity in order. With several writers it does not. Use an advisory lock.
 
 Written with AI tools. Test results come from code that was actually run.
 

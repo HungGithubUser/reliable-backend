@@ -45,7 +45,6 @@ try
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is not KafkaException { Error.IsFatal: true })
         {
-            // NOT safe with a typed deserializer (JSON, Avro): a message it cannot read is dropped here, see "Why Consume is inside the try"
             log.LogError(ex, "Failed at {Position}", result?.TopicPartitionOffset);
             // result is null if Consume threw. With a typed deserializer (JSON, Avro), a message
             // it cannot read is then skipped: see "Why Consume is inside the try".

@@ -22,7 +22,7 @@ The numbers of tries are the ones in the example. Change them to fit your system
 
 These commands are for Kafka in the example's container. Use your own broker, group and topic names.
 
-**1. Find the message.** A partition is stuck when `LAG` grows and `CURRENT-OFFSET` stays the same. That offset is the message to look at, **if your error log shows the same one**. If the log shows a lower offset, your consumer commits before the work is done, as Confluent.Kafka does by default. Then save the message from the log, and leave out step 4: any restart skips that message, and step 4 would skip a healthy one.
+**1. Find the message.** A partition is stuck when `LAG` grows and `CURRENT-OFFSET` stays the same. That offset is the message to look at, **if your error log shows the same one**. If the log shows a lower offset, your consumer commits before the work is done, as Confluent.Kafka does by default. Then use the offset from the log in step 2, and leave out step 4: any restart skips the bad message, and step 4 would skip a healthy one.
 
 ```bash
 docker exec retries-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group order-service
@@ -42,7 +42,7 @@ docker exec retries-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 docker exec retries-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group order-service --topic orders:0 --reset-offsets --shift-by 1 --execute
 ```
 
-It must print `NEW-OFFSET` 18, one more than the message you saved. **Run it only once:** each run skips one more message. If you are not sure that it worked, look at `CURRENT-OFFSET` with the command of step 1. If it went too far, run it again with `--to-offset 18` instead of `--shift-by 1`. If it answers that assignments can only be reset when the group is inactive, a consumer is still running, or one was killed less than a minute ago.
+It must print `NEW-OFFSET` 18, one more than the message you saved. If it answers that assignments can only be reset when the group is inactive, nothing has moved: a consumer is still running, or one was killed less than a minute ago. **Once it has worked, do not run it again:** each run skips one more message. If you are not sure, look at `CURRENT-OFFSET` with the command of step 1. If the offset went too far, set it back with `--to-offset 18` instead of `--shift-by 1`.
 
 You now owe somebody that message. Later messages of the same order are applied without it, so check that order by hand. The rest of this page shows how to avoid doing this by hand.
 
@@ -344,7 +344,7 @@ The other side matters as much. A query that is too slow for this one message al
 
 **If your handler needs an API, check that API in the same place.** As it stands, the file only knows about the database. When the API is down, it tries each message up to 10 times and then parks it, although the message is fine. I stopped an API for 200 seconds, three times. Each time 2 or 3 of the 40 orders were parked and needed a replay.
 
-The limit in the next section does not prevent this. Ten tries take about a minute, so one instance cannot park 20 such messages in 10 minutes. In one run of 26 minutes, 25 healthy messages were parked.
+The example stops parking after 20 failed messages in 10 minutes (next section), but that does not help here. Ten tries take about a minute, so one instance never gets to 20 in that time. In one run of 26 minutes, 25 healthy messages were parked.
 
 **The fix:** add this to the class `OrderConsumer`, with the health address of your API:
 

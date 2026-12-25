@@ -77,8 +77,17 @@ in vhost '/': received the value 'demo.dlx' of type 'longstr' but current is non
 
 In a service that declares its queue at startup, that means the consumer never starts after you deploy the fix. Three ways out:
 
-- **Use a policy instead of queue arguments** (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything: `rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx","dead-letter-routing-key":"orders"}' --apply-to queues`. Create the exchange, the DLQ and the binding first, and leave the code's queue arguments as they were. Only one policy applies to a queue, so add these keys to the policy it already has. Look at `rabbitmqctl list_policies` first: a name that is already in use is overwritten without a warning, and the queue that needed it loses its policy. Afterwards, `rabbitmqctl list_queues name policy` must show the right policy next to `orders`. For a queue in another virtual host, all three commands need `-p`: without it, `set_policy` succeeds and changes nothing for that queue. Without the routing key, a message published with another key, such as `order.created`, matches no binding and is lost when you reject it.
+- **Use a policy instead of queue arguments** (the better option in production). Policies are applied by the broker and can change at any time without redeclaring anything. In this order:
+
+  1. Create the exchange, the DLQ and the binding. Leave the code's queue arguments as they were.
+  2. Look at `rabbitmqctl list_policies`. Only one policy applies to a queue, so if `orders` already has one, add the two keys below to that policy. If not, choose a name that is not in use: an existing name is overwritten without a warning, and the queue that needed it loses its policy.
+  3. Set the policy: `rabbitmqctl set_policy DLX "^orders$" '{"dead-letter-exchange":"demo.dlx","dead-letter-routing-key":"orders"}' --apply-to queues`. Without the routing key, a message published with another key, such as `order.created`, matches no binding and is lost when you reject it.
+  4. Check that `rabbitmqctl list_queues name policy` shows the right policy next to `orders`.
+
+  For a queue in another virtual host, all three commands need `-p`: without it, `set_policy` succeeds and changes nothing for that queue.
+
 - **Move to a new queue name** (`orders.v2`) with the arguments: bind it, unbind the old one, drain the old one, then delete it. Messages can go to both queues for a moment, so the consumer must be idempotent.
+
 - **Delete and recreate** the queue. Only acceptable in development, since any messages in it are lost.
 
 ## Trap 2: nack with requeue: true is a hot loop, and the delivery limit didn't stop it
@@ -115,7 +124,7 @@ For transient errors, a timeout or a deadlock, you want "try again in a second",
 | A classic queue, or RabbitMQ before 4.3 | A wait queue, below |
 | An error that will never pass, such as bad JSON | No retry: [dead-letter it](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#setting-up-a-dead-letter-queue) at once |
 
-A wait queue has a message TTL and dead-letters back to the work queue. The code below is for one work queue and one routing key, `work`. If you publish with other keys, such as `order.created`, bind both queues with each of them, or those messages are lost at the first rejection. Do not bind another queue to `work.main` with the same key: it gets a copy of every retry (both from the docs, not tested).
+A wait queue has a message TTL and dead-letters back to the work queue. This code is for one work queue and one routing key, `work`:
 
 ```
 await channel.ExchangeDeclareAsync("work.main", "direct", durable: true);
@@ -135,6 +144,8 @@ await channel.QueueDeclareAsync("work.wait-1s", durable: true, exclusive: false,
     });
 await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");
 ```
+
+If you publish with other keys, such as `order.created`, bind both queues with each of them, or those messages are lost at the first rejection. Do not bind another queue to `work.main` with the same key: it gets a copy of every retry (both from the docs, not tested).
 
 Now a `BasicNackAsync(requeue: false)` sends the message on a one-second detour. In the public test, attempts two and three arrived about 1,005 ms after the previous rejection, and the `x-death` header counted them: `queue=work reason=rejected count=2` on the third attempt.
 

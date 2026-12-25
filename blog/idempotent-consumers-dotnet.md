@@ -60,7 +60,7 @@ await tx.CommitAsync(ct);
 return true;
 ```
 
-- **Use a new `DbContext` for every attempt**, also in your own retry loop. After a failed attempt the old one still holds the changed entities: the next attempt can subtract the 30 dollars twice, or save the id without the change (by reasoning, not tested here).
+- **Use a new `DbContext` for every attempt**, also in your own retry loop. After a failed attempt the old one still holds the changed entities: the next attempt can subtract the 30 dollars twice, or save the id without the change. In a test with PostgreSQL 17, a deadlock at `SaveChangesAsync` took 60 dollars instead of 30 in 5 of 5 runs. When the connection was lost just before the commit, a handler that sets a status saved the id but not the status, also in 5 of 5. With a new `DbContext` for every attempt, all of these runs were right.
 - **If you use `EnableRetryOnFailure`**, EF Core refuses this transaction unless you wrap it in the retry strategy, and [every attempt needs an empty change tracker](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html#fix).
 - **SQL Server** has no `on conflict`. Do a plain insert, and treat [error 2627 or 2601](https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-2000-to-2999) (duplicate key) from that insert as "already processed". It arrives as a `SqlException`, not a `DbUpdateException`. In a test on SQL Server 2022 with two copies at once, one was applied and the other got error 2627, in 10 of 10 runs.
 

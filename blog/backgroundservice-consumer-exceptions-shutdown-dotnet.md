@@ -137,11 +137,13 @@ With enough time, the host waits for the service's `ExecuteAsync` task to comple
 
 Work that is not awaited inside that task is not waited for: fire-and-forget handlers, or messages handed to a `Channel` with its own workers.
 
-The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in `Program.cs`, here to 60 seconds (the test uses the same line with 3 and 15). On Kubernetes, [raise the grace period too](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#kubernetes-can-kill-the-pod-before-shutdowntimeout), or the pod is killed after 30 seconds:
+The timeout has to be longer than your slowest handler. The default of 30 seconds is fine for most, but not for a handler that calls a slow external service with a long retry policy. Set it in `Program.cs`, here to 60 seconds (the test uses the same line with 3 and 15):
 
 ```csharp
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(60));
 ```
+
+On Kubernetes, [raise the grace period too](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#kubernetes-can-kill-the-pod-before-shutdowntimeout), or the pod is killed after 30 seconds.
 
 **With several consumers, the timeout is shared.** By default the host stops services one after another, and the next one keeps consuming until its turn; `HostOptions.ServicesStopConcurrently = true` (.NET 8 and later) stops them together.
 

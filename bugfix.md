@@ -60,7 +60,7 @@ I built this example to show the method. It is not client work, and AI tools hel
 1. **You describe the problem** first, without code. If I can take it, you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. I never need production data.
 2. **I reproduce it in a test.** If I cannot, I tell you what I tried, cancel the order, and do not charge you.
 3. **I fix it** and run your other tests too, if they can be run.
-4. **You get the test, the fix and the note.**
+4. **You get the test, the fix and the note.** I do not put the fix live, so you need someone who can.
 
 ## When this is not the right offer
 

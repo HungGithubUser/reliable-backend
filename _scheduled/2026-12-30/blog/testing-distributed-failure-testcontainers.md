@@ -334,11 +334,11 @@ The repository has gone further since: it also parks later messages of the *same
 
 The variant from the opening is the same test, with a message that has **no headers at all**. That is not an exotic case. A producer written by another team, a manual test message from a CLI tool, or a connector that does not copy headers can all produce one.
 
-The fix is to treat "cannot identify this message" as one more kind of poison message, inside the same error handling:
+The fix is to treat "cannot identify this message" as one more kind of poison message, and to park it too:
 
 ```csharp
-// Read the headers inside the error handling: a message we cannot even identify is a poison
-// message too. Throwing here would stop the whole service (BackgroundServiceExceptionBehavior.StopHost).
+// A message we cannot even identify is a poison message too, so park it.
+// Throwing here would stop the whole service (BackgroundServiceExceptionBehavior.StopHost).
 if (!TryReadHeaders(message.Headers, out var messageId, out var type, out var problem))
 {
     log.LogError("Dead-lettering message at {Position}: {Problem}", result.TopicPartitionOffset, problem);
