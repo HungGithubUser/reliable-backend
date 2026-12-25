@@ -164,7 +164,7 @@ Header strings arrive as `byte[]` in RabbitMQ.Client, not `string`.
 Three refinements:
 
 - **Classify errors first.** A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), with Kafka examples; the decisions are the same for RabbitMQ.
-- **Use several wait queues** (1 s, 10 s, 60 s) if you want backoff.
+- **Use several wait queues** (1 s, 10 s, 60 s) if you want backoff, but do not bind them all with the key `work`. Each one then gets a copy of every rejected message: with three, one message became 3 and then 9. Instead, publish the message to the wait queue you choose, through the default exchange, with the same `MessageId`, `mandatory: true` and confirms, and then ack the original. Declare these wait queues with `x-dead-letter-routing-key` set to `work`: without it the message was lost after the wait. Count the attempts in a header of your own, because `RejectedCount` stays 0 here (all tested on 4.1.8 and 4.4.2, 5 of 5 runs each).
 - **Leave the `x-death` header out when you replay a parked message.** RabbitMQ keeps the header you send, so the old count is still there and the message is parked again at once, without a new attempt (tested with quorum queues on 4.1.8 and 4.4.2).
 
 ### On RabbitMQ 4.3 and later, a quorum queue can do this itself
@@ -189,6 +189,8 @@ await channel.BasicRejectAsync(ea.DeliveryTag, requeue: true);   // reject, not 
 ```
 
 This needs a new queue: if `orders` already exists with other arguments, you get the 406 of [trap 1](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html#trap-1-you-cant-add-dead-lettering-to-an-existing). On an existing quorum queue, set `delayed-retry-type`, `delayed-retry-min` and `delayed-retry-max` by policy instead (from RabbitMQ 4.3.1).
+
+Make `orders.dlq` a quorum queue too. A classic one, as in the first example, [lost the message when a broker restart was the last failure](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html). You cannot change the type of an existing queue, so replace a classic one with a new queue.
 
 On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its delivery limit of 3 and went to the DLQ.
 

@@ -206,7 +206,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
 <p>Three refinements:</p>
 <ul>
 <li><strong>Classify errors first.</strong> A deserialization failure will never succeed, so park it straight away, don't retry it. I covered how to tell transient from permanent errors in <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>, with Kafka examples; the decisions are the same for RabbitMQ.</li>
-<li><strong>Use several wait queues</strong> (1 s, 10 s, 60 s) if you want backoff.</li>
+<li><strong>Use several wait queues</strong> (1 s, 10 s, 60 s) if you want backoff, but do not bind them all with the key <code>work</code>. Each one then gets a copy of every rejected message: with three, one message became 3 and then 9. Instead, publish the message to the wait queue you choose, through the default exchange, with the same <code>MessageId</code>, <code>mandatory: true</code> and confirms, and then ack the original. Declare these wait queues with <code>x-dead-letter-routing-key</code> set to <code>work</code>: without it the message was lost after the wait. Count the attempts in a header of your own, because <code>RejectedCount</code> stays 0 here (all tested on 4.1.8 and 4.4.2, 5 of 5 runs each).</li>
 <li><strong>Leave the <code>x-death</code> header out when you replay a parked message.</strong> RabbitMQ keeps the header you send, so the old count is still there and the message is parked again at once, without a new attempt (tested with quorum queues on 4.1.8 and 4.4.2).</li>
 </ul>
 <h3 id="built-in-retry">On RabbitMQ 4.3 and later, a quorum queue can do this itself</h3>
@@ -226,6 +226,7 @@ await channel.QueueBindAsync("work.wait-1s", "work.retry", "work");</code></pre>
 // in the handler, when the error may pass:
 await channel.BasicRejectAsync(ea.DeliveryTag, requeue: true);   // reject, not nack</code></pre>
 <p>This needs a new queue: if <code>orders</code> already exists with other arguments, you get the 406 of <a href="#trap-1-you-cant-add-dead-lettering-to-an-existing">trap 1</a>. On an existing quorum queue, set <code>delayed-retry-type</code>, <code>delayed-retry-min</code> and <code>delayed-retry-max</code> by policy instead (from RabbitMQ 4.3.1).</p>
+<p>Make <code>orders.dlq</code> a quorum queue too. A classic one, as in the first example, <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">lost the message when a broker restart was the last failure</a>. You cannot change the type of an existing queue, so replace a classic one with a new queue.</p>
 <p>On 4.4.2, a rejected message came back after 1, 2 and 3 s, then reached its delivery limit of 3 and went to the DLQ.</p>
 <p><strong>Do not requeue with nack here.</strong> A nacked message came back every second for the 12 s I watched, and was not in the DLQ by then. With type <code>failed</code> instead of <code>all</code>, it was not delayed at all: 60 times in under a second (4.3.9 and 4.4.2).</p>
 <p><strong>Check your broker version first.</strong> RabbitMQ 4.1.8 accepted these arguments and ignored them: in one run, the message was delivered 4 times within 62 ms and went to the DLQ.</p>

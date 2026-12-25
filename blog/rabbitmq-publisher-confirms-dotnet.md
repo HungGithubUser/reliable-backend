@@ -88,7 +88,11 @@ Publishes that are outstanding together share the round trip. In batches of 100 
 // ct: cancelled after your publish timeout, because the client sets none
 var pending = new List<(OutboxRow Row, Task Publish)>();
 foreach (var row in batch)
-    pending.Add((row, channel.BasicPublishAsync(exchange, row.RoutingKey, mandatory: true, persistent, row.Body, ct).AsTask()));
+{
+    // the same id on every attempt, so that the consumer can skip a duplicate
+    var props = new BasicProperties { Persistent = true, MessageId = row.Id.ToString() };
+    pending.Add((row, channel.BasicPublishAsync(exchange, row.RoutingKey, mandatory: true, props, row.Body, ct).AsTask()));
+}
 
 foreach (var (row, publish) in pending)
 {
