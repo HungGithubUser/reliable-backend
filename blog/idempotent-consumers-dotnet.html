@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Idempotent consumer in .NET: handle duplicate Kafka messages</title>
-<meta name="description" content="Insert the message id under a unique key in the same transaction as the change; if it exists, skip. Why a separate Redis &quot;seen&quot; store is not enough.">
+<meta name="description" content="Find out why your Kafka consumer handled an order twice, and stop it: the message id in the same transaction, with EF Core or Npgsql. Tested with crashes.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
 <meta property="og:title" content="Idempotent consumer in .NET: handle duplicate Kafka messages">
-<meta property="og:description" content="Insert the message id under a unique key in the same transaction as the change; if it exists, skip. Why a separate Redis &quot;seen&quot; store is not enough.">
+<meta property="og:description" content="Find out why your Kafka consumer handled an order twice, and stop it: the message id in the same transaction, with EF Core or Npgsql. Tested with crashes.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -91,77 +91,50 @@
     main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
   }
   /* end fix-layout */
+  details.more { margin:16px 0; border:1px solid var(--line); border-radius:10px; background:#fff; padding:0 16px; } details.more > summary { cursor:pointer; font-weight:600; padding:10px 0; }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Idempotent consumers in .NET: making at-least-once delivery safe · Reliable Backend","description":"Insert the message id under a unique key in the same transaction as the change; if it exists, skip. Why a separate Redis \"seen\" store is not enough.","url":"https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka message processed twice in .NET? Make the consumer idempotent · Reliable Backend","description":"Find out why your Kafka consumer handled an order twice, and stop it: the message id in the same transaction, with EF Core or Npgsql. Tested with crashes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Idempotent consumers in .NET: making at-least-once delivery safe</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
-<p>Picture a payment service that consumes <code>OrderPaid</code> events and sends the customer a receipt. One Friday, a deploy rolls through the consumer pods. On Monday, support has forty tickets from customers who got two receipts, and three who were refunded twice by a downstream job that also listens to those events. Nothing crashed. No error was logged.</p>
-<p>What happened is ordinary. A pod processed a batch of messages, then received the shutdown signal before it committed its Kafka offsets. Another pod took over the partitions, started from the last committed offset, and processed the same messages a second time.</p>
-<p>This is not a bug in Kafka or in the consumer. If messages must never be lost, some will arrive more than once, so the consumer has to make the second delivery harmless. In short:</p>
-<ul>
-<li><strong><a href="#processed-messages">For database writes</a>:</strong> insert the message id into a table with a unique key, in the same transaction as the change. If the insert affects no row, skip the message.</li>
-<li><strong><a href="#downstream-keys">For calls to another system</a></strong>, such as a refund or an email: send an idempotency key derived from the message id.</li>
-<li><strong><a href="#seen-store">Not a separate "seen" store</a></strong> such as Redis: a crash between the two writes repeats or loses a message.</li>
-<li><strong><a href="#offsets">Commit the Kafka offset after the transaction</a></strong>, never before. On RabbitMQ the same goes for <a href="https://www.rabbitmq.com/docs/confirms">the ack</a>.</li>
-</ul>
-<p>The examples use Kafka and PostgreSQL, from the example service <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. To see it first, the <a href="consumer-simulator.html">interactive consumer simulator</a> redelivers a message after a crash, swaps two events and replays an old one, and shows what four consumer designs do with each.</p>
+  <h1>Kafka message processed twice in .NET? Make the consumer idempotent</h1>
+  <p class="meta">Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: <a href="#corrections">what changed</a>) · 14 minutes to read, plus the code</p>
+<p><strong>Save the message id in the same database transaction as your change, under a unique key. If the id is already there, skip the message.</strong> Kafka will still deliver some messages twice: after a crash, a deploy or a rebalance. With the id, the second delivery changes nothing in your database.</p>
+<p><strong>Does the handler also call a refund or email API?</strong> The table cannot undo that call. <a href="#downstream-keys">Send a key made from the message id</a> as well.</p>
+<p><strong>This page is for you if</strong> your .NET consumer handled the same order twice, and you want to know why and stop it. The code is for PostgreSQL, with EF Core or Npgsql. SQL Server needs <a href="#ef-core">one change</a>.</p>
+<figure style="max-width:480px;margin-left:auto;margin-right:auto"><a href="img/idempotent-twice.svg" title="Open full size"><img src="img/idempotent-twice.svg" alt="Kafka delivers message 7, take 30 dollars, twice, because the process stopped before it committed the offset. Without the message id, 60 dollars are taken and there is no error. With the id, the second insert affects 0 rows, the message is skipped, and 30 dollars are taken." width="480" height="520"></a></figure>
 
 <nav class="toc"><details><summary>In this article</summary><ol>
-<li><a href="#why-exactly-once-is-the-wrong-goal">Why &quot;exactly once&quot; is the wrong goal</a></li>
-<li><a href="#four-ways-to-be-idempotent">Four ways to be idempotent</a></li>
-<li><a href="#seen-store">The common first mistake: a separate &quot;seen&quot; store</a></li>
+<li><a href="#which">Find out which duplicate you have</a></li>
+<li><a href="#processed-messages">The fix: save the message id with the change</a></li>
+<li><a href="#proof">What the tests did, with and without it</a></li>
+<li><a href="#downstream-keys">Refunds, emails and other calls</a></li>
 <li><a href="#offsets">Commit the offset after, not before</a></li>
-<li><a href="#poison-messages-when-retrying-forever-is-the-bug">Poison messages: when retrying forever is the bug</a></li>
+<li><a href="#before-you-deploy">Before you deploy the fix</a></li>
+<li><a href="#four-ways-to-be-idempotent">Do you need the table?</a></li>
+<li><a href="#seen-store">Why not Redis?</a></li>
+<li><a href="#poison-messages-when-retrying-forever-is-the-bug">Messages that fail every time</a></li>
 <li><a href="#how-long-do-you-keep-processed-ids">How long do you keep processed ids?</a></li>
-<li><a href="#proving-it-with-tests">Proving it with tests</a></li>
-<li><a href="#when-you-do-not-need-this">When you do not need this</a></li>
+<li><a href="#proving-it-with-tests">Test it in your own code</a></li>
 <li><a href="#checklist">Checklist</a></li>
 </ol></details></nav>
 
-<h2 id="why-exactly-once-is-the-wrong-goal">Why &quot;exactly once&quot; is the wrong goal</h2>
-<p>A consumer can choose between two delivery guarantees:</p>
-<ul>
-<li><strong>At most once.</strong> Commit the offset first, then process. A crash after the commit loses the message.</li>
-<li><strong>At least once.</strong> Process first, then commit the offset. A crash after processing but before the commit delivers the message again.</li>
-</ul>
-<p>There is no third option, because the acknowledgement and the processing happen in two different places, and the two cannot commit together. (Confluent.Kafka&#39;s default gives neither guarantee: it can commit an offset before you processed the message, <a href="kafka-consumer-offset-commit-dotnet.html">tested here</a>.) The <a href="outbox-pattern-dotnet.html">transactional outbox</a> meets the same limit on the publishing side and also chooses at-least-once.</p>
-<p>&quot;But Kafka has exactly-once semantics.&quot; It does, for one case. Kafka transactions make a <em>read from Kafka, write to Kafka</em> step atomic: the consumed offsets and the produced messages commit together. When your consumer writes to PostgreSQL, calls a payment API or sends an email, that side effect is outside the Kafka transaction, and you are back to at-least-once.</p>
-<p>So the useful goal is <strong>effectively once</strong>: messages may be delivered more than once, but they take effect once.</p>
-<pre><code>          delivered            applied
-msg A ──► consumer ──► DB      ✔ once
-msg A ──► consumer ──► (skip)  ✔ duplicate is harmless
-</code></pre>
-<p>A consumer that makes the second delivery a no-op is idempotent.</p>
+<h2 id="which">Find out which duplicate you have</h2>
+<p>Look at the two times the order was handled. Compare the message id, <code>result.TopicPartitionOffset</code> and the consumer group. If you do not log these three, add them first.</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>You see</th><th>What happened</th><th>Does the id table stop it?</th></tr></thead>
+<tbody>
+<tr><td><strong>Same partition and offset</strong>, same group</td><td>Kafka delivered the message again, because its offset was not committed: a crash, a deploy, a rebalance or <a href="kafka-max-poll-interval-slow-handler-dotnet.html">a slow handler</a></td><td>Yes</td></tr>
+<tr><td><strong>Different offsets, same message id</strong></td><td>It was sent twice: by an <a href="outbox-pattern-dotnet.html">outbox relay</a>, or by <a href="kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html">a producer that retried</a></td><td>Yes, if the id is made once and not again for each send</td></tr>
+<tr><td><strong>Different message ids, same order</strong></td><td>The request itself came twice: a double click, or <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">an HTTP retry</a></td><td>No. Put a unique key on the request or order number where the order is created</td></tr>
+<tr><td><strong>Same offset, different groups</strong></td><td>Two groups each get every message. Often the <code>GroupId</code> was renamed, and <a href="kafka-auto-offset-reset-new-consumer-group-dotnet.html">the new group started from the beginning</a></td><td>Yes, if the consumer name in the table stays the same and the old ids are still there</td></tr>
+</tbody></table></div>
+<p>The producer setting <code>EnableIdempotence</code> does not help in the first case. It works between the producer and the broker, not in your consumer.</p>
 
-<h2 id="four-ways-to-be-idempotent">Four ways to be idempotent</h2>
-<p>Not every handler needs the same machinery. In rough order of preference:</p>
-<h3>1. Operations that are idempotent by nature</h3>
-<p>Some writes can be repeated without changing the result:</p>
-<pre><code class="language-sql">update order_summaries set status = &#39;Paid&#39; where order_id = $1;
-</code></pre>
-<p>Run that twice and the order is still paid. Setting a value is idempotent; adding to a value is not:</p>
-<pre><code class="language-sql">update accounts set balance = balance - $2 where id = $1;   -- run twice, charged twice
-</code></pre>
-<p>When you can model a handler as &quot;set state to X&quot; instead of &quot;change state by Y&quot;, do. It needs no extra table or key. But it has two traps:</p>
-<ul>
-<li><strong>It only holds while messages arrive in order.</strong> Replay an old <code>OrderPaid</code> after a newer <code>OrderCancelled</code>, and &quot;set to Paid&quot; overwrites the cancellation.</li>
-<li><strong>It covers only the update.</strong> If the handler also sends an email, the email can still go out twice.</li>
-</ul>
-<h3>2. Conditional writes with a version</h3>
-<p>If each event carries the version of the entity it describes, the consumer can refuse anything that is not newer than what it has:</p>
-<pre><code class="language-sql">update order_summaries
-set status = $2, version = $3
-where order_id = $1 and version &lt; $3;
-</code></pre>
-<p>Duplicates and stale events both update zero rows, so for a status this also fixes the ordering trap above, and it needs no extra table. It is not enough if a late event carries data that the newer one does not have, such as a new address: the event is skipped, and that data is lost without an error (5 of 5 runs in a small test). Then put the full state in every event, or <a href="kafka-ordering-dotnet.html#version">wait for the missing version</a>. Make the <code>version</code> column <code>not null</code>: on a row without a version the comparison is never true, and every event is ignored without an error (<a href="kafka-ordering-dotnet.html#version">tested</a>). If the row may not exist yet when an event arrives, use an upsert with the same version condition; the <a href="kafka-ordering-dotnet.html">ordering article</a> shows why a plain update is not enough.</p>
-<p>It works well for read models fed by an event-sourced system, where every event already has a stream version. It does not work when messages are not versioned per entity, or when the handler&#39;s effect is not a single row.</p>
-<h3 id="processed-messages">3. A processed-messages table in the same transaction</h3>
-<p>This is the general solution. Every message carries a unique id. Before applying a message, the consumer records the id in a table, <strong>in the same database transaction as the side effect</strong>:</p>
+<h2 id="processed-messages">The fix: save the message id with the change</h2>
+<p>Every message needs a unique id, set by the producer. The consumer saves it in this table:</p>
 <pre><code class="language-sql">create table processed_messages (
     consumer     text not null,
     message_id   uuid not null,
@@ -169,6 +142,23 @@ where order_id = $1 and version &lt; $3;
     primary key (consumer, message_id)
 );
 </code></pre>
+<p id="ef-core"><strong>With EF Core</strong>, insert the id first, in an explicit transaction around <code>SaveChangesAsync</code>:</p>
+<pre><code class="language-csharp">await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+var claimed = await db.Database.ExecuteSqlAsync(
+    $&quot;insert into processed_messages (consumer, message_id) values ({ConsumerName}, {messageId}) on conflict do nothing&quot;, ct);
+if (claimed == 0) return false;   // already processed
+
+// change your entities here; ExecuteUpdateAsync is also covered by this transaction
+await db.SaveChangesAsync(ct);
+await tx.CommitAsync(ct);
+return true;
+</code></pre>
+<ul>
+<li><strong>If you use <code>EnableRetryOnFailure</code></strong>, EF Core refuses this transaction unless you wrap it in the retry strategy, and <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html#fix">every attempt needs an empty change tracker</a>.</li>
+<li><strong>SQL Server</strong> has no <code>on conflict</code>. Do a plain insert, and treat <a href="https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-2000-to-2999">error 2627 or 2601</a> (duplicate key) from that insert as &quot;already processed&quot;. It arrives as a <code>SqlException</code>, not a <code>DbUpdateException</code>. In a test on SQL Server 2022 with two copies at once, one was applied and the other got error 2627, in 10 of 10 runs.</li>
+</ul>
+<p><strong>With Npgsql</strong> it is the same, simplified from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/ReadModel/OrderSummaryProjector.cs">the projector in reliable-orders</a>:</p>
 <pre><code class="language-csharp">await using var conn = await db.OpenConnectionAsync(ct);
 await using var tx = await conn.BeginTransactionAsync(ct);
 
@@ -187,59 +177,36 @@ await ApplyToReadModel(conn, tx, message);
 await tx.CommitAsync(ct);
 return true;
 </code></pre>
-<p>This code is simplified from <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/ReadModel/OrderSummaryProjector.cs">the projector in reliable-orders</a>.</p>
-<p id="ef-core"><strong>With EF Core</strong> it is the same insert, in an explicit transaction around <code>SaveChangesAsync</code>:</p>
-<pre><code class="language-csharp">await using var tx = await db.Database.BeginTransactionAsync(ct);
-
-var claimed = await db.Database.ExecuteSqlAsync(
-    $&quot;insert into processed_messages (consumer, message_id) values ({ConsumerName}, {messageId}) on conflict do nothing&quot;, ct);
-if (claimed == 0) return false;   // already processed
-
-// change your entities here; ExecuteUpdateAsync is also covered by this transaction
-await db.SaveChangesAsync(ct);
-await tx.CommitAsync(ct);
-return true;
-</code></pre>
-<p>If you use <code>EnableRetryOnFailure</code>, EF Core refuses this transaction unless you wrap it in the retry strategy, and <a href="ef-core-retry-strategy-transaction-outbox-dotnet.html#fix">every attempt needs an empty change tracker</a>. SQL Server has no <code>on conflict</code>: do a plain insert there, and treat <a href="https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-2000-to-2999">error 2627 or 2601</a> (duplicate key) from that insert as &quot;already processed&quot;. It arrives as a <code>SqlException</code>, not a <code>DbUpdateException</code> (from the docs, not tested).</p>
-<p>Walk through every place the process can die:</p>
-<div style="overflow-x:auto"><table>
-<thead>
-<tr>
-<th>Crash point</th>
-<th>State after restart</th>
-<th>On redelivery</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Before the claim insert</td>
-<td>nothing written</td>
-<td>claim succeeds, message applied</td>
-</tr>
-<tr>
-<td>After claim, before commit</td>
-<td>transaction rolled back, nothing written</td>
-<td>claim succeeds, message applied</td>
-</tr>
-<tr>
-<td>After commit, before offset commit</td>
-<td>claim row and effect both written</td>
-<td>claim finds the row, message skipped</td>
-</tr>
-<tr>
-<td>After offset commit</td>
-<td>done</td>
-<td>not redelivered</td>
-</tr>
-</tbody></table></div>
-<p>In no row is the message applied twice or not at all. That only holds because the claim and the effect commit or roll back together.</p>
 <p>Three details that are easy to get wrong:</p>
 <ul>
-<li><strong>The primary key includes the consumer name.</strong> Two different consumers of the same message (a read model and an email sender) each need to process it once. A shared &quot;seen&quot; set would let the first one stop the second.</li>
-<li><strong>The insert is the check.</strong> Do not <code>select</code> first and insert afterwards. Two instances can both see &quot;not processed&quot; and both proceed. <code>on conflict do nothing</code> plus the affected-row count is atomic.</li>
-<li><strong>An update that must change a row, but changes none, has to throw before the commit.</strong> Otherwise an <code>OrderPaid</code> that arrives before its <code>OrderPlaced</code> is recorded as processed, and its effect is lost. (The projector in reliable-orders throws in that case, so the message is retried and then parked.) With the version condition from approach 2, zero rows is normal; do not throw there.</li>
+<li><strong>The insert is the check.</strong> Do not <code>select</code> first and insert afterwards. Two copies can both see &quot;not processed&quot; and both go on. With the insert, the second copy waits for the first one, and then gets 0 rows. That is at PostgreSQL's default isolation level, Read Committed. At Repeatable Read or Serializable it gets error <code>40001</code> instead: handle the message again from the start, and it is skipped (<a href="code/idempotent-consumer-isolation-test.cs" download>the test</a>).</li>
+<li><strong>The primary key includes the consumer name.</strong> A read model and an email sender each need to process the same message once.</li>
+<li><strong>An update that must change a row, but changes none, has to throw before the commit.</strong> Otherwise an <code>OrderPaid</code> that arrives before its <code>OrderPlaced</code> is recorded as processed, and its effect is lost. (The projector in reliable-orders throws in that case, so the message is retried and then parked.) With a <a href="#version">version condition</a>, zero rows is normal; do not throw there.</li>
 </ul>
-<h3 id="downstream-keys">4. Idempotency keys passed downstream</h3>
-<p>When the side effect is a call to another system, such as a payment provider or an email API, your database transaction cannot cover it. Make the <em>other</em> system deduplicate, by sending a key it remembers:</p>
+<p>Wherever the process stops, the message is applied once:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>It stops</th><th>In the database</th><th>When the message comes again</th></tr></thead>
+<tbody>
+<tr><td>Before the database commit</td><td>no id, no change</td><td>applied</td></tr>
+<tr><td>After it, before the offset commit</td><td>id and change</td><td>skipped</td></tr>
+<tr><td>After the offset commit</td><td>id and change</td><td>it does not come again</td></tr>
+</tbody></table></div>
+
+<h2 id="proof">What the tests did, with and without it</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Broken on purpose</th><th>Without</th><th>With the id inserted first</th></tr></thead>
+<tbody>
+<tr><td>The process was killed at random points while it handled 300 messages from Kafka (10 to 12 kills in the runs without the id; 11, 12 and 1 with it)</td><td>305, 304 and 303 changes</td><td>300, 300 and 300</td></tr>
+<tr><td>6 messages, and a handler slower than <code>max.poll.interval.ms</code>, so that a second consumer got the same message</td><td>9, 7 and 7 changes</td><td>6, 6 and 6</td></tr>
+<tr><td>Two copies at the same moment, and the handler calls a refund API without a key</td><td>With a <code>select</code> first: 2 refunds in 10 of 10 runs, <strong>although the table had the unique key</strong></td><td>1 refund in 10 of 10</td></tr>
+<tr><td>The process was killed between the refund call and the commit</td><td>With a new key for each attempt: 2 refunds in 10 of 10</td><td>With <a href="#downstream-keys">a key made from the message id</a>: 1 refund in 10 of 10</td></tr>
+</tbody></table></div>
+<p>With PostgreSQL stopped for 25 seconds, all 300 messages were also applied once (3 of 3 runs). The first two rows used a real Kafka broker and PostgreSQL. The last two used .NET 10, PostgreSQL 17 and a refund API made of two tables, without Kafka: <a href="code/idempotent-consumer-test.cs" download>the test is one file</a>.</p>
+<p>The third row is the trap. The unique key protects your own table: the second copy fails when it saves the id. But by then it has already called the API. A stricter isolation level does not help: with a <code>select</code> first, the refund was made twice at Read Committed, Repeatable Read and Serializable alike.</p>
+<p><strong>One limit:</strong> if a copy freezes inside its transaction, the other one waits for it. In a test it waited for the whole 10 seconds of the freeze. With <code>idle_in_transaction_session_timeout</code> at 3 seconds on the server, it went on after 3 seconds, and the frozen copy could not commit any more (3 of 3 runs each). Set it longer than the longest pause in your transaction, such as an API call.</p>
+
+<h2 id="downstream-keys">Refunds, emails and other calls</h2>
+<p>Your transaction cannot undo a refund or an email. If the process stops after the call and before the commit, the message comes again and the call is made again. So send a key that the other system remembers:</p>
 <pre><code class="language-csharp">await payments.RefundAsync(new RefundRequest
 {
     OrderId = evt.OrderId,
@@ -247,32 +214,16 @@ return true;
     IdempotencyKey = $&quot;refund:{messageId}&quot;,
 });
 </code></pre>
-<p>Most serious payment APIs accept an idempotency key header and return the original result for a repeated key instead of acting again.</p>
 <ul>
-<li><strong>Derive the key from the message id</strong>, never from a fresh <code>Guid.NewGuid()</code> per attempt, or every retry becomes a new request.</li>
+<li><strong>Make the key from the message id</strong>, never from a fresh <code>Guid.NewGuid()</code> per attempt, or every retry becomes a new request. If the message carries a refund id, use that: it also stops two different messages for the same refund.</li>
 <li><strong>Check how long the other system remembers keys.</strong> <a href="https://docs.stripe.com/api/idempotent_requests">Stripe can remove them after 24 hours</a>. A dead letter replayed next week is then a new refund.</li>
-<li><strong>Call before you commit the processed id.</strong> If you commit first and crash before the call, the redelivery is skipped and the refund never happens.</li>
+<li><strong>Insert the id, call, then commit.</strong> If you commit first and the process stops before the call, the message is skipped and the refund never happens (10 of 10 runs in the same test).</li>
+<li><strong>If the call is slow, do not make it inside the transaction.</strong> It holds a database connection for all that time. Save the refund request to an <a href="outbox-pattern-dotnet.html">outbox</a> in the transaction instead, and let a sender make the call with the same key.</li>
 </ul>
-<p>If the downstream system does not support keys, you are left with recording &quot;about to call&quot; and &quot;called&quot; states around the call. After a crash between the two, you do not know whether the call happened. Discuss that with whoever owns that system.</p>
-
-<h2 id="seen-store">The common first mistake: a separate &quot;seen&quot; store</h2>
-<p>A very common first implementation keeps processed ids in Redis:</p>
-<pre><code class="language-csharp">if (await redis.KeyExistsAsync($&quot;seen:{messageId}&quot;)) return;
-await ApplyToDatabase(message);
-await redis.StringSetAsync($&quot;seen:{messageId}&quot;, &quot;1&quot;, TimeSpan.FromDays(7));
-</code></pre>
-<p>It removes most duplicates in testing, but the id and the change now live in two systems:</p>
-<ul>
-<li>Crash after <code>ApplyToDatabase</code>, before the Redis write: the message is applied, not recorded, and applied again on redelivery.</li>
-<li>Swap the order (mark first, then apply) and a crash in between records a message that was never applied. It is now silently lost, which is worse than a duplicate.</li>
-</ul>
-<p>Redis is fine as a cache in front of the real check, to avoid a database round trip for obvious duplicates. It cannot <em>be</em> the check, unless the side effect also lives in Redis and both happen in one atomic operation.</p>
+<p>If the other system has no keys, record &quot;about to call&quot; before and &quot;called&quot; after the call. After a crash between the two, you do not know whether the call happened: look it up there, or let a person decide.</p>
 
 <h2 id="offsets">Commit the offset after, not before</h2>
-<p>Idempotency handles duplicates. It does not help if the consumer loses messages, and the usual way to lose them is auto-commit. With the defaults, <code>EnableAutoCommit = true</code> and <code>EnableAutoOffsetStore = true</code>, the Kafka client commits offsets in the background on a timer, whether or not your handler finished. A crash after an auto-commit and before your transaction committed loses the message.</p>
-<figure class="wide"><a href="img/idempotent-redelivery.svg" title="Open full size"><img src="img/idempotent-redelivery.svg" alt="Sequence diagram: the consumer applies a message, crashes before committing the offset, receives it again, and skips it because the processed-messages insert affects zero rows" loading="lazy" width="760" height="580"></a><figcaption>Committing the offset after the transaction can produce a duplicate. The processed-messages insert turns that duplicate into a no-op.</figcaption></figure>
-
-<p>The simplest safe loop turns auto-commit off and commits each offset only after the handler&#39;s transaction committed:</p>
+<p>The id table handles duplicates. It does not help if messages are lost, and Confluent.Kafka's defaults can lose them: <code>EnableAutoCommit</code> and <code>EnableAutoOffsetStore</code> are both <code>true</code>, so the client commits on a timer, whether or not your handler finished (<a href="kafka-consumer-offset-commit-dotnet.html">tested here</a>). The simplest safe loop:</p>
 <pre><code class="language-csharp">using var consumer = new ConsumerBuilder&lt;string, string&gt;(new ConsumerConfig
 {
     BootstrapServers = options.BootstrapServers,
@@ -297,16 +248,67 @@ finally
 }
 </code></pre>
 <p>In a <code>BackgroundService</code> on .NET 8 or 9, make <code>await Task.Yield();</code> the first line of <code>ExecuteAsync</code>. Without it, <code>Consume</code> <a href="backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks">holds up the start of the host</a> while the topic is empty.</p>
-<p>Committing after every message costs throughput, because a synchronous commit is a round trip to the broker. For higher volumes, commit every N messages or every few hundred milliseconds. Because the handler is idempotent, committing <em>less</em> often is always safe: it only means more redelivery after a crash.</p>
-<p>The consumer in reliable-orders leaves the commits to the client: it keeps <code>EnableAutoCommit = true</code>, sets <code>EnableAutoOffsetStore = false</code>, and calls <code>consumer.StoreOffset(result)</code> only after the handler returned, so only handled messages are committed.</p>
+<p>A commit after every message is a round trip to the broker each time. For higher volumes, set <code>EnableAutoCommit = true</code> and <code>EnableAutoOffsetStore = false</code>, and call <code>consumer.StoreOffset(result)</code> only after the handler returned. The client then commits only handled messages, in the background. A crash repeats a few more of them, and the id table skips those. The consumer in reliable-orders works this way.</p>
+<p>On RabbitMQ the same rule holds for <a href="https://www.rabbitmq.com/docs/confirms">the ack</a>: after the transaction, never before.</p>
 
-<h2 id="poison-messages-when-retrying-forever-is-the-bug">Poison messages: when retrying forever is the bug</h2>
-<p>A Kafka partition is processed in order. If one message fails every time (a payload the code cannot parse, a reference to an entity that will never exist), a naive retry loop blocks every message behind it on that partition, indefinitely.</p>
-<p>So the consumer treats two kinds of failure differently:</p>
+<h2 id="before-you-deploy">Before you deploy the fix</h2>
+<p>This is advice from how the parts work, not a test:</p>
 <ul>
-<li><strong>The message fails:</strong> retry a few times with exponential backoff, then park it in a dead-letter table and move on.</li>
-<li><strong>The database or the network fails:</strong> that is not the message&#39;s fault and must not count. Wait and retry until the dependency is back, and never dead-letter. Without the first <code>catch</code> below, a simulated API outage of 20 seconds made my test park more than 200 of 300 healthy messages. With the database itself down nothing was parked, because the dead letters are in that same database: the insert failed as well, and the consume loop ended.</li>
+<li><strong>The new table starts empty.</strong> It does not know what the old version handled. Let the old consumers stop cleanly and commit their offsets before the new version starts. During a rolling deploy, a message can go from an old pod to a new one and be applied twice once more.</li>
+<li><strong>Do not reset the consumer group</strong> to repair the past. Every message without a saved id is then applied again.</li>
+<li><strong>The table does not repair old duplicates.</strong> Find them in your own data, such as two payments with one order id, and correct those by hand.</li>
 </ul>
+
+<h2 id="four-ways-to-be-idempotent">Do you need the table?</h2>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Your handler</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Adds, subtracts, inserts, or changes several rows</td><td>The table above</td></tr>
+<tr><td>Calls an API or sends an email</td><td>The table and <a href="#downstream-keys">a key</a></td></tr>
+<tr><td>Sets one row to a new state, and events have a version</td><td><a href="#version">A version condition</a>, no table</td></tr>
+<tr><td>Clears a cache, or refreshes a view</td><td>Nothing: it can run twice</td></tr>
+<tr><td>Reads from Kafka and writes only to Kafka</td><td><a href="#why-exactly-once-is-the-wrong-goal">Kafka transactions</a></td></tr>
+<tr><td>Runs in MassTransit, Wolverine or NServiceBus</td><td><a href="#when-you-do-not-need-this">Its inbox</a>, after three checks</td></tr>
+</tbody></table></div>
+<h3 id="version">A version condition</h3>
+<p>Setting a value can be repeated, adding to a value cannot. But &quot;set to Paid&quot; is only safe while messages arrive in order: an old <code>OrderPaid</code> after a newer <code>OrderCancelled</code> overwrites the cancellation. If each event carries the version of its order, refuse everything that is not newer:</p>
+<pre><code class="language-sql">update order_summaries
+set status = $2, version = $3
+where order_id = $1 and version &lt; $3;
+</code></pre>
+<ul>
+<li><strong>It covers only this row.</strong> An email in the same handler can still go out twice.</li>
+<li><strong>Put the full state in every event.</strong> If a late event carries data that the newer one does not have, such as a new address, that data is lost without an error (5 of 5 runs in a small test). Or <a href="kafka-ordering-dotnet.html#version">wait for the missing version</a>.</li>
+<li><strong>Make the column <code>not null</code>.</strong> On a row without a version the comparison is never true, and every event is ignored without an error (<a href="kafka-ordering-dotnet.html#version">tested</a>).</li>
+<li><strong>If the row may not exist yet</strong>, use an upsert with the same condition. The <a href="kafka-ordering-dotnet.html">ordering article</a> shows why a plain update is not enough.</li>
+</ul>
+<h3 id="why-exactly-once-is-the-wrong-goal">What about Kafka's &quot;exactly once&quot;?</h3>
+<p>Kafka transactions make one step atomic: read from Kafka, write to Kafka. Your database, a payment API and an email are outside that transaction. There you can only choose: commit the offset first and lose messages, or commit it last and get some twice.</p>
+<p>If you do write only to Kafka, use <code>TransactionalId</code> and <code>SendOffsetsToTransaction</code>, and handle rebalances: commit the open transaction in the revoked handler, abort it in the lost handler. When a second consumer joined without these handlers, <a href="kafka-transactions-read-committed-dotnet.html#help">11 to 125 messages were written twice</a> in a test.</p>
+<h3 id="when-you-do-not-need-this">Your framework has an inbox?</h3>
+<p>Use it, and check three things:</p>
+<ul>
+<li><strong>Is the id saved in the same transaction as your change?</strong> That is what makes it safe.</li>
+<li><strong>How long does it remember an id?</strong> MassTransit's EF Core inbox <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">forgets after 30 minutes by default</a>. Wolverine keeps a handled message for <a href="https://wolverinefx.net/guide/durability/idempotency.html">5 minutes by default</a>. A message replayed tomorrow is new to both.</li>
+<li><strong>What happens to two copies at the same moment?</strong> MassTransit's inbox <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">needs a retry on the endpoint</a>, or the second copy ends in <code>_error</code>.</li>
+</ul>
+
+<h2 id="seen-store">Why not Redis?</h2>
+<p>A common first try keeps the ids in Redis:</p>
+<pre><code class="language-csharp">if (await redis.KeyExistsAsync($&quot;seen:{messageId}&quot;)) return;
+await ApplyToDatabase(message);
+await redis.StringSetAsync($&quot;seen:{messageId}&quot;, &quot;1&quot;, TimeSpan.FromDays(7));
+</code></pre>
+<p>The id and the change are now in two systems, and a crash can come between them. After <code>ApplyToDatabase</code>, the message is applied and not recorded, so it is applied again. If you turn the order around, it is recorded and never applied: it is lost, which is worse. Two copies at once can also both pass the first line.</p>
+<p>Redis is fine as a cache in front of the real check. It cannot <em>be</em> the check, unless your change also lives in Redis and both happen in one atomic operation.</p>
+
+<h2 id="poison-messages-when-retrying-forever-is-the-bug">Messages that fail every time</h2>
+<p>Kafka reads a partition in order. If one message always fails and you retry it forever, everything behind it waits. So treat two kinds of failure differently:</p>
+<ul>
+<li><strong>The message fails:</strong> retry a few times with a growing delay, then put it in a dead-letter table and go on.</li>
+<li><strong>The database, the network or an API is down:</strong> that is not the message's fault. Wait until it is back, and never dead-letter. Without this difference, an API that was down for 20 seconds made a test park 224, 279 and 300 of 300 healthy messages. With the database itself down nothing was parked, because the dead letters are in that same database: the insert failed as well, and the consume loop ended.</li>
+</ul>
+<details class="more"><summary>Show the retry loop (50 lines) and its limits</summary>
 <pre><code class="language-csharp">var attempts = 0;
 var outageRetries = 0;
 while (true)
@@ -361,28 +363,29 @@ static bool IsTransient(Exception ex) =&gt; ex switch
     _ =&gt; ex.InnerException is { } inner &amp;&amp; IsTransient(inner),
 };
 </code></pre>
-<p>I ran this code and the commit loop above against a real Kafka broker and PostgreSQL, 3 runs per case. (The parking lines are newer. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">A test in reliable-orders</a> covers them.) Every message took effect once: after a SIGKILL between the database commit and the offset commit, with two copies handling the same message at once, and with the database stopped for 25 seconds. Without the processed-messages insert, some messages were applied twice in every run.</p>
-<p>If one copy freezes inside its transaction, the other waits until it wakes up: the claim row is locked. <code>idle_in_transaction_session_timeout</code> on the server should limit that wait (not tested here). Set it longer than your slowest handler.</p>
-<p>One message can also look like an outage: a query that is always too slow for it ends in a timeout, and this loop would repeat it forever. Before you wait without a limit, <a href="retries-dead-letters-dotnet.html#give-up">check that the database is really down</a>.</p>
-<p>This loop does not poll Kafka while it waits. An outage longer than <code>max.poll.interval.ms</code> (5 minutes by default) costs the consumer its partitions. The next commit then throws, which ends the consume loop above, so something has to start the consumer again. The message comes again, and the processed-messages table skips it if it was applied. See <a href="kafka-max-poll-interval-slow-handler-dotnet.html">what happens when a handler is too slow</a>.</p>
-<p><code>messageId</code> and <code>type</code> come from the Kafka headers. Dead-letter a message whose headers are missing or invalid: if reading them throws outside this loop, the consumer stops at that message after every restart.</p>
-<p>If the dead-letter table is in PostgreSQL, two things make a statement fail every time, which blocks the partition: a NUL character in any text you send (payload, key, type, error, and the key in a lookup), and a missing payload in a <code>text not null</code> column. Replace the NUL characters in all those texts, and store an empty text for a missing payload. Replacing characters damages a binary payload, so read that as <code>byte[]</code> and keep it in a <code>bytea</code> column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.</p>
-<h3>Park later messages behind a dead letter</h3>
-<p>Dead-lettering keeps the partition moving, but later events for the same order may depend on the parked one. If they do not fail too, they are applied out of order. So while an order has an open dead letter, the parking lines at the top of the loop park its later messages as well, and you can replay them in order. If the parked message was itself waiting for a later one, replay that one first. The replay in reliable-orders does this for an <code>OrderPaid</code> or <code>OrderCancelled</code> that arrived before its <code>OrderPlaced</code> (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">tested</a>).</p>
-<p>A check followed by a plain insert is not enough: if a replay finishes between the two, the message stays parked and nobody replays it. <code>ParkBehindOpenAsync</code> does both in one statement, with a row lock (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">its SQL</a>, and <a href="retries-dead-letters-dotnet.html#dead-letters">the table it needs</a>). Store the message key with each dead letter, and insert it with <code>on conflict do nothing</code>, because a crash before the offset commit repeats the insert.</p>
-<p>A dead-letter table needs an owner, an alert when it is not empty, and a way to replay its rows once the cause is fixed. Because the handler is idempotent, replaying a message that was already applied does no harm. The next article in this series goes deeper into <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</p>
+<p>This is <code>HandleWithRetryAsync</code> from the loop above. It ran against a real Kafka broker and PostgreSQL, 3 runs per case. (The parking lines are newer. <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">A test in reliable-orders</a> covers them.) Its limits:</p>
+<ul>
+<li><strong>One message can look like an outage.</strong> A query that is always too slow for it ends in a timeout, and this loop would repeat it forever. Before you wait without a limit, <a href="retries-dead-letters-dotnet.html#give-up">check that the database is really down</a>.</li>
+<li><strong>It does not poll Kafka while it waits.</strong> An outage longer than <code>max.poll.interval.ms</code> (5 minutes by default) costs the consumer its partitions. The next commit then throws, which ends the consume loop, so something has to start the consumer again. The message comes again, and the id table skips it if it was applied. See <a href="kafka-max-poll-interval-slow-handler-dotnet.html">what happens when a handler is too slow</a>.</li>
+<li><strong><code>messageId</code> and <code>type</code> come from the Kafka headers.</strong> Dead-letter a message whose headers are missing or invalid: if reading them throws outside this loop, the consumer stops at that message after every restart.</li>
+<li><strong>PostgreSQL refuses a NUL character in text, and a missing payload in a <code>text not null</code> column.</strong> The dead-letter insert then fails every time, which blocks the partition. Replace NUL characters in every text you send (payload, key, type, error, and the key in a lookup), and store an empty text for a missing payload. That damages a binary payload, so read it as <code>byte[]</code> and keep it in a <code>bytea</code> column. Payloads written by Confluent's Schema Registry serializers are such a case: they start with a NUL byte.</li>
+</ul>
+</details>
+<p><strong>Later messages of the same order must wait behind a dead letter</strong>, or they are applied out of order. The loop above parks them too, so you can replay them in order. If the parked message was itself waiting for a later one, replay that one first. The replay in reliable-orders does this for an <code>OrderPaid</code> or <code>OrderCancelled</code> that arrived before its <code>OrderPlaced</code> (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/DeadLetterReplayTests.cs">tested</a>).</p>
+<p>Check and insert in one statement, with a row lock (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs">the SQL of <code>ParkBehindOpenAsync</code></a>, and <a href="retries-dead-letters-dotnet.html#dead-letters">the table it needs</a>). If a replay finishes between a check and a plain insert, the message stays parked and nobody replays it. Store the message key with each dead letter, and insert with <code>on conflict do nothing</code>, because a crash before the offset commit repeats the insert.</p>
+<p>A dead-letter table needs an owner, an alert when it is not empty, and a way to replay. The next article goes deeper: <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</p>
 
 <h2 id="how-long-do-you-keep-processed-ids">How long do you keep processed ids?</h2>
-<p>The <code>processed_messages</code> table grows by one row per message per consumer. You can delete old rows, but only rows older than the longest time a duplicate could still arrive. That is bounded by:</p>
+<p>Longer than the oldest message that can still come back. That is the longest of these three:</p>
 <ul>
-<li>the topic&#39;s retention (a consumer group reset to &quot;earliest&quot; can redeliver anything still in the topic),</li>
-<li>how long the outbox relay may hold unpublished messages during an outage,</li>
-<li>how long a dead letter may wait before someone replays it.</li>
+<li><strong>How long the topic keeps messages.</strong> Kafka's default is 7 days, and up to 14 on a quiet topic, because only closed segments are deleted.</li>
+<li><strong>How long an outbox relay may hold messages</strong> during an outage.</li>
+<li><strong>How long a dead letter waits</strong> before someone replays it.</li>
 </ul>
-<p>In practice, keep ids at least as long as the topic&#39;s retention, plus margin, and delete in small batches on a schedule. If you reset a consumer group further back than your id retention, you are deliberately reprocessing history, and you need natural or version-based idempotency (approaches 1 and 2) to make that safe.</p>
+<p>Add a margin, and delete old rows in small batches on a schedule. If you reset a consumer group further back than your oldest id, you apply that history again on purpose. Only a <a href="#version">version condition</a> makes that safe.</p>
 
-<h2 id="proving-it-with-tests">Proving it with tests</h2>
-<p>Duplicate delivery only happens under failure, so it rarely shows up in manual testing. This reliable-orders test makes it happen on purpose, against real PostgreSQL in a container:</p>
+<h2 id="proving-it-with-tests">Test it in your own code</h2>
+<p>Duplicates come from failures, so you rarely see them by hand. This reliable-orders test delivers the same message twice, against real PostgreSQL in a container:</p>
 <pre><code class="language-csharp">[Fact]
 public async Task Projector_applies_a_redelivered_message_only_once()
 {
@@ -399,36 +402,30 @@ public async Task Projector_applies_a_redelivered_message_only_once()
     Assert.Equal(1, await infra.CountAsync(&quot;select count(*) from processed_messages where message_id = $1&quot;, messageId));
 }
 </code></pre>
-<p>The end-to-end test goes further, with Kafka in a container too: it sends the same HTTP command twice, as a client retry would, lets the events flow through the outbox and Kafka, and asserts on the read model. Tests that use an in-memory fake for the database cannot catch the class of bugs in the Redis section, because the fake commits everything instantly and never crashes in between.</p>
-
-<h2 id="when-you-do-not-need-this">When you do not need this</h2>
-<ul>
-<li><strong>Pure Kafka pipelines.</strong> If a consumer reads from Kafka and writes only to Kafka, Kafka transactions (<code>TransactionalId</code> plus <code>SendOffsetsToTransaction</code>) can give you real exactly-once processing. Use them, and handle rebalances: commit the open transaction in the revoked handler, abort it in the lost handler. When a second consumer joined without these handlers, <a href="kafka-transactions-read-committed-dotnet.html#help">11 to 125 messages were written twice</a> in my test.</li>
-<li><strong>Your framework does it.</strong> Wolverine, MassTransit and NServiceBus offer inbox or deduplication features. Turn them on, and check whether they store the processed id in the same transaction as your handler&#39;s writes, which is the property this article is about. Also check how long they remember an id, and what happens to two copies at the same moment. MassTransit&#39;s EF Core inbox <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html">forgets ids after 30 minutes by default</a>, and <a href="masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">needs a retry on the endpoint</a>, or the second copy ends in <code>_error</code>.</li>
-<li><strong>The effect is harmless to repeat.</strong> Cache invalidations, metrics and &quot;refresh this view&quot; signals can usually run twice without anyone caring.</li>
-</ul>
+<p>Then deliver the two copies at the same time, with <code>Task.WhenAll</code>. That is the test that finds the <code>select</code> first. An in-memory fake for the database cannot find these bugs: it has no locks and never crashes in between.</p>
+<p>To see it without code, the <a href="consumer-simulator.html">consumer simulator</a> shows what four consumer designs do after a crash, two swapped events and an old replay.</p>
 
 <h2 id="checklist">Checklist</h2>
 <ul>
 <li><input aria-hidden="true" disabled="" type="checkbox"> Every message has a stable, unique id, set by the producer, not the consumer.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> The consumer records the id <strong>in the same transaction</strong> as its side effect, keyed by consumer name.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> The &quot;check&quot; is an insert with a unique constraint, not a select; on 0 rows the handler stops.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Offsets are committed, or stored for auto-commit, after the transaction, never before; auto-commit with the automatic offset store is off.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Calls to external systems pass an idempotency key derived from the message id, and the receiver checks it.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Messages that fail by themselves retry with backoff, then go to a dead-letter store that someone is alerted about. During an outage the consumer waits and dead-letters nothing.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> Processed ids are kept longer than the topic keeps its messages (Kafka default: 7 days, and up to 14 on a quiet topic, because only closed segments are deleted).</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> A test delivers the same message twice, also at the same time, and asserts it was applied once.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> The consumer inserts the id <strong>first, in the same transaction</strong> as its change, with its consumer name. On 0 rows it stops.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Offsets are committed, or stored for auto-commit, after the transaction, never before.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Calls to other systems pass a key made from the message id, and the other system checks it.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Messages that fail by themselves are retried, then go to a dead-letter store that someone is alerted about. During an outage the consumer waits and dead-letters nothing.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> Processed ids are kept longer than the topic keeps its messages.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> A test delivers the same message twice, also at the same time, and checks that it was applied once.</li>
 </ul>
-<p>The full code, including the outbox that publishes these messages, is at <strong><a href="https://github.com/HungGithubUser/reliable-orders">github.com/HungGithubUser/reliable-orders</a></strong>.</p>
-<p><em>I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at <a href="https://hunggithubuser.github.io/reliable-backend/">Reliable Backend</a>.</em></p>
-
-<p>Measured: <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">a broker restart or a heartbeat timeout mid-message ran a MassTransit handler twice</a>.</p>
-<p>Measured on Azure Service Bus: <a href="azure-service-bus-peek-lock-slow-handler-dotnet.html">a slow handler ran the same message 10 times when its lock expired</a>.</p>
-<p>The same lesson over HTTP, measured: <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">AddStandardResilienceHandler retried a POST and created an order per attempt</a>.</p>
-<p>Background jobs need this too: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">Hangfire ran a job twice after a killed worker, a shutdown and a job longer than the invisibility timeout</a>.</p>
-<p>Part of the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</p>
-<p>Correction, 23 December 2026: the dead-letter loop shown here counted every exception, so an outage of an API that the handler calls would have dead-lettered healthy messages; it now has the separate <code>catch</code> for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.</p>
-<p>Correction, 24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock.</p>
+<p>The full service, with the outbox that sends these messages, is <strong><a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders on GitHub</a></strong>.</p>
+<p><strong>The same problem elsewhere, measured:</strong></p>
+<ul>
+<li>MassTransit on RabbitMQ: <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">a broker restart or a heartbeat timeout mid-message ran a handler twice</a>. More in the <a href="masstransit-dotnet-reliability-guide.html">MassTransit reliability guide</a>.</li>
+<li>Azure Service Bus: <a href="azure-service-bus-peek-lock-slow-handler-dotnet.html">a slow handler ran the same message 10 times when its lock expired</a>.</li>
+<li>Hangfire: <a href="hangfire-postgresql-duplicate-job-execution-dotnet.html">a job ran twice after a killed worker, a shutdown and a job longer than the invisibility timeout</a>.</li>
+</ul>
+<h2 id="corrections">Corrections and changes</h2>
+<p>25 December 2026: rewritten. New: how to find the cause, the tests with a refund API, SQL Server and a frozen copy, and what to do before you deploy.</p>
+<p>24 December 2026: the parking code first checked for an open dead letter and then inserted. If a replay finished between the two, the message stayed parked and nobody replayed it. The check and the insert are now one statement with a row lock.</p>
+<p>23 December 2026: the dead-letter loop counted every exception, so an outage of an API that the handler calls would have dead-lettered healthy messages; it now has the separate <code>catch</code> for transient errors that reliable-orders has. The article also said the reliable-orders consumer turns auto-commit off. It keeps auto-commit on and stores each offset only after the handler returned.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
   <aside class="series" style="background:#fff7e6"><p style="margin:0 0 10px"><b>Have a bug like this in your own system?</b> <a href="../bugfix.html" data-goatcounter-click="bugfix/idempotent-consumers-dotnet">I fix one bug for a fixed price, from $60</a>: a test that fails first, then the fix.</p><b>Free first look:</b> send me one consumer, handler or outbox relay, and within 3 working days I reply in writing with the failure cases I see in it. No call, no contract. <a href="../review.html?utm_source=blog&utm_campaign=freelook-idempotent-consumers-dotnet#free" data-goatcounter-click="free/freelook-idempotent-consumers-dotnet">How it works</a></aside>
