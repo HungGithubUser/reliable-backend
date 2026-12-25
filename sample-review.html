@@ -159,7 +159,7 @@ cd reliable-orders</code></pre>
       <dt>Evidence</dt><dd>The test stops PostgreSQL, sends one valid message and waits 15 seconds.
 <pre><code>dotnet test tests/SampleReview.Tests --filter F1</code></pre>
 <pre class="out"><code>Finding F1: the service stopped because the database was unavailable for 15 seconds</code></pre></dd>
-      <dt>Fix</dt><dd>Separate transient failures from poison messages. Retry transient ones (<code>NpgsqlException { IsTransient: true }</code>, timeouts) indefinitely with capped backoff; blocking the partition is correct while the database is down. Dead-letter only deserialization and domain errors. Make sure no exception can leave the consume loop, and alert on consumer lag. <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F1.patch">Smallest fix</a></dd>
+      <dt>Fix</dt><dd>Separate transient failures from poison messages. Retry transient ones (<code>NpgsqlException { IsTransient: true }</code>, timeouts) indefinitely with capped backoff; it is right that the consumer, with all its partitions, waits while the database is down. If the server sets a <code>statement_timeout</code>, retry its error (57014) too: Npgsql does not call it transient. Give that retry <a href="blog/retries-dead-letters-dotnet.html#give-up">a limit</a>, because one message can always be too slow. Dead-letter only deserialization and domain errors. Make sure no exception can leave the consume loop, and alert on consumer lag. <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F1.patch">Smallest fix</a></dd>
       <dt>Effort</dt><dd>4 hours, including a regression test.</dd>
     </dl>
     <p style="margin:14px 0 0">The core of <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/tests/SampleReview.Tests/F1_DatabaseOutageTests.cs">the test</a>:</p>
@@ -255,7 +255,7 @@ Finding F3: with a stopped broker, the relay kept one database transaction open 
       <dt>Evidence</dt><dd>The test counts the commits for 2,000 messages: 1 to 6 with the fix. In a separate measurement on one partition, the median went from 410 messages per second to 855.
 <pre><code>dotnet test tests/SampleReview.Tests --filter F7</code></pre>
 <pre class="out"><code>Finding F7: 2000 offset commits for 2000 messages</code></pre></dd>
-      <dt>Fix</dt><dd>Set <code>EnableAutoOffsetStore = false</code>, call <code>StoreOffset(result)</code> after the transaction commits, and let the client commit stored offsets in the background. The commit-after-processing guarantee is kept. <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F7.patch">Smallest fix</a></dd>
+      <dt>Fix</dt><dd>Set <code>EnableAutoOffsetStore = false</code>, call <code>StoreOffset(result)</code> after the transaction commits, and let the client commit stored offsets in the background. The commit-after-processing guarantee is kept, because this consumer already sets <code>AutoOffsetReset.Earliest</code>; <a href="blog/kafka-max-poll-interval-slow-handler-dotnet.html">with the default, messages can be skipped</a>. <a href="https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F7.patch">Smallest fix</a></dd>
       <dt>Effort</dt><dd>2 hours.</dd>
     </dl>
   </div>

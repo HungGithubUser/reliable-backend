@@ -106,6 +106,7 @@ Want your own code checked before you decide? It is the same review, at the same
 - **You know the bug and want it gone.** Then you need a fix, not a report: [one bug fixed, with a test that fails before the fix, from $60](https://hunggithubuser.github.io/reliable-backend/bugfix.html).
 - **You have no message broker.** For lost updates and double rows in a .NET app on PostgreSQL, see [PostgreSQL help for .NET and Rails teams](https://hunggithubuser.github.io/reliable-backend/postgresql.html).
 - **You need a security review, load testing or infrastructure work.** I do not do those.
+- **It is a healthcare system.** I do not take those.
 - **You want to do it yourselves.** Use the free [40-point checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html) or the [crash map](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html).
 
 ## Free first look
@@ -122,7 +123,7 @@ hungduong150698@gmail.com
 
 **Do you need access to production?**
 
-No. Read-only access to the code and the configuration is enough. I never need production data or credentials.
+No. Read-only access to the code and the configuration is enough, or a ZIP file of both. I never need production data or credentials.
 
 **Will you sign an NDA?**
 

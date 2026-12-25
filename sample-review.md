@@ -99,7 +99,7 @@ Finding F1: the service stopped because the database was unavailable for 15 seco
 
 **Fix**
 
-Separate transient failures from poison messages. Retry transient ones (`NpgsqlException { IsTransient: true }`, timeouts) indefinitely with capped backoff; blocking the partition is correct while the database is down. Dead-letter only deserialization and domain errors. Make sure no exception can leave the consume loop, and alert on consumer lag. [Smallest fix](https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F1.patch)
+Separate transient failures from poison messages. Retry transient ones (`NpgsqlException { IsTransient: true }`, timeouts) indefinitely with capped backoff; it is right that the consumer, with all its partitions, waits while the database is down. If the server sets a `statement_timeout`, retry its error (57014) too: Npgsql does not call it transient. Give that retry [a limit](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#give-up), because one message can always be too slow. Dead-letter only deserialization and domain errors. Make sure no exception can leave the consume loop, and alert on consumer lag. [Smallest fix](https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F1.patch)
 
 **Effort**
 
@@ -319,7 +319,7 @@ Finding F7: 2000 offset commits for 2000 messages
 
 **Fix**
 
-Set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the transaction commits, and let the client commit stored offsets in the background. The commit-after-processing guarantee is kept. [Smallest fix](https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F7.patch)
+Set `EnableAutoOffsetStore = false`, call `StoreOffset(result)` after the transaction commits, and let the client commit stored offsets in the background. The commit-after-processing guarantee is kept, because this consumer already sets `AutoOffsetReset.Earliest`; [with the default, messages can be skipped](https://hunggithubuser.github.io/reliable-backend/blog/kafka-max-poll-interval-slow-handler-dotnet.html). [Smallest fix](https://github.com/HungGithubUser/reliable-orders/blob/sample-review/fixes/F7.patch)
 
 **Effort**
 

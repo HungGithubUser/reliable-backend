@@ -67,7 +67,7 @@ C# · .NET · ASP.NET Core · EF Core · Marten · Ruby on Rails · Kafka · Pos
 ## What happens after you write
 
 1. [Email me](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help) what you need. If something is broken: what goes wrong, and what you expected instead.
-2. For a bug or a review I need read-only access to the code, with passwords and keys removed. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to give me that access.
+2. For a bug, first describe the problem without code; then I need a ZIP file of the code. For a review I need read-only access or a ZIP file. Please remove passwords and keys first. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to get me a copy. I do not take healthcare systems.
 3. I use AI tools on your code only if you say yes first.
 4. You pay for a review after delivery: I invoice it once you have the report.
 

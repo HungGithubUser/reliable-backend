@@ -158,7 +158,7 @@ For the €180 and €450 reviews: if the report contains nothing you think is w
 
 ## When this is not the right offer
 
-I am a backend developer, not a database administrator. For replication, backups, major-version upgrades, server tuning or 24/7 cover, choose a PostgreSQL DBA company. If production is down and you need someone on the line now, that is also them. I work on the side where your application meets the database: SQL, Npgsql, EF Core, Marten and Active Record.
+I am a backend developer, not a database administrator. For replication, backups, major-version upgrades, server tuning or 24/7 cover, choose a PostgreSQL DBA company. If production is down and you need someone on the line now, that is also them. I work on the side where your application meets the database: SQL, Npgsql, EF Core, Marten and Active Record. I do not take healthcare systems.
 
 ## Wrong data instead of a stuck app?
 
@@ -175,7 +175,7 @@ These are my own tests, not client results. More are in the [EF Core and Postgre
 
 **What do you need once we start?**
 
-Read-only access to the code and the table definitions, with passwords and keys removed. It also helps to know your PostgreSQL version, rough row counts, the connection pool settings and how many instances run. I never need production data or credentials.
+Read-only access to the code and the table definitions, or a ZIP file of them, with passwords and keys removed. It also helps to know your PostgreSQL version, rough row counts, the connection pool settings and how many instances run. I never need production data or credentials.
 
 **What if you cannot reproduce the problem?**
 

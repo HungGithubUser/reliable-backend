@@ -79,7 +79,7 @@ Yes.
 
 **My developer has left. Can I still order?**
 
-Yes, if you can give me access to the code. Tell me where it is kept (for example GitHub), and I will explain how to give me that access.
+Yes, if you can get to the code. Tell me where it is kept (for example GitHub), and I will explain how to send me a copy.
 
 **What can I check before I order?**
 
