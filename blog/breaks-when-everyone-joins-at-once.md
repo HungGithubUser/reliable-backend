@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/break
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html
 - Summary: Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.
 
@@ -18,8 +18,8 @@ Below: what to do today, what the pattern tells you, and how to judge a develope
 
 ## What to do today
 
-- **Look for people who paid and got nothing, or who share one seat.** Compare the payments in your payment provider's dashboard with the bookings or orders in your app, for the hour around the problem. Fix those first, and note each change you make.
-- **Ask your developer or host to save the logs today.** These are the app's own record of errors, and some hosts delete them within days. [Heroku, for example](https://devcenter.heroku.com/articles/logging), keeps at most 1,500 lines for a week, and on its newer platform none.
+- **Look for people who paid and got nothing, or who share one seat.** Compare the payments in your payment provider's dashboard with the bookings or orders in your app, for the hour around the problem. Before you add a booking or refund anyone, check that the payment is completed, not pending or on hold, and not already refunded. Then look in your app again: the booking may have arrived late. [Stripe](https://docs.stripe.com/webhooks#automatic-retries) and [PayPal](https://developer.paypal.com/api/rest/webhooks/) can repeat a payment message for up to three days, so check for doubles again after that. Note each change you make.
+- **Ask your developer or host to save the logs now, before you do the rest.** These are the app's own record of errors, and some hosts delete them within days, or sooner when the app is busy. [Heroku, for example](https://devcenter.heroku.com/articles/logging), keeps at most 1,500 lines for a week, and on its newer platform none.
 - **Write down the numbers.** How many people were on when it broke? What number still works? What number do you need?
 - **Write down the exact time**, with the time zone, and what started then: an event, an email campaign, a release.
 - **Collect the error text**, how long people waited before it, and whether the app recovered by itself. A screenshot from a user helps; cover names and email addresses before you pass it on.
@@ -70,7 +70,7 @@ Such a test belongs on a separate copy of the app, with a simulated payment serv
 
 * * *
 
-**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. I reply within one working day.
+**Or send that message to me:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. Please leave out customer names and card details. I reply within one working day.
 
 My [bug-fix offer](https://hunggithubuser.github.io/reliable-backend/bugfix.html) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you pay nothing. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
 

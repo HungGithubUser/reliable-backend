@@ -119,7 +119,8 @@
 
     options.UseRabbitMq(new Uri(rabbitMqUri))
         .AutoProvision()
-        .DisableDeadLetterQueueing();       // the queue has no dead-letter exchange
+        .CustomizeDeadLetterQueueing(       // the v8 queue has no dead-letter exchange
+            new DeadLetterQueue("orders-dead-letters", DeadLetterQueueMode.InteropFriendly));
 
     options.ListenToRabbitQueue("orders")
         .UseDurableInbox()
@@ -134,7 +135,7 @@ dotnet add package WolverineFx.RuntimeCompilation --version 7.4.3
 # writes Internal/Generated; run it before dotnet publish
 dotnet run -- codegen write</code></pre>
 <p>The second command needs <code>return await app.RunJasperFxCommands(args);</code> as the last line of <code>Program.cs</code>, in place of <code>app.Run();</code>, and <code>using JasperFx;</code> at the top. Then start the published service on the copy with <code>DOTNET_ENVIRONMENT=Production</code>.</p>
-<p><strong>4. Move your alert.</strong> After the switch, a message that fails is not in <code>orders_error</code>. It is a row in PostgreSQL:</p>
+<p><strong>4. Move your alert.</strong> After the switch, a message that fails is not in <code>orders_error</code>. With the durable inbox from step 2 it is not in <code>orders-dead-letters</code> either, but a row in PostgreSQL:</p>
 <pre><code>select message_type, exception_type, exception_message
 from wolverine.wolverine_dead_letters;</code></pre>
 <p><strong>5. Fix what is in <code>_error</code>.</strong> Find out why those messages failed and deploy the fix on v8. Otherwise they fail again on the day.</p>
@@ -169,7 +170,7 @@ rabbitmqctl list_queues name messages_ready messages_unacknowledged</code></pre>
 <div style="overflow-x:auto"><table>
 <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
 <tbody>
-<tr><td>Wolverine does not start, <code>PRECONDITION_FAILED</code> in the log</td><td>Nothing is lost: the messages stay in the queue. Add <code>DisableDeadLetterQueueing()</code></td></tr>
+<tr><td>Wolverine does not start, <code>PRECONDITION_FAILED</code> in the log</td><td>Nothing is lost: the messages stay in the queue. Add the <code>InteropFriendly</code> setting from <a href="#before">step 2</a>. Do not use <code>DisableDeadLetterQueueing()</code> instead: without message storage, Wolverine then lost the message that failed</td></tr>
 <tr><td>Wolverine does not start, <code>MissingPreBuiltTypesException</code> in the log</td><td>Nothing is lost: the messages stay in the queue. <a href="#generated-code">Generate the handler code</a> in the build and deploy again</td></tr>
 <tr><td>The handler runs with empty fields</td><td>Stop Wolverine at once: messages it has handled are gone from the queue. Add <code>UseMassTransitInterop()</code></td></tr>
 <tr><td>Rows are left in <code>OutboxMessage</code></td><td>Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once</td></tr>
@@ -187,7 +188,7 @@ where status &lt;&gt; 'Handled';</code></pre>
 <p>After this there is no way back to v8. If EF Core migrations manage these tables, remove them from the model and let a migration do it. In the test, Wolverine went on handling messages after the drop.</p>
 
 <h2 id="limits">What was tested, and what was not</h2>
-<p>Seven scenarios gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.</p>
+<p>Ten test cases gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.</p>
 <ul>
 <li><strong>Small numbers:</strong> 10 to 14 messages per scenario, and one message type. Not a load test.</li>
 <li><strong>Not tested:</strong> MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.</li>

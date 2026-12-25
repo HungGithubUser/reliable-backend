@@ -9,7 +9,7 @@ Customers charged twice, orders that disappear, an error that only happens somet
 
 [Describe your bug](mailto:hungduong150698@gmail.com?subject=One%20bug&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) [See the prices](https://hunggithubuser.github.io/reliable-backend/bugfix.html#pricing)
 
-I take apps built with .NET (C#), Ruby on Rails or Node.js/TypeScript. Not sure what yours is? Ask. Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.
+I take apps built with .NET (C#), Ruby on Rails or Node.js/TypeScript. Not sure what yours is? Ask. Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. Are customers being charged twice now? Do not wait for me: [do these steps today](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html). My fix does not refund past charges. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 

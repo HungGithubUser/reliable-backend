@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/is-th
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html
 - Summary: Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.
 
@@ -35,8 +35,8 @@ The two results to ask for, and the question to ask about the test.
 ## What the test doesn't tell you
 
 - **Is the fix live?** The test usually runs on the developer's computer. Ask when the fix reached the version your customers use.
-- **Is the old damage repaired?** A fix stops new cases. It doesn't refund a double charge or bring back a lost order. Ask for a list of wrong records, and for a backup before anyone changes them.
-- **Has it stopped for real?** Look at your own records after the release. If the bug came about once a month, a quiet week says nothing.
+- **Is the old damage repaired?** A fix stops new cases. It doesn't refund a double charge or bring back a lost order. Ask for a list of wrong records, and for a backup before anyone changes them. Before you refund anyone on that list, [check both payments at your payment provider](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html): one may already be refunded, or there may be only one.
+- **Has it stopped for real?** Look at your own records after the release, and for payments also at your payment provider. If the bug came about once a month, a quiet week says nothing.
 
 ## Why the first test may not be enough
 
@@ -58,7 +58,7 @@ Sometimes a bug can't be reproduced. Then an honest answer is "I couldn't make i
 
 * * *
 
-Do you have a bug that keeps coming back? [Email me what goes wrong](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask. I reply within one working day.
+Do you have a bug that keeps coming back? [Email me what goes wrong](mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask. Please leave out customer names and card details. I reply within one working day.
 
 My own [bug-fix offer](https://hunggithubuser.github.io/reliable-backend/bugfix.html) on Upwork works this way: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. It costs $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it involves two services. If I cannot reproduce it, I tell you what I tried, cancel the order, and you pay nothing. For the technical version of the example, read [Fixing reliability findings in a .NET Kafka service](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html).
 

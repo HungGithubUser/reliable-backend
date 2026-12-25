@@ -37,7 +37,8 @@ builder.UseWolverine(options =>
 
     options.UseRabbitMq(new Uri(rabbitMqUri))
         .AutoProvision()
-        .DisableDeadLetterQueueing();       // the queue has no dead-letter exchange
+        .CustomizeDeadLetterQueueing(       // the v8 queue has no dead-letter exchange
+            new DeadLetterQueue("orders-dead-letters", DeadLetterQueueMode.InteropFriendly));
 
     options.ListenToRabbitQueue("orders")
         .UseDurableInbox()
@@ -60,7 +61,7 @@ dotnet run -- codegen write
 
 The second command needs `return await app.RunJasperFxCommands(args);` as the last line of `Program.cs`, in place of `app.Run();`, and `using JasperFx;` at the top. Then start the published service on the copy with `DOTNET_ENVIRONMENT=Production`.
 
-**4. Move your alert.** After the switch, a message that fails is not in `orders_error`. It is a row in PostgreSQL:
+**4. Move your alert.** After the switch, a message that fails is not in `orders_error`. With the durable inbox from step 2 it is not in `orders-dead-letters` either, but a row in PostgreSQL:
 
 ```
 select message_type, exception_type, exception_message
@@ -116,7 +117,7 @@ Some numbers may not reach 0:
 
 | What you see | What to do |
 |---|---|
-| Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add `DisableDeadLetterQueueing()` |
+| Wolverine does not start, `PRECONDITION_FAILED` in the log | Nothing is lost: the messages stay in the queue. Add the `InteropFriendly` setting from [step 2](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#before). Do not use `DisableDeadLetterQueueing()` instead: without message storage, Wolverine then lost the message that failed |
 | Wolverine does not start, `MissingPreBuiltTypesException` in the log | Nothing is lost: the messages stay in the queue. [Generate the handler code](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#generated-code) in the build and deploy again |
 | The handler runs with empty fields | Stop Wolverine at once: messages it has handled are gone from the queue. Add `UseMassTransitInterop()` |
 | Rows are left in `OutboxMessage` | Start v8 once more, with the outbox delivery but without consumers. In the test it sent all three rows, and Wolverine handled each once |
@@ -144,7 +145,7 @@ After this there is no way back to v8. If EF Core migrations manage these tables
 
 ## What was tested, and what was not
 
-Seven scenarios gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.
+Ten test cases gave the same result in 3 of 3 runs on GitHub's machines. One was a control: v8 stopped and started again.
 
 - **Small numbers:** 10 to 14 messages per scenario, and one message type. Not a load test.
 - **Not tested:** MassTransit v9, sagas, request/response, messages scheduled with Quartz.NET or Hangfire, messages from Wolverine to v8, quorum queues, a RabbitMQ cluster, other brokers, SQL Server, and a crash in the middle of the switch.
