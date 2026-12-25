@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claud
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html
 - Summary: A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you.
 
-Duong Quang Hung · 25 December 2026 · Example code: [ai-workflow-example](https://github.com/HungGithubUser/ai-workflow-example) (19 unit tests, Node 20+)
+Duong Quang Hung · 25 December 2026 · Example code: [ai-workflow-example](https://github.com/HungGithubUser/ai-workflow-example) (20 unit tests, Node 20+)
 
 This is a small Claude Code skill for developers who use Jira Cloud and GitHub. You type one command:
 
@@ -182,7 +182,7 @@ When checks are green and every comment is addressed, step 10 summarises the cha
 
 ## Limits
 
-- **Only the converter is tested.** It has 19 unit tests (`node --test`), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.
+- **Only the converter is tested.** It has 20 unit tests (`node --test`), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.
 - Jira Cloud only: API v3 with Basic auth and an API token. Self-hosted Jira differs.
 - **It does not read comments, custom fields or the content of attachments.** If your team keeps acceptance criteria in a field of their own, add that field to the script first, or paste them into the chat.
 - Read-only: the script does not transition tickets or comment on them.

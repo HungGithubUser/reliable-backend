@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Claude Code + Jira: from ticket to pull request, with approval steps</h1>
-  <p class="meta">Duong Quang Hung · 25 December 2026 · Example code: <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> (19 unit tests, Node 20+)</p>
+  <p class="meta">Duong Quang Hung · 25 December 2026 · Example code: <a href="https://github.com/HungGithubUser/ai-workflow-example">ai-workflow-example</a> (20 unit tests, Node 20+)</p>
 <p>This is a small Claude Code skill for developers who use Jira Cloud and GitHub. You type one command:</p>
 <pre><code>/ticket-to-pr DEMO-123
 </code></pre>
@@ -228,7 +228,7 @@ gh api repos/{owner}/{repo}/pulls/&lt;n&gt;/reviews     # review summaries and s
 
 <h2 id="limits">Limits</h2>
 <ul>
-<li><strong>Only the converter is tested.</strong> It has 19 unit tests (<code>node --test</code>), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.</li>
+<li><strong>Only the converter is tested.</strong> It has 20 unit tests (<code>node --test</code>), covering empty input, paragraphs, headings, both list types, nesting, code blocks, marks, hard breaks, mentions, emoji, inline cards, media, panels, blockquotes, tables and rules. The Jira request, the skill and the permission patterns are checked by reading them against the docs, not by running them.</li>
 <li>Jira Cloud only: API v3 with Basic auth and an API token. Self-hosted Jira differs.</li>
 <li><strong>It does not read comments, custom fields or the content of attachments.</strong> If your team keeps acceptance criteria in a field of their own, add that field to the script first, or paste them into the chat.</li>
 <li>Read-only: the script does not transition tickets or comment on them.</li>
