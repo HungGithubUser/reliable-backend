@@ -303,7 +303,7 @@ Run these against a real broker in a container. In-memory fakes deliver everythi
 
 The producer, relay and consumer discussed here are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**. The version check is not. All Kafka articles on this site, grouped by where the problem happens: [Kafka in .NET, tested](https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html).
 
-*I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
+*I offer reliability reviews and part-time backend work for .NET teams. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
 Correction, 23 December 2026: the relay query was `order by created_at, id`, which can swap events written in one transaction (rows of one transaction share `created_at`, and the id is random within a millisecond). It is now `order by seq`, an identity column. The consumer loop in section 5 showed a `Commit` per message; reliable-orders stores the offset and lets the client commit in the background. The note on `% 2` said half the rows would match neither relay; it is about a quarter. The section on rebalances said that any rebalance can start a second copy of a message that is still being handled. With the loop shown here, a planned rebalance waits for the handler. 24 December 2026: the section on parallel handling said that .NET has no mature library for this bookkeeping. It now names KafkaFlow.
 

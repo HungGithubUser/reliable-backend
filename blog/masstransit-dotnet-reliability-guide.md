@@ -121,7 +121,7 @@ The safe order. In the test, every message was handled exactly once:
 
 Already switched, and rows are left in `OutboxMessage`? For rows with an `OutboxId`, start v8 once more with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an `InboxMessageId`, which a killed v8 can leave, are not sent that way: check at the receiver which events are missing, and publish only those.
 
-Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.
+Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if you find nothing useful.
 
 ## What to check in your own code
 

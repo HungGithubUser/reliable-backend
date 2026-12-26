@@ -450,7 +450,7 @@ The file above is complete, but small. Add these:
 
 A larger version, event-sourced, with parking, dead letters, cleanup, metrics and all tests: **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 
-*I help teams make their .NET message processing reliable: reviews and part-time backend work. More at [hunggithubuser.github.io](https://hunggithubuser.github.io/).*
+*I offer reliability reviews and part-time backend work for .NET teams. More at [hunggithubuser.github.io](https://hunggithubuser.github.io/).*
 
 Related: [Wolverine's durable outbox delivered 200 of 200 through a RabbitMQ outage](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html), and what its Inline and Buffered modes lost.
 

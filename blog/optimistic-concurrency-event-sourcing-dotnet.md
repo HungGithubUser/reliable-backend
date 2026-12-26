@@ -241,7 +241,7 @@ When commands keep running out of attempts, the model is telling you something:
 
 The event store, the retry loop and the tests are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 
-*I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
+*I offer reliability reviews and part-time backend work for .NET teams. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
 Measured with twenty parallel handlers on PostgreSQL, including the atomic-update alternative: [lost updates in parallel .NET message handlers](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html).
 

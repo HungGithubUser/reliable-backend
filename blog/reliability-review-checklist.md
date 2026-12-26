@@ -203,7 +203,7 @@ The full checklist is the [free PDF](https://hunggithubuser.github.io/reliable-b
 
 Each pattern in depth: the [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), [idempotent consumers](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html), [retries and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), [ordering](https://hunggithubuser.github.io/reliable-backend/blog/kafka-ordering-dotnet.html), [optimistic concurrency](https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html) and [testing failure](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html).
 
-*I review .NET message-processing systems for reliability: one week, €450 fixed, written report and a walkthrough call, and no fee if the report finds nothing worth fixing. [See the sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), or [email me](mailto:hungduong150698@gmail.com?subject=Reliability%20review).*
+*I review .NET message-processing systems for reliability: one week, €450 fixed, written report and a walkthrough call, and no fee if you find nothing useful. [See the sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html), or [email me](mailto:hungduong150698@gmail.com?subject=Reliability%20review).*
 
 Written with AI tools. Test results come from code that was actually run.
 

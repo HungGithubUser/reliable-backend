@@ -432,7 +432,7 @@ Failure tests earn their cost where a failure would lose money, data or trust: p
 
 The tests, including the fault-injection tests and the fixed consumer, are in **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**.
 
-*I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
+*I offer reliability reviews and part-time backend work for .NET teams. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
 Written with AI tools. Test results come from code that was actually run.
 

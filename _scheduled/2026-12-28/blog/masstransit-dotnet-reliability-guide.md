@@ -109,7 +109,7 @@ I found no measured time for a switch. Move one small service first and write do
 
 So first stop what writes to `OutboxMessage`. Empty the queue, the delayed messages, `_error` and `OutboxMessage` while v8 still runs. Then stop v8, count `OutboxMessage` once more, and start Wolverine only at 0. In the test, every message was then handled exactly once. Already switched, and rows are left? See [what to do with them](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#wrong). The commands, the Wolverine settings that decide the result, and the way back are in [the migration checklist](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html).
 
-Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html#masstransit-v8): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if it finds nothing worth fixing.
+Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html#masstransit-v8): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if you find nothing useful.
 
 ## What to check in your own code
 

@@ -776,7 +776,7 @@ async Task PublishToRetryAsync(ConsumeResult<string, string> r, int failedAttemp
 
 A larger service with an outbox and tests: **[github.com/HungGithubUser/reliable-orders](https://github.com/HungGithubUser/reliable-orders)**. It has its own [consumer](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OrderEventsConsumer.cs) and [replay](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/DeadLetterReplayer.cs). The page before this one in the series: [the outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), for the same problem on the sending side.
 
-*I help teams make their .NET message processing reliable: reliability reviews and part-time backend work. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
+*I offer reliability reviews and part-time backend work for .NET teams. More at [Reliable Backend](https://hunggithubuser.github.io/reliable-backend/).*
 
 Measured: [what the RabbitMQ quorum delivery limit does to a poison message](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html).
 

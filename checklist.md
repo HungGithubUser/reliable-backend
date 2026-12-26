@@ -21,7 +21,7 @@ Each section links to a full article with runnable code from [reliable-orders](h
 
 ## Rather have the 40 checks run on your system?
 
-That is the [message-processing reliability review](https://hunggithubuser.github.io/reliable-backend/review.html): I go through your consumers, outbox and retries with this checklist, show the serious findings with a failing test where your setup allows it, otherwise a step-by-step scenario, and hand you a short written report. €180 for one consumer, €450 for one service, and no fee if it finds nothing worth fixing. [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html).
+That is the [message-processing reliability review](https://hunggithubuser.github.io/reliable-backend/review.html): I go through your consumers, outbox and retries with this checklist, show the serious findings with a failing test where your setup allows it, otherwise a step-by-step scenario, and hand you a short written report. €180 for one consumer, €450 for one service, and no fee if you find nothing useful. [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html).
 
 ## Want new articles by email?
 
