@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>It works in testing and breaks when everyone joins at once</title>
-<meta name="description" content="Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.">
+<title>App down because everyone came at once? What to do in the next hour</title>
+<meta name="description" content="It fails at a launch, sale or class start. What to do now, how to see from your phone where it breaks, what to tell customers and what to ask a developer.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="It works in testing and breaks when everyone joins at once">
-<meta property="og:description" content="Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.">
+<meta property="og:title" content="App down because everyone came at once? What to do in the next hour">
+<meta property="og:description" content="It fails at a launch, sale or class start. What to do now, how to see from your phone where it breaks, what to tell customers and what to ask a developer.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-breaks-when-everyone-joins-at-once.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="It works in testing and breaks when everyone joins at once. In a test with 30 requests and 10 connections, 20 failed; after one change all 30 succeeded.">
+<meta property="og:image:alt" content="App down because everyone came at once? The next hour: 1. stop ads and emails, 2. call your developer, 3. check the money, 4. keep selling or stop.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
@@ -78,58 +78,115 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"It works in testing and breaks when everyone joins at once","description":"Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.","url":"https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html","datePublished":"2026-12-23","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"App down because everyone came at once? What to do in the next hour","description":"It fails at a launch, sale or class start. What to do now, how to see from your phone where it breaks, what to tell customers and what to ask a developer.","url":"https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html","datePublished":"2026-12-23","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>It works in testing and breaks when everyone joins at once</h1>
-  <p class="meta">Duong Quang Hung · 23 December 2026</p>
-<p>Your app works when you try it. Then a class starts, a sale opens or a reminder goes out, and for a few minutes people get errors, pages hang, bookings go missing, or two people get the same seat. Afterwards everything looks normal again.</p>
-<p><b>Before you pay for a bigger server, check for two other faults:</b> requests that queue for something limited, and two people changing the same record at the same moment. You don't see them when you test alone, because they need two things to overlap.</p>
-<p>Below: what to do today, what the pattern tells you, and how to judge a developer's answer.</p>
-<h2 id="what-to-do-today">What to do today</h2>
+  <h1>App down because everyone came at once? What to do in the next hour</h1>
+  <p class="meta">Duong Quang Hung · 23 December 2026 · updated 26 December 2026</p>
+<p><b>Failing right now?</b> Stop sending people to it, call the person who can get into the system, and check whether customers paid without getting an order.</p>
+<p>Already over? First ask your developer or host to save the logs now. Then check <a href="#check-the-money">the money</a>, and <a href="#see-where-it-breaks">find where it broke</a>.</p>
+
+<h2 id="what-to-do-today">1. The next hour</h2>
+<ol>
+<li><b>Stop the stream of new people.</b> Pause ads, emails, push messages and posts that send people to the app.</li>
+<li><b>Call your developer or your host's support.</b> Send them <a href="#copy-this-into-your-job-post-or-message">this message</a>. Ask them to save the logs (the app's diary of errors) now, before anything else: some hosts delete them within days, or sooner when the app is busy. <a href="https://devcenter.heroku.com/articles/logging">Heroku, for example</a>, keeps at most 1,500 lines for a week, and on its newer platform none. A restart can erase them too, and break off running payments.</li>
+<li><b>Look at the newest payments.</b> Compare the last few payments at your provider (Stripe, PayPal) with the orders in your app. Do people pay and get nothing?</li>
+<li><b>Decide: keep selling or stop.</b>
 <ul>
-<li><b>Ask your developer or host to save the logs now, before you do the rest of this list.</b> These are the app's own record of errors, and some hosts delete them within days, or sooner when the app is busy. <a href="https://devcenter.heroku.com/articles/logging">Heroku, for example</a>, keeps at most 1,500 lines for a week, and on its newer platform none.</li>
-<li><b>Look for people who paid and got nothing, or who share one seat.</b> Compare the payments in your payment provider's dashboard with the bookings or orders in your app, for the hour around the problem. Before you add a booking or refund anyone, check that the payment is completed, not pending or on hold, and not already refunded. Then look in your app again: the booking may have arrived late. <a href="https://docs.stripe.com/webhooks#automatic-retries">Stripe</a> and <a href="https://developer.paypal.com/api/rest/webhooks/">PayPal</a> can repeat a payment message for up to three days, so check for doubles again after that. Note each change you make.</li>
-<li><b>Write down the numbers.</b> How many people were on when it broke? What number still works? What number do you need?</li>
-<li><b>Write down the exact time</b>, with the time zone, and what started then: an event, an email campaign, a release.</li>
-<li><b>Collect the error text</b>, how long people waited before it, and whether the app recovered by itself. A screenshot from a user helps; cover names and email addresses before you pass it on.</li>
-</ul>
-<p>Is the next busy moment close? Send the reminder in batches, or open in groups. That lowers the peak, but it doesn't remove the fault. And don't tell people to "just try again" on a payment page: the first try may have gone through.</p>
-<h2 id="what-the-pattern-tells-you">What the pattern tells you</h2>
-<p>Each pattern is a hint, not a diagnosis.</p>
+<li><b>Slow, but the orders are right:</b> keep it open.</li>
+<li><b>People pay and get nothing, or two people get the same seat:</b> stop new payments or bookings now.</li>
+</ul></li>
+<li><b>If you stop, stop only the selling.</b> Keep the rest online with a clear notice, <a href="https://developers.google.com/search/docs/crawling-indexing/pause-online-business">as Google advises</a>. Your payment provider may still have payments to report to the app.
 <ul>
-<li><b>Errors after the same wait every time</b>, for example always about 3 or 30 seconds. Requests may be queuing for something limited and giving up.</li>
-<li><b>It recovers by itself within minutes.</b> That also points to requests waiting for something limited.</li>
-<li><b>No errors, but wrong data</b>: two people in one seat, stock that doesn't add up. Two changes may have overwritten each other.</li>
-</ul>
-<h2 id="the-likely-causes">The likely causes</h2>
-<p><b>1. Something limited is held too long.</b> An app has a small, fixed number of connections to its database. If each request keeps one while it waits for a slow outside service, such as a payment provider, the connections run out and everyone else waits.</p>
-<p><b>2. Two requests change the same record at the same moment.</b> Both read the old value and both save. One change is lost, and no error is shown.</p>
-<p><b>3. The server really is too small.</b> This happens, but check the first two before you pay for a bigger one. More copies of the app don't remove either cause. They can hide the first one for a while, until all copies together reach the database's own connection limit.</p>
-<h2 id="an-example-from-my-own-tests-same-limit-no">An example from my own tests: same limit, no failures</h2>
-<p>This is a test, not a client's system. Thirty tasks start at once, like thirty requests arriving in the same second. The app has ten database connections. Each task makes a five-second call to a slow outside service, simulated here with a delay, and waits at most three seconds for a connection.</p>
+<li><b>Your own app:</b> ask your developer or host to switch off only the pay or book button.</li>
+<li><b>Shopify:</b> private mode closes the shop to new visitors, but <a href="https://help.shopify.com/en/manual/promoting-marketing/sales/flash-sales">people who are already paying can finish</a>. Put your notice in its message.</li>
+<li><b>WooCommerce:</b> "Coming soon" mode <a href="https://woocommerce.com/document/configuring-woocommerce-settings/coming-soon-mode/">also hides the cart and the checkout page</a>, so it can cut off people who are about to pay. Choose "Apply to store pages only" to keep your other pages open.</li>
+</ul></li>
+<li id="check-the-money"><b>Check the money.</b> First <a href="#tell-customers">tell your customers</a>. Then list all payments without an order. A customer can see an error <a href="https://devcenter.heroku.com/articles/error-codes#h12-request-timeout">while the app continues its work</a>, so do not refund or add anything yet. Wait until the app runs again, then check each one:
 <ul>
-<li><b>The task keeps its connection during the slow call: 20 of the 30 failed</b>, all after three seconds. The other ten finished.</li>
-<li><b>The task makes the slow call first, and takes a connection only for the moment it needs one: all 30 succeeded</b>, in five seconds, with the same ten connections.</li>
-</ul>
-<p>So the limit of ten was not the problem.</p>
-<figure style="margin:28px -14px"><img src="img/thirty-requests-ten-connections.svg" alt="Diagram of a test, not a client's system: 30 requests arrive at once and the app has 10 database connections. When each request holds its connection during a 5-second call to a slow outside service, 10 finish and 20 fail after 3 seconds. When the connection is taken only for the moment it is needed, all 30 succeed in 5 seconds with the same 10 connections." width="480" height="690" loading="lazy" style="margin:0 auto"><figcaption>From my own test, not a client's system.</figcaption></figure>
-<h2 id="how-to-judge-the-answer">How to judge the answer</h2>
+<li><b>At your provider:</b> is the payment completed, not pending or on hold, and not already refunded?</li>
+<li><b>In your app:</b> is the order still missing, or there but marked as unpaid? It can arrive late: <a href="https://docs.stripe.com/webhooks#automatic-retries">Stripe</a> and <a href="https://developer.paypal.com/api/rest/webhooks/">PayPal</a> can repeat a payment message for up to three days.</li>
+<li><b>Then do one of the two, never both:</b> if there is still a place or item, add the order or mark the existing one as paid. If not, refund the payment once, at your provider. Write down what you did.</li>
+<li><b>After three days,</b> look again for doubles, and for refunded customers who still got an order.</li>
+</ul></li>
+</ol>
+<p><b>Do not</b> do these things in this hour:</p>
 <ul>
-<li><b>"We need a bigger server."</b> Ask what ran out, and for the measurement that shows it.</li>
-<li><b>"We now check that the seat is free before we save."</b> Not enough: two requests can both check, both see a free seat, and both save. Ask what makes the second one fail.</li>
-<li><b>"We no longer hold a database connection during the payment."</b> That can be the right fix, as in my test. Then ask: what happens when the payment succeeds and saving the booking fails?</li>
-<li><b>"The test passes."</b> Ask how many requests ran at once, and whether the test checks the saved data as well as the errors.</li>
+<li><b>Do not tell people to "just try again" on a payment page.</b> The first try may have worked.</li>
+<li><b>Do not buy a bigger server before you ask what happens.</b> The change itself can take you offline: <a href="https://supabase.com/docs/guides/platform/compute-and-disk">usually less than 2 minutes at Supabase</a>.</li>
+<li><b>Do not change several things at once,</b> and do not put untested changes live.</li>
 </ul>
-<p>Such a test belongs on a separate copy of the app, with a simulated payment service and emails switched off (<a href="https://docs.stripe.com/rate-limits">Stripe advises against load tests in its own test mode</a>). On your live app it can cause the same outage, and real charges.</p>
-<h2 id="copy-this-into-your-job-post-or-message">Copy this into your job post or message</h2>
-<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Our app works with a few users and fails when about [number] use it at once. It must work with [number]. I have the times, the error text and what users were doing, and will share them privately. Please reproduce it on a separate copy of the app, with simulated payments and emails switched off, using an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, up to what load you tested, and which existing records may be wrong.</blockquote>
+
+<h2 id="tell-customers">2. Tell your customers</h2>
+<p>Do it early, even without a cause. Promise no repair time.</p>
+<p><b>Now</b>, on the site, by email or on social media:</p>
+<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">[Booking / checkout] is not working well at the moment. We are working on it.<br><b>Did you already pay? Please do not pay again.</b> We are checking all payments and will write to you if something is wrong with yours.<br>We will post the next update here at [time].</blockquote>
+<p><b>Afterwards</b>, to people who paid but got nothing, once you have done <a href="#check-the-money">the checks in step 6</a>:</p>
+<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Hello [name],<br>On [date] you paid [amount] for [item], but our system did not register it. We are sorry.<br>[Your place is now confirmed. / It is sold out, and we refunded the full amount on [date].]<br>If something is not right, reply to this email.</blockquote>
+<p>Paid twice? Use <a href="charged-or-emailed-twice.html">the steps for a double charge</a>. Two people on one seat? Call both.</p>
+
+<h2 id="see-where-it-breaks">3. See where it breaks, from your phone</h2>
+<p>In a private window, try a <b>simple page</b> (About, Terms), a <b>live list</b> (products, timetable), and <b>the last step</b> (go up to the payment page, no further). Already over? Ask two customers how far they got.</p>
+<figure><img src="img/joins-at-once-where.svg" alt="Four patterns. One: nothing opens, not even a simple page. Look first at the app or its server. Two: simple pages open, but the live list and the last step fail. Look first at the database. Three: only the last step, pay or book, fails. Look first at an outside service. Four: every page works but orders are wrong. Look first at two people changing the same thing at once." width="480" height="668" style="margin:0 auto"><figcaption>My rules of thumb: a first direction, not a diagnosis.</figcaption></figure>
+<p><b>Is it an outside service?</b> Look at the status page of <a href="https://status.stripe.com/">Stripe</a>, <a href="https://www.paypal-status.com/">PayPal</a>, <a href="https://www.shopifystatus.com/">Shopify</a> or your host. All green? You may have reached the limit of your plan: log in and look for a usage warning.</p>
+<h3 id="what-the-pattern-tells-you">What the error tells you</h3>
+<ul>
+<li><b>"Too many connections", "connection pool", "Error establishing a database connection":</b> the app cannot get a line to its database.</li>
+<li><b>429, "Too many requests":</b> <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429">a limit is refusing you</a>, your own or that of an outside service.</li>
+<li><b>503:</b> often <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/503">overloaded</a>.</li>
+<li><b>504, or 524 from Cloudflare:</b> something behind the page <a href="https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/">took too long to answer</a>.</li>
+</ul>
+
+<h2 id="copy-this-into-your-job-post-or-message">4. Send this to a developer</h2>
+<p><b>Today</b>, to your developer or your host's support. Gaps are fine:</p>
+<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Our app has been failing since [time, time zone]. About [number] people are using it. What works: [simple pages]. What fails: [login / list / payment]. The error says: [text].<br>1. Please save the logs and graphs before any restart.<br>2. What ran out first: processor, memory, database connections, or a limit of an outside service? Please send me the graph or log line that shows it.<br>3. What is the smallest safe change that gets us through today, and how do we undo it?</blockquote>
+<p><b>After that</b>, for the real repair:</p>
+<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Our app works with a few users and fails when about [number] use it at once. It must work with [number].<br>1. Please make it fail on a separate copy with made-up customers, simulated payments and emails switched off, using an automated test that sends many requests at the same time.<br>2. Fix the cause and show the same test passing. It must also check the saved data.<br>3. Tell me the cause, and which existing orders may be wrong.</blockquote>
+<p>Leave out customer names, card details and passwords. Never run such a test on the live app: it can cause the same outage, and real charges. Stripe also <a href="https://docs.stripe.com/rate-limits#load-testing">advises against such tests in its own test environment</a>.</p>
+
+<h2 id="the-likely-causes">What a fix usually involves</h2>
+<ul>
+<li><b>Something limited is kept busy too long.</b> For example, each visitor keeps a line to the database while the app waits for a payment company. The example below shows the fix.</li>
+<li><b>Two people change the same thing at once.</b> Both see a free seat, and both save. The database must refuse the second one. A bigger server does not help.</li>
+<li><b>More people than you can ever serve at once,</b> such as a ticket sale. A waiting room, a page that lets people in bit by bit, can help. Until then, send reminders in batches or open in groups.</li>
+</ul>
+
+<h2 id="an-example-from-my-own-tests-same-limit-no">An example from my own tests</h2>
+<p>This is a test, not a client's system. Thirty tasks start at once, and the app has ten lines to its database. Each task needs a slow outside service (a simulated wait of five seconds) and gives up if it gets no line within three seconds.</p>
+<ul>
+<li><b>It keeps its line during the slow call:</b> 10 of 30 succeeded, 20 failed.</li>
+<li><b>It makes the slow call first, then takes a line:</b> all 30 succeeded in 5 seconds, with the same ten lines.</li>
+</ul>
+<p>For your developer: <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">the technical version, with the test</a>.</p>
+
+<h2 id="how-to-judge-the-answer">How to judge a developer's answer</h2>
+<ul>
+<li><b>"We need a bigger server."</b> That can be right. Ask for the graph that shows a full processor or full memory.</li>
+<li><b>"We now check that the seat is free before we save."</b> Not enough: two visitors can both check, and both save. Ask what makes the second one fail.</li>
+<li><b>"We no longer keep a database line during the payment."</b> That can be right. Ask what happens if the payment succeeds and saving the order fails.</li>
+<li><b>"The test passes."</b> Ask how many requests ran at the same time, and whether the test fails on the old code.</li>
+</ul>
+
+<h2 id="what-it-costs">What it costs with me</h2>
+<p>I find and fix one bug for a fixed price: <b>$60</b> (3 days) if you can make it happen whenever you want, <b>$150</b> (5 days) if it only happens sometimes, <b>$300</b> (7 days) if it crosses two services, or a queue and a database. Not sure? Ask before you order.</p>
+<p>You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee. The order goes through Upwork.</p>
+<p>I do not do load testing, so I do not promise a number of users, and I do not put the fix live, so you also need someone who can.</p>
+<h3 id="when-not-to-hire-me">When not to hire me</h3>
+<ul>
+<li><b>It is down right now.</b> I do not work on live systems. Call someone who can already get in.</li>
+<li><b>Your shop runs on Shopify or WooCommerce.</b> Ask their support or your host.</li>
+<li><b>The server is simply full,</b> or you want a promise such as "ready for 50,000 visitors".</li>
+<li><b>Your app is built with something else.</b> I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL.</li>
+</ul>
+<p id="what-this-page-cannot-tell-you">This page cannot find the cause; only a measurement can. Facts about other companies come from the linked pages, read on 25 December 2026. The rest is my advice.</p>
+
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
-<p><b>Or ask me to find and fix the bug:</b> <a href="mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/breaks-when-everyone-joins-at-once-offer">email me what happens</a> (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. Please leave out customer names and card details. I reply within one working day.</p>
-<p>My <a href="../bugfix.html" data-goatcounter-click="bugfix/breaks-when-everyone-joins-at-once">bug-fix offer</a> on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it crosses two services. I do not do load testing, so I do not promise a number of users, and I do not put the fix live, so you also need someone who can. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is <a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted", measured</a>.</p>
+<p><b>When the rush is over and the fault is still there:</b></p>
+<p><a class="cta" href="../bugfix.html" data-goatcounter-click="bugfix/breaks-when-everyone-joins-at-once">See how the bug fix works</a></p>
+<p><b>Or ask me to find and fix the bug:</b> <a href="mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/breaks-when-everyone-joins-at-once-offer">email me what happens</a> (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I reply within one working day, and I tell you if I cannot help.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>

@@ -85,18 +85,18 @@
       <description>Is it a real double charge or a hold? How to stop it, find everyone who was hit, refund, tell customers, and what to send a developer.</description>
     </item>
     <item>
-      <title>It works in testing and breaks when everyone joins at once</title>
+      <title>App down because everyone came at once? What to do in the next hour</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html</guid>
       <pubDate>Wed, 23 Dec 2026 04:40:00 GMT</pubDate>
-      <description>Your app works when you try it and fails for a few minutes when many people use it at once. What to write down, the likely causes, and a message to send your developer.</description>
+      <description>It fails at a launch, sale or class start. What to do now, how to see from your phone where it breaks, what to tell customers and what to ask a developer.</description>
     </item>
     <item>
-      <title>Is the bug really fixed? Ask for the test that failed before</title>
+      <title>Is the bug really fixed? Five questions to ask your developer</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html</guid>
       <pubDate>Wed, 23 Dec 2026 04:35:00 GMT</pubDate>
-      <description>A bug fix that looks fine may only have become rarer. Five things to ask your developer for, without reading code, starting with a test that failed before the fix.</description>
+      <description>Your developer says it is fixed, again. Five questions with good and bad answers, a message to copy, and a ten-minute check without reading code.</description>
     </item>
     <item>
       <title>Paying for a backend review? Check these five things first</title>

@@ -76,7 +76,7 @@ C# · .NET · ASP.NET Core · EF Core · Marten · Ruby on Rails · Kafka · Pos
 ## Writing
 
 - [Customers charged twice? What to do today, step by step](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html)
-- [Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
+- [Is the bug really fixed? Five questions to ask your developer](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
 - [The outbox pattern in .NET: complete code, tested by breaking it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html)
 - [Free PDF: The .NET Message Processing Reliability Checklist](https://hunggithubuser.github.io/reliable-backend/checklist.html) (40 checks)
 

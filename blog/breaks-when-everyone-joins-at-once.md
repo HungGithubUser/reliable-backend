@@ -1,78 +1,143 @@
-# It works in testing and breaks when everyone joins at once
+# App down because everyone came at once? What to do in the next hour
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html (cite that URL).
 
 - Author: Duong Quang Hung
 - Published: 2026-12-23
-- Updated: 2026-12-25
+- Updated: 2026-12-26
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html
-- Summary: Your app works when you test it and fails when many people join at once. Two faults to check before you pay for a bigger server, and what to write down.
+- Summary: It fails at a launch, sale or class start. What to do now, how to see from your phone where it breaks, what to tell customers and what to ask a developer.
 
-Duong Quang Hung · 23 December 2026
+Duong Quang Hung · 23 December 2026 · updated 26 December 2026
 
-Your app works when you try it. Then a class starts, a sale opens or a reminder goes out, and for a few minutes people get errors, pages hang, bookings go missing, or two people get the same seat. Afterwards everything looks normal again.
+**Failing right now?** Stop sending people to it, call the person who can get into the system, and check whether customers paid without getting an order.
 
-**Before you pay for a bigger server, check for two other faults:** requests that queue for something limited, and two people changing the same record at the same moment. You don't see them when you test alone, because they need two things to overlap.
+Already over? First ask your developer or host to save the logs now. Then check [the money](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html#check-the-money), and [find where it broke](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html#see-where-it-breaks).
 
-Below: what to do today, what the pattern tells you, and how to judge a developer's answer.
+## 1. The next hour
 
-## What to do today
+1. **Stop the stream of new people.** Pause ads, emails, push messages and posts that send people to the app.
+2. **Call your developer or your host's support.** Send them [this message](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html#copy-this-into-your-job-post-or-message). Ask them to save the logs (the app's diary of errors) now, before anything else: some hosts delete them within days, or sooner when the app is busy. [Heroku, for example](https://devcenter.heroku.com/articles/logging), keeps at most 1,500 lines for a week, and on its newer platform none. A restart can erase them too, and break off running payments.
+3. **Look at the newest payments.** Compare the last few payments at your provider (Stripe, PayPal) with the orders in your app. Do people pay and get nothing?
+4. **Decide: keep selling or stop.**
+   - **Slow, but the orders are right:** keep it open.
+   - **People pay and get nothing, or two people get the same seat:** stop new payments or bookings now.
+5. **If you stop, stop only the selling.** Keep the rest online with a clear notice, [as Google advises](https://developers.google.com/search/docs/crawling-indexing/pause-online-business). Your payment provider may still have payments to report to the app.
+   - **Your own app:** ask your developer or host to switch off only the pay or book button.
+   - **Shopify:** private mode closes the shop to new visitors, but [people who are already paying can finish](https://help.shopify.com/en/manual/promoting-marketing/sales/flash-sales). Put your notice in its message.
+   - **WooCommerce:** "Coming soon" mode [also hides the cart and the checkout page](https://woocommerce.com/document/configuring-woocommerce-settings/coming-soon-mode/), so it can cut off people who are about to pay. Choose "Apply to store pages only" to keep your other pages open.
+6. **Check the money.** First [tell your customers](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html#tell-customers). Then list all payments without an order. A customer can see an error [while the app continues its work](https://devcenter.heroku.com/articles/error-codes#h12-request-timeout), so do not refund or add anything yet. Wait until the app runs again, then check each one:
+   - **At your provider:** is the payment completed, not pending or on hold, and not already refunded?
+   - **In your app:** is the order still missing, or there but marked as unpaid? It can arrive late: [Stripe](https://docs.stripe.com/webhooks#automatic-retries) and [PayPal](https://developer.paypal.com/api/rest/webhooks/) can repeat a payment message for up to three days.
+   - **Then do one of the two, never both:** if there is still a place or item, add the order or mark the existing one as paid. If not, refund the payment once, at your provider. Write down what you did.
+   - **After three days,** look again for doubles, and for refunded customers who still got an order.
 
-- **Ask your developer or host to save the logs now, before you do the rest of this list.** These are the app's own record of errors, and some hosts delete them within days, or sooner when the app is busy. [Heroku, for example](https://devcenter.heroku.com/articles/logging), keeps at most 1,500 lines for a week, and on its newer platform none.
-- **Look for people who paid and got nothing, or who share one seat.** Compare the payments in your payment provider's dashboard with the bookings or orders in your app, for the hour around the problem. Before you add a booking or refund anyone, check that the payment is completed, not pending or on hold, and not already refunded. Then look in your app again: the booking may have arrived late. [Stripe](https://docs.stripe.com/webhooks#automatic-retries) and [PayPal](https://developer.paypal.com/api/rest/webhooks/) can repeat a payment message for up to three days, so check for doubles again after that. Note each change you make.
-- **Write down the numbers.** How many people were on when it broke? What number still works? What number do you need?
-- **Write down the exact time**, with the time zone, and what started then: an event, an email campaign, a release.
-- **Collect the error text**, how long people waited before it, and whether the app recovered by itself. A screenshot from a user helps; cover names and email addresses before you pass it on.
+**Do not** do these things in this hour:
 
-Is the next busy moment close? Send the reminder in batches, or open in groups. That lowers the peak, but it doesn't remove the fault. And don't tell people to "just try again" on a payment page: the first try may have gone through.
+- **Do not tell people to "just try again" on a payment page.** The first try may have worked.
+- **Do not buy a bigger server before you ask what happens.** The change itself can take you offline: [usually less than 2 minutes at Supabase](https://supabase.com/docs/guides/platform/compute-and-disk).
+- **Do not change several things at once,** and do not put untested changes live.
 
-## What the pattern tells you
+## 2. Tell your customers
 
-Each pattern is a hint, not a diagnosis.
+Do it early, even without a cause. Promise no repair time.
 
-- **Errors after the same wait every time**, for example always about 3 or 30 seconds. Requests may be queuing for something limited and giving up.
-- **It recovers by itself within minutes.** That also points to requests waiting for something limited.
-- **No errors, but wrong data**: two people in one seat, stock that doesn't add up. Two changes may have overwritten each other.
+**Now**, on the site, by email or on social media:
 
-## The likely causes
+> [Booking / checkout] is not working well at the moment. We are working on it.  
+> **Did you already pay? Please do not pay again.** We are checking all payments and will write to you if something is wrong with yours.  
+> We will post the next update here at [time].
 
-**1. Something limited is held too long.** An app has a small, fixed number of connections to its database. If each request keeps one while it waits for a slow outside service, such as a payment provider, the connections run out and everyone else waits.
+**Afterwards**, to people who paid but got nothing, once you have done [the checks in step 6](https://hunggithubuser.github.io/reliable-backend/blog/breaks-when-everyone-joins-at-once.html#check-the-money):
 
-**2. Two requests change the same record at the same moment.** Both read the old value and both save. One change is lost, and no error is shown.
+> Hello [name],  
+> On [date] you paid [amount] for [item], but our system did not register it. We are sorry.  
+> [Your place is now confirmed. / It is sold out, and we refunded the full amount on [date].]  
+> If something is not right, reply to this email.
 
-**3. The server really is too small.** This happens, but check the first two before you pay for a bigger one. More copies of the app don't remove either cause. They can hide the first one for a while, until all copies together reach the database's own connection limit.
+Paid twice? Use [the steps for a double charge](https://hunggithubuser.github.io/reliable-backend/blog/charged-or-emailed-twice.html). Two people on one seat? Call both.
 
-## An example from my own tests: same limit, no failures
+## 3. See where it breaks, from your phone
 
-This is a test, not a client's system. Thirty tasks start at once, like thirty requests arriving in the same second. The app has ten database connections. Each task makes a five-second call to a slow outside service, simulated here with a delay, and waits at most three seconds for a connection.
+In a private window, try a **simple page** (About, Terms), a **live list** (products, timetable), and **the last step** (go up to the payment page, no further). Already over? Ask two customers how far they got.
 
-- **The task keeps its connection during the slow call: 20 of the 30 failed**, all after three seconds. The other ten finished.
-- **The task makes the slow call first, and takes a connection only for the moment it needs one: all 30 succeeded**, in five seconds, with the same ten connections.
+![Four patterns. One: nothing opens, not even a simple page. Look first at the app or its server. Two: simple pages open, but the live list and the last step fail. Look first at the database. Three: only the last step, pay or book, fails. Look first at an outside service. Four: every page works but orders are wrong. Look first at two people changing the same thing at once.](https://hunggithubuser.github.io/reliable-backend/blog/img/joins-at-once-where.svg)
 
-So the limit of ten was not the problem.
+My rules of thumb: a first direction, not a diagnosis.
 
-![Diagram of a test, not a client's system: 30 requests arrive at once and the app has 10 database connections. When each request holds its connection during a 5-second call to a slow outside service, 10 finish and 20 fail after 3 seconds. When the connection is taken only for the moment it is needed, all 30 succeed in 5 seconds with the same 10 connections.](https://hunggithubuser.github.io/reliable-backend/blog/img/thirty-requests-ten-connections.svg)
+**Is it an outside service?** Look at the status page of [Stripe](https://status.stripe.com/), [PayPal](https://www.paypal-status.com/), [Shopify](https://www.shopifystatus.com/) or your host. All green? You may have reached the limit of your plan: log in and look for a usage warning.
 
-From my own test, not a client's system.
+### What the error tells you
 
-## How to judge the answer
+- **"Too many connections", "connection pool", "Error establishing a database connection":** the app cannot get a line to its database.
+- **429, "Too many requests":** [a limit is refusing you](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429), your own or that of an outside service.
+- **503:** often [overloaded](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/503).
+- **504, or 524 from Cloudflare:** something behind the page [took too long to answer](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/).
 
-- **"We need a bigger server."** Ask what ran out, and for the measurement that shows it.
-- **"We now check that the seat is free before we save."** Not enough: two requests can both check, both see a free seat, and both save. Ask what makes the second one fail.
-- **"We no longer hold a database connection during the payment."** That can be the right fix, as in my test. Then ask: what happens when the payment succeeds and saving the booking fails?
-- **"The test passes."** Ask how many requests ran at once, and whether the test checks the saved data as well as the errors.
+## 4. Send this to a developer
 
-Such a test belongs on a separate copy of the app, with a simulated payment service and emails switched off ([Stripe advises against load tests in its own test mode](https://docs.stripe.com/rate-limits)). On your live app it can cause the same outage, and real charges.
+**Today**, to your developer or your host's support. Gaps are fine:
 
-## Copy this into your job post or message
+> Our app has been failing since [time, time zone]. About [number] people are using it. What works: [simple pages]. What fails: [login / list / payment]. The error says: [text].  
+> 1. Please save the logs and graphs before any restart.  
+> 2. What ran out first: processor, memory, database connections, or a limit of an outside service? Please send me the graph or log line that shows it.  
+> 3. What is the smallest safe change that gets us through today, and how do we undo it?
 
-> Our app works with a few users and fails when about [number] use it at once. It must work with [number]. I have the times, the error text and what users were doing, and will share them privately. Please reproduce it on a separate copy of the app, with simulated payments and emails switched off, using an automated test that runs many requests at the same time and fails on the current code. Then fix the cause and show the same test passing. Tell me what the cause was in two sentences, up to what load you tested, and which existing records may be wrong.
+**After that**, for the real repair:
+
+> Our app works with a few users and fails when about [number] use it at once. It must work with [number].  
+> 1. Please make it fail on a separate copy with made-up customers, simulated payments and emails switched off, using an automated test that sends many requests at the same time.  
+> 2. Fix the cause and show the same test passing. It must also check the saved data.  
+> 3. Tell me the cause, and which existing orders may be wrong.
+
+Leave out customer names, card details and passwords. Never run such a test on the live app: it can cause the same outage, and real charges. Stripe also [advises against such tests in its own test environment](https://docs.stripe.com/rate-limits#load-testing).
+
+## What a fix usually involves
+
+- **Something limited is kept busy too long.** For example, each visitor keeps a line to the database while the app waits for a payment company. The example below shows the fix.
+- **Two people change the same thing at once.** Both see a free seat, and both save. The database must refuse the second one. A bigger server does not help.
+- **More people than you can ever serve at once,** such as a ticket sale. A waiting room, a page that lets people in bit by bit, can help. Until then, send reminders in batches or open in groups.
+
+## An example from my own tests
+
+This is a test, not a client's system. Thirty tasks start at once, and the app has ten lines to its database. Each task needs a slow outside service (a simulated wait of five seconds) and gives up if it gets no line within three seconds.
+
+- **It keeps its line during the slow call:** 10 of 30 succeeded, 20 failed.
+- **It makes the slow call first, then takes a line:** all 30 succeeded in 5 seconds, with the same ten lines.
+
+For your developer: [the technical version, with the test](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
+
+## How to judge a developer's answer
+
+- **"We need a bigger server."** That can be right. Ask for the graph that shows a full processor or full memory.
+- **"We now check that the seat is free before we save."** Not enough: two visitors can both check, and both save. Ask what makes the second one fail.
+- **"We no longer keep a database line during the payment."** That can be right. Ask what happens if the payment succeeds and saving the order fails.
+- **"The test passes."** Ask how many requests ran at the same time, and whether the test fails on the old code.
+
+## What it costs with me
+
+I find and fix one bug for a fixed price: **$60** (3 days) if you can make it happen whenever you want, **$150** (5 days) if it only happens sometimes, **$300** (7 days) if it crosses two services, or a queue and a database. Not sure? Ask before you order.
+
+You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee. The order goes through Upwork.
+
+I do not do load testing, so I do not promise a number of users, and I do not put the fix live, so you also need someone who can.
+
+### When not to hire me
+
+- **It is down right now.** I do not work on live systems. Call someone who can already get in.
+- **Your shop runs on Shopify or WooCommerce.** Ask their support or your host.
+- **The server is simply full,** or you want a promise such as "ready for 50,000 visitors".
+- **Your app is built with something else.** I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL.
+
+This page cannot find the cause; only a measurement can. Facts about other companies come from the linked pages, read on 25 December 2026. The rest is my advice.
 
 * * *
 
-**Or ask me to find and fix the bug:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask, and I will tell you if I cannot help. Please leave out customer names and card details. I reply within one working day.
+**When the rush is over and the fault is still there:**
 
-My [bug-fix offer](https://hunggithubuser.github.io/reliable-backend/bugfix.html) on Upwork has fixed prices: $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it crosses two services. I do not do load testing, so I do not promise a number of users, and I do not put the fix live, so you also need someone who can. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee. You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. The technical version of the example is ["The connection pool has been exhausted", measured](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html).
+[See how the bug fix works](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+
+**Or ask me to find and fix the bug:** [email me what happens](mailto:hungduong150698@gmail.com?subject=Breaks%20when%20many%20people%20join&body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%2C%20and%20how%20many%20people%20were%20on%3A%20%0AHow%20many%20it%20must%20handle%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A) (hungduong150698@gmail.com). You do not need to know the cause. Please leave out customer names and card details. I reply within one working day, and I tell you if I cannot help.
 
 Written with AI tools. Test results come from code that was actually run.
 

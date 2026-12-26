@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Is the bug really fixed? Ask for the test that failed before</title>
-<meta name="description" content="Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.">
+<title>Is the bug really fixed? Five questions to ask your developer</title>
+<meta name="description" content="Your developer says it is fixed, again. Five questions with good and bad answers, a message to copy, and a ten-minute check without reading code.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Is the bug really fixed? Ask for the test that failed before">
-<meta property="og:description" content="Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.">
+<meta property="og:title" content="Is the bug really fixed? Five questions to ask your developer">
+<meta property="og:description" content="Your developer says it is fixed, again. Five questions with good and bad answers, a message to copy, and a ten-minute check without reading code.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-is-the-bug-really-fixed.png">
@@ -77,43 +77,118 @@
     main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
   }
   /* end fix-layout */
+  .ab { table-layout:fixed; } .ab th:first-child { background:#e6f4ea; color:#14612b; } .ab th:last-child { background:#fdecee; color:#a4141f; }
+  blockquote.copy { margin:16px 0; padding:14px 18px; border-left:4px solid var(--accent); background:#fff; border-radius:0 8px 8px 0; }
+  .copy-text { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  @media print { .copy-text { display:none; } }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is the bug really fixed? Ask for the test that failed before","description":"Ask for one test, run twice: it fails on the old code and passes on the new code. Five things to ask your developer for, without reading code.","url":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","datePublished":"2026-12-23","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Is the bug really fixed? Five questions to ask your developer","description":"Your developer says it is fixed, again. Five questions with good and bad answers, a message to copy, and a ten-minute check without reading code.","url":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html","datePublished":"2026-12-23","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
-  <h1>Is the bug really fixed? Ask for the test that failed before</h1>
-  <p class="meta">Duong Quang Hung · 23 December 2026</p>
-<p>You hired a developer to fix a bug. They say it's done. You click around and it looks fine. The trouble is that it looked fine most of the time before, too. Or this is the second fix, and the bug keeps coming back.</p>
-<p><b>Ask for one test, run twice: it fails on the old code and passes on the new code.</b> You don't need to read code to ask for it, and a good developer won't mind the question. Then check two things yourself: that the fix is live, and that old damage is repaired.</p>
-<p>Clicking around can't replace that test. Some bugs show up only when two things happen at once, or when a database is briefly unavailable.</p>
-<h2 id="what-to-ask">What to ask for</h2>
-<p><b>1. A test that failed before the fix.</b> Ask for two screenshots or logs: the test failing on the old code, and the same test, unchanged, passing on the new code. If it passes on both, it doesn't detect your bug. If the bug came and went, ask for many runs on both versions, and how many failed. One pass may be luck.</p>
-<p><b>2. A failure message that describes your problem.</b> "Expected 1 charge, found 2" is about your bug. "Test failed" may be about anything.</p>
-<p><b>3. The cause, in two sentences.</b> "I added a retry" is a change, not a cause. If nobody can say why it happened, it may only have become rarer.</p>
-<p><b>4. The result of all the other tests.</b> A fix for one failure can break the handling of another. If there are no other tests, ask what was tried by hand.</p>
-<p><b>5. What was not checked.</b> Every fix has limits. A developer who can name them has looked.</p>
-<figure style="margin:28px -14px"><img src="img/test-fails-then-passes.svg" alt="Diagram: the same test is run twice. On the old code it fails with the message &quot;Expected 1 charge, found 2&quot;. On the new code it passes. If it passes on both, it does not detect your bug. The question to ask: could this test pass while my customer still has the problem?" width="480" height="596" loading="lazy" style="margin:0 auto"><figcaption>The two results to ask for, and the question to ask about the test.</figcaption></figure>
-<h2 id="what-the-test-doesnt-tell-you">What the test doesn't tell you</h2>
+  <h1>Is the bug really fixed? Five questions to ask your developer</h1>
+  <p class="meta">Duong Quang Hung · 23 December 2026 · updated 26 December 2026</p>
+<p><b>Do not ask "is it fixed?" Ask "can you show me the same test, failing on the old code and passing on the new code?"</b> You do not need to read code for that. Then check two more things: is the fix live, and are the old wrong records repaired?</p>
+<p>In a hurry? <a href="#message-to-your-developer">Copy the message</a> and send it now. Use the rest of this page when the answer comes.</p>
+<p>Your own clicking is not enough. Some bugs only appear when two things happen at the same moment, so the app looks fine almost every time you try, before the fix and after it.</p>
+
+<h2 id="what-to-ask">Five questions, with good and bad answers</h2>
+<p>These answers are examples; they are not quotes from real people. A bad answer does not mean you have a bad developer. It means you should ask once more.</p>
+
+<h3 id="question-1-proof">1. Can you show me the test, before and after the fix?</h3>
+<table class="ab"><thead><tr><th>Good answer</th><th>Bad answer</th></tr></thead><tbody><tr><td>"Yes. On the old code it says: expected 1 charge, found 2. On the new code the same test passes. Here are both results."</td><td>"I tested it and it works now."</td></tr></tbody></table>
+<p>A test is a small program that repeats your problem and checks the result. The picture shows how to read the two results.</p>
+<figure><img src="img/bug-fixed-read-two-results.svg" alt="One test, run on the old code and on the new code. Old fails, new passes: this is the proof to ask for, if the failure describes your problem. Old passes, new passes: this proves nothing, the test does not notice your bug. Old not shown, new passes: you do not know yet, ask for the same test on the old code. Old fails, new fails: not fixed." width="480" height="660" loading="lazy" style="margin:0 auto"><figcaption>Did you only get the "new" result? Ask for both.</figcaption></figure>
+<p><b>Did the bug only happen sometimes?</b> Then ask for many runs, and how many failed. If a test fails about 1 time in 10, ten good runs in a row happen by luck about one time in three. Thirty good runs happen by luck about one time in 25. Even better is a test that forces the bad moment every time.</p>
+
+<h3 id="question-2-cause">2. What was the cause, in two sentences?</h3>
+<table class="ab"><thead><tr><th>Good answer</th><th>Bad answer</th></tr></thead><tbody><tr><td>"The payment message sometimes arrives twice at the same moment. We checked for doubles, but both copies passed the check before either was saved."</td><td>"I added a retry and cleaned up the code."</td></tr></tbody></table>
+<p>The bad answer says what was changed, not why the bug happened. If nobody knows the cause, the bug may only have become rarer, and then it comes back.</p>
+
+<h3 id="question-3-other-tests">3. What else did you test?</h3>
+<table class="ab"><thead><tr><th>Good answer</th><th>Bad answer</th></tr></thead><tbody><tr><td>"All 40 tests ran and passed, none were skipped. There is no test for refunds, so I tried a refund by hand."</td><td>"I only changed one line, so nothing else can break."</td></tr></tbody></table>
+<p>One line can break something else. If the app has no other tests, that is no shame, but you should know it. Then ask what was tried by hand.</p>
+
+<h3 id="question-4-live-and-old-records">4. Since when is it live, and which old records are still wrong?</h3>
+<table class="ab"><thead><tr><th>Good answer</th><th>Bad answer</th></tr></thead><tbody><tr><td>"Live since Tuesday 14:10. Seven older orders have a wrong total. Here is the list. I have changed nothing in them yet."</td><td>"It is merged."</td></tr></tbody></table>
+<p>"Merged" means that the new code is in the project. It does not always mean that your customers use it. And a fix stops new cases; it does not repair old ones.</p>
+<p><b>Before anyone changes the records on that list,</b> ask for a backup. <b>Before you refund anyone on it,</b> <a href="charged-or-emailed-twice.html">check both payments at your payment provider</a>: one may already be refunded or not completed, or there may be only one.</p>
+
+<h3 id="question-5-not-checked">5. What did you not check?</h3>
+<table class="ab"><thead><tr><th>Good answer</th><th>Bad answer</th></tr></thead><tbody><tr><td>"I did not test with your real payment provider, only with a copy of its messages. And I did not look at refunds."</td><td>"Everything is checked."</td></tr></tbody></table>
+<p>Every fix has limits. Someone who can name them has looked for them.</p>
+
+<h2 id="message-to-your-developer">Copy this message to your developer</h2>
+<blockquote class="copy">Thank you for the fix. Before I close this, please send me:<br><br>1. The result of one test that shows the bug: failing on the old code (before your fix), and the same test passing on the new code. If the bug only happened sometimes: how many runs, and how many failed?<br>2. The cause, in two sentences.<br>3. The result of all the other tests, or what you tried by hand.<br>4. The date and time the fix went live, and a list of records that are still wrong. Please do not change them yet.<br>5. What you did not check.<br><br>Screenshots are fine. Please leave out customer names and card details, also in the list. If you could not make the bug happen, tell me what you tried. That is a useful answer too.</blockquote>
+
+<h2 id="check-it-yourself">Check it yourself in ten minutes</h2>
+<p>You need the message above answered, your first bug report, and a test account. Do not use a real customer's account or card.</p>
+<ol>
+<li><b>Compare the two results (2 minutes).</b> Is it the same test name in both? Does the failure describe your problem? On the new code, look for "0 failures" and "0 skips" (the words differ per tool). A skipped test did not run.</li>
+<li><b>Check that it is live (1 minute).</b> Is the live date later than the last case you know? If a customer had the same problem after that time, it is not solved yet. Send the developer the order number and the time, without customer names or card details, and ask them to save the logs now.</li>
+<li><b>Repeat your first report (3 minutes).</b> Take the same steps, on the same kind of phone or computer, in the live app. If that would charge money, change real records or send something to a customer, ask for a test version instead.</li>
+<li><b>Look in a second place (1 minute).</b> Reload the page. Then look where the result really counts: the payment provider, the inbox, the export. A green "Saved" message is not proof.</li>
+<li><b>Try the neighbour (2 minutes).</b> Was the bug in paying? Then also try a discount code or a refund, in a test version. No test version? Ask the developer to show you.</li>
+<li><b>Put a date in your calendar (1 minute).</b> On that day, look for new cases in your own records, and for payments also at your payment provider. If the bug came about once a week, at random, one quiet week happens by luck more than one time in three. Three quiet weeks: about one time in 20. So wait about three times as long as the usual gap.</li>
+</ol>
+<p>Step 3 going well is a good sign, not proof. If step 3 goes wrong, the problem is still there: send the developer the time, the steps and a screenshot without customer names or card details.</p>
+<h3 id="when-there-is-no-such-test">If the developer could not make the bug happen</h3>
+<p>Then nobody can prove that it is fixed, and an honest developer says so. Do not close it. First ask them to save the logs of the cases you know, because some hosts delete them within days. Then ask for two things: a list of what was tried, and extra logging, so that the next case leaves a trace. Decide together how long you will wait for that next case.</p>
+
+<h2 id="agree-before-you-pay">What to agree on before you pay</h2>
+<p>Do this before the work starts. A few lines in a message are enough to avoid most confusion:</p>
 <ul>
-<li><b>Is the fix live?</b> The test usually runs on the developer's computer. Ask when the fix reached the version your customers use.</li>
-<li><b>Is the old damage repaired?</b> A fix stops new cases. It doesn't refund a double charge or bring back a lost order. Ask for a list of wrong records, and for a backup before anyone changes them. Before you refund anyone on that list, <a href="charged-or-emailed-twice.html">check both payments at your payment provider</a>: one may already be refunded, or there may be only one.</li>
-<li><b>Has it stopped for real?</b> Look at your own records after the release, and for payments also at your payment provider. If the bug came about once a month, a quiet week says nothing.</li>
+<li><b>What "done" means:</b> the five answers above, and your own check.</li>
+<li><b>The price, and what you pay if the bug cannot be reproduced.</b></li>
+<li><b>If the same bug comes back:</b> who pays for a new try, and until when? Name the bug by what the customer sees, so that both of you mean the same thing.</li>
+<li><b>Old wrong records:</b> is repairing them included? It is often separate work. Ask for a backup first.</li>
+<li><b>Who puts the fix live,</b> and how it can be undone.</li>
+<li><b>The test is part of the delivery.</b> It stays with your code, so that it can warn you later.</li>
 </ul>
-<h2 id="why-the-first-test-may-not-be-enough">Why the first test may not be enough</h2>
-<p>Here is an example from my own sample order service. When the database was away for fifteen seconds, the whole service stopped. The first test cut the database off, waited, and checked that the service was still running. It failed on the old code, as it should.</p>
-<p>But a service could pass that test by skipping every order that came in during the outage. It would be running, and those orders would be missing.</p>
-<p>So the fix needed a second test, for the result. An order arrives while the database is frozen. When the database comes back, the order has to be there, with nothing skipped. That one checks what the business cares about.</p>
-<p>The question to ask is: <b>could this test pass while my customer still has the problem?</b></p>
-<h2 id="when-there-is-no-such-test">When there is no such test</h2>
-<p>Sometimes a bug can't be reproduced. Then an honest answer is "I couldn't make it happen; this is what I tried, and this is what I need to go further." That is more useful than a fix nobody can check. Ask what the app will record from now on, so that the next case leaves a trace.</p>
-<h2 id="copy-this-into-your-next-job-post">Copy this into your next job post</h2>
-<blockquote style="margin:16px 0;padding:14px 18px;border-left:4px solid var(--accent);background:#fff;border-radius:0 8px 8px 0">Please deliver the fix together with an automated test that fails on the current code and passes, unchanged, on the new code. Test with made-up data, and ask me before opening real customer data. Show me both results and the result of the other tests, explain the cause in two sentences, and tell me what you did not check. Tell me when the fix is live and which existing records are already wrong. If you can't reproduce the bug, tell me what you tried and what you need instead. I will share access and details privately.</blockquote>
+<p>Be fair in return. A new wish is new work, not a bug that came back. And if you pay through a platform, look up how many days you have to check the work. The money may be released automatically if you do not answer in time.</p>
+<h3 id="copy-this-into-your-next-job-post">Copy this into your next job post</h3>
+<blockquote class="copy">Please deliver the fix together with an automated test that fails on the current code and passes, unchanged, on the new code. Show me both results and the result of the other tests, explain the cause in two sentences, and tell me what you did not check. Tell me when the fix is live and which existing records are already wrong. Test with made-up data, and ask me before opening real customer data. If you cannot reproduce the bug, tell me what you tried and what you need. In your offer, please say what I pay in that case, and what happens if the same bug comes back.</blockquote>
+
+<h2 id="if-the-developer-refuses">If the developer says no</h2>
+<p>First find out why. The reason decides what you do:</p>
+<ul>
+<li><b>"That takes extra time."</b> This can be fair, if a test was never part of the price. Ask what it costs for this one bug only. For a bug that has come back twice, I would pay it.</li>
+<li><b>"This app has no tests."</b> Then ask for the same proof by hand: a short screen recording of the bug on the old version, and of the same steps on the new version, both on a test copy and not in the live app.</li>
+<li><b>"This bug cannot be tested."</b> Sometimes true, often only hard. Ask what makes it hard, and what would show you that the bug is back.</li>
+<li><b>"You have to trust me."</b> Say: "I do. I also have to explain this to my customers, so I need the cause and the two results."</li>
+</ul>
+<p>Still no? Stay calm and keep it in writing. Say that you see the bug as open, and what is missing. Do not add new conditions to work you already agreed to pay for; use them for the next job. Make sure that you, not only the developer, can get into the code, the hosting and the domain name. Then ask a second developer for one small thing: a test that shows whether the bug is still there.</p>
+
+<h2 id="a-real-example">What the proof looks like: an example</h2>
+<p>I built this small shop app to show the method. It is not a client's system. A customer pays 50.00 once, and the order shows 100.00 paid.</p>
+<p><b>The failing test.</b> It sends the same payment message twice at the same moment. Then it looks at the order. This is the result on the old code and on the new code (amounts in cents, shortened):</p>
+<pre><code>Before   order was credited twice.
+         Expected: 5000
+           Actual: 10000
+         35 runs, 1 failure, 0 skips
+
+After    35 runs, 0 failures, 0 skips</code></pre>
+<p>You can read this without knowing the language. The order should say 50.00 and it says 100.00: that is the customer's problem, in numbers. After the fix, the same 35 tests ran, and none failed. Both versions were run three times on 25 December 2026, with the same result each time.</p>
+<p><b>The fix.</b> The old code asked "have I seen this payment message before?" and then wrote it down. Two copies could both hear "no". Now the database itself refuses a second copy of the same message.</p>
+<p><b>The note.</b> It gives the cause in a few lines, how to find and correct orders that already have a wrong total, in which order to put the fix live, and what is left out. For example, the app does not check who sent the payment message. A real app must.</p>
+<h3 id="why-the-first-test-may-not-be-enough">34 tests did not notice the bug</h3>
+<p>Look at the first result again: 35 tests ran on the old code, and only one failed. Several of the 34 others also send the same payment twice, but one <i>after</i> the other. The old code handles that well, so these tests pass, with the bug still there.</p>
+<p>A developer could have shown you one of those tests and said, honestly, "I tested double payments, and it works." That is why you ask for the result on the old code too. The question behind it is: <b>could this test pass while my customer still has the problem?</b></p>
+<p>Your developer can run the example: <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-is-the-bug-really-fixed">the code, the failing test, the fix and the note</a>. There is also <a href="fixing-reliability-review-findings.html">a .NET example</a>, for technical readers.</p>
+
+<h2 id="what-the-test-doesnt-tell-you">What even a good test does not tell you</h2>
+<ul>
+<li><b>It covers one cause.</b> The same complaint can have a second cause. That is why you still look for new cases on the date in your calendar.</li>
+<li><b>It usually runs on the developer's computer,</b> not in your live app.</li>
+<li><b>It does not repair the past.</b> Refunds, wrong totals and missing orders need their own list. Were customers charged twice? <a href="charged-or-emailed-twice.html">Start with these steps</a>. Did they pay without getting an order? <a href="breaks-when-everyone-joins-at-once.html#check-the-money">Check this</a> before you refund or add anything by hand.</li>
+</ul>
+<p>This page is practical advice, not legal advice. For a dispute about payment, read your contract and the rules of the platform, or ask a lawyer.</p>
+
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
-<p>Do you have a bug that keeps coming back? <a href="mailto:hungduong150698@gmail.com?subject=A%20bug%20to%20fix&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/is-the-bug-really-fixed-offer">Email me what goes wrong</a> (hungduong150698@gmail.com). You do not need to know the cause. I fix bugs in .NET (C#), Ruby on Rails and Node.js/TypeScript apps, and in PostgreSQL databases. If yours is something else, or you do not know, ask. Please leave out customer names and card details. I reply within one working day.</p>
-<p>My own <a href="../bugfix.html" data-goatcounter-click="bugfix/is-the-bug-really-fixed">bug-fix offer</a> on Upwork works this way: a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. It costs $60 if you can make the bug happen every time, $150 if it only happens sometimes, $300 if it crosses two services. I do not put the fix live, so you also need someone who can. If I cannot reproduce it, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee. For the technical version of the example, read <a href="fixing-reliability-review-findings.html">Fixing reliability findings in a .NET Kafka service</a>.</p>
+<p><b>Next step, if the bug is still there:</b> I find and fix one bug in .NET, Ruby on Rails, Node.js/TypeScript or PostgreSQL, and you get the failing test, the fix and the note. It costs $60 if you can make the bug happen every time, $150 if it only happens sometimes, and $300 if it crosses two services. I do not put the fix live, so you also need someone who can. If I cannot reproduce it, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.</p>
+<p><a class="cta" href="../bugfix.html" data-goatcounter-click="bugfix/is-the-bug-really-fixed">See how the bug fix works</a></p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>
@@ -158,6 +233,17 @@
 
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-is-the-bug-really-fixed-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
+<script>
+(function(){
+  document.querySelectorAll('blockquote.copy').forEach(function(q){
+    var b = document.createElement('button'), timer; b.type = 'button'; b.className = 'copy-text'; b.textContent = 'Copy this text'; b.setAttribute('aria-live', 'polite');
+    q.insertAdjacentElement('afterend', b);
+    function done(ok){ b.textContent = ok ? 'Copied' : 'Not copied: select the text by hand'; clearTimeout(timer); timer = setTimeout(function(){ b.textContent = 'Copy this text'; }, 2500); }
+    function old(text){ var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok); }
+    b.onclick = function(){ var text = q.innerText.trim(); if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text); };
+  });
+})();
+</script>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
