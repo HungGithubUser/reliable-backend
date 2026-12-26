@@ -42,7 +42,7 @@ Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút ([đặ
 Dịch vụ này còn mới nên mình chưa có đánh giá của khách hàng. Trước khi liên hệ, bạn có thể xem [báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh) và mã nguồn mở bên dưới.
 
 - **Phát hiện gian lận hoàn tiền** (Thoughtworks, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
-- **Đặt và huỷ xe, thanh toán** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
+- **Đặt và huỷ xe** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
 - **Từ monolith hướng tới microservices** (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 

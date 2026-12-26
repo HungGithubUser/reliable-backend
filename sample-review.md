@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/sample-rev
 
 This is the report you get from the one-week, €450 review, shown on real code. Here every finding has a test. In yours, the serious ones have a test where your setup allows it, otherwise a step-by-step scenario.
 
-**This is not client work.** I reviewed my own open-source sample project, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), a small order service, at commit [`2e1b411`](https://github.com/HungGithubUser/reliable-orders/tree/2e1b411) of 15 December 2026. AI tools helped write the service, its tests and this report. I use AI tools on your code only if you say yes first. Your report stays confidential.
+**This is not client work.** It is a review of my own open-source sample project, [reliable-orders](https://github.com/HungGithubUser/reliable-orders), a small order service, at commit [`2e1b411`](https://github.com/HungGithubUser/reliable-orders/tree/2e1b411) of 15 December 2026. AI tools helped write the service, its tests and this report. I use AI tools on your code only if you say yes first. Your report stays confidential.
 
 ## 1. Summary for whoever decides
 

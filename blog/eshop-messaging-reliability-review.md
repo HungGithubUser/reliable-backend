@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Code and tests: [eshop-reliability-review](https://github.com/HungGithubUser/eshop-reliability-review)
 
-When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test. For finding 3, the test shows the missing setting, not a lost message.
+When something fails, eShop's messaging can lose an event for good or apply it twice. Each of the four findings below is backed by a failing test. For finding 3, the test shows the missing setting, not a lost message.
 
 eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. Microsoft did not order this review. The findings matter if you copied the same code into a real system.
 

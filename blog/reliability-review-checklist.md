@@ -10,7 +10,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
-The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. It is my own, and this series had just spent six articles on exactly these patterns.
+The service in this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. It is my own, and this series had just spent six articles on exactly these patterns.
 
 The review still produced [seven findings](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html#findings), and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.
 

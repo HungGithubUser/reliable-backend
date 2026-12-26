@@ -15,7 +15,7 @@ Or write to hungduong150698@gmail.com. I reply to every email within one working
 
 **You work with me directly.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. The person on the first call is the person who reads your code. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
-**Check my work before you write.** I reviewed the messaging code of Microsoft's demo shop, eShop, and found four problems. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. It is my own project, made with AI tools; Microsoft did not order it. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
+**Check my work before you write.** A public example: my review of the messaging code of Microsoft's demo shop, eShop, found four problems. The [report and ten tests](https://github.com/HungGithubUser/eshop-reliability-review) are public. It is my own project, made with AI tools; Microsoft did not order it. There is also an [open pull request by someone else](https://github.com/dotnet/eShop/pull/1138) that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.
 
 ## What a review finds
 

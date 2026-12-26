@@ -96,7 +96,7 @@
   <h1>Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop</h1>
   <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/eshop-messaging-reliability-review">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Code and tests: <a href="https://github.com/HungGithubUser/eshop-reliability-review">eshop-reliability-review</a></p>
 
-<p class="lead">When something fails, eShop's messaging can lose an event for good or apply it twice. I reviewed that code as I would a client's, and backed each of the four findings below with a failing test. For finding 3, the test shows the missing setting, not a lost message.</p>
+<p class="lead">When something fails, eShop's messaging can lose an event for good or apply it twice. Each of the four findings below is backed by a failing test. For finding 3, the test shows the missing setting, not a lost message.</p>
 
 <p>eShop is Microsoft's reference app for .NET microservices: a demo, not a shop. Its authors say in the code that a real app should handle the first of these gaps differently, so this page shows a review method, not faults in their work. Microsoft did not order this review. The findings matter if you copied the same code into a real system.</p>
 <p>There is also an <a href="https://github.com/dotnet/eShop/pull/1138">open pull request by someone else</a> that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.</p>
