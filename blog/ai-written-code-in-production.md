@@ -14,7 +14,7 @@ An AI coding tool wrote the same booking and payment service 30 times. Each vers
 
 **With a friendly test payment provider, 29 of the 30 passed every test, every time.**
 
-**Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed all four payment and crash tests with this strict provider, and 14 charged the customer twice.** The other 11 ended with the right money, but the customer got errors first.
+**Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed all four payment and crash tests with this strict provider, and 14 charged the customer twice.** The other 11 ended with the right money in this test, but the customer got errors first. [In rarer cases these 11 charged twice too](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html#harder-cases).
 
 The double charge starts with a rare error at the provider, and needs a day in which nobody steps in. I simulated that day.
 
@@ -91,6 +91,8 @@ All 30 versions passed the crash test again. With the slow provider 7 failed ins
 | 14 of 30 | **Charged, but no booking.** A background job kept sending the same charge and never looked it up. When the provider had removed the key, the next repeat **charged the card a second time**. |
 
 I did not wait 24 hours. For these 14 versions I removed the keys after about 17 minutes, and read the code: nothing in it stops the repeats.
+
+**Added on 26 December: the other 11 can charge twice too, in rarer cases.** I forced two, again after "card charged, answer: error". In the first, the customer's app keeps asking until the provider has removed the key. In the second, the service is down until then, and the customer asks again when it is back. All 11 charged a second time in the second case, and 8 of them in the first, in all three runs. The 5 versions that look the charge up first charged once every time. Here too the keys were removed early, not after 24 hours. A day of asking or a day of downtime is rare; I did not measure how often it happens.
 
 13 of the 18 versions from the detailed request charged twice, against 1 of the 12 from the ordinary ticket. Both had the same wrong line about repeats, so that line alone does not explain it. None of the 12 ticket versions passed all four tests, against 5 of the 18. I do not know the reason.
 
