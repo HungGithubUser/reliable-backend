@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-27","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -165,7 +165,7 @@
 
 <h3 id="stay">If you stay on v8</h3>
 <ul>
-<li><strong>Use 8.5.13.</strong> <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">8.5.12 did not consume again after a reconnect that was never answered</a>.</li>
+<li><strong>Use 8.5.13, and pass <code>context.CancellationToken</code> into your work.</strong> <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html">8.5.12 did not consume again after a reconnect that was never answered</a>. On both versions, a handler that hangs and ignores the token <a href="masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html#hung-handler">can keep the other endpoints of its bus away</a> after a lost connection, while the bus reports <code>Healthy</code>. So alert on a queue with 0 consumers too.</li>
 <li><strong>Read the <a href="https://masstransit.massient.com/reference/change-log">v9 change log</a> each month.</strong> For each fix, ask if your service uses that part.</li>
 <li><strong>Run <code>dotnet list package --vulnerable --include-transitive</code> in CI.</strong> It finds published security advisories.</li>
 </ul>

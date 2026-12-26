@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-25
+- Updated: 2026-12-27
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html
 - Summary: If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.
@@ -122,9 +122,30 @@ The `ConsumeContext`'s token had been cancelled by the time the work finished. T
 
 MassTransit tried to reconnect only after the handlers in flight had returned, at 9.0 seconds after work that ended at 8.0, and in the heartbeat case at 31.0 seconds although the connection closed at 15.3. [The source](https://github.com/MassTransit/MassTransit/blob/v8.5.13/src/MassTransit/Transports/ConsumerAgent.cs) agrees: the old consumer waits for every running handler before it stops, with no time limit by default. So one handler that hangs can keep the whole endpoint from consuming after a broker restart. That is a second reason to pass the token.
 
-Before 8.5.13, reconnecting can also hang without a slow handler. In [a separate test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/StuckReconnectTests.cs), one reconnect was accepted, stayed open and was never answered. 8.5.12 was still not consuming after 75 seconds (5 of 5 runs). In longer local runs, 8.5.10 and 8.5.12 were still not consuming 10 minutes after the broker was reachable again (3 of 3 each). 8.5.13, with [the fix in RabbitMQ.Client 7.3.0](https://github.com/rabbitmq/rabbitmq-dotnet-client/pull/2104), recovered in every run, so upgrade.
+Before 8.5.13, reconnecting can also hang without a slow handler. In [a separate test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/StuckReconnectTests.cs), one reconnect was accepted, stayed open and was never answered. 8.5.12 was still not consuming after 75 seconds (5 of 5 runs). In longer local runs, 8.5.10 and 8.5.12 were still not consuming 10 minutes after the broker was reachable again (3 of 3 each). 8.5.13, with [the fix in RabbitMQ.Client 7.3.0](https://github.com/rabbitmq/rabbitmq-dotnet-client/pull/2104), recovered in every run, so upgrade. That does not help when a handler hangs: see [the next part](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html#hung-handler).
 
 The stuck bus reported `Degraded`, and an ASP.NET Core health endpoint answers 200 for that by default. Until you upgrade, alert when `Degraded` lasts for minutes, then restart the service. Do not use this check as a Kubernetes liveness probe: a long broker outage would restart every pod.
+
+### A handler that never ends can stop the other endpoints too
+
+A user [reported](https://github.com/MassTransit/MassTransit/discussions/6253) this for 8.5.13. In [my test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/HungConsumerReconnectTests.cs), one bus has two endpoints, and the handler of one hangs and ignores its token. Then the broker closes all connections, or restarts. This is what the other endpoint did in the next 120 seconds:
+
+| Version and fault | Back within 4 s | Back after 20 to 30 s | Not back |
+|---|---|---|---|
+| 8.5.12, connections closed | 19 of 25 | 2 | **4** |
+| 8.5.12, broker restart | 15 of 25 | 4 | **6** |
+| 8.5.13, connections closed | 0 of 10 | 4 | **6** |
+| 8.5.13, broker restart | 0 of 10 | 8 | **2** |
+
+So 8.5.12 often came back faster here. But in 9 of its 10 failed runs, the other endpoint still had no consumer 60 seconds after the hanging handler had ended. On 8.5.13, both endpoints were back about a second after the handler ended, in all 8 failed runs. Until then it can last: in one longer run, 8.5.13 was not back after 15 minutes. The endpoint with the hanging handler never had a consumer while the handler hung, on either version.
+
+**The bus reported `Healthy` in every run**, so also alert on a queue with 0 consumers. What helped on 8.5.13, when the connections were closed (10 runs each):
+
+- **Pass the token into the work:** both endpoints were consuming again after about a second.
+- **Give the slow consumer its own bus:** the other endpoint was back after about a second. The slow one still had no consumer.
+- **Stop waiting after a limit,** if the work cannot take a token: with `await work.WaitAsync(TimeSpan.FromSeconds(20))`, the other endpoint was back 19 to 26 seconds after the fault. The work itself goes on, so it can overlap with the second run. The timeout is an exception: without a retry policy, a run that reaches the limit on a working connection ends in the `_error` queue (not measured here).
+
+Half of the 8.5.13 runs used RabbitMQ.Client 7.3.0 and half 7.3.1, with the same counts. I did not test v9, which needs a license. The maintainer wrote in the same thread that 9.3.1 should address this.
 
 ## 2. Frozen for 20 seconds, default heartbeat: no duplicates in this test
 

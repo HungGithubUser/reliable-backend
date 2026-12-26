@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-28
+- Updated: 2026-12-27
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
 - Summary: MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.
 
@@ -72,7 +72,7 @@ Prices and licenses were read on 25 December 2026.
 
 ### If you stay on v8
 
-- **Use 8.5.13.** [8.5.12 did not consume again after a reconnect that was never answered](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html).
+- **Use 8.5.13, and pass `context.CancellationToken` into your work.** [8.5.12 did not consume again after a reconnect that was never answered](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html). On both versions, a handler that hangs and ignores the token [can keep the other endpoints of its bus away](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html#hung-handler) after a lost connection, while the bus reports `Healthy`. So alert on a queue with 0 consumers too.
 - **Read the [v9 change log](https://masstransit.massient.com/reference/change-log) each month.** For each fix, ask if your service uses that part.
 - **Run `dotnet list package --vulnerable --include-transitive` in CI.** It finds published security advisories.
 
