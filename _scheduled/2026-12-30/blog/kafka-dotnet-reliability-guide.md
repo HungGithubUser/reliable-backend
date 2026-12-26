@@ -109,7 +109,7 @@ This command does not show duplicates or a wrong order: see [processed twice](ht
 - [The consumer stays at a few thousand messages a second](https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-offset-commit-dotnet.html): a `Commit` per message capped it at 1,600–3,500. `StoreOffset` with a background commit does not wait for the broker.
 - [One partition cannot keep up](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html): run different keys in parallel, keep each key in order, and commit only up to the lowest message still running. With a 5 ms handler, one partition went 21 to 22 times faster.
 - [Events leave the outbox late](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html): the median wait was 106–110 ms with a poll every 200 ms, and about 1 ms with LISTEN/NOTIFY. But commits that notify run one at a time: about 1,000 a second on the test SSD, where 32 writers without the trigger reached 4,600 to 8,900.
-- [Should Debezium replace the relay?](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation, not from a test.
+- [Should Debezium replace the relay?](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation; the payload, heartbeats and the switch were tested with Debezium 3.8.
 
 ## The database behind the consumer fails
 

@@ -162,7 +162,7 @@ do not charge again with a new key.
 If still unclear after 23 hours, stop and alert a person.
 ```
 
-These rules follow Stripe's documentation; another provider can have others. I made the tested wording more general and added the first four lines and the last five, so this exact text is not tested. [The tested request](https://github.com/HungGithubUser/ai-code-production-test/blob/main/part-2/prompts/plain-real-rules.md) is public.
+These rules follow Stripe's documentation for API v1; another provider can have others. I made the tested wording more general and added the first four lines and the last five, so this exact text is not tested. [The tested request](https://github.com/HungGithubUser/ai-code-production-test/blob/main/part-2/prompts/plain-real-rules.md) is public.
 
 Why the last five lines? When the lookup finds nothing after an error, all 12 versions from the new request can charge again with a new key. If the lookup is late, the customer can pay twice. Mine was never late, but [Stripe's search can be](https://docs.stripe.com/search#data-freshness). Its list calls do not have that delay.
 

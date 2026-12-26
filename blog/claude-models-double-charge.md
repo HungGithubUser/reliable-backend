@@ -70,7 +70,7 @@ An `Idempotency-Key` is a label that marks a repeated request. These four lines 
   charges again.
 ```
 
-The names and error texts are those of my test provider. The rules follow [Stripe's documentation](https://docs.stripe.com/api/idempotent_requests). Put in what your provider's documentation says. My request also described a call that finds a charge by its reference; without such a call, the rules alone may not help.
+The names and error texts are those of my test provider. The rules follow [Stripe's documentation](https://docs.stripe.com/api/idempotent_requests) for API v1; API v2 handles repeats differently. Put in what your provider's documentation says. My request also described a call that finds a charge by its reference; without such a call, the rules alone may not help.
 
 **These lines state the rules that my tests check.** So the result shows that the models used rules they were given. It does not show that they find such rules themselves. I also did not test what happens if you only delete the wrong line.
 

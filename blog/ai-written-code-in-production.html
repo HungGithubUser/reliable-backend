@@ -221,7 +221,7 @@ A new charge can be missing from that call for:
 Until then, "nothing found" does not mean "not charged":
 do not charge again with a new key.
 If still unclear after 23 hours, stop and alert a person.</code></pre>
-<p>These rules follow Stripe's documentation; another provider can have others. I made the tested wording more general and added the first four lines and the last five, so this exact text is not tested. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/part-2/prompts/plain-real-rules.md">The tested request</a> is public.</p>
+<p>These rules follow Stripe's documentation for API v1; another provider can have others. I made the tested wording more general and added the first four lines and the last five, so this exact text is not tested. <a href="https://github.com/HungGithubUser/ai-code-production-test/blob/main/part-2/prompts/plain-real-rules.md">The tested request</a> is public.</p>
 <p>Why the last five lines? When the lookup finds nothing after an error, all 12 versions from the new request can charge again with a new key. If the lookup is late, the customer can pay twice. Mine was never late, but <a href="https://docs.stripe.com/search#data-freshness">Stripe's search can be</a>. Its list calls do not have that delay.</p>
 <p><b>Then ask your team:</b> "When a charge ends in an error, does our code look it up before it charges again? Can you show me the test?"</p>
 <h2 id="what-this-means-if-your-team-uses-ai-tools">What this means if your team uses AI tools</h2>

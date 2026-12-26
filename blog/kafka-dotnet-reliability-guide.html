@@ -97,7 +97,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka in .NET, tested: where messages get lost, duplicated or stuck","description":"Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -212,7 +212,7 @@ var producerConfig = new ProducerConfig
 <li><a href="kafka-consumer-offset-commit-dotnet.html">The consumer stays at a few thousand messages a second</a>: a <code>Commit</code> per message capped it at 1,600–3,500. <code>StoreOffset</code> with a background commit does not wait for the broker.</li>
 <li><a href="kafka-parallel-consumer-dotnet.html">One partition cannot keep up</a>: run different keys in parallel, keep each key in order, and commit only up to the lowest message still running. With a 5 ms handler, one partition went 21 to 22 times faster.</li>
 <li><a href="outbox-listen-notify-dotnet.html">Events leave the outbox late</a>: the median wait was 106–110 ms with a poll every 200 ms, and about 1 ms with LISTEN/NOTIFY. But commits that notify run one at a time: about 1,000 a second on the test SSD, where 32 writers without the trigger reached 4,600 to 8,900.</li>
-<li><a href="outbox-polling-vs-debezium-dotnet.html">Should Debezium replace the relay?</a> Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation, not from a test.</li>
+<li><a href="outbox-polling-vs-debezium-dotnet.html">Should Debezium replace the relay?</a> Usually only if your team already runs Kafka Connect. The Debezium side comes from its documentation; the payload, heartbeats and the switch were tested with Debezium 3.8.</li>
 </ul>
 
 <h2 id="database">The database behind the consumer fails</h2>
