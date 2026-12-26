@@ -27,7 +27,7 @@ The button opens an email to hungduong150698@gmail.com. Asking is free. I reply 
 
 ### Two services · $300
 
-**An order is paid in one system and missing in the other.** The bug crosses two services, or a queue and a database. 7 days.
+**An order is paid in one system and missing in the other.** The bug crosses two services, or a queue and a database. 14 days, or 7 if I may use AI tools.
 
 For a slow page, we first agree what "fast enough" means. A double charge through a payment company costs $150 when only your own code has to change. Not sure which one fits? Ask before you order. Upwork adds its own client fee to these prices.
 
@@ -41,6 +41,7 @@ The page loaded every invoice ever made to show the few that were not paid. Thes
 
 - [The slow page in the picture](https://github.com/HungGithubUser/dotnet-slow-page-bugfix) (.NET)
 - [One payment that was sometimes counted twice](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) (Ruby on Rails)
+- [A gift card that was sometimes added twice](https://github.com/HungGithubUser/node-added-twice-bugfix) (Node.js/TypeScript and PostgreSQL)
 - [A sales report that missed its last day](https://github.com/HungGithubUser/node-missing-last-day-bugfix) (Node.js/TypeScript and PostgreSQL)
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)

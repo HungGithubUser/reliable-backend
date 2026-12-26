@@ -37,7 +37,7 @@ An extra .NET developer for 15–20 hours a week, without hiring. You deal with 
 
 Tell me what goes wrong; you do not need to know the cause. You get a test that fails because of the bug, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.
 
-$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (10 days, or 5 if I may use AI tools) · $300 across two services (7 days) · [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (10 days, or 5 if I may use AI tools) · $300 across two services (14 days, or 7 if I may use AI tools) · [How it works and an example](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
 
 ### One-week review of a .NET service
 

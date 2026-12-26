@@ -116,7 +116,7 @@ For your developer: [the technical version, with the test](https://hunggithubuse
 
 ## What it costs with me
 
-I find and fix one bug for a fixed price: **$60** (3 days) if you can make it happen whenever you want, **$150** (10 days, or 5 if I may use AI tools) if it only happens sometimes, **$300** (7 days) if it crosses two services, or a queue and a database. Not sure? Ask before you order.
+I find and fix one bug for a fixed price: **$60** (3 days) if you can make it happen whenever you want, **$150** (10 days, or 5 if I may use AI tools) if it only happens sometimes, **$300** (14 days, or 7 if I may use AI tools) if it crosses two services, or a queue and a database. Not sure? Ask before you order.
 
 You get a test that fails first, then the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee. The order goes through Upwork.
 
