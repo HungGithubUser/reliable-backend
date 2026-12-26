@@ -139,11 +139,13 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         // One relay at a time. The lock ends with the transaction. 42: any number that nothing else in this database locks.
-        // The settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        // The tcp settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        // The last one ends it after 5 minutes if this app freezes. It also replaces a limit on the server that is too short for a batch.
         await using var getLock = new NpgsqlCommand("""
             select pg_try_advisory_xact_lock(42),
                    set_config('tcp_keepalives_idle', '10', true), set_config('tcp_keepalives_interval', '5', true),
-                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true)
+                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true),
+                   set_config('idle_in_transaction_session_timeout', '5min', true)
             """, conn, tx);
         if (await getLock.ExecuteScalarAsync(ct) is not true) return 0;
 

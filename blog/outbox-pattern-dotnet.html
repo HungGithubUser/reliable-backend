@@ -92,7 +92,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET: complete code, tested by breaking it · Reliable Backend","description":"One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"The outbox pattern in .NET: complete code, tested by breaking it · Reliable Backend","description":"One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.","url":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html","datePublished":"2026-12-15","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -311,11 +311,13 @@ class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         // One relay at a time. The lock ends with the transaction. 42: any number that nothing else in this database locks.
-        // The settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        // The tcp settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        // The last one ends it after 5 minutes if this app freezes. It also replaces a limit on the server that is too short for a batch.
         await using var getLock = new NpgsqlCommand(&quot;&quot;&quot;
             select pg_try_advisory_xact_lock(42),
                    set_config('tcp_keepalives_idle', '10', true), set_config('tcp_keepalives_interval', '5', true),
-                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true)
+                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true),
+                   set_config('idle_in_transaction_session_timeout', '5min', true)
             &quot;&quot;&quot;, conn, tx);
         if (await getLock.ExecuteScalarAsync(ct) is not true) return 0;
 
@@ -362,7 +364,8 @@ class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
 </code></pre>
 <ul>
 <li><strong>One relay at a time.</strong> Two instances, or one rolling deploy, already give you two relays, and they could send two messages of one order in the wrong order. So a relay first asks for <code>pg_try_advisory_xact_lock</code>, and skips the batch if another one has it. All advisory locks in a database share the same numbers. If something else holds yours, such as a <a href="postgresql-advisory-lock-leader-election-dotnet.html">leader election</a>, this relay sends nothing and logs nothing.</li>
-<li><strong>A time limit on that lock.</strong> If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four <code>set_config</code> settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs">VanishedRelayTests.cs</a>). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.</li>
+<li><strong>A time limit on that lock.</strong> If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four <code>tcp</code> settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test (<a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs">VanishedRelayTests.cs</a>). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.</li>
+<li><strong>A time limit on one batch.</strong> While the relay waits for Kafka, its transaction is open and idle. Some servers end such a session after a few seconds, with <a href="https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-IDLE-IN-TRANSACTION-SESSION-TIMEOUT"><code>idle_in_transaction_session_timeout</code></a>. With a limit of 5 seconds and a batch that needed about 10, the relay without its own limit sent the same messages again and again, and marked none. The fifth setting gives this transaction its own limit of 5 minutes. Do not switch the limit off: a relay that freezes would keep the lock, stop the other relays and keep <code>VACUUM</code> from cleaning up. If your batches can take longer than 5 minutes, make them smaller.</li>
 <li><strong>Stop at the first failure.</strong> If message 3 of 10 fails, 1 and 2 are marked, and 4 to 10 wait. Otherwise "paid" could arrive before "placed".</li>
 <li><strong>Mark after sending, never before.</strong> A crash in between sends the message again. The other way round, it would be lost.</li>
 <li><strong>A normal stop still marks what was sent.</strong> So the last two calls do not take <code>ct</code>. When I stopped the app in the middle of 100 messages, only the last one was sent twice. With a frozen database, the app ended after 30 seconds, .NET's default <code>ShutdownTimeout</code>. The batch then goes out again, and nothing is lost (6 runs each).</li>
@@ -457,6 +460,8 @@ class ShopDb(DbContextOptions&lt;ShopDb&gt; options) : DbContext(options)
 <tr><td>All 240 rows marked as unsent, as after a crash between send and mark</td><td>All were sent again, and the consumer skipped them all</td></tr>
 <tr><td>Process killed (<code>kill -9</code>) while the relay worked through 3,000 rows</td><td>Nothing was lost. After the restart, 53 to 80 messages were sent a second time and skipped.</td></tr>
 <tr><td>Two instances, 100 orders on each at the same time</td><td>400 messages applied once, each order in the right order</td></tr>
+<tr><td>A server that ends idle transactions after 5 seconds, and a batch of 100 that needs about 10 (26 December)</td><td>100 messages sent and applied once. Without the relay's own limit: none marked after 40 seconds, and each one sent five times in the end</td></tr>
+<tr><td>The relay frozen in the middle of a batch, with a second one running (26 December)</td><td>The second one took over after about 5 minutes. Without the limit, it was still waiting after more than 7 minutes, when the test ended</td></tr>
 </tbody>
 </table></div>
 <p>Two of them take you a minute. Freeze Kafka, place an order, and wake Kafka up:</p>
@@ -514,7 +519,8 @@ docker unpause outbox-kafka
 <p><em>I offer reliability reviews and part-time backend work for .NET teams. More at <a href="https://hunggithubuser.github.io">hunggithubuser.github.io</a>.</em></p>
 
 <p>Related: <a href="wolverine-durable-outbox-rabbitmq-outage-dotnet.html">Wolverine's durable outbox delivered 200 of 200 through a RabbitMQ outage</a>, and what its Inline and Buffered modes lost.</p>
-<p id="corrections">Correction, 25 December 2026: a normal stop, such as a deploy, in the middle of a batch undid the marks, so every message of that batch that was already sent went out again. The consumer skipped them, and nothing was lost. If you copied the relay before, copy the end of <code>PublishBatchAsync</code> again, from <code>catch</code> on: changing only the two tokens does not help.</p>
+<p id="corrections">Correction, 26 December 2026: on a server with a short <code>idle_in_transaction_session_timeout</code>, a slow batch was sent again and again and never marked. The consumer skipped the copies, and nothing was lost. The relay now sets its own limit of 5 minutes. If you copied it before, copy its first query again.</p>
+<p>Correction, 25 December 2026: a normal stop, such as a deploy, in the middle of a batch undid the marks, so every message of that batch that was already sent went out again. The consumer skipped them, and nothing was lost. If you copied the relay before, copy the end of <code>PublishBatchAsync</code> again, from <code>catch</code> on: changing only the two tokens does not help.</p>
 <p>Rewritten, 25 December 2026: the samples were shortened parts of reliable-orders; they are now one complete file with EF Core. Its relay marks the messages that did go out before a failure; the earlier sample sent those again.</p>
 <p>Correction, 23 December 2026: the relay query was <code>order by created_at, id</code>, which can swap events written in one transaction; the table now has a <code>seq</code> identity column and the relay orders by it. The producer settings now include <code>MessageTimeoutMs</code>: without it, a publish to an unreachable broker hangs for 5 minutes with the relay's transaction open.</p>
 <p>Second correction, 23 December 2026: the throughput table was first measured on a PostgreSQL started by Testcontainers for .NET, which turns off <code>fsync</code>, <code>full_page_writes</code> and <code>synchronous_commit</code> by default. The table now has a new measurement with all three on. The settings changed little: in the same session, only the pipelined relay with batches of 100 was clearly slower with them on. All numbers were lower than in the first version because the machine was busier. Since then the table was replaced once more: it now shows the six runs on GitHub's machines.</p>

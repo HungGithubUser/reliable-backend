@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/idemp
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-25
+- Updated: 2026-12-26
 - Tested: Tested with crashes
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html
 - Summary: Find out why your Kafka consumer handled an order twice, and stop it: the message id in the same transaction, with EF Core or Npgsql. Tested with crashes.
@@ -113,7 +113,7 @@ With PostgreSQL stopped for 25 seconds, all 300 messages were also applied once 
 
 The third row is the trap. The unique key protects your own table: the second copy fails when it saves the id. But by then it has already called the API. A stricter isolation level does not help: with a `select` first, the refund was made twice at Read Committed, Repeatable Read and Serializable alike.
 
-**One limit:** if a copy freezes inside its transaction, the other one waits for it. In a test it waited for the whole 10 seconds of the freeze. With `idle_in_transaction_session_timeout` at 3 seconds on the server, it went on after 3 seconds, and the frozen copy could not commit any more (3 of 3 runs each). Set it longer than the longest pause in your transaction, such as an API call. A value for the whole server also ends an [outbox relay](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#relay) that needs longer than that to publish a batch: nothing is marked as sent, and the same messages go out again, every time. So set it only for the database role of this consumer, and let the relay use another role.
+**One limit:** if a copy freezes inside its transaction, the other one waits for it. In a test it waited for the whole 10 seconds of the freeze. With `idle_in_transaction_session_timeout` at 3 seconds on the server, it went on after 3 seconds, and the frozen copy could not commit any more (3 of 3 runs each). Set it longer than the longest pause in your transaction, such as an API call. A value for the whole server also ends an outbox relay that needs longer than that to publish a batch: nothing is marked as sent, and the same messages go out again, every time. So set it only for the database role of this consumer, or let the relay set its own limit, as [this one](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#relay) does.
 
 ## Refunds, emails and other calls
 

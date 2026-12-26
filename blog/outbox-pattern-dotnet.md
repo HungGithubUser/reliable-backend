@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 
 - Author: Duong Quang Hung
 - Published: 2026-12-15
-- Updated: 2026-12-25
+- Updated: 2026-12-26
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html
 - Summary: One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.
 
@@ -228,11 +228,13 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         // One relay at a time. The lock ends with the transaction. 42: any number that nothing else in this database locks.
-        // The settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        // The tcp settings end it after about 30 s if this machine vanishes; with Linux defaults that takes about 2 hours.
+        // The last one ends it after 5 minutes if this app freezes. It also replaces a limit on the server that is too short for a batch.
         await using var getLock = new NpgsqlCommand("""
             select pg_try_advisory_xact_lock(42),
                    set_config('tcp_keepalives_idle', '10', true), set_config('tcp_keepalives_interval', '5', true),
-                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true)
+                   set_config('tcp_keepalives_count', '4', true), set_config('tcp_user_timeout', '30000', true),
+                   set_config('idle_in_transaction_session_timeout', '5min', true)
             """, conn, tx);
         if (await getLock.ExecuteScalarAsync(ct) is not true) return 0;
 
@@ -279,7 +281,8 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
 ```
 
 - **One relay at a time.** Two instances, or one rolling deploy, already give you two relays, and they could send two messages of one order in the wrong order. So a relay first asks for `pg_try_advisory_xact_lock`, and skips the batch if another one has it. All advisory locks in a database share the same numbers. If something else holds yours, such as a [leader election](https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html), this relay sends nothing and logs nothing.
-- **A time limit on that lock.** If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four `set_config` settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test ([VanishedRelayTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs)). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.
+- **A time limit on that lock.** If the machine that holds it vanishes without closing its connection, PostgreSQL keeps the lock for about two hours with Linux defaults, and nothing is sent. With the four `tcp` settings, which the repo's relay uses too, another replica took over after about 31 seconds in the repo's test ([VanishedRelayTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/VanishedRelayTests.cs)). Behind PgBouncer they only watch the pooler, so set its own TCP settings too.
+- **A time limit on one batch.** While the relay waits for Kafka, its transaction is open and idle. Some servers end such a session after a few seconds, with [`idle_in_transaction_session_timeout`](https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-IDLE-IN-TRANSACTION-SESSION-TIMEOUT). With a limit of 5 seconds and a batch that needed about 10, the relay without its own limit sent the same messages again and again, and marked none. The fifth setting gives this transaction its own limit of 5 minutes. Do not switch the limit off: a relay that freezes would keep the lock, stop the other relays and keep `VACUUM` from cleaning up. If your batches can take longer than 5 minutes, make them smaller.
 - **Stop at the first failure.** If message 3 of 10 fails, 1 and 2 are marked, and 4 to 10 wait. Otherwise "paid" could arrive before "placed".
 - **Mark after sending, never before.** A crash in between sends the message again. The other way round, it would be lost.
 - **A normal stop still marks what was sent.** So the last two calls do not take `ct`. When I stopped the app in the middle of 100 messages, only the last one was sent twice. With a frozen database, the app ended after 30 seconds, .NET's default `ShutdownTimeout`. The batch then goes out again, and nothing is lost (6 runs each).
@@ -385,6 +388,8 @@ Mocks hide exactly the failures an outbox exists for. So a script ran the file a
 | All 240 rows marked as unsent, as after a crash between send and mark | All were sent again, and the consumer skipped them all |
 | Process killed (`kill -9`) while the relay worked through 3,000 rows | Nothing was lost. After the restart, 53 to 80 messages were sent a second time and skipped. |
 | Two instances, 100 orders on each at the same time | 400 messages applied once, each order in the right order |
+| A server that ends idle transactions after 5 seconds, and a batch of 100 that needs about 10 (26 December) | 100 messages sent and applied once. Without the relay's own limit: none marked after 40 seconds, and each one sent five times in the end |
+| The relay frozen in the middle of a batch, with a second one running (26 December) | The second one took over after about 5 minutes. Without the limit, it was still waiting after more than 7 minutes, when the test ended |
 
 Two of them take you a minute. Freeze Kafka, place an order, and wake Kafka up:
 
@@ -453,6 +458,8 @@ A larger version, event-sourced, with parking, dead letters, cleanup, metrics an
 *I offer reliability reviews and part-time backend work for .NET teams. More at [hunggithubuser.github.io](https://hunggithubuser.github.io/).*
 
 Related: [Wolverine's durable outbox delivered 200 of 200 through a RabbitMQ outage](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html), and what its Inline and Buffered modes lost.
+
+Correction, 26 December 2026: on a server with a short `idle_in_transaction_session_timeout`, a slow batch was sent again and again and never marked. The consumer skipped the copies, and nothing was lost. The relay now sets its own limit of 5 minutes. If you copied it before, copy its first query again.
 
 Correction, 25 December 2026: a normal stop, such as a deploy, in the middle of a batch undid the marks, so every message of that batch that was already sent went out again. The consumer skipped them, and nothing was lost. If you copied the relay before, copy the end of `PublishBatchAsync` again, from `catch` on: changing only the two tokens does not help.
 
