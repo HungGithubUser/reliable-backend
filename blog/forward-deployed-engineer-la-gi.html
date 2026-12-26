@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forward deployed engineer là gì? Góc nhìn của một dev .NET ở Việt Nam</title>
+<meta name="description" content="Forward deployed engineer làm gì, 262 tin tuyển dụng yêu cầu gì, dev .NET ở Việt Nam đã có gì, còn thiếu gì và nên làm project nào trước.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html">
+<link rel="alternate" hreflang="vi" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html">
+<link rel="alternate" hreflang="en" href="https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html">
+<link rel="alternate" hreflang="x-default" href="https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Forward deployed engineer là gì? Góc nhìn của một dev .NET ở Việt Nam">
+<meta property="og:description" content="Forward deployed engineer làm gì, 262 tin tuyển dụng yêu cầu gì, dev .NET ở Việt Nam đã có gì, còn thiếu gì và nên làm project nào trước.">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-fde-adverts.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. Dương Quang Hưng, backend engineer .NET.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Forward deployed engineer là gì? Góc nhìn của một dev .NET ở Việt Nam","description":"Forward deployed engineer làm gì, 262 tin tuyển dụng yêu cầu gì, dev .NET ở Việt Nam đã có gì, còn thiếu gì và nên làm project nào trước.","url":"https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html","datePublished":"2026-12-26","dateModified":"2026-12-26","inLanguage":"vi","author":{"@type":"Person","name":"Dương Quang Hưng","url":"https://hunggithubuser.github.io/reliable-backend/"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../index.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Forward deployed engineer là gì? Đếm thử 262 tin tuyển dụng, chỉ một tin nhắc đến C#</h1>
+  <p class="meta">Dương Quang Hưng · 26/12/2026</p>
+<p>Forward deployed engineer (FDE), hiểu nôm na là kỹ sư được cử đến làm cùng khách hàng, viết phần mềm ngay trong môi trường của họ: hỏi xem họ đang vướng ở đâu, quyết định nên làm gì, nối vào hệ thống họ đang có, rồi theo đến khi chạy được trên production. Hiện nay phần việc đó thường là đưa AI vào quy trình có sẵn.</p>
+<p>Khác với backend developer thông thường, bạn không chờ ticket đã viết rõ yêu cầu. Khác với người chỉ tư vấn, bạn tự viết code và chịu trách nhiệm khi nó hỏng. Mỗi công ty hiểu chức danh này một kiểu, nên hãy đọc kỹ mô tả công việc.</p>
+<p><b>Nói ngắn gọn cho dev .NET: phần tích hợp và xử lý lỗi thì bạn đã quen. Phần thường còn thiếu là Python, một tính năng AI có đo tỷ lệ sai, và kinh nghiệm làm việc trực tiếp với khách hàng.</b></p>
+<p>Mình là backend engineer .NET ở TP. Hồ Chí Minh. Mình chưa từng giữ chức danh FDE, và mình làm từ xa. Vì vậy bài này dựa trên tin tuyển dụng và code mình tự thử, không phải kinh nghiệm của người trong nghề.</p>
+
+<h2 id="tin-tuyen-dung">262 tin tuyển dụng yêu cầu gì?</h2>
+<p>Ngày 25/12/2026, mình dùng script tìm từ khoá trong tin tuyển dụng của một số công ty AI và phần mềm do mình tự chọn. 23 công ty có tin FDE, tổng cộng 262 tin khác nhau. Một tin có thể nhắc nhiều ngôn ngữ:</p>
+<table>
+<tr><th>Ngôn ngữ</th><th>Số tin có nhắc đến</th></tr>
+<tr><td>Python</td><td>215</td></tr>
+<tr><td>TypeScript hoặc JavaScript</td><td>153</td></tr>
+<tr><td>Java</td><td>86</td></tr>
+<tr><td>C++</td><td>56</td></tr>
+<tr><td>SQL</td><td>51</td></tr>
+<tr><td><b>C# hoặc .NET</b></td><td><b>1</b></td></tr>
+</table>
+<p>Tin duy nhất đó là <a href="https://jobs.lever.co/palantir/96a0ce26-cf84-4fa8-934b-acc4363620b2">một vị trí mixed reality của Palantir</a>. Đây không phải toàn bộ thị trường, và đếm bằng từ khoá thì có thể sót. Vẫn có nơi cần .NET, như <a href="https://careers.ta.com/companies/ifs/jobs/92121214-forward-deployed-engineer">IFS ở London</a> hồi tháng 9/2026. Nhưng nếu chỉ biết C#, bạn sẽ có rất ít lựa chọn.</p>
+<p>Ngoài ngôn ngữ thì sao? <a href="https://thefdebook.com/blog/fde-job-market-december-2026.html">Một thống kê khác trên 1.412 vị trí</a> (tác giả có bán sách về nghề này, và không phải vị trí nào cũng là kỹ sư) cho thấy 70% nhắc đến khả năng trao đổi với cả người không làm kỹ thuật, 65% nhắc đến việc tìm hiểu nhu cầu khách hàng, 64% nhắc đến API và tích hợp.</p>
+
+<h2 id="viet-nam">Ở Việt Nam đã có ai tuyển chưa?</h2>
+<p>Có, nhưng trong 262 tin trên thì không tin nào nhắc đến Việt Nam. Mình tìm thêm và đọc được vài tin trong nước, đều đã hết hạn nộp hồ sơ. Dưới đây là ba tin nêu yêu cầu rõ nhất. Hai tin ghi rõ là làm tại chỗ, tin của Healthy Care chỉ ghi địa chỉ văn phòng:</p>
+<ul>
+<li><a href="https://vn.joboko.com/viec-lam-forward-deployed-engineer-fde-xvi6842483">Rockship, TP. Hồ Chí Minh</a>: từ 1 năm kinh nghiệm, biết cơ bản Python, JavaScript/TypeScript hoặc ngôn ngữ tương tự, đã dùng qua LLM.</li>
+<li><a href="https://vn.joboko.com/viec-lam-forward-deployed-engineer-fde-ai-operation-engineer-xvi6854061">Healthy Care Việt Nam, TP. Hồ Chí Minh</a>: 2–3 năm kinh nghiệm, vững Python, đã làm với LLM và AI agent.</li>
+<li><a href="https://vn.joboko.com/viec-lam-senior-forward-deployed-engineer-at-a-5b-hyper-growth-ai-pioneer-xvi6701838">Một công ty AI không nêu tên</a>: từ 4 năm kinh nghiệm, từng tích hợp API và cloud; biết TypeScript, Go hoặc Python là điểm cộng.</li>
+</ul>
+<p>Không tin nào nhắc đến .NET, và cả ba đều ghi lương thoả thuận. Ba tin thì quá ít để kết luận về thị trường. Khi tìm việc, bạn thử thêm từ khoá "solution engineer" và "implementation engineer".</p>
+
+<h2 id="da-co-va-con-thieu">Dev .NET đã có gì, còn thiếu gì?</h2>
+<p><b>Những thứ dùng lại được:</b></p>
+<ul>
+<li><b>Tích hợp với hệ thống cũ.</b> API thiếu tài liệu, file định dạng lạ, database không ai dám sửa: nếu từng bảo trì hệ thống .NET lâu năm, bạn đã gặp những thứ này.</li>
+<li><b>Xử lý lỗi.</b> Timeout, retry, message trùng, service chết giữa chừng. Tính năng AI nào có ghi dữ liệu cũng phải xử lý hết những chuyện này.</li>
+<li><b>Không tin input.</b> Hãy coi câu trả lời của model như input từ bên ngoài: phải validate rồi mới cho ghi vào hệ thống.</li>
+</ul>
+<p><b>Những thứ thường còn thiếu:</b></p>
+<ul>
+<li><b>Python.</b> Chưa cần thành chuyên gia, nhưng nên có một tool nhỏ chạy được. Bản thân mình có dùng Python trong công việc, nhưng chưa làm web app bằng Python.</li>
+<li><b>Đo chất lượng AI (evals).</b> Unit test chỉ cho biết pass hay fail. Với model, bạn cần một bộ ví dụ có sẵn đáp án để đếm xem nó sai bao nhiêu lần.</li>
+<li><b>Làm việc trực tiếp với khách hàng.</b> Nếu yêu cầu luôn đến tay bạn qua BA hoặc PM, đây có thể là phần bạn thiếu nhiều nhất. Hãy xin vào một buổi họp với người dùng, tự ghi lại vấn đề rồi gửi họ xác nhận.</li>
+</ul>
+<p>Bảng so sánh chi tiết, gồm cả những chỗ mình còn thiếu, nằm trong <a hreflang="en" href="dotnet-forward-deployed-engineer.html">bài tiếng Anh</a>.</p>
+
+<h2 id="remote-va-cong-tac">"Remote" và "travel" nghĩa là gì khi bạn ở Việt Nam?</h2>
+<p><b>Remote thường không có nghĩa là ở đâu cũng được.</b> Trong 262 tin, phần lớn tin remote ghi kèm một nước hoặc khu vực. Ví dụ, Chalk có một vị trí <a href="https://jobs.ashbyhq.com/chalk/9f25940e-9462-46c1-b992-6211ba4e8f52">remote, nhưng phải ở Singapore</a>. Trước khi nộp, hãy hỏi thẳng: "Công ty có nhận người đang sống ở Việt Nam không, và ký loại hợp đồng nào?"</p>
+<p><b>Gần Việt Nam nhất là Singapore, với 6 tin.</b> <a href="https://jobs.ashbyhq.com/openai/4c078f82-93b9-427c-8fd8-95de198884b4">OpenAI</a> yêu cầu lên văn phòng 3 ngày mỗi tuần và đi công tác 50% thời gian, có hỗ trợ chuyển chỗ ở. <a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992741003">Telnyx</a> cần người ở Singapore hoặc sẵn sàng chuyển sang đó, làm hybrid và đi công tác trong khu vực Đông Nam Á. Tin này cũng yêu cầu được phép làm việc ở Singapore, hoặc đủ điều kiện để công ty bảo lãnh.</p>
+<p><b>Đi công tác còn vướng visa.</b> Chẳng hạn, người mang hộ chiếu Việt Nam <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02018R1806-20251230">phải có visa để vào khối Schengen</a>. Hãy hỏi trước mỗi tháng phải đi bao nhiêu ngày và đến những nước nào.</p>
+<p><b>Nhớ tính cả chuyện múi giờ.</b> Vào mùa đông, 9 giờ sáng ở Berlin là 15 giờ ở Việt Nam, còn 9 giờ sáng ở New York là 21 giờ.</p>
+<p>Nếu không đi được nhiều, bạn có thể nhắm đến phần backend và tích hợp trong dự án AI, thay vì chức danh FDE. Mình cũng chọn hướng đó.</p>
+
+<h2 id="lam-gi-truoc">Nên làm gì trước?</h2>
+<p>Làm một project nhỏ, công khai: dùng AI để nhập dữ liệu vào một hệ thống cũ, rồi cố tình gây lỗi xem chuyện gì xảy ra. Mình đã thử với bài toán nhập đơn hàng từ email: model đọc email và đề xuất đơn, code C# kiểm tra, rồi mới nhập vào một hệ thống cũ giả lập. Chỗ nào không chắc thì chuyển cho người xử lý.</p>
+<p>Bộ thử có 30 email tự soạn, một model đọc mỗi email 3 lần, tổng cộng 90 lượt:</p>
+<ul>
+<li>28 lượt nhập đúng;</li>
+<li>61 lượt chuyển cho người xử lý, trong đó 14 lượt thật ra không cần;</li>
+<li><b>1 lượt nhập sai</b>: khách đặt găng tay mà không ghi size, model tự chọn size M;</li>
+<li>không mất đơn nào.</li>
+</ul>
+<p>Chừng đó chưa đủ để nói ngoài thực tế model sai bao nhiêu phần trăm. Còn một lỗi rất quen với dân backend: hệ thống cũ đã lưu đơn nhưng lại timeout. Mình cố tình tạo lỗi này 50 lần. Nếu bỏ bước kiểm tra đơn đã có chưa trước khi gửi lại, cả 50 lần đều ra hai đơn.</p>
+<p>Code ở đây: <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet">ai-agent-old-order-system-dotnet on GitHub</a>. Bạn cần Docker và .NET 10 SDK, không cần API key vì câu trả lời của model đã được lưu sẵn.</p>
+<p>Muốn tự làm, bạn có thể đi theo thứ tự này:</p>
+<ol>
+<li>Gọi model từ C# và nhận về <a hreflang="en" href="https://learn.microsoft.com/en-us/dotnet/ai/quickstarts/structured-output">dữ liệu có kiểu rõ ràng</a> (tài liệu của Microsoft, tiếng Anh).</li>
+<li>Viết khoảng 20 ví dụ kèm đáp án <b>trước</b> khi chạy model lần đầu.</li>
+<li>Công bố bốn con số: nhập đúng, chuyển cho người, nhập sai, bị mất. Kết quả không đẹp cũng nên công bố.</li>
+<li>Viết lại script đếm kết quả bằng Python.</li>
+</ol>
+<p>Nếu chưa từng làm FDE thì đừng ghi chức danh đó vào CV. Kể rằng bạn đã nối hai hệ thống nào với nhau, và chuyện gì xảy ra khi một bên gặp sự cố, sẽ thuyết phục hơn nhiều.</p>
+<hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
+<p>Mình nhận làm phần backend và tích hợp của những dự án như vậy, từ xa và bán thời gian: <a href="../index.html" data-goatcounter-click="services/forward-deployed-engineer-la-gi">dịch vụ và giá</a>.</p>
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Bài viết có dùng công cụ AI.</p>
+  </article>
+<aside class="author"><img src="../hung.jpg" alt="Dương Quang Hưng" width="56" height="56"><div><b>Về tác giả.</b> Dương Quang Hưng là backend engineer .NET ở TP. Hồ Chí Minh. Tại Thoughtworks, Hưng là backend lead, xây dựng pipeline phát hiện gian lận hoàn tiền dùng Kafka cho một công ty bán lẻ điện ở Úc; sau đó làm luồng đặt xe và huỷ đặt xe tại Ascenda.</div></aside>
+  <section class="fb" id="fb">
+    <b>Bài này có ích cho bạn không?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Có</button><button type="button" data-v="down">👎 Chưa hẳn</button></div>
+    <div class="fb-thanks" hidden>Cảm ơn bạn! <a id="fb-more" href="#" data-goatcounter-click="feedback/forward-deployed-engineer-la-gi/mail">Kể mình nghe bài còn thiếu gì, hoặc nên viết gì tiếp</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Góp ý: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Dương Quang Hưng · TP. Hồ Chí Minh · Có việc backend cần hỗ trợ? <a href="mailto:hungduong150698@gmail.com?subject=C%E1%BA%A7n%20h%E1%BB%97%20tr%E1%BB%A3%20backend" data-goatcounter-click="contact/blog-forward-deployed-engineer-la-gi-mail">Gửi email cho mình</a> · <a href="../index.html">Dịch vụ</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

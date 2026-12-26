@@ -148,3 +148,4 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - No code[Is the bug really fixed? Ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html) 23 Dec 2026
 - No code[Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) 23 Dec 2026
 - No code[Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
+- No code[Your AI feature must work with an older system: hire, firm, contractor or nobody? A table, published prices and five questions to ask](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html) 26 Dec 2026

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do you need a forward deployed engineer, or one connection with an end date?</title>
+<meta name="description" content="A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Do you need a forward deployed engineer, or one connection with an end date?">
+<meta property="og:description" content="A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Do you need a forward deployed engineer, or one connection with an end date?","description":"A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist.","url":"https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html","datePublished":"2026-12-26","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>Do you need a forward deployed engineer, or one connection with an end date?</h1>
+  <p class="meta">Duong Quang Hung · 26 December 2026</p>
+<p>Your AI feature works in the demo. Now it must read from, or write to, an older system, such as an ERP: your customer's or your own. Somebody tells you to get a "forward deployed engineer", an engineer who works inside the customer's company until your product runs there.</p>
+<p><b>Hire one if this work comes back with every new customer. If it is one connection to one system, buy that connection, with an end date. If a person still checks everything the AI does, you may need nobody yet.</b></p>
+<p>I sell one of the options below: part-time integration work and checks. So I also say where I am the wrong choice.</p>
+
+<h2 id="decide">Find your situation</h2>
+<p>Start at the top and stop at the first row that is true for you.</p>
+<div style="overflow-x:auto"><table style="min-width:620px">
+<tr><th>Your situation</th><th>What fits</th><th>Why</th></tr>
+<tr><td>Nobody can say yet what the AI should do for the customer</td><td><b>Not integration work</b></td><td>First, someone must sit with the users. That can be you</td></tr>
+<tr><td>The AI only drafts, and a person enters the result. Or no customer has asked for the connection yet</td><td><b>Nothing yet</b></td><td>That person is your protection. Count how often they correct the AI.</td></tr>
+<tr><td>The older system already has a ready-made connection that does what you need</td><td><b>Nothing, or a few days of your own developer</b></td><td>Ask the system's supplier and your customer's IT team. Try it with a test account before you pay for a new one</td></tr>
+<tr><td>Your developer knows the older system and has the time</td><td><b>Your own developer, plus an outside check</b></td><td>The knowledge stays with you. Someone else looks for what the builder missed</td></tr>
+<tr><td>One connection, a clear result, and nobody free to build it</td><td><b>A contractor</b></td><td>The work ends. You need someone on your side who can answer questions and accept the result</td></tr>
+<tr><td>A signed customer is waiting, with a security review, their own cloud and several systems</td><td><b>A specialist firm</b></td><td>This is more than one person's work, and you may have nobody to manage it</td></tr>
+<tr><td>Every new customer needs this, and the work starts to look the same</td><td><b>Hire one</b></td><td>What they learn at one customer improves your product for the next</td></tr>
+</table></div>
+<p>If you are about to hire, check the job first. The investor First Round says some founders who ask for this role find that they need <a href="https://review.firstround.com/so-you-want-to-hire-a-forward-deployed-engineer/">"either a formal software engineer or a post-sales role"</a>: somebody who sets up the finished product for customers.</p>
+
+<h2 id="prices">What each option costs</h2>
+<p>I read these pages on 25 December 2026. They show asking prices and advertised salaries, not what anybody paid. The rows are not the same amount of work.</p>
+<div style="overflow-x:auto"><table style="min-width:620px">
+<tr><th>Option</th><th>Published price</th><th>What it says you get</th></tr>
+<tr><td rowspan="2">Hire</td><td><a href="https://jobs.ashbyhq.com/sardine/ae38f6b8-91c6-4914-9113-e146813e2b28">£70,000–90,000</a> a year</td><td>One advert, at Sardine: connecting customers to its product, remote from the UK or EU. Bonus, shares and employer costs come on top</td></tr>
+<tr><td><a href="https://thefdebook.com/blog/fde-job-market-december-2026.html">$200,000</a> a year</td><td>The middle of 665 US adverts that show base pay, counted by someone who sells a book about the job</td></tr>
+<tr><td rowspan="2">Specialist firm</td><td><a href="https://evilmartians.com/chronicles/forward-deployed-engineers-hire-contract-or-firm">from $28,000</a></td><td>Evil Martians: one senior engineer, one customer, four weeks</td></tr>
+<tr><td><a href="https://beyondelevation.com/fde">from $30,000</a></td><td>Beyond Elevation: one project, 8 to 14 weeks</td></tr>
+<tr><td rowspan="2">Contractor</td><td><a href="https://klyx.fr/en/forward-deployed-engineer">€350 a day</a>, before VAT</td><td>Klyx, one person in France: 2 to 3 days a week, at least 4 weeks</td></tr>
+<tr><td><a href="../en.html">€40 an hour</a></td><td>Me: .NET work, 15 to 20 hours a week, remote from Vietnam</td></tr>
+<tr><td rowspan="2">Outside check</td><td><a href="https://accura.dev/en/mcp">€950</a></td><td>Accura, before VAT: does your MCP server (a common way to connect AI to other systems) follow the current standard? A written plan</td></tr>
+<tr><td><a href="../forward-deployed.html">€450</a></td><td>Me: one AI feature and one system, in .NET or TypeScript. One week, or two without AI tools</td></tr>
+</table></div>
+<p>So six weeks costs €4,200–6,300 at Klyx (12 to 18 days) and €3,600–4,800 with me (90 to 120 hours). That is simple multiplication, not a quote. <b>Six weeks is also only an example.</b> Ask for a first stage of one or two weeks that ends with something you can see: one real request going through a test copy of the older system. If there is no test copy, or nobody can give access, settle that before you pay anyone.</p>
+
+<h2 id="ask">What to ask before you sign</h2>
+<p>Ask everyone, me too, and get the answers in writing.</p>
+
+<h3>1. Who owns the code?</h3>
+<p><b>Good:</b> "You do. It is in your account from the first day, and the contract says so. Here is the list of parts I did not write, and their licences."</p>
+<p><b>Bad:</b> "You get everything at the end." Or: "It runs on our platform", with no answer to what happens when you stop paying.</p>
+
+<h3>2. What happens when the AI is wrong?</h3>
+<p><b>Good:</b> "It will be wrong sometimes. These checks stop an unknown product or a strange quantity, and a person decides. Some mistakes will still pass, so we count them on examples where we know the right answer. This is how you undo one."</p>
+<p><b>Bad:</b> "The model is very accurate." Or: "We told it not to make mistakes."</p>
+
+<h3>3. What happens after a timeout?</h3>
+<p>A timeout means that your side stopped waiting. It does not mean that nothing happened: the older system may have saved the order. If the program simply sends it again, you can have two. In <a href="httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html">my test of a standard .NET component</a>, one call to a slow server created three orders.</p>
+<p><b>Good:</b> "Before sending again, we look whether the first one arrived. If we can't tell, a person gets a message. I will show you: we cut the connection and count the orders."</p>
+<p><b>Bad:</b> "It tries again automatically." That is half an answer. Ask what stops the second order.</p>
+
+<h3>4. Who runs it afterwards?</h3>
+<p><b>Good:</b> a name. "Your developer Anna gets the alerts. These are the monthly costs. I answer questions for four weeks, at this price, and then my access is removed."</p>
+<p><b>Bad:</b> "It runs by itself." The older system will change one day, and so will the AI model.</p>
+
+<h3>5. How do we test the handover?</h3>
+<p><b>Good:</b> "Your people do the work while I watch." One firm, Swfte, puts it well on <a href="https://www.swfte.com/services">its site</a>: "your engineers ship a change unaided before we sign off".</p>
+<p><b>Bad:</b> "You get documentation and a call." You can't know whether a document is good until somebody has used it.</p>
+<p>Plan this test before the last payment. Someone who did not build the connection gets only the written notes and does three things: find one failed request and finish it, make one small change, and switch the AI off while normal work goes on. The builder may watch, but not help. Every question they have to ask is a gap in the notes.</p>
+
+<h2 id="not-me">When I am the wrong choice</h2>
+<ul>
+<li><b>You need someone full-time, at the customer's office or on call.</b> I work remotely and part-time, with a few days of travel a year at most.</li>
+<li><b>Your customer wants a supplier with references for this work.</b> I have never had the job title, and I have no client to name for the check.</li>
+<li><b>The work is mainly in Python, or it is a security review or a healthcare system.</b></li>
+<li><b>Your own developer can build it and has tested a timeout, a repeat and a wrong answer.</b> Then you don't need my check either.</li>
+</ul>
+<p>I fit when the connection is in .NET, the job is clear, and part-time is fast enough. <a href="../en.html">What I offer and what it costs</a>.</p>
+
+<h2 id="checklist">One page to copy</h2>
+<p>Paste this into an email or a document. An empty line is a question for your next call.</p>
+<pre id="list" style="white-space:pre-wrap;overflow-wrap:anywhere">BEFORE WE PAY SOMEONE TO CONNECT OUR AI FEATURE
+
+The job
+[ ] The AI feature may do this without a person: ____
+[ ] It must never do this alone: ____
+[ ] The older system, and who can give access: ____
+[ ] There is a test copy of the older system: yes / no
+[ ] We will need this again for other customers: yes / no
+[ ] No ready-made connection does the job. Checked by: ____
+
+The agreement
+[ ] We own the code. It is in our account from day one
+[ ] First stage, its price, and what we will see: ____
+[ ] We can stop after the first stage and keep the code
+[ ] End date: ____
+[ ] Customer data and code the builder may see, or send to AI tools: ____
+[ ] Passwords and access: who gives them, who removes them
+
+Shown to us, not only promised
+[ ] A wrong AI answer: what is stopped, what can pass
+[ ] A timeout (no answer in time): connection cut, still one order
+[ ] The same request sent twice: still one order
+[ ] A mistake found later: how we undo it
+
+The handover, before the last payment
+[ ] Who runs it: ____  Monthly cost: ____
+[ ] With only the notes, our person finished a failed request
+[ ] With only the notes, our person made a small change
+[ ] Our person switched the AI off, and work went on</pre>
+<p><button type="button" id="copy-list" style="border:1px solid var(--line);background:#f6f8fa;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer">Copy the checklist</button></p>
+<script>
+document.getElementById('copy-list').onclick = function(){
+  var b = this, p = document.getElementById('list');
+  function pick(){ var r = document.createRange(); r.selectNodeContents(p); var s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected: now press Ctrl+C or Cmd+C'; }
+  if (!navigator.clipboard) return pick();
+  navigator.clipboard.writeText(p.textContent).then(function(){ b.textContent = 'Copied'; }, pick);
+};
+</script>
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
+  </article>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/forward-deployed-engineer-or-integration-contractor/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-forward-deployed-engineer-or-integration-contractor-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

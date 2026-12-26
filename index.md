@@ -71,6 +71,7 @@ C# · .NET · ASP.NET Core · EF Core · Ruby on Rails · Kafka · AWS · Postgr
 
 ## Bài viết kỹ thuật
 
+- [Forward deployed engineer là gì? Đếm thử 262 tin tuyển dụng](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html): chỉ một tin nhắc đến C#, và dev .NET nên làm gì trước.
 - [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) (tiếng Anh): vì sao relay đọc theo "id lớn hơn id cuối" bỏ sót message trong PostgreSQL, và ba cách sửa có test chứng minh.
 - [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) (tiếng Anh): xử lý song song theo key, nhanh hơn 20 lần trên một partition mà vẫn giữ thứ tự và không mất offset.
 - [Four ways a .NET RabbitMQ app loses or duplicates messages, shown on Microsoft's eShop](https://hunggithubuser.github.io/reliable-backend/blog/eshop-messaging-reliability-review.html) (tiếng Anh): 4 lỗi mất hoặc trùng message trong ứng dụng mẫu eShop của Microsoft, mỗi lỗi có test chứng minh.
