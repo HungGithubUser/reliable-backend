@@ -3,7 +3,7 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html (cite that URL).
 
 - Author: Duong Quang Hung
-- Published: 26 December 2026
+- Published: 2026-12-26
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html
 - Summary: Four Claude models wrote one payment service. With one wrong line in the request, Opus 5.6 charged twice in 5 of 6 versions. With the real rules, in 0 of 6.
 
