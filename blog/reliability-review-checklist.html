@@ -279,7 +279,7 @@
 <tr>
 <td>RabbitMQ: <code>rg -n &quot;Basic(Nack|Reject)(Async)?\(&quot;</code> and check <code>requeue</code></td>
 <td>Failed messages that go <strong>straight back</strong> to the queue</td>
-<td>A message that always fails can come back without end. With <code>requeue: false</code> and no dead-letter exchange on the queue, it is deleted instead: add the exchange first. See <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the delivery limit post</a>.</td>
+<td>A message that always fails can come back without end. With <code>requeue: false</code> and no dead-letter exchange on the queue, it is deleted instead: <a href="rabbitmq-dead-letter-queue-dotnet.html">add the dead-letter exchange</a> first. See also <a href="rabbitmq-quorum-queue-delivery-limit-dotnet.html">the delivery limit post</a>.</td>
 </tr>
 <tr>
 <td>RabbitMQ: <code>rg -n &quot;CreateChannelAsync\(|CreateModel\(&quot; -A 3</code> and check for publisher confirms</td>

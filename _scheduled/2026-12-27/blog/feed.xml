@@ -15,6 +15,20 @@
       <description>Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.</description>
     </item>
     <item>
+      <title>A bigger Claude model did not stop the double charges. Four lines in the prompt did</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html</guid>
+      <pubDate>Sat, 26 Dec 2026 10:56:16 +0700</pubDate>
+      <description>Four Claude models wrote one payment service. With one wrong line in the request, Opus 5.6 charged twice in 5 of 6 versions. With the real rules, in 0 of 6.</description>
+    </item>
+    <item>
+      <title>262 forward deployed engineer adverts: 82% name Python (open data)</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html</guid>
+      <pubDate>Sat, 26 Dec 2026 10:06:02 +0700</pubDate>
+      <description>215 of 262 forward deployed engineer adverts name Python, at 21 of 23 companies. Filter the list, download the CSV, read the method and its limits.</description>
+    </item>
+    <item>
       <title>Try it: an AI reads order emails. What gets through without the checks?</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</guid>

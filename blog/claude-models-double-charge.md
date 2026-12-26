@@ -1,4 +1,4 @@
-# A bigger Claude model did not stop the double charges. Four lines in the request did
+# A bigger Claude model did not stop the double charges. Four lines in the prompt did
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html (cite that URL).
 
@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claud
 
 Duong Quang Hung · 26 December 2026
 
-I asked four Claude models for the same small payment service. One line in my request was wrong: it said that a repeated charge never takes money again. Then I replaced it with four lines, the payment provider's real rules. This many versions charged a customer twice:
+I asked four Claude models for the same small payment service. One line in my request (the prompt) was wrong: it said that a repeated charge never takes money again. Then I replaced it with four lines, the payment provider's real rules. This many versions charged a customer twice:
 
 | Model | One wrong line | The real rules |
 |---|---|---|

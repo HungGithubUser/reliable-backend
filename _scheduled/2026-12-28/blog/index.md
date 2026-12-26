@@ -14,8 +14,8 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
-- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
-- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
+- Tested[Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) 26 Dec 2026
+- Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
 
 ## A message was lost
 
@@ -138,6 +138,8 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
+- Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
+- Tested[Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) 26 Dec 2026
 
 ## Not a developer? For founders and product owners
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/en.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/en.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</loc><lastmod>2026-12-26</lastmod></url>
@@ -59,7 +59,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html</loc><lastmod>2026-12-25</lastmod></url>
@@ -74,17 +74,17 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-explainer.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/checklist.html</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/checklist.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-review.html</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-first-look.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-first-look.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/consumer-simulator.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/postgresql.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/review.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/bugfix.html</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/forward-deployed.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/forward-deployed.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html</loc><lastmod>2026-12-26</lastmod></url>
 </urlset>

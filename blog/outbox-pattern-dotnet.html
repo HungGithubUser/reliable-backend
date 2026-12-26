@@ -502,7 +502,7 @@ docker unpause outbox-kafka
 <p>The file above is complete, but small. Add these:</p>
 <ul>
 <li><input aria-hidden="true" disabled="" type="checkbox"> <strong>A plan for a message that can never be sent,</strong> such as one that is too large. The relay above retries it forever, and every row behind it waits. <a href="outbox-publish-failure-strategies-dotnet.html">Stop, or retry and park</a> compares the choices.</li>
-<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>The same for the consumer:</strong> a message it can never apply blocks its partition. See <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>.</li>
+<li><input aria-hidden="true" disabled="" type="checkbox"> <strong>The same for the consumer:</strong> a message it can never apply blocks its partition. See <a href="retries-dead-letters-dotnet.html">retries, backoff and dead letters</a>, or for RabbitMQ <a href="rabbitmq-dead-letter-queue-dotnet.html">how to set up a dead-letter queue</a>.</li>
 <li><input aria-hidden="true" disabled="" type="checkbox"> <strong>An alert on the oldest unsent row.</strong> It fires when this gives more than a few minutes:
 <pre><code class="language-sql">select now() - min(created_at) as oldest_unsent from outbox where published_at is null;
 </code></pre></li>

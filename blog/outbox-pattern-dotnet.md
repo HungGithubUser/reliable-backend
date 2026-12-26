@@ -434,7 +434,7 @@ The file above is complete, but small. Add these:
 
 - [ ]  **A plan for a message that can never be sent,** such as one that is too large. The relay above retries it forever, and every row behind it waits. [Stop, or retry and park](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) compares the choices.
 
-- [ ]  **The same for the consumer:** a message it can never apply blocks its partition. See [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html).
+- [ ]  **The same for the consumer:** a message it can never apply blocks its partition. See [retries, backoff and dead letters](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html), or for RabbitMQ [how to set up a dead-letter queue](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html).
 
 - [ ]  **An alert on the oldest unsent row.** It fires when this gives more than a few minutes:
 
