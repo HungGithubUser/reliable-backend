@@ -26,6 +26,10 @@ Own test, December 2026: one AI model, one small service, a test provider I made
 
 That does not prove that AI-written code is safe in general. This was one small, new service, written by one model.
 
+[Watch the video (MP4, 58 seconds, no sound)](https://hunggithubuser.github.io/reliable-backend/blog/video/double-charge-landscape.mp4)
+
+58 seconds, no sound. The provider charges the card, but answers "error". The service keeps sending the same charge. After a simulated day, the card is charged a second time. Own test: one AI model, one small service, a test provider I made.
+
 ## What was tested
 
 The service sells a limited number of seats and charges the customer through a payment provider. It uses ASP.NET Core and PostgreSQL. The tool was Claude Sonnet 5.6 in Claude Code. It could write files, but it could not compile or run anything. You can read [the detailed request](https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/plain.md), [the ordinary ticket](https://github.com/HungGithubUser/ai-code-production-test/blob/main/prompts/ticket.md) and [all 30 versions](https://github.com/HungGithubUser/ai-code-production-test/tree/main/generated).

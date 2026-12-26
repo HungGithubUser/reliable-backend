@@ -88,6 +88,7 @@
   /* end fix-layout */
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"AI wrote one payment service 30 times. With a strict test provider, 14 versions charged twice","description":"29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html","datePublished":"2026-12-23","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"AI-written code charged the customer twice: how it happened","description":"With one wrong line in the request, 11 of 12 AI-written versions of a small booking service charged the customer twice. With the payment provider's real rules, 0 of 12 did, but 3 failed another test. Own test with a test provider. No sound.","thumbnailUrl":["https://hunggithubuser.github.io/reliable-backend/blog/video/poster-double-charge-landscape.png"],"uploadDate":"2026-12-26T09:50:45+07:00","duration":"PT58S","contentUrl":"https://hunggithubuser.github.io/reliable-backend/blog/video/double-charge-landscape.mp4","inLanguage":"en"}</script>
 </head>
 <body>
 <main>
@@ -102,6 +103,14 @@
 <p><b>"But you told the AI the wrong thing." True: my request said that a repeated charge never takes money again.</b> So I had the service written 24 more times. With the old request, 11 of 12 versions charged twice. When the request stated the provider's real rules, none of 12 did, but 3 of those 12 failed another test. <a href="#real-rules">A text to copy is below</a>.</p>
 <figure style="margin:20px auto;max-width:560px"><img style="width:100%;height:auto" src="img/1-ai-double-charge-tall.png" alt="An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors." width="1080" height="1350"><figcaption>Own test, December 2026: one AI model, one small service, a test provider I made.</figcaption></figure>
 <p>That does not prove that AI-written code is safe in general. This was one small, new service, written by one model.</p>
+<figure>
+<video controls playsinline preload="none" width="1920" height="1080" poster="video/poster-double-charge-landscape.png" aria-label="Animation without sound, 58 seconds: how AI-written code charged the customer twice" style="width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px">
+<source src="video/double-charge-landscape.mp4" type="video/mp4">
+<track kind="captions" srclang="en" label="English" src="video/double-charge.vtt">
+<a href="video/double-charge-landscape.mp4">Watch the video (MP4, 58 seconds, no sound)</a>
+</video>
+<figcaption>58 seconds, no sound. The provider charges the card, but answers "error". The service keeps sending the same charge. After a simulated day, the card is charged a second time. Own test: one AI model, one small service, a test provider I made.</figcaption>
+</figure>
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#what-was-tested">What was tested</a></li>
 <li><a href="#the-result">The result with the friendly provider</a></li>

@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.400
+In my test, AI-written code charged the customer twice.
+
+00:00:03.400 --> 00:00:06.800
+The booking service charges through a payment provider.
+
+00:00:06.800 --> 00:00:11.800
+The provider charges the card, then answers “error”.
+(A rare error.)
+
+00:00:11.800 --> 00:00:15.800
+The service keeps sending the same charge.
+(The provider knows it as a repeat. It answers “error” again and takes no money.)
+
+00:00:15.800 --> 00:00:19.600
+Nobody steps in for a day.
+(I simulated that day.)
+
+00:00:19.600 --> 00:00:23.400
+Then the provider handles the repeat as new.
+
+00:00:23.400 --> 00:00:27.200
+The next repeat charges the card a second time.
+
+00:00:27.200 --> 00:00:34.000
+Why? The request to the AI had one wrong line.
+It said: a repeated charge never takes money again. Wrong: after 24 hours, it can.
+
+00:00:34.000 --> 00:00:40.000
+12 versions written with the wrong line
+11 charged the customer twice. 1 passed all four tests.
+
+00:00:40.000 --> 00:00:43.800
+12 versions written with the provider’s real rules
+0 charged the customer twice. 9 passed all four tests.
+
+00:00:43.800 --> 00:00:48.400
+But 3 charged once, and the customer only got errors.
+These 3 failed another test.
+
+00:00:48.400 --> 00:00:52.600
+Give the AI the provider’s real rules.
+Text to copy: in the article.
+
+00:00:52.600 --> 00:00:58.000
+The limits of my own test
+One AI model, one small service, a test provider I made. It follows real documentation. A rare error, a simulated day.
