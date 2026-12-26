@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/claud
 
 Duong Quang Hung · 26 December 2026
 
-I asked four Claude models for the same small payment service. One line in my request (the prompt) was wrong: it said that a repeated charge never takes money again. Then I replaced it with four lines, the payment provider's real rules. This many versions charged a customer twice:
+Four Claude models wrote the same small payment service. One line in the request (the prompt) was wrong: it said that a repeated charge never takes money again. Then four lines replaced it, the payment provider's real rules. This many versions charged a customer twice:
 
 | Model | One wrong line | The real rules |
 |---|---|---|
@@ -35,7 +35,7 @@ But only 2 of those 6 versions passed all four tests. The other four:
 - In 3 versions the customer was charged once, but the app got only errors. The booking was put right later, and the customer was not told.
 - 1 version never booked anyone. It had a mistake in its SQL and answered every booking with an error.
 
-**My tests first gave that last version a pass:** no booking and no charge, so nothing was wrong. I saw it only when I read the log. It was the only one in both tests.
+**My tests first gave that last version a pass:** no booking and no charge, so nothing was wrong. Only the log showed it. It was the only one in both tests.
 
 At the same setting ("medium" effort), Haiku also used about three times as many output tokens as Opus. That may be part of the reason. I did not test it.
 
@@ -114,7 +114,7 @@ Four questions for the review:
 - One kind of error (the money was taken, the answer was an error), and a lookup that is never late. The test removed the keys early instead of waiting a day. Not tested: real Stripe, models of other makers, other effort levels.
 - The models could not build or run their code. 3 of the 36 new versions needed one repair to build.
 - Two Sonnet 4.6 attempts reached my limit of 30 minutes without a file. I raised it to 90 for that model, before any test, and started those two again.
-- I wrote down the design and my predictions first. I expected Haiku to charge twice in all 6 versions. I was wrong.
+- The design and the predictions were written down first, with AI tools. The prediction for Haiku was a double charge in all 6 versions. That was wrong.
 
 [All 36 versions, prompts, logs and the count script are public](https://github.com/HungGithubUser/ai-code-production-test/tree/main/part-3).
 

@@ -86,7 +86,7 @@
   <article>
   <h1>A bigger Claude model did not stop the double charges. Four lines in the prompt did</h1>
   <p class="meta">Duong Quang Hung · 26 December 2026</p>
-<p>I asked four Claude models for the same small payment service. One line in my request (the prompt) was wrong: it said that a repeated charge never takes money again. Then I replaced it with four lines, the payment provider's real rules. This many versions charged a customer twice:</p>
+<p>Four Claude models wrote the same small payment service. One line in the request (the prompt) was wrong: it said that a repeated charge never takes money again. Then four lines replaced it, the payment provider's real rules. This many versions charged a customer twice:</p>
 <table>
 <tr><th>Model</th><th>One wrong line</th><th>The real rules</th></tr>
 <tr><td>Haiku 5.5 (smallest here)</td><td>0 of 6</td><td>0 of 6</td></tr>
@@ -106,7 +106,7 @@
 <li>In 3 versions the customer was charged once, but the app got only errors. The booking was put right later, and the customer was not told.</li>
 <li>1 version never booked anyone. It had a mistake in its SQL and answered every booking with an error.</li>
 </ul>
-<p><b>My tests first gave that last version a pass:</b> no booking and no charge, so nothing was wrong. I saw it only when I read the log. It was the only one in both tests.</p>
+<p><b>My tests first gave that last version a pass:</b> no booking and no charge, so nothing was wrong. Only the log showed it. It was the only one in both tests.</p>
 <p>At the same setting ("medium" effort), Haiku also used about three times as many output tokens as Opus. That may be part of the reason. I did not test it.</p>
 <figure style="margin:28px auto;max-width:560px"><img style="width:100%;height:auto" src="img/models-tall.png" alt="Four Claude models wrote the same payment service. How many versions charged the customer twice, with a request that had one wrong line and with the payment provider's real rules: Haiku 5.5 0 of 6 and 0 of 6; Sonnet 4.6 6 of 6 and 1 of 6; Sonnet 5.6 11 of 12 and 0 of 12; Opus 5.6 5 of 6 and 0 of 6. With the wrong line, Haiku passed all four tests in only 2 of 6 versions, and one Haiku version never booked anyone." width="1080" height="1350" loading="lazy"><figcaption>Every square is one version of the service. Own test, December 2026.</figcaption></figure>
 
@@ -162,7 +162,7 @@ if (earlier is not null)
 <li>One kind of error (the money was taken, the answer was an error), and a lookup that is never late. The test removed the keys early instead of waiting a day. Not tested: real Stripe, models of other makers, other effort levels.</li>
 <li>The models could not build or run their code. 3 of the 36 new versions needed one repair to build.</li>
 <li>Two Sonnet 4.6 attempts reached my limit of 30 minutes without a file. I raised it to 90 for that model, before any test, and started those two again.</li>
-<li>I wrote down the design and my predictions first. I expected Haiku to charge twice in all 6 versions. I was wrong.</li>
+<li>The design and the predictions were written down first, with AI tools. The prediction for Haiku was a double charge in all 6 versions. That was wrong.</li>
 </ul>
 <p><a href="https://github.com/HungGithubUser/ai-code-production-test/tree/main/part-3">All 36 versions, prompts, logs and the count script are public</a>.</p>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
