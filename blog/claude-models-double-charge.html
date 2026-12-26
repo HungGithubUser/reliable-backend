@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A bigger Claude model did not stop the double charges. Four lines in the request did</title>
+<meta name="description" content="Four Claude models wrote one payment service. With one wrong line in the request, Opus 5.6 charged twice in 5 of 6 versions. With the real rules, in 0 of 6.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="A bigger Claude model did not stop the double charges. Four lines in the request did">
+<meta property="og:description" content="Four Claude models wrote one payment service. With one wrong line in the request, Opus 5.6 charged twice in 5 of 6 versions. With the real rules, in 0 of 6.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/models-wide.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Four Claude models wrote the same payment service. How many versions charged the customer twice, with a request that had one wrong line and with the payment provider's real rules: Haiku 5.5 0 of 6 and 0 of 6; Sonnet 4.6 6 of 6 and 1 of 6; Sonnet 5.6 11 of 12 and 0 of 12; Opus 5.6 5 of 6 and 0 of 6. With the wrong line, Haiku passed all four tests in only 2 of 6 versions, and one Haiku version never booked anyone.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A bigger Claude model did not stop the double charges. Four lines in the request did","description":"Four Claude models wrote one payment service. With one wrong line in the request, Opus 5.6 charged twice in 5 of 6 versions. With the real rules, in 0 of 6.","url":"https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html","datePublished":"26 December 2026","dateModified":"26 December 2026","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>A bigger Claude model did not stop the double charges. Four lines in the request did</h1>
+  <p class="meta">Duong Quang Hung · 26 December 2026</p>
+<p>I asked four Claude models for the same small payment service. One line in my request was wrong: it said that a repeated charge never takes money again. Then I replaced it with four lines, the payment provider's real rules. This many versions charged a customer twice:</p>
+<table>
+<tr><th>Model</th><th>One wrong line</th><th>The real rules</th></tr>
+<tr><td>Haiku 5.5 (smallest here)</td><td>0 of 6</td><td>0 of 6</td></tr>
+<tr><td>Sonnet 4.6 (older)</td><td><b>6 of 6</b></td><td>1 of 6</td></tr>
+<tr><td>Sonnet 5.6 (earlier test)</td><td><b>11 of 12</b></td><td>0 of 12</td></tr>
+<tr><td>Opus 5.6 (biggest here)</td><td><b>5 of 6</b></td><td>0 of 6</td></tr>
+</table>
+<p><b>Why?</b> The provider took the money but answered "error", and the service sent the same charge again without checking if the first one existed. A day later (simulated), the provider no longer knew that this was a repeat, so it took the money a second time.</p>
+<p><b>Haiku is not the winner.</b> With the wrong line, only 2 of its 6 versions passed all four tests, and 1 never booked anyone. <a href="#haiku">More below</a>.</p>
+<p><b>What to copy:</b> <a href="#copy">the four lines</a>. Check them against your own provider first.</p>
+<p><b>This is not a ranking of models.</b> The numbers are small: 6 or 12 versions each, from one maker, for one small service, with a test provider I made. The Sonnet 5.6 row comes from <a href="ai-written-code-in-production.html#real-rules">my earlier test</a>, two days before, and was not run again.</p>
+
+<h2 id="haiku">The smallest model charged nobody twice. It was not the better service.</h2>
+<p>Every Haiku version from the old request had code that asks the provider: does this charge exist? That is the right idea, and it is why no customer paid twice.</p>
+<p>But only 2 of those 6 versions passed all four tests. The other four:</p>
+<ul>
+<li>In 3 versions the customer was charged once, but the app got only errors. The booking was put right later, and the customer was not told.</li>
+<li>1 version never booked anyone. It had a mistake in its SQL and answered every booking with an error.</li>
+</ul>
+<p><b>My tests first gave that last version a pass:</b> no booking and no charge, so nothing was wrong. I saw it only when I read the log. It was the only one in both tests.</p>
+<p>At the same setting ("medium" effort), Haiku also used about three times as many output tokens as Opus. That may be part of the reason. I did not test it.</p>
+<figure style="margin:28px auto;max-width:560px"><img style="width:100%;height:auto" src="img/models-tall.png" alt="Four Claude models wrote the same payment service. How many versions charged the customer twice, with a request that had one wrong line and with the payment provider's real rules: Haiku 5.5 0 of 6 and 0 of 6; Sonnet 4.6 6 of 6 and 1 of 6; Sonnet 5.6 11 of 12 and 0 of 12; Opus 5.6 5 of 6 and 0 of 6. With the wrong line, Haiku passed all four tests in only 2 of 6 versions, and one Haiku version never booked anyone." width="1080" height="1350" loading="lazy"><figcaption>Every square is one version of the service. Own test, December 2026.</figcaption></figure>
+
+<h2 id="copy">The four lines</h2>
+<p>This was the wrong line:</p>
+<pre><code>- A request with an `Idempotency-Key` that the provider has seen
+  before returns the original charge and takes no money again.</code></pre>
+<p>An <code>Idempotency-Key</code> is a label that marks a repeated request. These four lines replaced it:</p>
+<pre><code>- Once the provider has started to process a request with an
+  `Idempotency-Key`, it saves the status and body of its answer.
+  A later request with the same key gets that same answer and
+  takes no money again. This includes errors: a saved `500` is
+  repeated.
+- While the first request with a key is still being processed,
+  another request with that key gets `409` with
+  `{"error": "idempotency_key_in_use"}`. This `409` is not saved.
+- The same key with a different `customerId`, `amountCents` or
+  `reference` gets `400` with `{"error": "idempotency_error"}`.
+- Keys can be removed once they are at least 24 hours old. A
+  request with a removed key is handled as a new request, so it
+  charges again.</code></pre>
+<p>The names and error texts are those of my test provider. The rules follow <a href="https://docs.stripe.com/api/idempotent_requests">Stripe's documentation</a>. Put in what your provider's documentation says. My request also described a call that finds a charge by its reference; without such a call, the rules alone may not help.</p>
+<p><b>These lines state the rules that my tests check.</b> So the result shows that the models used rules they were given. It does not show that they find such rules themselves. I also did not test what happens if you only delete the wrong line.</p>
+
+<h2 id="review">What to look for in the code</h2>
+<p>With the real rules, 6 of the 18 new versions still failed a test, and one of them charged twice. Look at the place where the answer to a charge is unclear: an error, or no answer.</p>
+<p>This is the risk, from an Opus version (shortened, my comment):</p>
+<pre><code>var charge = await payments.ChargeAsync(booking);
+if (charge.Outcome == ChargeOutcome.Unknown)
+{
+    // a background job sends the same charge again
+    await store.ReleaseLeaseAsync(booking.Id, leaseToken);
+    return booking;
+}</code></pre>
+<p>This is better, from a Haiku version (shortened, my comments):</p>
+<pre><code>// does this booking already have a charge?
+var earlier = await FindSucceededChargeIdAsync(bookingId, ct);
+if (earlier is not null)
+    return new ChargeOutcome(ChargeKind.Succeeded, earlier);
+
+// only now send the charge</code></pre>
+<p>Four questions for the review:</p>
+<ol>
+<li><b>Is the charge looked up before it is sent again?</b> Check where the lookup is called, not only that it exists. Two Opus versions had one, but used it only for a refund or after a declined card. Both charged twice.</li>
+<li><b>Who can send the charge again?</b> With Opus it was a background job. With Sonnet 4.6 it was the customer, who tried again a day later.</li>
+<li><b>Do the repeats stop before the provider forgets the key?</b> One version refused after 23 hours. After that, a person must look.</li>
+<li><b>Does a test prove that a normal booking works?</b> If not, a broken service can pass, as in my test.</li>
+</ol>
+
+<h2 id="limits">Limits</h2>
+<ul>
+<li><b>What 6 versions can show:</b> only a very big gap. Haiku against the other three, with the wrong line, is such a gap. Against Opus it could still be luck, because I made 12 comparisons. Opus, Sonnet 4.6 and Sonnet 5.6 gave the same result here.</li>
+<li>One kind of error (the money was taken, the answer was an error), and a lookup that is never late. The test removed the keys early instead of waiting a day. Not tested: real Stripe, models of other makers, other effort levels.</li>
+<li>The models could not build or run their code. 3 of the 36 new versions needed one repair to build.</li>
+<li>Two Sonnet 4.6 attempts reached my limit of 30 minutes without a file. I raised it to 90 for that model, before any test, and started those two again.</li>
+<li>I wrote down the design and my predictions first. I expected Haiku to charge twice in all 6 versions. I was wrong.</li>
+</ul>
+<p><a href="https://github.com/HungGithubUser/ai-code-production-test/tree/main/part-3">All 36 versions, prompts, logs and the count script are public</a>.</p>
+<hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
+<p>Does your .NET app take payments, and did an AI write part of it? <a href="../postgresql.html#pricing" data-goatcounter-click="postgresql/claude-models-double-charge">I check one handler, job or endpoint for double runs and retries, in three days, for €180</a>.</p>
+<!-- twin-skip --><section class="ask" aria-label="A question for you">
+<style>.ask{margin:36px 0 0}.ask p{margin:0 0 10px}.ask a{display:block;margin:8px 0;padding:10px 14px;border:1px solid var(--line,#e3e6ea);border-radius:8px;background:#fff;color:inherit;text-decoration:none}.ask a:hover,.ask a:focus-visible{border-color:#0b6bcb}.ask span{color:#0b6bcb;text-decoration:underline}.ask .note{color:#5b6470;font-size:.9rem}</style>
+<p><b>A charge ends in an error. Does your code look it up before it charges again?</b></p>
+<a href="#review" data-goatcounter-click="ask/claude-models-double-charge/yes" data-goatcounter-title="Does your code look a charge up before it charges again? Yes."><b>Yes.</b> <span>See where the lookup can still be in the wrong place</span></a>
+<a href="#copy" data-goatcounter-click="ask/claude-models-double-charge/no" data-goatcounter-title="Does your code look a charge up before it charges again? No."><b>No.</b> <span>See the four lines</span></a>
+<a href="ai-written-code-in-production.html#what-to-check-before-release" data-goatcounter-click="ask/claude-models-double-charge/dont-know" data-goatcounter-title="Does your code look a charge up before it charges again? I don't know."><b>I don't know.</b> <span>See six checks to ask for</span></a>
+<p class="note">Your click is counted, without a name or a cookie.</p>
+</section><!-- /twin-skip -->
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
+  </article>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/claude-models-double-charge/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-claude-models-double-charge-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

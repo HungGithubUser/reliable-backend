@@ -182,6 +182,7 @@
 <tr><td>Passed all four tests</td><td>1 of 12</td><td>9 of 12</td></tr>
 </table>
 <p><b>The new request states the very rules that my tests check.</b> So this shows that the AI used rules it was given, not that it finds them itself. It was one model, one task, and a test provider I made.</p>
+<p><b>Only this model?</b> No. I repeated it with three other Claude models: with the old request, Opus 5.6 charged twice in 5 of 6 versions. <a href="claude-models-double-charge.html">See all four models</a>.</p>
 <p>And 3 of 12 still failed. While the payment was slow, every new try got an error. The customer's app gave up after about 4 seconds, just before the booking was confirmed. Check 3 <a href="#what-to-check-before-release">below</a> finds this.</p>
 <p><b>Text to copy, adapted from the tested request.</b> Give it to the person who writes the requests to the AI, who fills in the three places in brackets:</p>
 <pre><code>Our payment provider: [name and link to its documentation].
@@ -239,7 +240,7 @@ If still unclear after 23 hours, stop and alert a person.</code></pre>
 <p>What if the AI itself writes to a system? I tested that too: <a href="ai-agent-old-order-system-dotnet.html">an AI in front of an old order system, broken 10 ways</a>.</p>
 <p>Do you connect AI to other companies' systems, or want to? I compared <a href="dotnet-forward-deployed-engineer.html">262 forward deployed engineer adverts with a .NET background</a>.</p>
 <h2 id="limits">Limits</h2>
-<p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and two days, 23 and 24 December 2026. There was no comparison with code written by people. Six or 12 versions for each way of asking is few. I knew the first results when I wrote the new request. Changing a large existing system was not tested.</p>
+<p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code; <a href="claude-models-double-charge.html">three others here</a>) and two days, 23 and 24 December 2026. There was no comparison with code written by people. Six or 12 versions for each way of asking is few. I knew the first results when I wrote the new request. Changing a large existing system was not tested.</p>
 <p>The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late.</p>
 <p>The same kind of AI tools wrote the tested code, the tests and the naive version, so both code and tests can miss the same problem. They also helped write this post. The numbers come from the recorded runs. <a href="https://github.com/HungGithubUser/ai-code-production-test" data-goatcounter-click="github/ai-written-code-in-production">Prompts, all 54 versions, tests and raw results are public</a>.</p>
 <!-- twin-skip --><section class="ask" aria-label="A question for you">

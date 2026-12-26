@@ -116,6 +116,8 @@ The next day the same AI model wrote the service 12 times from my old request, a
 
 **The new request states the very rules that my tests check.** So this shows that the AI used rules it was given, not that it finds them itself. It was one model, one task, and a test provider I made.
 
+**Only this model?** No. I repeated it with three other Claude models: with the old request, Opus 5.6 charged twice in 5 of 6 versions. [See all four models](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html).
+
 And 3 of 12 still failed. While the payment was slow, every new try got an error. The customer's app gave up after about 4 seconds, just before the booking was confirmed. Check 3 [below](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html#what-to-check-before-release) finds this.
 
 **Text to copy, adapted from the tested request.** Give it to the person who writes the requests to the AI, who fills in the three places in brackets:
@@ -188,7 +190,7 @@ Do you connect AI to other companies' systems, or want to? I compared [262 forwa
 
 ## Limits
 
-One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and two days, 23 and 24 December 2026. There was no comparison with code written by people. Six or 12 versions for each way of asking is few. I knew the first results when I wrote the new request. Changing a large existing system was not tested.
+One small, new service, one model (Claude Sonnet 5.6, in Claude Code; [three others here](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html)) and two days, 23 and 24 December 2026. There was no comparison with code written by people. Six or 12 versions for each way of asking is few. I knew the first results when I wrote the new request. Changing a large existing system was not tested.
 
 The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late.
 
