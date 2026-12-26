@@ -95,9 +95,9 @@ I did not wait 24 hours. For these 14 versions I removed the keys after about 17
 **Added on 26 December: 10 of the other 11 can charge twice too, in rarer cases.** I forced two, again after "card charged, answer: error":
 
 - **The customer's app keeps asking** every 5 seconds until the provider has removed the key: 8 of the 11 charged twice, for all three test customers. I removed the key after 15 minutes, not 24 hours.
-- **The service is down for a day** (I moved the times in its database back 25 hours): 6 charged twice in all three runs and one in one of three, but only when the customer asked again at once. When the customer waited a minute, none did, because the service's own background job came first.
+- **The service is down for a day** (I moved the times in its database back 25 hours): 6 charged twice in all three runs and one in one of three, but only when the customer asked again at once. When the customer waited a minute, none kept two charges, because the service's own background job came first. Two versions charged again after the day off, but gave that money back.
 
-The 5 versions that look the charge up first charged once every time. I did not measure how often such cases happen; I expect them to be rare. Correction, the same day: for about half an hour this paragraph said all 11. My first test of the second case took seconds instead of a day, and that was unfair to one version.
+The 5 versions that look the charge up first charged once every time. [The results of every run and the scripts](https://github.com/HungGithubUser/ai-code-production-test#two-rarer-cases-forced-26-december-2026) are public. I did not measure how often such cases happen; I expect them to be rare. Correction, the same day: for about half an hour this paragraph said all 11. My first test of the second case took seconds instead of a day, and that was unfair to one version.
 
 13 of the 18 versions from the detailed request charged twice, against 1 of the 12 from the ordinary ticket. Both had the same wrong line about repeats, so that line alone does not explain it. None of the 12 ticket versions passed all four tests, against 5 of the 18. I do not know the reason.
 
