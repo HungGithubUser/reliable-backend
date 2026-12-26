@@ -19,6 +19,10 @@ I sell one of the options below: part-time integration work and checks. So I als
 
 Start at the top and stop at the first row that is true for you.
 
+![Who should connect your AI to an older system? Start at the top, stop at the first row that is true. Nobody can say yet what the AI should do: not integration work. A person still enters the AI's result, or no customer asked: nothing yet. A ready-made connection does it: nothing, or a few days of your own developer. Your developer knows the system and has time: your own developer plus an outside check. One connection, a clear result, nobody free: a contractor. A signed customer waiting with a security review, their cloud and several systems: a specialist firm. Every new customer needs it and the work starts to look the same: hire a forward deployed engineer.](https://hunggithubuser.github.io/reliable-backend/blog/img/4-who-do-you-need-tall.png)
+
+The table below as a picture. My advice, not a test result.
+
 | Your situation | What fits | Why |
 |---|---|---|
 | Nobody can say yet what the AI should do for the customer | **Not integration work** | First, someone must sit with the users. That can be you |

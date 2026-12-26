@@ -12,10 +12,10 @@
 <meta property="og:description" content="An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html">
-<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-order-emails.png">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/2-one-order-ten-breaks-wide.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="One wrong order got through: 30 invented order emails, read three times by an AI.">
+<meta property="og:image:alt" content="Five of the ten breaks. Without protection: same email 11 times, 11 orders; AI is down, crash; product code fits two products, wrong product; program killed before sending, order lost; old system saves but never answers, 2 orders. With protection: 1 order or, for the second and third, a person gets the email.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
@@ -134,6 +134,7 @@ LROLL-WC 00002</code></pre>
 <p>So this version left most of these 30 emails to people. If you build something like it, count this number too.</p>
 <h2 id="ten-breaks">Ten ways I broke it</h2>
 <p>I forced each break in every run, with its protection in the code and then without it. Breaks 1 to 5, 9 and 10 ran 50 times each way, and 6 to 8 ran 3 times. The result was the same in every run, with one exception: without the lock, two copies of the program gave two orders in 49 of 50 runs. This shows what a protection does, not how often you will need it.</p>
+<figure style="margin:28px auto;max-width:560px"><img style="width:100%;height:auto" src="img/2-one-order-ten-breaks-tall.png" alt="An order email goes through five steps: email arrives, AI reads it, code checks it, program sends it, old system saves it. Ten forced breaks. Without protection: 11 orders for one email, crashes, endless waiting, a wrong product, lost orders and double orders. With protection: one order, or a person gets the email." width="1080" height="1350" loading="lazy"><figcaption>The ten breaks, at the step where each one happens. Own test, 25 December 2026.</figcaption></figure>
 <div style="overflow-x:auto"><table style="min-width:640px">
 <tr><th>What I did</th><th>Without the protection</th><th>With it</th><th>The protection</th></tr>
 <tr><td>1. Same email 11 times, 10 of them at once</td><td><b>11 orders</b></td><td>1 order</td><td>Unique message ID</td></tr>

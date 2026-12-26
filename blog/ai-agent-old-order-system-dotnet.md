@@ -81,6 +81,10 @@ So this version left most of these 30 emails to people. If you build something l
 
 I forced each break in every run, with its protection in the code and then without it. Breaks 1 to 5, 9 and 10 ran 50 times each way, and 6 to 8 ran 3 times. The result was the same in every run, with one exception: without the lock, two copies of the program gave two orders in 49 of 50 runs. This shows what a protection does, not how often you will need it.
 
+![An order email goes through five steps: email arrives, AI reads it, code checks it, program sends it, old system saves it. Ten forced breaks. Without protection: 11 orders for one email, crashes, endless waiting, a wrong product, lost orders and double orders. With protection: one order, or a person gets the email.](https://hunggithubuser.github.io/reliable-backend/blog/img/2-one-order-ten-breaks-tall.png)
+
+The ten breaks, at the step where each one happens. Own test, 25 December 2026.
+
 | What I did | Without the protection | With it | The protection |
 |---|---|---|---|
 | 1\. Same email 11 times, 10 of them at once | **11 orders** | 1 order | Unique message ID |

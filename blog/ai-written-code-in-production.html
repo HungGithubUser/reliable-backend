@@ -12,10 +12,10 @@
 <meta property="og:description" content="29 of 30 AI-written versions of one booking service passed with a friendly test payment provider. With one that follows Stripe's documented rules, 14 charged twice.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html">
-<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-written-code-in-production.png">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/1-ai-double-charge-wide.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Is AI-written code ready for production? 30 versions of one payment service, 14 charged twice with a strict payment provider.">
+<meta property="og:image:alt" content="An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
@@ -171,6 +171,7 @@
 <tr><td>Booked and charged once, but the customer only got errors</td><td>0 of 12</td><td><b>3 of 12</b></td></tr>
 <tr><td>Passed all four tests</td><td>1 of 12</td><td>9 of 12</td></tr>
 </table>
+<figure style="margin:28px auto;max-width:560px"><img style="width:100%;height:auto" src="img/1-ai-double-charge-tall.png" alt="An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors." width="1080" height="1350" loading="lazy"><figcaption>Own test, December 2026: one AI model, one small service, a test provider I made.</figcaption></figure>
 <p><b>The new request states the very rules that my tests check.</b> So this shows that the AI used rules it was given, not that it finds them itself. It was one model, one task, and a test provider I made.</p>
 <p>And 3 of 12 still failed. While the payment was slow, every new try got an error. The customer's app gave up after about 4 seconds, just before the booking was confirmed. Check 3 <a href="#what-to-check-before-release">below</a> finds this.</p>
 <p><b>Text to copy, adapted from the tested request.</b> Give it to the person who writes the requests to the AI, who fills in the three places in brackets:</p>

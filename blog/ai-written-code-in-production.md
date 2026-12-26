@@ -106,6 +106,10 @@ The next day the same AI model wrote the service 12 times from my old request, a
 | Booked and charged once, but the customer only got errors | 0 of 12 | **3 of 12** |
 | Passed all four tests | 1 of 12 | 9 of 12 |
 
+![An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors.](https://hunggithubuser.github.io/reliable-backend/blog/img/1-ai-double-charge-tall.png)
+
+Own test, December 2026: one AI model, one small service, a test provider I made.
+
 **The new request states the very rules that my tests check.** So this shows that the AI used rules it was given, not that it finds them itself. It was one model, one task, and a test provider I made.
 
 And 3 of 12 still failed. While the payment was slow, every new try got an error. The customer's app gave up after about 4 seconds, just before the booking was confirmed. Check 3 [below](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html#what-to-check-before-release) finds this.
