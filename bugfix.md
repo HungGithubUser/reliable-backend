@@ -57,6 +57,8 @@ After    35 runs, 0 failures
 
 I built this example to show the method. It is not client work, and AI tools helped write it. [The code, the failing test and the fix](https://github.com/HungGithubUser/rails-payment-webhook-bugfix) · [Why to ask for the test that failed before](https://hunggithubuser.github.io/reliable-backend/blog/is-the-bug-really-fixed.html)
 
+Two more examples, made the same way: [a .NET page that got slower every month](https://github.com/HungGithubUser/dotnet-slow-page-bugfix) (2.6 seconds before, 0.4 after, one line changed) and [a TypeScript sales report that missed its last day](https://github.com/HungGithubUser/node-missing-last-day-bugfix) (10 of 12 months too low before, none after).
+
 ## How it goes
 
 1. **You describe the problem** first, without code. If I can take it, I tell you which price fits, and you order and pay on Upwork. With the order you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. After I deliver, you have 14 days to approve the work or ask for changes; then Upwork pays me. I never need production data.
