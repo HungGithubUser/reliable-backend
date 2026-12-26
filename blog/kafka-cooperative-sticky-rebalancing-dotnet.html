@@ -82,14 +82,14 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap","description":"A rolling deploy that switches to CooperativeSticky leaves the new pods idle. Stop all consumers first. Also: your rebalance handlers get only changes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap","description":"A rolling deploy that switches to CooperativeSticky leaves the new pods idle. Stop all consumers first. Also: your rebalance handlers get only changes.","url":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/kafka-cooperative-sticky-rebalancing-dotnet.html","datePublished":"2026-12-16","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap</h1>
-  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-cooperative-sticky-rebalancing-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-cooperative-sticky-rebalancing-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers), some tests on Kafka 4.1 and 4.4 · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">the tests</a></p>
 <p>With Confluent.Kafka's default settings, each time a consumer joins or leaves, every consumer gives up all its partitions and the group hands them out again. That happens for each pod of a rolling deploy and on every scale-out. <code>PartitionAssignmentStrategy.CooperativeSticky</code> moves only the partitions that change owner. It is one line. What else changes?</p>
 <ul>
 <li><strong>Your rebalance handlers get changes, not the whole assignment.</strong> When a second consumer joined a group with four partitions, the default took all four from the first one. CooperativeSticky took only the two that moved. <a href="#handlers">Code that replaces its list of partitions breaks.</a></li>
@@ -110,7 +110,7 @@
 <p>With the eager assignor, A gives up partitions 2 and 3 only to get them straight back. Its revoked handler has to treat all four as lost: finish or abandon in-flight work, store final offsets, and throw away per-partition state such as caches or <a href="kafka-parallel-consumer-dotnet.html">per-key queues</a>. Then it has to rebuild that state.</p>
 <p>With CooperativeSticky the revoked handler gets exactly the partitions that move to B. A keeps 2 and 3; they only wait while the handler runs.</p>
 <h3>What your handler code has to allow for</h3>
-<p>A loop that handles one message at a time and keeps no state per partition does not need a revoked handler. With one, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do"><code>Close()</code> can hang</a> when a new instance joins during the last handler. I saw that only with the default assignor: in the same set-up it hung in 31 of 60 stops, and with CooperativeSticky in 0 of 108. It depends on timing, so test your own stop.</p>
+<p>A loop that handles one message at a time and keeps no state per partition does not need a revoked handler. With one, <a href="kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html#do"><code>Close()</code> can hang</a> when a new instance joins during the last handler. I saw that only with the default assignor: in the same set-up it hung in 31 of 60 stops, and with CooperativeSticky in 0 of 108. A second test on Kafka 4.4 also counted messages: with CooperativeSticky, 40 stops while a new instance joined gave no hang, no lost message and none handled twice. It depends on timing, so test your own stop.</p>
 <ul>
 <li><strong>The handlers are incremental.</strong> "Assigned" means "these are added", not "this is your assignment". Code that rebuilds its state from the assigned list, <code>_owned = partitions</code>, is right with eager and wrong with cooperative, where it would throw away 2 and 3. Keep a set and add and remove from it. Do not copy <code>consumer.Assignment</code> inside a handler: the client <a href="https://github.com/confluentinc/confluent-kafka-dotnet/blob/v2.16.0/src/Confluent.Kafka/Consumer.cs#L220-L253">applies the change after your handler returns</a>, so there it is still the old list (from the source, not tested).</li>
 <li><strong>The assigned handler is called with an empty list</strong>, here twice on A and once on B. Code that assumes at least one partition, or logs "assignment changed" as an incident, needs to handle that.</li>
@@ -148,6 +148,16 @@
 </tbody>
 </table></div>
 <p>With the default, the replacement starts a rebalance, the healthy consumers give up their partitions, and the group waits for the dead one until its session times out. With CooperativeSticky they keep reading while the group waits. The dead consumer's own partition waited 44 to 46 seconds in every run.</p>
+<p>The same test on Kafka 4.4, with the <a href="#on-newer-brokers-group-protocol-consumer">new consumer protocol</a> added. Median of five runs, replacement at once:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Longest gap on the healthy partitions</th><th>Default</th><th>CooperativeSticky</th><th>New protocol</th></tr></thead>
+<tbody>
+<tr><td>3 partitions, session timeout 45 s</td><td><strong>42 s</strong></td><td>0.2 s</td><td>0.2 s</td></tr>
+<tr><td>3 partitions, session timeout 10 s</td><td><strong>8 s</strong></td><td>0.2 s</td><td>0.2 s</td></tr>
+<tr><td>6 partitions, session timeout 45 s</td><td><strong>43 s</strong></td><td>0.2 s</td><td>3 s, only the partition that moved</td></tr>
+</tbody>
+</table></div>
+<p>So the session timeout decides how long the default stands still.</p>
 <h3>When a consumer just joins: no difference</h3>
 <p>I measured the longest pause in A's consumption while B joined, with a producer sending a steady stream of messages (<code>ORDERS_BENCH=1</code>, two runs each). The longest gaps were 14–23 ms with eager and 14–104 ms with cooperative: no real difference, and noise from a local broker and a no-op handler.</p>
 <p>With nothing to do on revoke, an eager rebalance on a fast network is short. Cooperative's benefit is the work it avoids: draining in-flight messages, committing, clearing and rebuilding state for partitions that did not need to move. A consumer that processes in parallel must wait for in-flight work in its revoked handler. With eager it pays that on every partition, with cooperative only on the moving ones, if the code is written for it.</p>
@@ -166,6 +176,7 @@
 <li>A consumer on an old broker, such as Kafka 3.7, may get no partitions and no error.</li>
 </ul>
 <p>So set <code>GroupProtocol = GroupProtocol.Classic</code> yourself now, and move to the new protocol when you choose to. The handlers get only changes there too, so the handler rules above stay useful.</p>
+<p>The session timeout is then a setting on the broker, <a href="https://kafka.apache.org/44/configuration/broker-configs/"><code>group.consumer.session.timeout.ms</code></a>, 45 seconds by default. To go lower, first lower <code>group.consumer.min.session.timeout.ms</code>, which is also 45 seconds.</p>
 
 <h2 id="checklist">Checklist</h2>
 <ul class="contains-task-list">
