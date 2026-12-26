@@ -17,7 +17,7 @@ Or write to hungduong150698@gmail.com. I reply to every email within one working
 
 ## What goes wrong
 
-I built an example: an AI reads order emails, and code enters the orders in an old order system. Then I broke it on purpose. My own demo, not client work. [All results and the code](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html).
+I built an example: an AI reads order emails, and code enters the orders in an old order system. Then I broke it on purpose. My own demo, not client work. [All results and the code](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html). [Try it in your browser: switch one check off](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html).
 
 | What happens | What it did in the demo |
 |---|---|

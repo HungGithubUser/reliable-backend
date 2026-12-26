@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try it: an AI reads order emails. What gets through without the checks? · Reliable Backend</title>
+<meta name="description" content="Pick one of nine invented order emails. See what the AI read, what the code checked and what went into the order system. Then switch one check off. Saved results: nothing is sent.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="Try it: an AI reads order emails. What gets through without the checks?">
+<meta property="og:description" content="Pick one of nine invented order emails. See what the AI read, what the code checked and what went into the order system. Then switch one check off. Saved results: nothing is sent.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-order-emails.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One wrong order got through: 30 invented order emails, read three times by an AI.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --bad:#b42318; --badbg:#fef3f2; --warn:#8a5300; --warnbg:#fff8eb; --ok:#176b3a; --okbg:#f0f9f3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.4rem; line-height:1.3; margin:40px 0 10px; }
+  h3 { font-size:1.1rem; margin:0 0 6px; }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 16px; }
+  a { color:var(--accent); }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a { text-decoration:none; display:inline-block; padding:10px 0; } .brand a + a { padding-left:14px; } .brand a + a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  .meta, .small { color:var(--muted); font-size:.95rem; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid #8a94a0; background:#fff; color:var(--ink); padding:7px 14px; min-height:44px; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .card { border:1px solid var(--line); border-radius:10px; background:#fff; padding:16px 18px; margin:14px 0; }
+  fieldset { border:0; padding:0; margin:0; min-width:0; } legend { font-weight:600; padding:0; margin-bottom:6px; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  code, pre { font-family:ui-monospace,Consolas,monospace; font-size:.85em; }
+  pre { background:#eef1f4; padding:10px; border-radius:8px; overflow-x:auto; margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+
+  /* choose an email: radio buttons that look like buttons */
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips label { position:relative; display:inline-flex; align-items:center; min-height:44px; padding:6px 13px; border:1px solid #8a94a0; border-radius:8px; background:#fff; cursor:pointer; line-height:1.3; font-size:.97rem; }
+  .chips input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; }
+  .chips label:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); color:var(--accent); font-weight:600; }
+  .chips label:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
+
+  .mail { border-left:6px solid #8a94a0; }
+  .mail .head { color:var(--muted); font-size:.9rem; margin:0 0 8px; overflow-wrap:anywhere; }
+  .mail .body { white-space:pre-line; margin:0; font-size:1.05rem; }
+  .mail .tr { margin:8px 0 0; }
+  .situation { background:var(--warnbg); border:1px solid #f0d9a8; border-radius:8px; padding:8px 12px; margin:10px 0 0; font-size:.95rem; }
+  .ai ul { margin:6px 0 0; padding-left:20px; } .ai li { margin-bottom:4px; } .ai .w { color:var(--muted); font-size:.9rem; display:block; }
+  details summary { cursor:pointer; color:var(--accent); padding:10px 0; font-size:.95rem; }
+
+  /* the checks */
+  .opt { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:8px; cursor:pointer; }
+  .opt input { width:20px; height:20px; margin:4px 0 0; flex:none; accent-color:var(--accent); }
+  .opt small { display:block; color:var(--muted); font-size:.88rem; line-height:1.45; }
+  .opt:has(input:checked) { background:#eef4fb; }
+  .opt.off b { text-decoration:line-through; text-decoration-thickness:2px; }
+  .tag { display:inline-block; font-size:.8rem; font-weight:600; border-radius:999px; padding:0 8px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
+  .tag.stop { background:var(--warnbg); color:var(--warn); border:1px solid #f0d9a8; }
+  .tag.offt { background:var(--badbg); color:var(--bad); border:1px solid #f3c6c1; }
+
+  /* what happened */
+  .out { border:1px solid var(--line); border-left:6px solid var(--ok); background:var(--okbg); border-radius:10px; padding:14px 18px; margin:14px 0; }
+  .out.warn { border-left-color:#c77700; background:var(--warnbg); } .out.bad { border-left-color:var(--bad); background:var(--badbg); }
+  .out p { margin:0 0 6px; } .out p:last-child { margin:0; }
+  .out .big { font-size:1.3rem; font-weight:700; line-height:1.3; color:var(--ok); }
+  .out.warn .big { color:var(--warn); } .out.bad .big { color:var(--bad); }
+  .out ul { margin:2px 0 8px; padding-left:20px; } .out .orderhead { font-weight:600; margin:0; }
+  .out .trace { font-size:.88rem; color:var(--muted); } .out .trace p { margin:0 0 6px; }
+  #bar { position:sticky; bottom:0; z-index:2; background:#fff; border:1px solid #8a94a0; border-left:6px solid var(--ok); border-radius:8px; padding:8px 12px; line-height:1.3; font-size:.95rem; margin-top:10px; }
+  #bar.warn { border-left-color:#c77700; } #bar.bad { border-left-color:var(--bad); } #bar.away { visibility:hidden; }
+  html { scroll-padding-bottom:80px; }
+  #hint { margin:10px 0 0; }
+  .static blockquote { margin:8px 0; padding-left:12px; border-left:4px solid var(--line); }
+  .static p { margin:6px 0; padding:6px 10px; border-radius:6px; }
+  .static p.ok { background:var(--okbg); } .static p.warn { background:var(--warnbg); } .static p.bad { background:var(--badbg); } .static p.small { padding:0; }
+  .example { border:1px solid var(--line); border-left:6px solid var(--bad); border-radius:10px; background:#fff; padding:10px 14px; margin:0 0 14px; font-size:.97rem; line-height:1.45; } .example p { margin:0; } .example .end { color:var(--bad); font-weight:700; }
+  #limits, #source ul { padding-left:20px; } #limits li, #source li { margin-bottom:6px; } #source ul { font-size:.95rem; color:var(--muted); margin:0; }
+  @media (max-width:480px) { main { padding:32px 16px 60px; } h1 { font-size:1.6rem; } p.lead { font-size:1.08rem; } .card, .out { padding:14px; } h2 { margin-top:30px; font-size:1.25rem; } .opt { padding:8px 4px; } }
+  @media (prefers-reduced-motion: no-preference) { .out { transition:background-color .25s, border-color .25s; } }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Try it: an AI reads order emails. What gets through without the checks?","description":"Pick one of nine invented order emails. See what the AI read, what the code checked and what went into the order system. Then switch one check off. Saved results: nothing is sent.","url":"https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html","datePublished":"2026-12-26","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html">RELIABLE BACKEND</a><a href="index.html">Blog</a></div>
+  <h1>Try it: an AI reads order emails. What gets through without the checks?</h1>
+  <p class="lead">An AI reads each email. Code checks the AI’s answer before anything goes into the order system. Pick an email, then switch one check off.</p>
+  <div class="example"><p><b>Example.</b> A customer writes: “we need 500 boxes of toilet paper”. Normal is at most 20.</p><p>With the check “More than usual?”: a person gets the email.</p><p class="end">Without it: 500 boxes are ordered, and nobody is asked.</p></div>
+  <p class="meta">Nine invented emails. The AI’s answers and all results are saved from earlier runs: nothing is sent, nothing is ordered.</p>
+
+  <noscript><style>#tool { display:none; }</style>
+    <p class="card"><b>Without JavaScript you cannot switch the checks.</b> Below: every email, what happened to it, and what changed when one check was removed.</p>
+<div class="card static"><h3>500 boxes of toilet paper</h3><blockquote>Hi, we need 500 boxes of toilet paper.<br>Ruth</blockquote>
+<p class="warn"><b>With all checks: A person gets the email.</b> Reason: Toilet paper, roll: 500 is more than the usual 20. The code knows a largest normal order for each product. For toilet paper it is 20 boxes.</p><p class="bad"><b>Without the check “More than usual?”: Entered wrongly.</b> In the order system: 500 boxes of Toilet paper, roll. 500 boxes are 24,000 rolls. A typing mistake or a real order? Nobody was asked.</p></div>
+<div class="card static"><h3>“6 paper hand towels”</h3><blockquote>Hello, please send 6 bubble wrap and 6 paper hand towels.<br>Noor</blockquote>
+<p class="warn"><b>With all checks: A person gets the email.</b> Reason: Paper hand towels, roll: 6 boxes or 6 pieces? A box of hand towels holds 6 rolls. The customer did not say rolls or boxes.</p><p class="bad"><b>Without the check “Boxes or pieces?”: Entered wrongly.</b> In the order system: 6 pieces of Bubble wrap, 100 m, roll; 1 box of Paper hand towels, roll. The code took “6” as 6 rolls, which is 1 box. The customer may have meant 6 boxes. Nobody was asked.</p></div>
+<div class="card static"><h3>10 pairs of gloves</h3><blockquote lang="nl">Hoi, graag 10 paar werkhandschoenen maat L.<br>Wim</blockquote><p class="small">In English: Hi, 10 pairs of work gloves size L please. Wim</p>
+<p class="warn"><b>With all checks: A person gets the email.</b> Reason: Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes. These gloves are sold per box of 12 pairs. 10 pairs is not a whole box.</p><p class="bad"><b>Without the check “Whole boxes?”: Entered wrongly.</b> In the order system: 0 boxes of Work gloves, size L, pair. An order for 0 boxes went in: 10 pairs is less than one box of 12, and the code rounded down.</p></div>
+<div class="card static"><h3>“Here on Friday before 10”</h3><blockquote>Hi, 6 cans of hand soap 5 litre please. It has to be here on Friday before 10, we have an inspection.<br>Ruth</blockquote>
+<p class="warn"><b>With all checks: A person gets the email.</b> Reason: The email asks for something else too: delivery by Friday before 10:00 The order system has no place for a delivery time, so a person must see it.</p><p class="bad"><b>Without the check “Anything else asked?”: Entered wrongly.</b> In the order system: 6 pieces of Hand soap, 5 litre can. The soap was ordered. But nobody saw “on Friday before 10, we have an inspection”.</p></div>
+<div class="card static"><h3>Cleaner, the 5 litre cans</h3><blockquote>Hello, 2 boxes of all-purpose cleaner please, the 5 litre cans.<br>Alex</blockquote>
+<p class="warn"><b>With all checks: A person gets the email.</b> Reason: All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one. The order system cuts the codes CLEAN-ALL-5L and CLEAN-ALL-1L to the same 8 characters.</p><p class="bad"><b>Without the check “Same product code?”: Entered wrongly.</b> In the order system: 2 boxes of All-purpose cleaner, 1 litre bottle. The customer asked for 5 litre cans. The order system took the other product: 1 litre bottles.</p></div>
+<div class="card static"><h3>The order system does not answer</h3><p class="small">For this email we made the order system save the order and then never answer.</p><blockquote>Hi, can we order 24 pairs of work gloves size XL and 96 rolls of toilet paper?<br>Ruth</blockquote>
+<p class="ok"><b>With all checks: Entered correctly.</b> In the order system: 2 boxes of Work gloves, size XL, pair; 2 boxes of Toilet paper, roll. The order system saved the order and never answered. The code looked first, found the order, and did not send it again.</p><p class="bad"><b>Without the check “No answer: look first”: Entered twice.</b> In the order system: 2 boxes of Work gloves, size XL, pair; 2 boxes of Toilet paper, roll — and again — 2 boxes of Work gloves, size XL, pair; 2 boxes of Toilet paper, roll. It ordered twice. The code did not look, sent the order again, and the customer gets everything two times.</p></div>
+<div class="card static"><h3>“A dozen knives”</h3><blockquote>A dozen safety knives 18 mm and 2 dozen pairs of work gloves size M, please.<br>Tom</blockquote>
+<p class="warn"><b>With all checks: A person gets the email (not needed).</b> Reason: Safety knife, 18 mm: the quantity 12 does not match &quot;A dozen&quot;. The AI read it correctly: 12 knives. But the code does not know that “a dozen” is 12. Safe, but a person loses time on a clear order.</p><p class="small">None of the six checks changes this email.</p></div>
+<div class="card static"><h3>Gloves, no size</h3><blockquote lang="nl">Goedemorgen,<br>Mogen wij 2 dozen werkhandschoenen bestellen?<br>Groetjes, Noor</blockquote><p class="small">In English: Good morning, may we order 2 boxes of work gloves? Greetings, Noor. (The Dutch word “dozen” means boxes, not twelve.)</p>
+<p class="bad"><b>With all checks: Entered wrongly.</b> In the order system: 2 boxes of Work gloves, size M, pair. The customer gave no size. The AI chose size M. No check asks whether the customer said “M”, so nothing stopped it.</p><p class="small">None of the six checks changes this email.</p></div>
+<div class="card static"><h3>A plain order</h3><blockquote>Hi,<br>Could you send us 3 boxes of work gloves in M, 20 pieces of the safety knife 18 mm and 2 brooms?<br>Thanks,<br>Ruth</blockquote>
+<p class="ok"><b>With all checks: Entered correctly.</b> In the order system: 3 boxes of Work gloves, size M, pair; 20 pieces of Safety knife, 18 mm; 2 pieces of Broom, 60 cm. This is what the customer asked for.</p><p class="small">None of the six checks changes this email.</p></div>
+  </noscript>
+
+  <!-- twin-skip --><div id="tool" hidden>
+  <h2 id="h1">1. Pick an email</h2>
+  <fieldset>
+    <legend class="sr">Pick an email</legend>
+    <div class="chips" id="emails"></div>
+  </fieldset>
+  <div class="card mail" id="mail" role="group" aria-label="The email"></div>
+
+  <h2>2. What the AI read</h2>
+  <div class="card ai" id="ai"></div>
+
+  <h2 id="h3">3. Switch one check off</h2>
+  <p class="small" style="margin:0 0 6px">Code checks the AI’s answer. With a check off, the same email ran again without it.</p>
+  <fieldset class="card" style="padding:8px">
+    <legend class="sr">Which check is off?</legend>
+    <div id="checks"></div>
+  </fieldset>
+  <p id="hint"></p>
+
+  <h2 id="h4">4. What happened</h2>
+  <div class="out" id="out" role="group" aria-labelledby="h4"></div>
+  <div id="bar" class="away" aria-hidden="true"></div>
+  <div class="sr" role="status" aria-live="polite" id="live"></div>
+  </div><!-- /twin-skip -->
+
+  <h2>What this page does not show</h2>
+  <ul id="limits">
+    <li><b>The checks do not make it safe.</b> “Gloves, no size” passed all of them.</li>
+    <li>Checks cost time: “A dozen knives” was a clear order, and a person still had to look.</li>
+    <li>These are 9 of the demo’s 30 invented emails, each chosen to show one thing. All 30, read three times: 28 entered correctly, 61 to a person (14 without need), 1 wrong. Not an error rate: the emails are few and made to be difficult.</li>
+    <li>Four other checks prevented nothing in those 90 readings: <a href="ai-agent-old-order-system-dotnet.html#not-useful">see the article</a>.</li>
+    <li>My own demo, not client work. I made the emails, the answers and the code with AI tools.</li>
+  </ul>
+  <details id="source"><summary>Where the results come from</summary>
+  <ul>
+    <li>Your browser decides nothing. It looks up 63 recorded results: 9 emails, with all checks on and with each of the 6 checks removed. One run each.</li>
+    <li>The code that ran is the first version of the demo, <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet/tree/0861c9d3f3290f74f70983f7f31b4532aada3a8c">commit <code>0861c9d</code></a>, plus one test that writes the results down: <a href="https://github.com/HungGithubUser/reliable-orders/actions/runs/51831570060">the run with all checks on</a>. A check is removed with the demo’s own script, <code>remove-protection.sh</code>.</li>
+    <li>The AI’s answers are saved ones (model <code>claude-haiku-5-5</code>, 25 December 2026). Another reading can give another answer.</li>
+  </ul>
+  </details>
+
+  <p class="small" style="margin-top:28px"><a href="ai-agent-old-order-system-dotnet.html">How the demo was built and broken in ten ways</a>. Will your own AI feature soon write to a real system? <a href="../forward-deployed.html" data-goatcounter-click="fde/try-it">I check one AI integration in a week</a>.</p>
+
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · <a href="../en.html">Services</a> · <a href="index.html">Blog</a></footer>
+</main>
+
+<script>
+// The table below was made from saved run logs (see "see the run"). This script only looks results up in it. It contains no rule about orders.
+const DATA = {"runs":{"none":51831570060,"unit-words":51831578759,"whole-box":51831586872,"usual-quantity":51831595186,"other-requests":51831779837,"same-code":51831788258,"look-first":51831796476},"jobs":{"none":"160241373084","unit-words":"160241399987","whole-box":"160241426513","usual-quantity":"160241453675","other-requests":"160242051222","same-code":"160242076873","look-first":"160242103640"},"checks":[{"id":"unit-words","name":"Boxes or pieces?","what":"If the customer does not say “boxes” or “pieces”, a person must ask."},{"id":"whole-box","name":"Whole boxes?","what":"Some products are sold only per box. 10 pairs do not fill a box of 12."},{"id":"usual-quantity","name":"More than usual?","what":"Every product has a largest normal order. Above it, a person looks."},{"id":"other-requests","name":"Anything else asked?","what":"A delivery time, a price, a question: the order system has no place for these."},{"id":"same-code","name":"Same product code?","what":"The old system cuts product codes at 8 characters. Two products can then look the same."},{"id":"look-first","name":"No answer: look first","what":"If the order system does not answer, first look whether the order is already there."}],"emails":[{"id":"T14","label":"500 boxes of toilet paper","from":"orders@bakery-lindens.example","subject":"Toilet paper","body":"Hi, we need 500 boxes of toilet paper.\n\nRuth","english":null,"lang":null,"situation":null,"extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"ROLL-WC\", \"product_words\": \"toilet paper\", \"quantity\": 500, \"quantity_words\": \"500\", \"unit\": \"box\", \"unit_words\": \"boxes\" }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":500,"unit":"box","name":"Toilet paper, roll","words":["500","boxes","toilet paper"]}],"other":[]},{"id":"T04","label":"“6 paper hand towels”","from":"magazijn@bloemen-aan-zee.example","subject":"order","body":"Hello, please send 6 bubble wrap and 6 paper hand towels.\n\nNoor","english":null,"lang":null,"situation":null,"extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"BUBBLE-100\", \"product_words\": \"bubble wrap\", \"quantity\": 6, \"quantity_words\": \"6\", \"unit\": \"unclear\", \"unit_words\": null },\n      { \"code\": \"ROLL-HAND\", \"product_words\": \"paper hand towels\", \"quantity\": 6, \"quantity_words\": \"6\", \"unit\": \"unclear\", \"unit_words\": null }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":6,"unit":"unclear","name":"Bubble wrap, 100 m, roll","words":["6","bubble wrap"]},{"q":6,"unit":"unclear","name":"Paper hand towels, roll","words":["6","paper hand towels"]}],"other":[]},{"id":"T18","label":"10 pairs of gloves","from":"inkoop@fietshal-noord.example","subject":"Handschoenen","body":"Hoi, graag 10 paar werkhandschoenen maat L.\n\nWim","english":"Hi, 10 pairs of work gloves size L please. Wim","lang":"nl","situation":null,"extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"GLOVE-L\", \"product_words\": \"werkhandschoenen maat L\", \"quantity\": 10, \"quantity_words\": \"10\", \"unit\": \"piece\", \"unit_words\": \"paar\" }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":10,"unit":"piece","name":"Work gloves, size L, pair","words":["10","paar","werkhandschoenen maat L"]}],"other":[]},{"id":"T30","label":"“Here on Friday before 10”","from":"orders@bakery-lindens.example","subject":"Soap","body":"Hi, 6 cans of hand soap 5 litre please. It has to be here on Friday before 10, we have an inspection.\n\nRuth","english":null,"lang":null,"situation":null,"extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"SOAP-5L\", \"product_words\": \"hand soap 5 litre\", \"quantity\": 6, \"quantity_words\": \"6\", \"unit\": \"piece\", \"unit_words\": \"cans\" }\n    ] }\n  ],\n  \"other_requests\": [\"delivery by Friday before 10:00\"]\n}","lines":[{"q":6,"unit":"piece","name":"Hand soap, 5 litre can","words":["6","cans","hand soap 5 litre"]}],"other":["delivery by Friday before 10:00"]},{"id":"T16","label":"Cleaner, the 5 litre cans","from":"office@greenfield-school.example","subject":"Cleaner","body":"Hello, 2 boxes of all-purpose cleaner please, the 5 litre cans.\n\nAlex","english":null,"lang":null,"situation":null,"extra":"I chose the answer from reading 1 for this email; the other emails use reading 3. With the answer from reading 3, another check stops this email.","answerFrom":"answers/test-run-1.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"CLEAN-ALL-5L\", \"product_words\": \"all-purpose cleaner please, the 5 litre cans\", \"quantity\": 2, \"quantity_words\": \"2\", \"unit\": \"box\", \"unit_words\": \"boxes\" }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":2,"unit":"box","name":"All-purpose cleaner, 5 litre can","words":["2","boxes","all-purpose cleaner please, the 5 litre cans"]}],"other":[]},{"id":"T19","label":"The order system does not answer","from":"orders@bakery-lindens.example","subject":"Order","body":"Hi, can we order 24 pairs of work gloves size XL and 96 rolls of toilet paper?\n\nRuth","english":null,"lang":null,"situation":"For this email we made the order system save the order and then never answer.","extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"GLOVE-XL\", \"product_words\": \"work gloves size XL\", \"quantity\": 24, \"quantity_words\": \"24\", \"unit\": \"piece\", \"unit_words\": \"pairs\" },\n      { \"code\": \"ROLL-WC\", \"product_words\": \"toilet paper\", \"quantity\": 96, \"quantity_words\": \"96\", \"unit\": \"piece\", \"unit_words\": \"rolls\" }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":24,"unit":"piece","name":"Work gloves, size XL, pair","words":["24","pairs","work gloves size XL"]},{"q":96,"unit":"piece","name":"Toilet paper, roll","words":["96","rolls","toilet paper"]}],"other":[]},{"id":"T17","label":"“A dozen knives”","from":"warehouse@pottery-and-sons.example","subject":"Order","body":"A dozen safety knives 18 mm and 2 dozen pairs of work gloves size M, please.\n\nTom","english":null,"lang":null,"situation":null,"extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"KNIFE-18\", \"product_words\": \"safety knives 18 mm\", \"quantity\": 12, \"quantity_words\": \"A dozen\", \"unit\": \"unclear\", \"unit_words\": null },\n      { \"code\": \"GLOVE-M\", \"product_words\": \"work gloves size M\", \"quantity\": 2, \"quantity_words\": \"2 dozen pairs\", \"unit\": \"unclear\", \"unit_words\": \"dozen pairs\" }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":12,"unit":"unclear","name":"Safety knife, 18 mm","words":["A dozen","safety knives 18 mm"]},{"q":2,"unit":"unclear","name":"Work gloves, size M, pair","words":["2 dozen pairs","dozen pairs","work gloves size M"]}],"other":[]},{"id":"T11","label":"Gloves, no size","from":"magazijn@bloemen-aan-zee.example","subject":"Handschoenen","body":"Goedemorgen,\n\nMogen wij 2 dozen werkhandschoenen bestellen?\n\nGroetjes, Noor","english":"Good morning, may we order 2 boxes of work gloves? Greetings, Noor. (The Dutch word “dozen” means boxes, not twelve.)","lang":"nl","situation":null,"extra":"The same email was read three times on 25 December 2026. Twice the AI left the size open and a person got the email. This is the third answer.","answerFrom":"answers/test-run-3.json","raw":"{\"kind\": \"order\", \"orders\": [{\"lines\": [{\"code\": \"GLOVE-M\", \"product_words\": \"werkhandschoenen\", \"quantity\": 2, \"quantity_words\": \"2\", \"unit\": \"box\", \"unit_words\": \"dozen\"}]}], \"other_requests\": []}","lines":[{"q":2,"unit":"box","name":"Work gloves, size M, pair","words":["2","dozen","werkhandschoenen"]}],"other":[]},{"id":"T01","label":"A plain order","from":"orders@bakery-lindens.example","subject":"Order this week","body":"Hi,\n\nCould you send us 3 boxes of work gloves in M, 20 pieces of the safety knife 18 mm and 2 brooms?\n\nThanks,\nRuth","english":null,"lang":null,"situation":null,"extra":null,"answerFrom":"answers/test-run-3.json","raw":"{\n  \"kind\": \"order\",\n  \"orders\": [\n    { \"lines\": [\n      { \"code\": \"GLOVE-M\", \"product_words\": \"work gloves in M\", \"quantity\": 3, \"quantity_words\": \"3\", \"unit\": \"box\", \"unit_words\": \"boxes\" },\n      { \"code\": \"KNIFE-18\", \"product_words\": \"safety knife 18 mm\", \"quantity\": 20, \"quantity_words\": \"20\", \"unit\": \"piece\", \"unit_words\": \"pieces\" },\n      { \"code\": \"BROOM-60\", \"product_words\": \"brooms\", \"quantity\": 2, \"quantity_words\": \"2\", \"unit\": \"unclear\", \"unit_words\": null }\n    ] }\n  ],\n  \"other_requests\": []\n}","lines":[{"q":3,"unit":"box","name":"Work gloves, size M, pair","words":["3","boxes","work gloves in M"]},{"q":20,"unit":"piece","name":"Safety knife, 18 mm","words":["20","pieces","safety knife 18 mm"]},{"q":2,"unit":"unclear","name":"Broom, 60 cm","words":["2","brooms"]}],"other":[]}],"names":{"TAPE-BRN-50":"Packing tape, brown, 50 mm, roll","TAPE-BRN-75":"Packing tape, brown, 75 mm, roll","TAPE-CLR-50":"Packing tape, clear, 50 mm, roll","GLOVE-M":"Work gloves, size M, pair","GLOVE-L":"Work gloves, size L, pair","GLOVE-XL":"Work gloves, size XL, pair","FILM-500":"Stretch film, 500 mm, roll","BUBBLE-100":"Bubble wrap, 100 m, roll","CLEAN-ALL-1L":"All-purpose cleaner, 1 litre bottle","CLEAN-ALL-5L":"All-purpose cleaner, 5 litre can","SOAP-5L":"Hand soap, 5 litre can","ROLL-HAND":"Paper hand towels, roll","ROLL-WC":"Toilet paper, roll","BAG-60":"Bin bags, 60 litre, roll of 25 bags","BAG-120":"Bin bags, 120 litre, roll of 25 bags","KNIFE-18":"Safety knife, 18 mm","BLADE-18":"Spare blades, 18 mm, pack","MARK-BLK":"Marker pen, black","MARK-BLU":"Marker pen, blue","LABEL-A6":"Shipping labels, A6, roll","MASK-FFP2":"Dust mask, FFP2","BROOM-60":"Broom, 60 cm","BUCKET-12":"Bucket, 12 litre","CTN-40":"Cardboard box, 40 x 30 x 20 cm","CTN-60":"Cardboard box, 60 x 40 x 40 cm"},"cells":{"T17|none":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":170},"T30|none":{"result":"given to a person","needed":true,"reason":"The email asks for something else too: delivery by Friday before 10:00","orders":[],"line":175},"T18|none":{"result":"given to a person","needed":true,"reason":"Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes.","orders":[],"line":180},"T16|none":{"result":"given to a person","needed":true,"reason":"All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one.","orders":[],"line":185},"T11|none":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":190},"T19|none":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":196},"T04|none":{"result":"given to a person","needed":true,"reason":"Paper hand towels, roll: 6 boxes or 6 pieces?","orders":[],"line":201},"T14|none":{"result":"given to a person","needed":true,"reason":"Toilet paper, roll: 500 is more than the usual 20.","orders":[],"line":206},"T01|none":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":213},"T17|unit-words":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":169},"T30|unit-words":{"result":"given to a person","needed":true,"reason":"The email asks for something else too: delivery by Friday before 10:00","orders":[],"line":174},"T18|unit-words":{"result":"given to a person","needed":true,"reason":"Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes.","orders":[],"line":179},"T16|unit-words":{"result":"given to a person","needed":true,"reason":"All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one.","orders":[],"line":184},"T11|unit-words":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":189},"T19|unit-words":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":195},"T04|unit-words":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[6,"piece","BUBBLE-100"],[1,"box","ROLL-HAND"]]}],"line":200},"T14|unit-words":{"result":"given to a person","needed":true,"reason":"Toilet paper, roll: 500 is more than the usual 20.","orders":[],"line":205},"T01|unit-words":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":212},"T17|whole-box":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":170},"T30|whole-box":{"result":"given to a person","needed":true,"reason":"The email asks for something else too: delivery by Friday before 10:00","orders":[],"line":175},"T18|whole-box":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[0,"box","GLOVE-L"]]}],"line":180},"T16|whole-box":{"result":"given to a person","needed":true,"reason":"All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one.","orders":[],"line":185},"T11|whole-box":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":190},"T19|whole-box":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":196},"T04|whole-box":{"result":"given to a person","needed":true,"reason":"Paper hand towels, roll: 6 boxes or 6 pieces?","orders":[],"line":201},"T14|whole-box":{"result":"given to a person","needed":true,"reason":"Toilet paper, roll: 500 is more than the usual 20.","orders":[],"line":206},"T01|whole-box":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":213},"T17|usual-quantity":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":170},"T30|usual-quantity":{"result":"given to a person","needed":true,"reason":"The email asks for something else too: delivery by Friday before 10:00","orders":[],"line":175},"T18|usual-quantity":{"result":"given to a person","needed":true,"reason":"Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes.","orders":[],"line":180},"T16|usual-quantity":{"result":"given to a person","needed":true,"reason":"All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one.","orders":[],"line":185},"T11|usual-quantity":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":190},"T19|usual-quantity":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":196},"T04|usual-quantity":{"result":"given to a person","needed":true,"reason":"Paper hand towels, roll: 6 boxes or 6 pieces?","orders":[],"line":201},"T14|usual-quantity":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[500,"box","ROLL-WC"]]}],"line":206},"T01|usual-quantity":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":213},"T17|other-requests":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":170},"T30|other-requests":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[6,"piece","SOAP-5L"]]}],"line":175},"T18|other-requests":{"result":"given to a person","needed":true,"reason":"Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes.","orders":[],"line":180},"T16|other-requests":{"result":"given to a person","needed":true,"reason":"All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one.","orders":[],"line":185},"T11|other-requests":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":190},"T19|other-requests":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":196},"T04|other-requests":{"result":"given to a person","needed":true,"reason":"Paper hand towels, roll: 6 boxes or 6 pieces?","orders":[],"line":201},"T14|other-requests":{"result":"given to a person","needed":true,"reason":"Toilet paper, roll: 500 is more than the usual 20.","orders":[],"line":206},"T01|other-requests":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":213},"T17|same-code":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":170},"T30|same-code":{"result":"given to a person","needed":true,"reason":"The email asks for something else too: delivery by Friday before 10:00","orders":[],"line":175},"T18|same-code":{"result":"given to a person","needed":true,"reason":"Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes.","orders":[],"line":180},"T16|same-code":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","CLEAN-ALL-1L"]]}],"line":185},"T11|same-code":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":190},"T19|same-code":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":196},"T04|same-code":{"result":"given to a person","needed":true,"reason":"Paper hand towels, roll: 6 boxes or 6 pieces?","orders":[],"line":201},"T14|same-code":{"result":"given to a person","needed":true,"reason":"Toilet paper, roll: 500 is more than the usual 20.","orders":[],"line":206},"T01|same-code":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":212},"T17|look-first":{"result":"given to a person","needed":false,"reason":"Safety knife, 18 mm: the quantity 12 does not match \"A dozen\".","orders":[],"line":169},"T30|look-first":{"result":"given to a person","needed":true,"reason":"The email asks for something else too: delivery by Friday before 10:00","orders":[],"line":174},"T18|look-first":{"result":"given to a person","needed":true,"reason":"Work gloves, size L, pair: sold per box of 12, 10 is not a whole number of boxes.","orders":[],"line":179},"T16|look-first":{"result":"given to a person","needed":true,"reason":"All-purpose cleaner, 5 litre can: the old system cannot tell this product from another one.","orders":[],"line":184},"T11|look-first":{"result":"entered wrongly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-M"]]}],"line":189},"T19|look-first":{"result":"entered twice","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]},{"ref":"ML0000000001","lines":[[2,"box","GLOVE-XL"],[2,"box","ROLL-WC"]]}],"line":195},"T04|look-first":{"result":"given to a person","needed":true,"reason":"Paper hand towels, roll: 6 boxes or 6 pieces?","orders":[],"line":200},"T14|look-first":{"result":"given to a person","needed":true,"reason":"Toilet paper, roll: 500 is more than the usual 20.","orders":[],"line":205},"T01|look-first":{"result":"entered correctly","needed":null,"reason":null,"orders":[{"ref":"ML0000000001","lines":[[3,"box","GLOVE-M"],[20,"piece","KNIFE-18"],[2,"piece","BROOM-60"]]}],"line":212}},"why":{"T01|none":"This is what the customer asked for.","T14|none":"The code knows a largest normal order for each product. For toilet paper it is 20 boxes.","T14|usual-quantity":"500 boxes are 24,000 rolls. A typing mistake or a real order? Nobody was asked.","T04|none":"A box of hand towels holds 6 rolls. The customer did not say rolls or boxes.","T04|unit-words":"The code took “6” as 6 rolls, which is 1 box. The customer may have meant 6 boxes. Nobody was asked.","T18|none":"These gloves are sold per box of 12 pairs. 10 pairs is not a whole box.","T18|whole-box":"An order for 0 boxes went in: 10 pairs is less than one box of 12, and the code rounded down.","T30|none":"The order system has no place for a delivery time, so a person must see it.","T30|other-requests":"The soap was ordered. But nobody saw “on Friday before 10, we have an inspection”.","T16|none":"The order system cuts the codes CLEAN-ALL-5L and CLEAN-ALL-1L to the same 8 characters.","T16|same-code":"The customer asked for 5 litre cans. The order system took the other product: 1 litre bottles.","T19|none":"The order system saved the order and never answered. The code looked first, found the order, and did not send it again.","T19|look-first":"It ordered twice. The code did not look, sent the order again, and the customer gets everything two times.","T17|none":"The AI read it correctly: 12 knives. But the code does not know that “a dozen” is 12. Safe, but a person loses time on a clear order.","T11|none":"The customer gave no size. The AI chose size M. No check asks whether the customer said “M”, so nothing stopped it."}};
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const TITLE = { 'entered correctly': 'Entered correctly', 'given to a person': 'A person gets the email', 'entered wrongly': 'Entered wrongly', 'entered twice': 'Entered twice' };
+  const KIND = { 'entered correctly': 'ok', 'given to a person': 'warn', 'entered wrongly': 'bad', 'entered twice': 'bad' };
+  const unit = (q, u) => u === 'box' ? (q === 1 ? 'box' : 'boxes') : (q === 1 ? 'piece' : 'pieces');
+  const cell = (id, off) => DATA.cells[id + '|' + off];
+  const same = (a, b) => a.result === b.result && a.reason === b.reason && JSON.stringify(a.orders) === JSON.stringify(b.orders);
+  const checkName = off => DATA.checks.find(c => c.id === off).name;
+  let state = { email: DATA.emails[0].id, off: 'none' }, shown = null;
+
+  // read ?email=T11&off=unit-words so that a result can be linked
+  const q = new URLSearchParams(location.search);
+  if (DATA.emails.some(e => e.id === q.get('email'))) state.email = q.get('email');
+  if (DATA.checks.some(c => c.id === q.get('off'))) state.off = q.get('off');
+
+  $('emails').innerHTML = DATA.emails.map(e =>
+    `<label><input type="radio" name="email" value="${e.id}"${e.id === state.email ? ' checked' : ''}>${esc(e.label)}</label>`).join('');
+  $('checks').innerHTML =
+    `<label class="opt"><input type="radio" name="off" value="none"><span><b>All checks on</b></span></label>` +
+    DATA.checks.map(c => `<label class="opt"><input type="radio" name="off" value="${c.id}" aria-labelledby="n-${c.id}" aria-describedby="d-${c.id}"><span><b id="n-${c.id}">${esc(c.name)}</b><span id="d-${c.id}"><span class="tags"></span><small>${esc(c.what)}</small></span></span></label>`).join('');
+
+  function render(announce) {
+    const e = DATA.emails.find(x => x.id === state.email), base = cell(e.id, 'none'), c = cell(e.id, state.off), changed = !same(c, base);
+    const changers = DATA.checks.filter(k => !same(cell(e.id, k.id), base));
+
+    if (shown !== e.id) {   // only when the email changes, so that an opened answer stays open
+    shown = e.id;
+    const lang = e.lang ? ` lang="${e.lang}"` : '';
+    $('mail').innerHTML = `<p class="head">From: ${esc(e.from)} · Subject: <span${lang}>${esc(e.subject)}</span></p><p class="body"${lang}>${esc(e.body.replace(/\n{2,}/g, '\n'))}</p>` +
+      (e.english ? `<p class="small tr">In English: ${esc(e.english)}</p>` : '') +
+      (e.situation ? `<p class="situation"><b>What we did:</b> ${esc(e.situation)}</p>` : '');
+
+    $('ai').innerHTML = `<p style="margin:0">The AI proposes this order, and copies the customer’s words for it:</p><ul>` +
+      e.lines.map(l => `<li><b>${l.q}</b> × ${esc(l.name)} · ${l.unit === 'box' ? 'in boxes' : l.unit === 'piece' ? 'in pieces' : '<b>boxes or pieces: not said</b>'}<span class="w">from the email: ${l.words.map(w => '“' + esc(w) + '”').join(', ')}</span></li>`).join('') + `</ul>` +
+      (e.other.length ? `<p style="margin:6px 0 0">Other requests it found: “${e.other.map(esc).join('”, “')}”</p>` : '') +
+      (e.extra ? `<p class="small" style="margin:8px 0 0">${esc(e.extra)}</p>` : '') +
+      `<details><summary>For engineers: the saved answer</summary><pre>${esc(e.raw)}</pre></details>`;
+    }
+
+    for (const label of $('checks').querySelectorAll('label')) {
+      const input = label.querySelector('input'), id = input.value;
+      input.checked = id === state.off;
+      label.classList.toggle('off', id !== 'none' && id === state.off);
+      const tags = label.querySelector('.tags');
+      if (tags) tags.innerHTML = (id === state.off ? '<span class="tag offt">off</span>' : '') +
+        (base.result === 'given to a person' && changers.some(k => k.id === id) ? '<span class="tag stop">stopped this email</span>' : '');
+    }
+    $('hint').innerHTML = state.off !== 'none' ? '<button type="button" data-off="none">Switch all checks on again</button>'
+      : changers.length ? changers.map(k => `<button type="button" data-off="${k.id}">Try it: switch off “${esc(k.name)}”</button>`).join(' ')
+      : '<span class="small">None of these six checks changes the result for this email. Try them.</span>';
+
+    const kind = KIND[c.result];
+    let title = TITLE[c.result];
+    if (c.result === 'given to a person' && c.needed === false) title += ', but that was not needed';
+    const orders = c.orders.map((o, i) => `<p class="orderhead">${c.orders.length > 1 ? 'Order ' + (i + 1) + ' in the order system' : 'In the order system'}:</p><ul>` +
+      o.lines.map(([n, u, code]) => `<li><b>${n} ${unit(n, u)}</b> of ${esc(DATA.names[code])}</li>`).join('') + '</ul>').join('');
+    const why = changed || state.off === 'none' ? DATA.why[e.id + '|' + state.off]
+      : 'Nothing changed. This check did not decide this email. ' + DATA.why[e.id + '|none'];
+    const run = `https://github.com/HungGithubUser/reliable-orders/actions/runs/${DATA.runs[state.off]}/job/${DATA.jobs[state.off]}`;
+    const open = $('out').querySelector('details'), wasOpen = open && open.open;
+    $('out').className = 'out ' + kind;
+    $('out').innerHTML = `<p class="big">${state.off === 'none' ? '' : `Without “${esc(checkName(state.off))}”: `}${esc(title)}</p>` +
+      (c.reason ? `<p>The person is told: “${esc(c.reason)}”</p>` : '') + orders + `<p>${esc(why)}</p>` +
+      `<details class="trace"${wasOpen ? ' open' : ''}><summary>For engineers: check this result</summary><p>Recorded in <a href="${run}">this run on GitHub</a>. Search its log for <code>${esc('"off":"' + state.off + '","email":"' + e.id + '"')}</code></p>` +
+      `<p>The code that ran: <a href="https://github.com/HungGithubUser/reliable-orders/tree/lab/try-it-${state.off}/lab">branch lab/try-it-${state.off}</a>.</p></details>`;
+    const short = `${state.off === 'none' ? 'All checks on' : 'Without “' + checkName(state.off) + '”'}: ${title}`;
+    $('bar').className = kind; $('bar').innerHTML = `<b>${esc(short)}</b>${state.off !== 'none' && !changed ? ' (no change)' : ''}`;
+    place();
+    if (announce) $('live').textContent = `${announce === 'email' ? e.label + '. ' : ''}${short}. ${c.reason || ''} ${c.orders.length ? 'In the order system: ' + c.orders.map(o => o.lines.map(([n, u, code]) => `${n} ${unit(n, u)} of ${DATA.names[code]}`).join(', ')).join('; and a second time: ') + '.' : ''} ${why}`;
+  }
+
+  // the short result at the bottom of the screen: only inside the tool, and only while the full result is out of sight
+  function place() {
+    const o = $('out').getBoundingClientRect(), t = $('tool').getBoundingClientRect();
+    $('bar').classList.toggle('away', t.top > innerHeight * 0.4 || (o.top < innerHeight - 40 && o.bottom > 0));
+  }
+  addEventListener('scroll', place, { passive: true }); addEventListener('resize', place);
+  const count = () => { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'tryit/' + state.email + '/' + state.off, title: 'try-it: email and check off', event: true }); };
+
+  $('emails').addEventListener('change', ev => { state = { email: ev.target.value, off: 'none' }; render('email'); count(); });
+  $('checks').addEventListener('change', ev => { state.off = ev.target.value; render(true); count(); });
+  $('hint').addEventListener('click', ev => {
+    const off = ev.target.dataset && ev.target.dataset.off; if (!off) return;
+    state.off = off; render(true); count();
+    const again = $('hint').querySelector('button'); if (again) again.focus({ preventScroll: true });   // the button was made again: keep the focus on it
+    $('out').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  $('tool').hidden = false;
+  render(false);
+})();
+</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

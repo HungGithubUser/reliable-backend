@@ -11,11 +11,11 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Newest posts
 
+- Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
 - Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
-- RabbitMQ[RabbitMQ.Client 7.3.1: a throwing async handler leaves the message unacked, and prefetch 1 stalls the consumer](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-async-consumer-exception-unacked-dotnet.html) 23 Dec 2026
 
 ## A message was lost
 
@@ -133,6 +133,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
+- Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
 
 ## Not a developer? For founders and product owners
 
@@ -142,3 +143,4 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - No code[Paying for a backend review? Check these five things first](https://hunggithubuser.github.io/reliable-backend/blog/what-a-backend-review-should-find.html) 23 Dec 2026
 - No code[Is AI-written code ready for production? 30 versions of one payment service, tested](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
 - No code[Your AI feature must work with an older system: hire, firm, contractor or nobody? A table, published prices and five questions to ask](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html) 26 Dec 2026
+- Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026

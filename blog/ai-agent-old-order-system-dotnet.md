@@ -158,6 +158,8 @@ Each has its own small test that fails without it, so they do stop the mistake t
 
 ## Break it yourself
 
+Nothing installed? [Try nine of the emails in your browser and switch one check off](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html).
+
 You need Docker and the .NET 10 SDK, but no AI key: the model's answers are saved in the repo. Get the code from [ai-agent-old-order-system-dotnet on GitHub](https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet). This runs each break three times and counts the results again, in about two minutes:
 
 ```

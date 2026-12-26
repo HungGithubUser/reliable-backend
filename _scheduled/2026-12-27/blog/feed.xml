@@ -15,6 +15,13 @@
       <description>Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.</description>
     </item>
     <item>
+      <title>Try it: an AI reads order emails. What gets through without the checks?</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</guid>
+      <pubDate>Sat, 26 Dec 2026 02:00:00 GMT</pubDate>
+      <description>Pick one of nine invented order emails. See what the AI read, what the code checked and what went into the order system. Then switch one check off. Saved results: nothing is sent.</description>
+    </item>
+    <item>
       <title>Do you need a forward deployed engineer, or one connection with an end date?</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html</guid>
