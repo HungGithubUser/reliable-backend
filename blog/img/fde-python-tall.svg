@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" role="img" aria-label="Bar chart. Share of 262 forward deployed engineer adverts that name each language: Python 82% (215 adverts, 21 of 23 companies); TypeScript or JavaScript 58% (153 adverts, 14 of 23 companies); Java 33% (86 adverts, 9 of 23 companies); C++ 21% (56 adverts, 4 of 23 companies); SQL 19% (51 adverts, 12 of 23 companies); C# or .NET 0.4% (1 advert, 1 of 23 companies). An advert can name several. 23 companies that I picked, read 26 December 2026." font-family="Inter, Segoe UI, system-ui, -apple-system, Noto Sans, sans-serif">
+<title>Bar chart. Share of 262 forward deployed engineer adverts that name each language: Python 82% (215 adverts, 21 of 23 companies); TypeScript or JavaScript 58% (153 adverts, 14 of 23 companies); Java 33% (86 adverts, 9 of 23 companies); C++ 21% (56 adverts, 4 of 23 companies); SQL 19% (51 adverts, 12 of 23 companies); C# or .NET 0.4% (1 advert, 1 of 23 companies). An advert can name several. 23 companies that I picked, read 26 December 2026.</title>
+<rect width="1080" height="1350" fill="#fff"/>
+<text x="60" y="96" font-size="54" fill="#0b2545" font-weight="700" text-anchor="start">262 forward deployed engineer</text>
+<text x="60" y="160" font-size="54" fill="#0b2545" font-weight="700" text-anchor="start">adverts: 82% name Python,</text>
+<text x="60" y="224" font-size="54" fill="#0b2545" font-weight="700" text-anchor="start">one names C#</text>
+<text x="60" y="276" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="start">23 AI and software companies that I picked, not the whole market</text>
+<text x="60" y="346" font-size="38" fill="#1b2a3a" font-weight="700" text-anchor="start">Python</text>
+<text x="1020" y="346" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="end">215 adverts, 21 of 23 companies</text>
+<path class="bar" data-w="689.3" d="M60,364 h685.3 q4,0 4,4 v36 q0,4 -4,4 h-685.3 z" fill="#1f5fa8"/>
+<text x="765.3" y="398" font-size="36" fill="#1b2a3a" font-weight="700" text-anchor="start">82%</text>
+<text x="60" y="472" font-size="38" fill="#1b2a3a" font-weight="500" text-anchor="start">TypeScript or JavaScript</text>
+<text x="1020" y="472" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="end">153 adverts, 14 of 23 companies</text>
+<path class="bar" data-w="490.5" d="M60,490 h486.5 q4,0 4,4 v36 q0,4 -4,4 h-486.5 z" fill="#a9b4c0"/>
+<text x="566.5" y="524" font-size="36" fill="#1b2a3a" font-weight="700" text-anchor="start">58%</text>
+<text x="60" y="598" font-size="38" fill="#1b2a3a" font-weight="500" text-anchor="start">Java</text>
+<text x="1020" y="598" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="end">86 adverts, 9 of 23 companies</text>
+<path class="bar" data-w="275.7" d="M60,616 h271.7 q4,0 4,4 v36 q0,4 -4,4 h-271.7 z" fill="#a9b4c0"/>
+<text x="351.7" y="650" font-size="36" fill="#1b2a3a" font-weight="700" text-anchor="start">33%</text>
+<text x="60" y="724" font-size="38" fill="#1b2a3a" font-weight="500" text-anchor="start">C++</text>
+<text x="1020" y="724" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="end">56 adverts, 4 of 23 companies</text>
+<path class="bar" data-w="179.5" d="M60,742 h175.5 q4,0 4,4 v36 q0,4 -4,4 h-175.5 z" fill="#a9b4c0"/>
+<text x="255.5" y="776" font-size="36" fill="#1b2a3a" font-weight="700" text-anchor="start">21%</text>
+<text x="60" y="850" font-size="38" fill="#1b2a3a" font-weight="500" text-anchor="start">SQL</text>
+<text x="1020" y="850" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="end">51 adverts, 12 of 23 companies</text>
+<path class="bar" data-w="163.5" d="M60,868 h159.5 q4,0 4,4 v36 q0,4 -4,4 h-159.5 z" fill="#a9b4c0"/>
+<text x="239.5" y="902" font-size="36" fill="#1b2a3a" font-weight="700" text-anchor="start">19%</text>
+<text x="60" y="976" font-size="38" fill="#1b2a3a" font-weight="700" text-anchor="start">C# or .NET</text>
+<text x="1020" y="976" font-size="30" fill="#4a5a6b" font-weight="400" text-anchor="end">1 advert, 1 of 23 companies</text>
+<path class="bar" data-w="3.2" d="M60,994 h0 q4,0 4,4 v36 q0,4 -4,4 h0 z" fill="#1f5fa8"/>
+<text x="79.2" y="1028" font-size="36" fill="#1b2a3a" font-weight="700" text-anchor="start">0.4%</text>
+<path d="M60,1096 H1020" stroke="#c9d1d9" stroke-width="2"/>
+<text x="60" y="1142" font-size="30" fill="#1b2a3a" font-weight="400" text-anchor="start">Word search, 26 December 2026. The same text counts once,</text>
+<text x="60" y="1182" font-size="30" fill="#1b2a3a" font-weight="400" text-anchor="start">Java is not JavaScript. An advert can name several</text>
+<text x="60" y="1222" font-size="30" fill="#1b2a3a" font-weight="400" text-anchor="start">languages: named does not mean required.</text>
+<text x="60" y="1272" font-size="28" fill="#1b2a3a" font-weight="400" text-anchor="start">Count by Duong Quang Hung. All adverts and method:</text>
+<text x="60" y="1312" font-size="25" fill="#1f5fa8" font-weight="600" text-anchor="start">hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html</text>
+</svg>

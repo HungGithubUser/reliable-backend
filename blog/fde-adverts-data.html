@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>262 forward deployed engineer adverts: 82% name Python (open data)</title>
+<meta name="description" content="215 of 262 forward deployed engineer adverts name Python, at 21 of 23 companies. Filter the list, download the CSV, read the method and its limits.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="262 forward deployed engineer adverts: 82% name Python (open data)">
+<meta property="og:description" content="215 of 262 forward deployed engineer adverts name Python, at 21 of 23 companies. Filter the list, download the CSV, read the method and its limits.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/fde-python-wide.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bar chart. Share of 262 forward deployed engineer adverts that name each language: Python 82% (215 adverts, 21 of 23 companies); TypeScript or JavaScript 58% (153 adverts, 14 of 23 companies); Java 33% (86 adverts, 9 of 23 companies); C++ 21% (56 adverts, 4 of 23 companies); SQL 19% (51 adverts, 12 of 23 companies); C# or .NET 0.4% (1 advert, 1 of 23 companies). An advert can name several. 23 companies that I picked, read 26 December 2026.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<style>
+  .filters { display:flex; flex-wrap:wrap; gap:12px; margin:16px 0 8px; }
+  .filters[hidden] { display:none; }
+  .filters label { font-size:.9rem; color:var(--muted); flex:1 1 200px; }
+  .filters select, .filters input { display:block; width:100%; margin-top:4px; padding:8px 10px; font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:8px; }
+  .rows { max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .rows table { margin:0; } .rows th { position:sticky; top:0; }
+  .rows td { overflow-wrap:anywhere; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"262 forward deployed engineer adverts: 82% name Python (open data)","description":"215 of 262 forward deployed engineer adverts name Python, at 21 of 23 companies. Filter the list, download the CSV, read the method and its limits.","url":"https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html","datePublished":"2026-12-26","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Languages named in 262 forward deployed engineer adverts","description":"215 of 262 forward deployed engineer adverts name Python, at 21 of 23 companies. Filter the list, download the CSV, read the method and its limits.","url":"https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html","isAccessibleForFree":true,"dateModified":"2026-12-26","temporalCoverage":"2026-12-26","creator":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"variableMeasured":["company","job title","link","languages named","date read"],"distribution":[{"@type":"DataDownload","encodingFormat":"text/csv","contentUrl":"https://hunggithubuser.github.io/reliable-backend/blog/data/fde-adverts-2026-12-26.csv"}]}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>262 forward deployed engineer adverts: 82% name Python (open data)</h1>
+  <p class="meta"><a href="../forward-deployed.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/fde-adverts-data">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 26 December 2026</p>
+<p>A forward deployed engineer builds software inside a customer's company. <b>215 of 262 adverts for that job name Python, at 21 of the 23 companies. One advert names C#.</b></p>
+<p>I picked the companies, so this is not the whole market. You can check every row: <a href="#adverts">filter the list</a> or <a href="data/fde-adverts-2026-12-26.csv" download data-goatcounter-click="download/fde-adverts-data">download the CSV</a>.</p>
+<figure><img src="img/fde-python-tall.png" alt="Bar chart. Share of 262 forward deployed engineer adverts that name each language: Python 82% (215 adverts, 21 of 23 companies); TypeScript or JavaScript 58% (153 adverts, 14 of 23 companies); Java 33% (86 adverts, 9 of 23 companies); C++ 21% (56 adverts, 4 of 23 companies); SQL 19% (51 adverts, 12 of 23 companies); C# or .NET 0.4% (1 advert, 1 of 23 companies). An advert can name several. 23 companies that I picked, read 26 December 2026." width="1080" height="1350" style="width:100%;max-width:560px;margin:0 auto"><figcaption>The five languages named most, and C#. <a href="img/fde-python-wide.png">Wide version</a>. Free to share with a link to this page.</figcaption></figure>
+<h2 id="read-it-right">Read the company count too</h2>
+<p>One big employer can move a count. Palantir placed 55 of the 86 adverts that name Java, and 48 of the 56 that name C++. Python does not depend on one company.</p>
+<ul>
+<li><b>Half come from three companies.</b> Palantir (57), Databricks (40) and OpenAI (34) placed 131 of the 262 adverts.</li>
+<li><b>Wider counts find less Python.</b> <a href="https://thefdebook.com/blog/fde-job-market-december-2026.html">The largest one I found</a> has it in just over half of the roles, <a href="https://rungcode.io/reports/forward-deployed-engineer-jobs">another</a>, which also shares its data, in almost three of four. They chose other companies and other job titles.</li>
+<li><b>Named does not mean required.</b> Snowflake, for example, writes "such as Python, Go, Java or C++". 45 of the 262 name none of the languages I searched for.</li>
+<li><b>The same job can be listed per city.</b> If I count each job title once per company, 167 of 201 name Python: 83%.</li>
+</ul>
+<h2 id="adverts">The adverts</h2>
+<!-- twin-skip -->
+<div class="filters" id="filters" hidden>
+<label>Language<select id="f-lang"><option value="">All</option><option>Python</option><option>TypeScript</option><option>JavaScript</option><option>Java</option><option>C++</option><option>SQL</option><option>Go</option><option>Scala</option><option>Rust</option><option>Ruby</option><option>C# or .NET</option><option value="-">None of these</option></select></label>
+<label>Company<select id="f-co"><option value="">All</option><option>Anduril</option><option>Anthropic</option><option>C3 AI</option><option>Chalk</option><option>Cohere</option><option>Cresta</option><option>Databricks</option><option>ElevenLabs</option><option>Glean</option><option>Harvey</option><option>Notion</option><option>OpenAI</option><option>OpenAI Deployment Company</option><option>Palantir</option><option>Provectus</option><option>Ramp</option><option>Sardine</option><option>Scale AI</option><option>Snowflake</option><option>Stripe</option><option>Telnyx</option><option>Twenty</option><option>Wonderful</option></select></label>
+<label>Job title contains<input id="f-text" type="search" placeholder="London, Senior ..."></label>
+</div>
+<p id="f-count" role="status" hidden></p>
+<!-- /twin-skip -->
+<div class="rows" tabindex="0" role="region" aria-label="List of adverts"><table id="adverts-table">
+<tr><th>Company</th><th>Advert</th><th>Languages named</th></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5336183007?gh_jid=5336183007" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, C++</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5057206007?gh_jid=5057206007" rel="nofollow">Forward Deployed Engineer, Air Defense (FDE)</a></td><td>none</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5309459007?gh_jid=5309459007" rel="nofollow">Forward Deployed Engineer, Production Technology</a></td><td>Python, TypeScript</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5155536007?gh_jid=5155536007" rel="nofollow">Forward Deployed Software Engineer, Connected Warfare (Active Clearance)</a></td><td>Python, Java, C++, Go, Rust</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5283460007?gh_jid=5283460007" rel="nofollow">Forward Deployed Software Engineer, Connected Warfare (Active Clearance)</a></td><td>Python, Java, C++, Go, Rust</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5311846007?gh_jid=5311846007" rel="nofollow">Forward Deployed Software Engineer, Connected Warfare (Active Clearance)</a></td><td>Python, Java, C++, Go, Rust</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5318645007?gh_jid=5318645007" rel="nofollow">Senior Digital Tools Engineer, Supply Chain / Forward Deployed Team</a></td><td>SQL</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5320586007?gh_jid=5320586007" rel="nofollow">Senior Digital Tools Engineer, Supply Chain / Forward Deployed Team</a></td><td>SQL</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5334800007?gh_jid=5334800007" rel="nofollow">Senior Forward Deployed Engineer, Production Technology</a></td><td>Python, TypeScript</td></tr>
+<tr><td>Anduril</td><td><a href="https://boards.greenhouse.io/andurilindustries/jobs/5247821007?gh_jid=5247821007" rel="nofollow">Senior Forward Deployed Software Engineer, Strategic Defense</a></td><td>Python, Go, Rust</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5517985008" rel="nofollow">Commercial Counsel, Forward Deployed Engineering (FDE)</a></td><td>none</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5302966008" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5391016008" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5391021008" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5423029008" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5497409008" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5449229008" rel="nofollow">Staff Forward Deployed Engineer</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>Anthropic</td><td><a href="https://job-boards.greenhouse.io/anthropic/jobs/5495262008" rel="nofollow">Staff Forward Deployed Engineer, Life Sciences</a></td><td>Python, TypeScript, Java</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8581326002?gh_jid=8581326002" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, JavaScript</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8603102002?gh_jid=8603102002" rel="nofollow">Forward Deployed Engineer - Defence</a></td><td>Python, JavaScript</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8900477002?gh_jid=8900477002" rel="nofollow">Forward Deployed Engineer - Federal, New Grad 2027</a></td><td>Python, JavaScript, Java</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8581309002?gh_jid=8581309002" rel="nofollow">Forward Deployed Engineer, Federal</a></td><td>Python, JavaScript</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8886602002?gh_jid=8886602002" rel="nofollow">Forward Deployed Engineer, Federal (Onsite - Lexington Park, MD)</a></td><td>Python, JavaScript</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8804558002?gh_jid=8804558002" rel="nofollow">Forward Deployed Engineer, New Grad 2027</a></td><td>Python, JavaScript, Java</td></tr>
+<tr><td>C3 AI</td><td><a href="https://c3.ai/job-description/8965753002?gh_jid=8965753002" rel="nofollow">Senior Forward Deployed Engineer (Redwood City)</a></td><td>Python, JavaScript</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/14af92bf-812a-47d3-b4cb-dd9c1e8e11d3" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/262b99de-c605-42d8-bf9d-d65528112122" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/4daa8b14-53ac-47a0-86d8-eaedc81bafac" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/96eeb4e1-4621-4c03-b46e-ed2630b48811" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/9f25940e-9462-46c1-b992-6211ba4e8f52" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/e1678b56-8dc7-4955-a576-9450bd568a0c" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Chalk</td><td><a href="https://jobs.ashbyhq.com/chalk/927c74a5-1b40-490d-b3be-a29baec4db6f" rel="nofollow">Forward Deployed Engineer - New Grad</a></td><td>Python, SQL</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/1fa01a03-9253-4f62-8f10-0fe368b38cb9" rel="nofollow">Forward Deployed Engineer, Agentic Platform</a></td><td>Python</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/75c0032c-7200-48bf-9d6d-355880dd93d9" rel="nofollow">Forward Deployed Engineer, Agentic Platform</a></td><td>Python</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/2d256112-b336-4539-8133-a0bf7f6698f0" rel="nofollow">Forward Deployed Engineer, Agentic Platform (Europe)</a></td><td>Python</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/031c2335-db85-4265-8a88-a54b911be36a" rel="nofollow">Forward Deployed Engineer, Agentic Platform (Korea)</a></td><td>Python, TypeScript, JavaScript</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/691982e3-9357-42e4-b4c3-a65cae906935" rel="nofollow">Forward Deployed Engineer, Agentic Platform (UK Public Sector)</a></td><td>Python</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/5fbbddd8-3eb1-484e-8bf5-9c2a3f42606d" rel="nofollow">Forward Deployed Engineer, Agentic Platform Japan</a></td><td>Python, TypeScript, JavaScript</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/8df498e9-aba8-487f-80ba-362b492bad09" rel="nofollow">Forward Deployed Engineer, Inference</a></td><td>Python, C++, Go</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/be48aafc-9610-4ebd-8414-a0722a3cd59a" rel="nofollow">Forward Deployed Engineer, Infrastructure Specialist (Canada)</a></td><td>none</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/291e5dee-dcda-49e6-a1b6-dae0d48f80af" rel="nofollow">Forward Deployed Engineer, Infrastructure Specialist (Middle East)</a></td><td>none</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/52a2b83b-7537-4e88-af7b-e4e9630a96e0" rel="nofollow">Forward Deployed Engineer, Infrastructure Specialist (Public Sector)</a></td><td>none</td></tr>
+<tr><td>Cohere</td><td><a href="https://jobs.ashbyhq.com/cohere/556467eb-3dc8-46e2-b015-277872210997" rel="nofollow">Forward Deployed Engineer, Sovereign AI</a></td><td>Python</td></tr>
+<tr><td>Cresta</td><td><a href="https://job-boards.greenhouse.io/cresta/jobs/5106468008" rel="nofollow">Forward Deployed Engineering Intern (AI Agent)</a></td><td>Python</td></tr>
+<tr><td>Cresta</td><td><a href="https://job-boards.greenhouse.io/cresta/jobs/4595480008" rel="nofollow">Senior Forward Deployed Engineer (AI Agent)</a></td><td>Python</td></tr>
+<tr><td>Cresta</td><td><a href="https://job-boards.greenhouse.io/cresta/jobs/4759347008" rel="nofollow">Senior Forward Deployed Engineer (AI Agent)</a></td><td>Python</td></tr>
+<tr><td>Cresta</td><td><a href="https://job-boards.greenhouse.io/cresta/jobs/5107283008" rel="nofollow">Senior Forward Deployed Engineer (AI Agent)</a></td><td>Python</td></tr>
+<tr><td>Cresta</td><td><a href="https://job-boards.greenhouse.io/cresta/jobs/5137369008" rel="nofollow">Senior Forward Deployed Engineer (AI Agent) - Germany</a></td><td>Python</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8574655002" rel="nofollow">AI Engineer - FDE (Forward Deployed Engineer)</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8410762002" rel="nofollow">AI Engineer – Forward Deployed Engineering (AI FDE)</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8931449002" rel="nofollow">AI Engineer – Forward Deployed Engineering (AI FDE), U.S. Public Sector (Federal Focus)</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8975456002" rel="nofollow">AI FDE (Forward Deployed Engineer), Master’s/PhD New Grad (2027)</a></td><td>Python</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8929894002" rel="nofollow">AI Forward Deployed Engineer - France</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8930374002" rel="nofollow">AI Forward Deployed Engineer - Germany</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8930378002" rel="nofollow">AI Forward Deployed Engineer - Netherlands</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8930381002" rel="nofollow">AI Forward Deployed Engineer - Sweden</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8927179002" rel="nofollow">AI Forward Deployed Engineer (AI FDE - All levels)</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8686204002" rel="nofollow">Associate Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8934111002" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Java, SQL, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8984921002" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8439047002" rel="nofollow">Forward Deployed Engineer - Emerging Enterprise &amp; DNB</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8462016002" rel="nofollow">Forward Deployed Engineer - full Stack</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8876613002" rel="nofollow">Forward Deployed Engineer (FDE)</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8611108002" rel="nofollow">Forward Deployed Engineer (FDE) - Public Sector</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8741922002" rel="nofollow">Forward Deployed Engineer (Full-stack)</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8980152002" rel="nofollow">Forward Deployed Engineer- Montreal, CA</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8656202002" rel="nofollow">Forward Deployed Engineering - Senior Architect</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8569392002" rel="nofollow">Senior AI Engineer - FDE (Forward Deployed Engineer)</a></td><td>none</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8927390002" rel="nofollow">Senior Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8916552002" rel="nofollow">Senior Forward Deployed Engineer (Full Stack Engineer)</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8876680002" rel="nofollow">Senior Forward Deployed Engineer (Sr FDE)</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8514430002" rel="nofollow">Sr. Forward Deployed Engineer</a></td><td>Python, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8963292002" rel="nofollow">Sr. Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8980148002" rel="nofollow">Sr. Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8987076002" rel="nofollow">Sr. Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8782216002" rel="nofollow">Sr. Forward Deployed Engineer - FDE (Fullstack)</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8657468002" rel="nofollow">Sr. Forward Deployed Engineer - Public Sector</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8823788002" rel="nofollow">Sr. Forward Deployed Engineer - Public Sector</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8438791002" rel="nofollow">Sr. Forward Deployed Engineer (FDE) - Financial Services</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8494154002" rel="nofollow">Sr. Forward Deployed Engineer (FDE) - Manufacturing</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8657488002" rel="nofollow">Sr. Forward Deployed Engineer (FDE) - Public Sector</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8657478002" rel="nofollow">Sr. Forward Deployed Engineer (FDE) - Public Sector/National Security</a></td><td>Python, TypeScript, JavaScript, Java, Go, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8979814002" rel="nofollow">Sr. Forward Deployed Engineer (Industries)</a></td><td>Python, TypeScript, JavaScript, Java</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8555674002" rel="nofollow">Sr. Staff Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Java, SQL, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8951023002" rel="nofollow">Sr. Staff Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Java, Go, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8530855002" rel="nofollow">Staff Forward Deployed Engineer</a></td><td>Python, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8653264002" rel="nofollow">Staff Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>Databricks</td><td><a href="https://databricks.com/company/careers/open-positions/job?gh_jid=8893780002" rel="nofollow">Staff Forward Deployed Engineer</a></td><td>Python, TypeScript, JavaScript, Scala</td></tr>
+<tr><td>ElevenLabs</td><td><a href="https://jobs.ashbyhq.com/ElevenLabs/1f7a2786-46d3-46c9-81f3-c3849b412988" rel="nofollow">Forward Deployed Engineer - Software Engineer - Argentina</a></td><td>Python</td></tr>
+<tr><td>ElevenLabs</td><td><a href="https://jobs.ashbyhq.com/ElevenLabs/8a573932-b1fb-4df7-9023-e13a6cecbbbb" rel="nofollow">Forward Deployed Engineer - Software Engineer - Mexico</a></td><td>Python</td></tr>
+<tr><td>ElevenLabs</td><td><a href="https://jobs.ashbyhq.com/ElevenLabs/2d0016e0-3cc2-4ec7-b164-bc2b83990fb6" rel="nofollow">Forward Deployed Engineer - Software Engineer - United Kingdom</a></td><td>Python</td></tr>
+<tr><td>ElevenLabs</td><td><a href="https://jobs.ashbyhq.com/ElevenLabs/6c4c57c1-ec72-42ba-af3a-eb7aebbde2e6" rel="nofollow">Forward Deployed Engineer - Software Engineer - USA</a></td><td>Python</td></tr>
+<tr><td>Glean</td><td><a href="https://job-boards.greenhouse.io/gleanwork/jobs/4651990005" rel="nofollow">Founding Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Glean</td><td><a href="https://job-boards.greenhouse.io/gleanwork/jobs/4651991005" rel="nofollow">Founding Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Glean</td><td><a href="https://job-boards.greenhouse.io/gleanwork/jobs/4659412005" rel="nofollow">Founding Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Harvey</td><td><a href="https://jobs.ashbyhq.com/harvey/fb3ecf9e-9379-4839-817c-f620a3e6034d" rel="nofollow">Forward Deployed Finance Engineer, Buyout</a></td><td>Python, SQL</td></tr>
+<tr><td>Harvey</td><td><a href="https://jobs.ashbyhq.com/harvey/576271e5-a578-40de-8706-b8d932b5788c" rel="nofollow">Forward Deployed Finance Engineer, Real Estate</a></td><td>Python, SQL</td></tr>
+<tr><td>Notion</td><td><a href="https://jobs.ashbyhq.com/notion/4bc0802c-b5e0-411c-be01-daaea2bc3ae0" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, JavaScript, Java, SQL</td></tr>
+<tr><td>Notion</td><td><a href="https://jobs.ashbyhq.com/notion/10437426-14c8-4c45-8075-67959ce80393" rel="nofollow">Forward Deployed Engineer, GTM, AMER</a></td><td>Python, JavaScript, Java, SQL</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/bc80a3ae-1e69-4a8d-8366-77fcdd56ff61" rel="nofollow">Deployment Lead, Forward Deployed Engineering (FDE) - Platform</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/b40efa93-da3c-4593-bc98-03d203cd0488" rel="nofollow">Forward Deployed Engineer - Dublin</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/cf83e70e-6949-480f-ad97-df0f22cd0283" rel="nofollow">Forward Deployed Engineer - London</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/7ce64627-b273-48e1-b3bc-ef4be0444706" rel="nofollow">Forward Deployed Engineer - London (Spanish-speaking)</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/14c5d693-7e85-4c26-8ca7-0b6f68fe6ace" rel="nofollow">Forward Deployed Engineer - Madrid (Spanish-speaking)</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/05223b5a-5ff1-4fe7-9f97-4ef7fc68b8ef" rel="nofollow">Forward Deployed Engineer - Munich</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/9ddb1bd1-3ee0-4350-88f7-3710057b8c93" rel="nofollow">Forward Deployed Engineer - Paris</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/b43339a1-e830-4761-a193-3438f34f9ebb" rel="nofollow">Forward Deployed Engineer - Seoul</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/4c078f82-93b9-427c-8fd8-95de198884b4" rel="nofollow">Forward Deployed Engineer - Singapore</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/9e39d642-6c78-4c21-bc86-49b1773c933c" rel="nofollow">Forward Deployed Engineer - Sydney</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/51b17595-3a70-43be-a333-3a3952303284" rel="nofollow">Forward Deployed Engineer - Tokyo</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/e9d435e1-1b9e-4715-84ce-75f372e5559c" rel="nofollow">Forward Deployed Engineer - UAE</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/067788c8-505b-4296-bc05-d5699cb87a1f" rel="nofollow">Forward Deployed Engineer - Zurich</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/7472e486-0aa6-4f9d-86da-2105a42b2dce" rel="nofollow">Forward Deployed Engineer (FDE) - AI Infra - SF</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/9471b38b-f65c-4a01-9626-bd33fca90f1d" rel="nofollow">Forward Deployed Engineer (FDE) - NYC</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/7f4c5eef-37f9-4454-a1fb-ef1e66b075d9" rel="nofollow">Forward Deployed Engineer (FDE) - Seattle</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/967f94aa-1706-4dba-ac89-bfbc2c38b688" rel="nofollow">Forward Deployed Engineer (FDE) - SF</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/83b21911-d467-44ab-af3b-c0b898488ab4" rel="nofollow">Forward Deployed Engineer (FDE), Cyber - London</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/9c1aa1f3-b4d0-48fa-814b-37d36ad0ad2e" rel="nofollow">Forward Deployed Engineer (FDE), Cyber - NYC</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/a84e6109-142f-45ae-80e1-05811732cca1" rel="nofollow">Forward Deployed Engineer (FDE), Cyber - SF</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/77a73c98-cdc9-4cc2-9cf8-ec49ef952856" rel="nofollow">Forward Deployed Engineer (FDE), Cyber - Tokyo</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/c90cfa58-7513-4998-a1ce-f6168dd8fc95" rel="nofollow">Forward Deployed Engineer (FDE), Financial Services- NYC</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/832094fd-4d89-4fe4-bc18-9ba88d347a18" rel="nofollow">Forward Deployed Engineer (FDE), Legal-SF</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/d2ab1c9b-5c0c-4b43-a7c3-c9301854c023" rel="nofollow">Forward Deployed Engineer (FDE), Life Sciences - London</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/a12c3c93-51df-437d-862f-4892367fea32" rel="nofollow">Forward Deployed Engineer (FDE), Life Sciences - NYC</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/218c0b55-53bd-4df6-805d-321a8c2e7db7" rel="nofollow">Forward Deployed Engineer (FDE), Life Sciences - SF</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/d2389bb3-5c37-46cb-b171-855193b7f149" rel="nofollow">Forward Deployed Engineer (FDE), Physical Engineering - NYC</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/e0064896-6918-4b6c-8e85-13f13fecbde8" rel="nofollow">Forward Deployed Engineer (FDE), Physical Engineering - SF</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/89d61ae8-1ce1-4187-9edd-da8029979e41" rel="nofollow">Forward Deployed Security Engineer</a></td><td>Python</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/533c0fc9-b773-476d-9f96-a0528efbab0e" rel="nofollow">Forward Deployed Software Engineer - NYC</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/7b90b83c-ec28-4e65-a235-6675e37b91c3" rel="nofollow">Forward Deployed Software Engineer - Seattle</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/00207abc-49b7-465c-a219-f7c1140f8047" rel="nofollow">Forward Deployed Software Engineer - SF</a></td><td>none</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/db5a708d-1d7a-4aa3-8dd3-0d0423b6b69f" rel="nofollow">Forward Deployed Software Engineer, Gov</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI</td><td><a href="https://jobs.ashbyhq.com/openai/795dbbc9-998d-4c9e-885a-5598553a186c" rel="nofollow">Founding Data Scientist Lead, Forward Deployed Engineering</a></td><td>Python, SQL</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/54557065-6040-4bd6-9b6d-10fe8652a9f2" rel="nofollow">Forward Deployed Engineer - AUS</a></td><td>Python, SQL</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/6c4e4190-0e5b-4e68-9d33-70a84372c201" rel="nofollow">Forward Deployed Engineer - Cleared - US</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/eaf9d9af-ef60-4258-8ae1-206a90895af7" rel="nofollow">Forward Deployed Engineer - Cybersecurity - AU</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/cf5e0da6-fdd1-456c-a37c-74957510c6b5" rel="nofollow">Forward Deployed Engineer - Cybersecurity - EU</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/189cd33d-2795-46d0-8308-40969e69cbc8" rel="nofollow">Forward Deployed Engineer - Cybersecurity - SGP</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/6df31a76-d9e3-4fe0-969b-c01cef1eeaa3" rel="nofollow">Forward Deployed Engineer - Cybersecurity - UK</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/ab8f8650-4b5e-4e06-879f-194e9f055e99" rel="nofollow">Forward Deployed Engineer - Cybersecurity - US</a></td><td>Python, JavaScript</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/ac3b7c6f-073b-4660-836c-ca6cca5a2e17" rel="nofollow">Forward Deployed Engineer - EU</a></td><td>Python, SQL</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/45861ab6-df8e-4a8b-96b8-d221ae4d2517" rel="nofollow">Forward Deployed Engineer - SGP</a></td><td>Python, SQL</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/6477213f-0d42-4da2-895f-4706f1ecc8c4" rel="nofollow">Forward Deployed Engineer - UAE</a></td><td>Python, SQL</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/86f12c1d-d3fa-4bf0-a398-cfbe37b63263" rel="nofollow">Forward Deployed Engineer - UK</a></td><td>Python, SQL</td></tr>
+<tr><td>OpenAI Deployment Company</td><td><a href="https://jobs.ashbyhq.com/openai-deployment-company/4dee14d2-a346-470a-b0c8-5dd29466ba6e" rel="nofollow">Forward Deployed Engineer - US</a></td><td>Python, JavaScript</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/636fc05c-d348-4a06-be51-597cb9e07488" rel="nofollow">Forward Deployed AI Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/ff1029bd-bb6d-4d78-a03e-5f9744d0b798" rel="nofollow">Forward Deployed AI Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/00c2c97b-8514-4617-9883-e53e486b6dcd" rel="nofollow">Forward Deployed Enablement Engineer - Customer Success</a></td><td>Python, TypeScript, JavaScript, Java, C++, SQL</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/4cba9c95-d16f-440d-83e7-2352480f689f" rel="nofollow">Forward Deployed Enablement Engineer - Customer Success</a></td><td>Python, TypeScript, JavaScript, Java, C++, SQL</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/96a0ce26-cf84-4fa8-934b-acc4363620b2" rel="nofollow">Forward Deployed Engineer - Mixed Reality</a></td><td>Python, TypeScript, JavaScript, Java, C++, Go, Rust, C# or .NET</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/72e51928-07f0-4be0-aae5-0ae6956a4846" rel="nofollow">Forward Deployed Infrastructure Engineer - UK Government</a></td><td>Python, JavaScript, Java, Go</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/0fccbe95-2520-4df3-8600-7897656c06a2" rel="nofollow">Forward Deployed Infrastructure Engineer - US Government</a></td><td>Python, JavaScript, Java, Go</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/74748e0e-a0bc-4c53-a636-ef14e36d9b5e" rel="nofollow">Forward Deployed Infrastructure Engineer - US Government</a></td><td>Python, JavaScript, Java, Go</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/cadc0eb2-2703-43e4-8e4f-41edf5b071c6" rel="nofollow">Forward Deployed Infrastructure Engineer, New Grad - UK Government</a></td><td>Python, JavaScript, Java, Go</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/689e6869-01bc-40f1-b580-adb33a020065" rel="nofollow">Forward Deployed Reliability Engineer</a></td><td>Python, Java, SQL</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/22053072-4c22-49c4-8299-28e107ceeb98" rel="nofollow">Forward Deployed Security Engineer - US Government</a></td><td>none</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/a194220b-684a-4b4e-b918-1f70154b464c" rel="nofollow">Forward Deployed Site Reliability Engineer - US Government</a></td><td>Python, JavaScript, Java, Go</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/1bb19522-3936-4adc-9ced-c3df8b5900b9" rel="nofollow">Forward Deployed Software Engineer</a></td><td>none</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/5168e8fd-fec1-4fea-b7a1-81bdaea65850" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/7ea66860-ae93-4139-9388-b7284cb33f37" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/98b81271-9e15-40b7-8dce-0c62f24702f9" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/a8eb96f4-e39b-4c0f-b42e-610165b88f34" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/bf718bd3-b2ef-451e-8033-cb4d2d9c094b" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/dab396d4-2f14-4796-aac0-0d82883dccf0" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/8f15d728-99cc-4003-9add-928bd72a7f30" rel="nofollow">Forward Deployed Software Engineer - AUS Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/909875b4-1940-41bd-b08d-a269c7235100" rel="nofollow">Forward Deployed Software Engineer - AUS Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/a20e5085-3a36-497e-bf09-11de7f3cb87e" rel="nofollow">Forward Deployed Software Engineer - Commercial</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/27bf5707-96fa-460e-8a5b-53bc192ca87b" rel="nofollow">Forward Deployed Software Engineer - Edge Autonomous Systems</a></td><td>Python, Java, C++, Rust</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/491a0133-b580-45c3-9fd4-2314faf82fb9" rel="nofollow">Forward Deployed Software Engineer - Germany Forward Deployed</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/34b3a697-6e22-4751-befd-0b7921abbd5f" rel="nofollow">Forward Deployed Software Engineer - Intel</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/8aba5995-653d-4805-96e8-24488e6abf37" rel="nofollow">Forward Deployed Software Engineer - Japan Forward Deployed</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/12e94938-55cb-4ad9-9c05-405ebc9ef430" rel="nofollow">Forward Deployed Software Engineer - Japan Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/a39bf84c-6648-4871-bd07-9b882d401c4c" rel="nofollow">Forward Deployed Software Engineer - Korea Forward Deployed</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/53fb4c05-f949-4146-a046-5c063c36a628" rel="nofollow">Forward Deployed Software Engineer - Spain</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/3d0d9d92-0321-4459-a17d-fa1a76636a43" rel="nofollow">Forward Deployed Software Engineer - Tactical Edge</a></td><td>Python, JavaScript, Java, Go</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/57a3f928-e7d3-4037-8196-b38e2f867152" rel="nofollow">Forward Deployed Software Engineer - UK Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/289ad049-7b4e-41e3-8a39-146fbeb6fb64" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/29630180-0f10-4826-801f-12e226d3c7f1" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/5b0f37e6-8569-4a62-9e38-c5a4edc67dcf" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/84131e3f-455e-47fc-9c11-898d95f09048" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/a2e9ab0f-4dd1-4744-92b9-edc7ae393c58" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/ce8ca664-60dc-4f9a-8986-3c96673bcfdf" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/d83fac1c-353e-4b77-a586-3276b1090b6e" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/e82b696e-a085-4bbf-8bcb-6d2c4f8cf2f7" rel="nofollow">Forward Deployed Software Engineer - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/be4ab5cb-9caa-4c2a-97b9-c73805fca4fc" rel="nofollow">Forward Deployed Software Engineer - US Government - Federal Health and Civilian</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/13f99633-43b5-4459-8e84-25073f257c18" rel="nofollow">Forward Deployed Software Engineer - Warp Speed</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/1b6f1d82-d459-4dea-8bc2-8d2ffe6f881a" rel="nofollow">Forward Deployed Software Engineer, Internship</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/2ad0ab10-34c3-410d-883b-8052864a95cd" rel="nofollow">Forward Deployed Software Engineer, Internship - Commercial</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/ac0dc094-2480-43c2-8495-26ade227ff4f" rel="nofollow">Forward Deployed Software Engineer, Internship - France</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/26e23f5d-083b-45aa-b223-1a6e43d960bf" rel="nofollow">Forward Deployed Software Engineer, Internship - UK Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/315f695d-04d1-4a9a-848e-cb2bec7a997e" rel="nofollow">Forward Deployed Software Engineer, Internship - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/e0010393-c300-446f-bf67-fa2ef067f16f" rel="nofollow">Forward Deployed Software Engineer, Internship - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/b3d81928-6c26-432f-8a0a-36602c2eefcb" rel="nofollow">Forward Deployed Software Engineer, Internship - Warp Speed</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/2e6b0ac8-83e9-4be5-a3aa-cf319f751728" rel="nofollow">Forward Deployed Software Engineer, New Grad - Commercial</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/341d5cae-a473-4813-9a6c-0f67fcc1b253" rel="nofollow">Forward Deployed Software Engineer, New Grad - Commercial</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d" rel="nofollow">Forward Deployed Software Engineer, New Grad - Commercial</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/fbca0358-083a-4222-bdbb-3bd729b48382" rel="nofollow">Forward Deployed Software Engineer, New Grad - Intel, US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/b4aa51a2-bc43-4d67-bf55-12db7feefb3a" rel="nofollow">Forward Deployed Software Engineer, New Grad - UK Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/cbe90327-3e6e-451c-a54c-1d3cbcef5aeb" rel="nofollow">Forward Deployed Software Engineer, New Grad - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/d1ac83d0-e923-42a5-8e6d-58dd0cab25ca" rel="nofollow">Forward Deployed Software Engineer, New Grad - US Government</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/66b495eb-aaf9-4bf9-a759-41854534add7" rel="nofollow">Forward Deployed Software Engineer, New Grad - Warp Speed</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Palantir</td><td><a href="https://jobs.lever.co/palantir/75cc1c09-8ebd-44c8-b3bc-d122cd1fecb3" rel="nofollow">Year at Palantir - Forward Deployed Software Engineer, Internship - Commercial</a></td><td>Python, TypeScript, JavaScript, Java, C++</td></tr>
+<tr><td>Provectus</td><td><a href="https://jobs.lever.co/provectus/5c0f91d1-9a44-49db-a3a8-248bb0522074" rel="nofollow">Forward Deployed Engineer</a></td><td>Python</td></tr>
+<tr><td>Provectus</td><td><a href="https://jobs.lever.co/provectus/742575c7-b211-4bac-8a1d-4039dcaf5f9c" rel="nofollow">Forward Deployed Engineer</a></td><td>Python</td></tr>
+<tr><td>Provectus</td><td><a href="https://jobs.lever.co/provectus/efea0a8b-f48c-452e-be99-2c1cb3d21964" rel="nofollow">Forward Deployed Engineer</a></td><td>Python</td></tr>
+<tr><td>Ramp</td><td><a href="https://jobs.ashbyhq.com/ramp/b614563f-3ce6-4dca-b5ba-0e5a6c8bda27" rel="nofollow">Software Engineer, Forward Deployed, AI Solutions</a></td><td>Python, TypeScript, JavaScript, Java, Go</td></tr>
+<tr><td>Ramp</td><td><a href="https://jobs.ashbyhq.com/ramp/09360e92-fc95-4ba6-9611-dfefd60b13ce" rel="nofollow">Software Engineer, Forward Deployed, Enterprise Product</a></td><td>none</td></tr>
+<tr><td>Sardine</td><td><a href="https://jobs.ashbyhq.com/sardine/5a6411d4-455f-48d5-a282-7bec2bec3494" rel="nofollow">Forward Deployed Engineer, Integrations</a></td><td>Python, SQL, Ruby</td></tr>
+<tr><td>Sardine</td><td><a href="https://jobs.ashbyhq.com/sardine/ae38f6b8-91c6-4914-9113-e146813e2b28" rel="nofollow">Forward Deployed Engineer, Integrations - EU/UK</a></td><td>Python, SQL, Ruby</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4481921005" rel="nofollow">Forward Deployed Software Engineer, Public Sector</a></td><td>Python, TypeScript</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4694861005" rel="nofollow">Frontier Agents Engineer (Forward Deployed Engineering)</a></td><td>Python</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4751645005" rel="nofollow">Full-Stack Software Engineer, (Forward Deployed), GPS</a></td><td>Python, TypeScript</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4694863005" rel="nofollow">Senior Frontier Agents Engineer (Forward Deployed Engineering)</a></td><td>Python</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4751635005" rel="nofollow">Senior Full-Stack Software Engineer, (Forward deployed), GPS</a></td><td>Python, TypeScript</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4673310005" rel="nofollow">Senior Full-Stack Software Engineer, (Forward Deployed), GPS</a></td><td>Python, TypeScript</td></tr>
+<tr><td>Scale AI</td><td><a href="https://job-boards.greenhouse.io/scaleai/jobs/4673314005" rel="nofollow">Staff FullStack Software Engineer, (Forward Deployed), GPS</a></td><td>Python</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/d5717e58-41aa-4e77-9385-721de688df9e" rel="nofollow">Forward Deployed Engineer</a></td><td>Python, SQL</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/a276eb40-644b-4384-9d9a-bae1c263baa6" rel="nofollow">Forward Deployed Engineer, Frontier Engineering</a></td><td>Python, SQL</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/ed2af114-3dd7-4f9d-8c26-24dd4b26a754" rel="nofollow">Lead Forward Deployed Engineer</a></td><td>Python, Java, C++, SQL, Go</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/0f2d263b-37c1-4e5c-92b7-007818fbc0d5" rel="nofollow">Lead Forward Deployed Engineer - Migration</a></td><td>Python, Java, C++, Go</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/527f30a7-edf5-43f4-b573-7df77987e5d8" rel="nofollow">Lead Forward Deployed Engineer – Migration</a></td><td>Python, Java, C++, Go</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/2c4475a5-c88a-48fc-878a-8b324679745a" rel="nofollow">Principal Forward Deployed Engineer I, Frontier Engineering</a></td><td>none</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/2cdae7d2-7886-4739-b9fe-3b3565ba65d1" rel="nofollow">Senior Forward Deployed Engineer - AI/ML</a></td><td>Python, SQL</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/fe41fd7e-56ad-4bdc-b13f-20adb2542171" rel="nofollow">Senior Forward Deployed Engineer, Applied AI</a></td><td>none</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/12455179-f3ff-4739-b8c0-c21f3c116b87" rel="nofollow">Senior Forward Deployed Engineer, Frontier Engineering - Applied AI</a></td><td>Python, SQL</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/3413667b-29e0-40d5-846e-d35f8503222d" rel="nofollow">Senior Forward Deployed Engineer, Frontier Engineering - Applied AI</a></td><td>Python, SQL</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/320f140f-bd7b-4df6-a2a8-f561bf83f7bf" rel="nofollow">Senior Principal Forward Deployed Engineer, Frontier Engineering</a></td><td>none</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/314b4b3a-6a24-4b78-a9bb-2f8d8ced45fb" rel="nofollow">Staff Forward Deployed Engineer, Frontier Engineering - Applied AI</a></td><td>Python, SQL</td></tr>
+<tr><td>Snowflake</td><td><a href="https://jobs.ashbyhq.com/snowflake/33082967-4ade-4094-a267-9bb670c70ec7" rel="nofollow">Staff Forward Deployed Engineer, Frontier Engineering - Applied AI</a></td><td>Python, SQL</td></tr>
+<tr><td>Stripe</td><td><a href="https://stripe.com/jobs/search?gh_jid=7230452" rel="nofollow">Forward Deployed Engineer, Privy</a></td><td>Python, TypeScript, JavaScript, Java, Go</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7638348003" rel="nofollow">Forward Deployed Engineer (Remote)</a></td><td>Python, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992744003" rel="nofollow">Forward Deployed Engineer | Remote</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/6666534003" rel="nofollow">Forward Deployed Engineer, ANZ</a></td><td>Python</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992705003" rel="nofollow">Forward Deployed Engineer, DACH</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7997243003" rel="nofollow">Forward Deployed Engineer, France</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/8240985003" rel="nofollow">Forward Deployed Engineer, GTM (RevOps)</a></td><td>Python, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992730003" rel="nofollow">Forward Deployed Engineer, India</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992734003" rel="nofollow">Forward Deployed Engineer, Israel</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992739003" rel="nofollow">Forward Deployed Engineer, LATAM</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992738003" rel="nofollow">Forward Deployed Engineer, Mexico</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992747003" rel="nofollow">Forward Deployed Engineer, SEA</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992741003" rel="nofollow">Forward Deployed Engineer, Singapore</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7992715003" rel="nofollow">Forward Deployed Engineer, Southern Europe</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Telnyx</td><td><a href="https://job-boards.greenhouse.io/telnyx54/jobs/7605917003" rel="nofollow">Forward Deployed Engineer, UKI</a></td><td>Python, TypeScript, SQL</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/525c262d-1720-4bf6-9368-caa376d563a2" rel="nofollow">Forward Deployed Data Engineer – TS/SCI (Full Scope Poly)</a></td><td>Python, TypeScript, SQL, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/63fe7108-f101-4e9d-a8f5-f59d0700ca15" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, SQL, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/9a39c854-adbc-47dd-8f3a-5ccb82eb9b63" rel="nofollow">Forward Deployed Software Engineer</a></td><td>Python, TypeScript, SQL, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/a876efb2-e5c4-4768-8c8b-ebbe8c350019" rel="nofollow">Forward Deployed Software Engineer - TS/SCI (CI Poly)</a></td><td>Python, TypeScript, SQL, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/31a5955d-d5ba-44e0-80f8-9cc5d547ce32" rel="nofollow">Forward Deployed Software Engineer, Technical Lead</a></td><td>Python, TypeScript, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/cb7fb4c1-df90-417a-aaec-91312ef9a6d0" rel="nofollow">Forward Deployed Software Engineer, Technical Lead</a></td><td>Python, TypeScript, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/0b48689f-d768-4b97-89c1-1370741f6e14" rel="nofollow">Senior/Staff Forward Deployed Site Reliability Engineer - TS/SCI (CI Poly)</a></td><td>Python, TypeScript, Go</td></tr>
+<tr><td>Twenty</td><td><a href="https://jobs.ashbyhq.com/twenty/f9cb8c61-f6ba-44fa-beb1-8c804dd04631" rel="nofollow">Senior/Staff Forward Deployed Site Reliability Engineer - TS/SCI (Full Scope Poly)</a></td><td>Python, TypeScript, Go</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/19fce8b4-49d3-4eba-90e7-b322925e11ef" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/28e5fc26-1370-4b0b-8779-b0e9656bf8ad" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/3b9eea74-dd01-4333-b711-f988d434d46c" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/664a1451-9613-4fcc-bba2-e4561744a1d4" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/66fceb23-9367-4ef4-a73d-3c8b80d223f6" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/7680ed64-80f1-485b-87b9-78cf32656d06" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/a0c5527e-84c8-4294-8c37-b55c0158e4d5" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/a72a7b06-68f5-42c2-9184-b518603b72ad" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/c31fc69f-d701-46d0-bb21-8b0b228b0659" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+<tr><td>Wonderful</td><td><a href="https://jobs.ashbyhq.com/wonderful/fd1b265e-5298-4e1b-93b1-5804df4c8c76" rel="nofollow">Forward Deployed Engineer</a></td><td>none</td></tr>
+</table></div>
+<p>All rows were read on 26 December 2026. Companies close adverts, so links will stop working.</p>
+<h2 id="method">How I counted</h2>
+<ol>
+<li>I read the public job feeds of AI and software companies that I picked.</li>
+<li>I kept job titles with "forward deployed" and "engineer", and left out titles with manager, head, director or recruit.</li>
+<li>Adverts of one company with exactly the same text count once.</li>
+<li>A script searched each text for the name of each language. "Go" counts only where it stands in a list or as "Golang", and "Java" does not count JavaScript.</li>
+</ol>
+<p>I first counted on 25 December 2026, for <a href="dotnet-forward-deployed-engineer.html">the article about .NET developers</a>, and kept only the totals. For this list I read the feeds again a day later. All totals were the same.</p>
+<h2 id="limits">What this cannot tell you</h2>
+<ul>
+<li>How common a language is in all such jobs. A different choice of companies gives different numbers.</li>
+<li>Which companies have no such job. LangChain, Sierra, Decagon and Rogo had no matching title. The feeds of Mistral, Postman and Hippocratic AI did not answer at the address I used.</li>
+<li>Whether you need the language. A word search finds the name, not the reason. It also misses adverts that name only a Python library.</li>
+<li>Only engineers' jobs. The title rule also lets in a few others, such as a lawyer at Anthropic who works with these engineers.</li>
+<li>How the numbers change. This is one day.</li>
+</ul>
+<p>OpenAI and OpenAI Deployment Company have separate feeds and count as two companies.</p>
+<h2 id="download">Download and cite</h2>
+<p><a class="cta" href="data/fde-adverts-2026-12-26.csv" download data-goatcounter-click="download/fde-adverts-data">Download the CSV</a></p>
+<p>One row per advert: company, job title, link, languages named, date read, and yes or no for each language. The adverts' own text is not in it, because it belongs to the companies. I left out names and contact details of people.</p>
+<p>If you use the numbers, please name the source and link to this page. For example:</p>
+<blockquote>Duong Quang Hung (2026). Languages named in 262 forward deployed engineer adverts, read 26 December 2026. https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html</blockquote>
+<p>Is a company missing that you would add, or is a row wrong? <a href="mailto:hungduong150698@gmail.com?subject=FDE%20adverts%20data" data-goatcounter-click="contact/fde-adverts-data-row">Tell me which one</a>.</p>
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
+  </article>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)}, rows=[].slice.call($('adverts-table').rows,1), out=$('f-count');
+  function show(){
+    var l=$('f-lang').value, c=$('f-co').value, q=$('f-text').value.trim().toLowerCase(), n=0;
+    rows.forEach(function(r){
+      var t=r.cells[2].textContent, has=t==='none'?[]:t.split(', ');
+      var ok=(!l||(l==='-'?!has.length:has.indexOf(l)>=0))&&(!c||r.cells[0].textContent===c)&&(!q||r.cells[1].textContent.toLowerCase().indexOf(q)>=0);
+      r.hidden=!ok; if(ok)n++; });
+    out.textContent=n+' of '+rows.length+' adverts';
+  }
+  ['f-lang','f-co','f-text'].forEach(function(i){ $(i).addEventListener('input',show); });
+  $('filters').hidden=false; out.hidden=false; show();
+})();
+</script>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/fde-adverts-data/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-fde-adverts-data-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

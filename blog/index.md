@@ -11,11 +11,11 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 
 ## Newest posts
 
+- Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
 - Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
-- Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
 
 ## A message was lost
 
@@ -134,6 +134,7 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
 - Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
+- Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
 
 ## Not a developer? For founders and product owners
 

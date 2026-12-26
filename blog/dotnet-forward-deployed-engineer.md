@@ -40,7 +40,7 @@ Two adverts show how far apart the jobs are. Both were open on 25 December 2026:
 
 ## Of 262 adverts I searched, one names C#
 
-On 25 December 2026 I searched the public job feeds of AI and software companies that I picked. In 23 of them I found 262 different adverts for forward deployed engineers. **215 name Python. One names C#**, in a list of languages: [a mixed reality role at Palantir](https://jobs.lever.co/palantir/96a0ce26-cf84-4fa8-934b-acc4363620b2). My choice is not the whole market, and a word search misses things.
+On 25 December 2026 I searched the public job feeds of AI and software companies that I picked. In 23 of them I found 262 different adverts for forward deployed engineers. **215 name Python. One names C#**, in a list of languages: [a mixed reality role at Palantir](https://jobs.lever.co/palantir/96a0ce26-cf84-4fa8-934b-acc4363620b2). My choice is not the whole market, and a word search misses things. [All 262 adverts are in one list](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) that you can filter and download.
 
 ![Bar chart of 262 forward deployed engineer adverts by the language they name: Python 215, TypeScript or JavaScript 153, Java 86, C++ 56, SQL 51, Go 27, Scala 21, C# or .NET 1. An advert can name several.](https://hunggithubuser.github.io/reliable-backend/blog/img/fde-adverts-by-language.svg)
 

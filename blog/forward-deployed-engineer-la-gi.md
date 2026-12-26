@@ -20,7 +20,7 @@ Mình là backend engineer .NET ở TP. Hồ Chí Minh. Mình chưa từng giữ
 
 ## 262 tin tuyển dụng yêu cầu gì?
 
-Ngày 25/12/2026, mình dùng script tìm từ khoá trong tin tuyển dụng của một số công ty AI và phần mềm do mình tự chọn. 23 công ty có tin FDE, tổng cộng 262 tin khác nhau. Một tin có thể nhắc nhiều ngôn ngữ:
+Ngày 25/12/2026, mình dùng script tìm từ khoá trong tin tuyển dụng của một số công ty AI và phần mềm do mình tự chọn. 23 công ty có tin FDE, tổng cộng 262 tin khác nhau ([xem danh sách, tiếng Anh](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html)). Một tin có thể nhắc nhiều ngôn ngữ:
 
 | Ngôn ngữ | Số tin có nhắc đến |
 |---|---|
