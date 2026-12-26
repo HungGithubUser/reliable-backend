@@ -20,6 +20,10 @@ The double charge starts with a rare error at the provider, and needs a day in w
 
 **"But you told the AI the wrong thing." True: my request said that a repeated charge never takes money again.** So I had the service written 24 more times. With the old request, 11 of 12 versions charged twice. When the request stated the provider's real rules, none of 12 did, but 3 of those 12 failed another test. [A text to copy is below](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html#real-rules).
 
+![An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors.](https://hunggithubuser.github.io/reliable-backend/blog/img/1-ai-double-charge-tall.png)
+
+Own test, December 2026: one AI model, one small service, a test provider I made.
+
 That does not prove that AI-written code is safe in general. This was one small, new service, written by one model.
 
 ## What was tested
@@ -105,10 +109,6 @@ The next day the same AI model wrote the service 12 times from my old request, a
 | Charged the customer twice | 11 of 12 | **0 of 12** |
 | Booked and charged once, but the customer only got errors | 0 of 12 | **3 of 12** |
 | Passed all four tests | 1 of 12 | 9 of 12 |
-
-![An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors.](https://hunggithubuser.github.io/reliable-backend/blog/img/1-ai-double-charge-tall.png)
-
-Own test, December 2026: one AI model, one small service, a test provider I made.
 
 **The new request states the very rules that my tests check.** So this shows that the AI used rules it was given, not that it finds them itself. It was one model, one task, and a test provider I made.
 

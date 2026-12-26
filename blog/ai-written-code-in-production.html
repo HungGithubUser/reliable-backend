@@ -100,6 +100,7 @@
 <p><b>Then I made the provider stricter, so that it answers the way Stripe's documentation describes. Only 5 of the 30 passed all four payment and crash tests with this strict provider, and 14 charged the customer twice.</b> The other 11 ended with the right money, but the customer got errors first.</p>
 <p>The double charge starts with a rare error at the provider, and needs a day in which nobody steps in. I simulated that day.</p>
 <p><b>"But you told the AI the wrong thing." True: my request said that a repeated charge never takes money again.</b> So I had the service written 24 more times. With the old request, 11 of 12 versions charged twice. When the request stated the provider's real rules, none of 12 did, but 3 of those 12 failed another test. <a href="#real-rules">A text to copy is below</a>.</p>
+<figure style="margin:20px auto;max-width:560px"><img style="width:100%;height:auto" src="img/1-ai-double-charge-tall.png" alt="An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors." width="1080" height="1350"><figcaption>Own test, December 2026: one AI model, one small service, a test provider I made.</figcaption></figure>
 <p>That does not prove that AI-written code is safe in general. This was one small, new service, written by one model.</p>
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#what-was-tested">What was tested</a></li>
@@ -171,7 +172,6 @@
 <tr><td>Booked and charged once, but the customer only got errors</td><td>0 of 12</td><td><b>3 of 12</b></td></tr>
 <tr><td>Passed all four tests</td><td>1 of 12</td><td>9 of 12</td></tr>
 </table>
-<figure style="margin:28px auto;max-width:560px"><img style="width:100%;height:auto" src="img/1-ai-double-charge-tall.png" alt="An AI wrote the same payment service 24 times. With one wrong line in the request, 11 of 12 versions charged the customer twice and 1 passed all four tests. With the payment provider's real rules, 0 of 12 charged twice: 9 passed all four tests, and 3 charged once but the customer only got errors." width="1080" height="1350" loading="lazy"><figcaption>Own test, December 2026: one AI model, one small service, a test provider I made.</figcaption></figure>
 <p><b>The new request states the very rules that my tests check.</b> So this shows that the AI used rules it was given, not that it finds them itself. It was one model, one task, and a test provider I made.</p>
 <p>And 3 of 12 still failed. While the payment was slow, every new try got an error. The customer's app gave up after about 4 seconds, just before the booking was confirmed. Check 3 <a href="#what-to-check-before-release">below</a> finds this.</p>
 <p><b>Text to copy, adapted from the tested request.</b> Give it to the person who writes the requests to the AI, who fills in the three places in brackets:</p>
@@ -233,6 +233,14 @@ If still unclear after 23 hours, stop and alert a person.</code></pre>
 <p>One small, new service, one model (Claude Sonnet 5.6, in Claude Code) and two days, 23 and 24 December 2026. There was no comparison with code written by people. Six or 12 versions for each way of asking is few. I knew the first results when I wrote the new request. Changing a large existing system was not tested.</p>
 <p>The ordinary-ticket and crash tests were added after the first 18 versions had all passed, and the strict provider after all 30 were tested. That provider follows Stripe's documentation; it is not Stripe. Only one kind of error was tested: the card was charged, and the answer was an error. The lookup never failed and was never late.</p>
 <p>The same kind of AI tools wrote the tested code, the tests and the naive version, so both code and tests can miss the same problem. They also helped write this post. The numbers come from the recorded runs. <a href="https://github.com/HungGithubUser/ai-code-production-test" data-goatcounter-click="github/ai-written-code-in-production">Prompts, all 54 versions, tests and raw results are public</a>.</p>
+<!-- twin-skip --><section class="ask" aria-label="A question for you">
+<style>.ask{margin:36px 0 0}.ask p{margin:0 0 10px}.ask a{display:block;margin:8px 0;padding:10px 14px;border:1px solid var(--line,#e3e6ea);border-radius:8px;background:#fff;color:inherit;text-decoration:none}.ask a:hover,.ask a:focus-visible{border-color:#0b6bcb}.ask span{color:#0b6bcb;text-decoration:underline}.ask .note{color:#5b6470;font-size:.9rem}</style>
+<p><b>When a charge ends in an error, does your code look it up before it charges again?</b></p>
+<a href="#what-to-check-before-release" data-goatcounter-click="ask/ai-written-code-in-production/yes" data-goatcounter-title="When a charge ends in an error, does your code look it up before it charges again? Yes."><b>Yes.</b> <span>See the six checks before release</span></a>
+<a href="#real-rules" data-goatcounter-click="ask/ai-written-code-in-production/no" data-goatcounter-title="When a charge ends in an error, does your code look it up before it charges again? No."><b>No.</b> <span>Give your AI the text with the real rules</span></a>
+<a href="../review.html#free" data-goatcounter-click="ask/ai-written-code-in-production/dont-know" data-goatcounter-title="When a charge ends in an error, does your code look it up before it charges again? I don't know."><b>I don't know.</b> <span>Send me the code for a free first look</span></a>
+<p class="note">Your click is counted, without a name or a cookie.</p>
+</section><!-- /twin-skip -->
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>
   <section class="fb" id="fb">
