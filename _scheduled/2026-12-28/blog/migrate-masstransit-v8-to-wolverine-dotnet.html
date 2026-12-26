@@ -112,7 +112,7 @@
 <p><strong>1. See how the queue was declared.</strong> <code>rabbitmqctl</code> runs on the broker. If you use a virtual host, add <code>-p NAME</code>.</p>
 <pre><code>rabbitmqctl list_queues name type arguments</code></pre>
 <p>The v8 queue in the test had no <code>x-dead-letter-exchange</code>. Wolverine declares its queues with one by default, RabbitMQ refuses to change an existing queue, and the new service does not start.</p>
-<p><strong>2. Configure Wolverine for a queue that MassTransit made.</strong> Wolverine 7 needs .NET 10 or later. It creates its own tables at the first start, so its database user must be allowed to create a schema; without that right it did not start.</p>
+<p><strong>2. Configure Wolverine for a queue that MassTransit made.</strong> Wolverine 7 needs .NET 10 or later. The code uses the packages <code>WolverineFx.RabbitMQ</code> and <code>WolverineFx.Postgresql</code>, and the namespaces <code>Wolverine</code>, <code>Wolverine.RabbitMQ</code> and <code>Wolverine.Postgresql</code>. It creates its own tables at the first start, so its database user must be allowed to create a schema; without that right it did not start.</p>
 <pre><code>builder.UseWolverine(options =&gt;
 {
     options.PersistMessagesWithPostgresql(connectionString, "wolverine");

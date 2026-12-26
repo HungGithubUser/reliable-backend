@@ -28,7 +28,7 @@ rabbitmqctl list_queues name type arguments
 
 The v8 queue in the test had no `x-dead-letter-exchange`. Wolverine declares its queues with one by default, RabbitMQ refuses to change an existing queue, and the new service does not start.
 
-**2. Configure Wolverine for a queue that MassTransit made.** Wolverine 7 needs .NET 10 or later. It creates its own tables at the first start, so its database user must be allowed to create a schema; without that right it did not start.
+**2. Configure Wolverine for a queue that MassTransit made.** Wolverine 7 needs .NET 10 or later. The code uses the packages `WolverineFx.RabbitMQ` and `WolverineFx.Postgresql`, and the namespaces `Wolverine`, `Wolverine.RabbitMQ` and `Wolverine.Postgresql`. It creates its own tables at the first start, so its database user must be allowed to create a schema; without that right it did not start.
 
 ```
 builder.UseWolverine(options =>
