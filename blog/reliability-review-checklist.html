@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>How to review a .NET message-processing system for reliability: the method, the searches, and what it found in a real codebase</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/reliability-review-checklist">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. It is my own, and this series had just spent six articles on exactly these patterns.</p>
 <p>The review still produced <a href="#findings">seven findings</a>, and two of them were serious. A fifteen-second database outage stopped the whole service. And the service could publish events of the same order out of order whenever two instances ran, which every rolling deploy does.</p>
 <p>Code review and the test suite caught neither, because every component did what it was designed to do. The bugs lived <strong>between</strong> the components: in what one does when another misbehaves, and in what changes when there are two of something.</p>

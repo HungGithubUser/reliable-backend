@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>RabbitMQ quorum queue delivery limit in .NET: 21 deliveries, then dropped, and the MassTransit messages it drops without an _error entry</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs">a RabbitMQ Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/rabbitmq-quorum-queue-delivery-limit-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs">a RabbitMQ Testcontainers test</a></p>
 <p>A consumer takes a message and dies before it acks. The broker puts the message back, and the next consumer takes it and dies too. On a classic queue that can go on forever. On a quorum queue, from RabbitMQ 4.0, a default delivery limit of 20 ends it. I measured where the message goes, on RabbitMQ 4.1.8 and 4.4.2:</p>
 <ul>
 <li><strong>After 21 deliveries it leaves the queue.</strong> Without a dead-letter exchange it is deleted, and the consumer gets no signal. With one, it lands there with reason <code>delivery_limit</code>.</li>

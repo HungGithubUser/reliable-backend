@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Kafka transactions in .NET: an unfinished transaction stalls read_committed consumers of its partition, tested</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on Confluent Platform 7.7.1 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaTransactionTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-transactions-read-committed-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on Confluent Platform 7.7.1 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaTransactionTests.cs">the tests</a></p>
 <p>Kafka transactions let a producer write several messages atomically: consumers see all of them or none. But what does a consumer see of a transaction that was aborted, or of one that never ends?</p>
 <ul>
 <li><strong>Unfinished transaction: <code>read_committed</code> consumers of that partition stop.</strong> One hung transaction held back every later message on its partition, also from producers that use no transactions, until it timed out. With a 10-second timeout that took about 17 seconds. With the default of 60 seconds, expect a minute or more.</li>

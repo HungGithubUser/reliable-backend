@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>One line made my .NET Kafka outbox relay over 10 times faster</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-outbox-relay-linger-ms-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>Your outbox relay is correct: it reads unpublished rows in order, publishes each one, waits for Kafka to confirm, then marks them. But it is stuck at under 200 messages a second. Why?</p>
 <p><strong>Because Confluent.Kafka waits up to 5 ms to fill each batch.</strong> That is the default <code>linger.ms</code>. My relay was capped at about <strong>180 messages a second</strong>, with the broker less than a millisecond away. If your relay awaits every <code>ProduceAsync</code>, set this on its producer:</p>
 <pre><code class="language-csharp">new ProducerConfig

@@ -90,7 +90,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Outbox relay in .NET: polling vs Debezium, and when each is worth it</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · PostgreSQL, Debezium 3.x docs, Confluent.Kafka · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/outbox-polling-vs-debezium-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · PostgreSQL, Debezium 3.x docs, Confluent.Kafka · Code: <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs">OutboxRelay.cs</a></p>
 <p>Something must read the outbox rows your transactions wrote and publish them to the broker. In .NET there are two usual options (a third, <a href="#npgsql">reading the WAL from your own service</a>, is further down):</p>
 <ul>
 <li>A <strong>polling relay</strong> is a background service in your app that queries the outbox table.</li>

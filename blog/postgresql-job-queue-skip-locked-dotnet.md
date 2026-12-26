@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html
 - Summary: With 8 workers, SKIP LOCKED ran each of 400 jobs once, 4 to 8 times faster than FOR UPDATE. Select then update ran each job 5 to 7 times. C# worker included.
 
-Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs)
 
 A table with a `done` flag and a few background workers is often the simplest job queue a .NET service can have. It needs no extra infrastructure, and jobs are written in the same transaction as the data they belong to.
 

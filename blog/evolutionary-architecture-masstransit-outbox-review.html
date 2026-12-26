@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>A MassTransit outbox bug worth checking for: Publish after SaveChanges, found in evolutionary-architecture-by-example</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · Code read at commit <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47">441a7cd</a> · Finding 1 reproduced with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs">a test</a> on MassTransit 8.3.2 and 8.5.13</p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/evolutionary-architecture-masstransit-outbox-review">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Code read at commit <a href="https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47">441a7cd</a> · Finding 1 reproduced with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs">a test</a> on MassTransit 8.3.2 and 8.5.13</p>
 <p>You use MassTransit's Entity Framework outbox with <code>UseBusOutbox()</code>, and an event never arrives. No exception, no log line. Look for this order in code that runs outside a consumer, such as an HTTP endpoint:</p>
 <ul>
 <li><strong>The bug:</strong> <code>SaveChangesAsync</code> first, <code>Publish</code> after it. The message is dropped without an error.</li>

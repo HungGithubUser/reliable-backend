@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html
 - Summary: A relay that reads "id > last seen id" loses rows that commit late, with no error. Read unpublished rows instead, or use a pg_snapshot_xmin watermark.
 
-Duong Quang Hung · 16 December 2026 · Tested on PostgreSQL 17 · Code: [CommitOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested on PostgreSQL 17 · Code: [CommitOrderTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CommitOrderTests.cs)
 
 This outbox relay looks correct, passes every test you are likely to write for it, and loses messages in production:
 

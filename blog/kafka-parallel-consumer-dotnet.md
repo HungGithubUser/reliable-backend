@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html
 - Summary: Running different keys in parallel was over 20 times faster on one partition with a 5 ms handler. Each key stays in order. When to commit which offset.
 
-Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 · Code: [KeyedParallelConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 · Code: [KeyedParallelConsumer.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/KeyedParallelConsumer.cs)
 
 Your Kafka handler spends 5 ms on a database write, so one partition tops out around 200 messages a second, no matter how many different orders, customers or devices share it. Can you go faster without adding partitions, and without losing order or messages?
 

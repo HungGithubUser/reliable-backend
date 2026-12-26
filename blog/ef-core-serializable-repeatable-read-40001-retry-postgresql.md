@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-serializable-repeatable-read-40001-retry-postgresql.html
 - Summary: Retrying the whole transaction gave the right total for 20 concurrent handlers. Retrying only the write lost 19 updates, even at SERIALIZABLE.
 
-Duong Quang Hung · 18 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 18 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/EfSerializationRetryTests.cs)
 
 Twenty message handlers reserve stock on the same product at the same moment. Each one loads the row, subtracts one and saves. In the [lost updates post](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-lost-updates-concurrent-handlers-postgresql.html) that lost 19 of the 20 reservations, with no error anywhere. Does a stricter isolation level, `REPEATABLE READ` or `SERIALIZABLE`, with `EnableRetryOnFailure` fix it?
 

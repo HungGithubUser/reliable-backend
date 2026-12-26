@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/eshop
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/eshop-modular-monoliths-outbox-review.html
 - Summary: One failed publish sent 3 messages again, and two overlapping processors delivered 20 checkouts 40 times. A review of the outbox, with a tested fix.
 
-Duong Quang Hung · 17 December 2026 · A reliability review of a public sample (commit a6994d9) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · A reliability review of a public sample (commit a6994d9) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/EshopModularMonolithsOutboxTests.cs)
 
 Did you copy the outbox from [EshopModularMonoliths](https://github.com/mehmetozkaya/EshopModularMonoliths) into a real service? Its write side is correct. Three things after that turn one checkout into two:
 

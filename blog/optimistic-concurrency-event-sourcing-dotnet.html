@@ -99,7 +99,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Optimistic concurrency in event sourcing: how two requests both &quot;succeed&quot; and break your data</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/optimistic-concurrency-event-sourcing-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 · Code: <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a></p>
 <p>Picture two browser tabs. In one, a customer pays for their order. In the other, opened a minute earlier, they click "Cancel order". Both requests load the order, both see it as <strong>Placed</strong>, both pass their business rule, and both write. Now the order is paid <em>and</em> cancelled: money was taken for an order that will never ship, and every rule in the code was checked and passed.</p>
 <p>This is the <strong>lost update</strong>. Event sourcing does not prevent it by itself: an append-only stream records both decisions. Two things together do:</p>
 <ul>

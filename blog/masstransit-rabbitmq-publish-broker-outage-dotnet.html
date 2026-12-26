@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>MassTransit Publish when RabbitMQ goes away: it waits, a cancelled publish may still arrive, and one success can deliver twice</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs">a RabbitMQ Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/masstransit-rabbitmq-publish-broker-outage-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs">a RabbitMQ Testcontainers test</a></p>
 <p>An outbox relay, or any code that publishes after a database commit, has to decide what a failed publish means. The <a href="outbox-publish-failure-strategies-dotnet.html">strategies I tested earlier</a> assumed two things: a failure shows up as an exception, and a failed publish was not delivered. With MassTransit on RabbitMQ, neither held when the broker went away:</p>
 <ul>
 <li><strong><a href="#waits">Without a token, <code>Publish</code> waits and does not throw.</a></strong> With a frozen broker it was still pending after 150 seconds.</li>

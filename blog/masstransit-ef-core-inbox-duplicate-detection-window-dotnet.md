@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html
 - Summary: The EF Core inbox drops copies with the same MessageId for 30 minutes by default. After that, or with a new MessageId, the consumer runs again.
 
-Duong Quang Hung · 19 December 2026 · Measured with [a RabbitMQ and PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 19 December 2026 · Measured with [a RabbitMQ and PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs)
 
 You put `UseEntityFrameworkOutbox` on a MassTransit receive endpoint, and it comes with an inbox. Every message the consumer handles gets a row in an `InboxState` table, and if the same message arrives again, the consumer is not called. The docs call this "exactly-once consumer behavior". Which duplicates does it really stop?
 

@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html
 - Summary: Without confirms, 20 publishes to a full queue all succeeded and 10 messages were gone. Batches of 100: 5,000 confirmed in under 0.2 s on a local broker.
 
-Duong Quang Hung · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs)
 
 In RabbitMQ.Client 7, does `await channel.BasicPublishAsync(...)` mean that the broker has your message? **Not by default.** Without publisher confirms, the client has only queued the message for sending. The broker can still drop or reject it, and the call cannot tell you.
 

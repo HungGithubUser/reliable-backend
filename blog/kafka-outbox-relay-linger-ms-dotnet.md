@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html
 - Summary: If you await each ProduceAsync, the default linger.ms of 5 ms caps you under 200 msg/s. linger.ms=0 made my outbox relay 14 to 29 times faster.
 
-Duong Quang Hung · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Measured with Confluent.Kafka 2.16 against Confluent Platform 7.7.1 (Apache Kafka 3.7) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 Your outbox relay is correct: it reads unpublished rows in order, publishes each one, waits for Kafka to confirm, then marks them. But it is stuck at under 200 messages a second. Why?
 

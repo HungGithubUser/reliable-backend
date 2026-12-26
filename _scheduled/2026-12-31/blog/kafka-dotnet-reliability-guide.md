@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html
 - Summary: Missing, repeated or out-of-order Kafka messages in .NET? Find the symptom, read the one-line answer, then open the test on a real broker and the fix.
 
-Duong Quang Hung · 17 December 2026 · A guide to the Kafka articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · A guide to the Kafka articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
 What do you see in your .NET service? Find the symptom, read the one-line answer, and open the post for the test and the fix.
 

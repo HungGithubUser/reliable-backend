@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html
 - Summary: RabbitMQ messages lost, processed twice, or a consumer that stopped after a restart? Find the symptom, read the answer, and check your .NET code in 10 minutes.
 
-Duong Quang Hung · 17 December 2026 (rewritten 25 December 2026) · A guide to the RabbitMQ articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 (rewritten 25 December 2026) · A guide to the RabbitMQ articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
 **RabbitMQ can deliver a message twice, and with default settings it can lose one without an error.** Find what you see, read the one-line answer, and open the article for the test and the fix.
 

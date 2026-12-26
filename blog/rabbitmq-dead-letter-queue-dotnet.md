@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dead-letter-queue-dotnet.html
 - Summary: Nack with requeue: false on a queue with a dead-letter exchange. On RabbitMQ 4.4.2, requeue: true brought one message back 993 times in two seconds.
 
-Duong Quang Hung · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1, and again with 7.3.1 · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/DeadLetterQueueTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested on RabbitMQ 4.4.2 with RabbitMQ.Client 7.1, and again with 7.3.1 · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/DeadLetterQueueTests.cs)
 
 Your RabbitMQ consumer in .NET fails to process a message. Which answer to the broker keeps the message, without blocking the queue or looping?
 

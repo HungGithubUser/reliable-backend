@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html
 - Summary: Confluent.Kafka has idempotence off by default. After a 70 s broker freeze, 50 successful sends left 52 messages. With EnableIdempotence = true: 50.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaRetryOrderingTests.cs)
 
 librdkafka, the C library inside Confluent.Kafka, retries failed produce requests by itself. What does that do to your topic when idempotence is off, which is still the default? And can your application tell?
 

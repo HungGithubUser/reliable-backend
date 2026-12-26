@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/wolve
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html
 - Summary: In a 20 s RabbitMQ outage the durable outbox delivered all 200 messages. Buffered lost 100. Inline lost 2, and also a message sent alone. No exception.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL and RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Wolverine.Tests/WolverineOutboxBrokerOutageTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a PostgreSQL and RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Wolverine.Tests/WolverineOutboxBrokerOutageTests.cs)
 
 An order is saved, and a message about it has to reach RabbitMQ. Then RabbitMQ goes away for 20 seconds. Does the order still commit? Where does the message wait? Does every message arrive, once?
 

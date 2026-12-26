@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/testi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html
 - Summary: Freeze the broker with PauseAsync, send the same message twice, send one that cannot be processed. xUnit tests on real containers, and a bug they found.
 
-Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 To know what your service does when something breaks, start real Kafka and PostgreSQL from your xUnit tests with Testcontainers, and break one thing per test:
 

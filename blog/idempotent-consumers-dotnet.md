@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/idemp
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html
 - Summary: Find out why your Kafka consumer handled an order twice, and stop it: the message id in the same transaction, with EF Core or Npgsql. Tested with crashes.
 
-Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#corrections)) · 14 minutes to read, plus the code
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (rewritten 25 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html#corrections)) · 14 minutes to read, plus the code
 
 **Save the message id in the same database transaction as your change, under a unique key. If the id is already there, skip the message.** Kafka will still deliver some messages twice: after a crash, a deploy or a rebalance. With the id, the second delivery changes nothing in your database.
 

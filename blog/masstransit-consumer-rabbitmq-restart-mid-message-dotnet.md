@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-consumer-rabbitmq-restart-mid-message-dotnet.html
 - Summary: If the connection closes before the ack, RabbitMQ delivers the message again: 2 messages, 4 handler runs. Key the side effect by MessageId.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqConsumerOutageTests.cs)
 
 A consumer is halfway through a message. It has charged a card, sent an email or written a row. Then the broker goes away. Does the handler run again, and does the side effect happen twice?
 

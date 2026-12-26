@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-quorum-queue-delivery-limit-dotnet.html
 - Summary: With the default limit of 20 redeliveries, a message without a dead-letter exchange is deleted. On 4.4, nack with requeue did not count and looped.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqQuorumDeliveryLimitTests.cs)
 
 A consumer takes a message and dies before it acks. The broker puts the message back, and the next consumer takes it and dies too. On a classic queue that can go on forever. On a quorum queue, from RabbitMQ 4.0, a default delivery limit of 20 ends it. I measured where the message goes, on RabbitMQ 4.1.8 and 4.4.2:
 

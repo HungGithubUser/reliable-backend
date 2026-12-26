@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html
 - Summary: LISTEN/NOTIFY cut the median wait from about 110 ms (200 ms polling) to about 1 ms, but capped commits at about 1,000 a second on my SSD.
 
-Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 · Code: [OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs), [RelayLatencyTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayLatencyTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 · Code: [OutboxRelay.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/src/Orders.Api/Messaging/OutboxRelay.cs), [RelayLatencyTests.cs](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/RelayLatencyTests.cs)
 
 A polling outbox relay adds, on average, half its polling interval to every message: a row committed just after a poll waits for the next one. Poll faster and you query an empty table all day; poll slower and every event is late. With PostgreSQL's `LISTEN`/`NOTIFY`, the database tells the relay that something was committed. Is it worth it?
 

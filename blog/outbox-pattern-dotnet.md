@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/outbo
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html
 - Summary: One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops.
 
-Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#corrections)) · 11 minutes to read, plus the code
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (rewritten 25 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html#corrections)) · 11 minutes to read, plus the code
 
 **Save the order and its message in one database transaction. A background relay then sends the message to Kafka and marks the row as sent.** If the process or Kafka stops, no message is lost. A message can arrive twice, so the consumer skips every message id it has already seen.
 

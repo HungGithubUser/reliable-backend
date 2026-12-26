@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/hangf
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/hangfire-postgresql-duplicate-job-execution-dotnet.html
 - Summary: By default Hangfire.PostgreSql starts an unfinished job again after 30 minutes, even if still running. With sliding invisibility, a slow job ran once.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Hangfire.Tests/HangfireDuplicateExecutionTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Hangfire.Tests/HangfireDuplicateExecutionTests.cs)
 
 A Hangfire job sends an e-mail, then the process dies. Does the job run again? On which server, and how long after? And what about a job that is just slow, or a deploy that stops the app halfway through a job?
 

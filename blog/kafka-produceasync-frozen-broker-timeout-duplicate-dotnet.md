@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html
 - Summary: With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs)
 
 Your outbox relay, or any code that produces to Kafka after a database commit, gets a failed `ProduceAsync`. Is the message in the topic or not?
 

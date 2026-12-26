@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>RabbitMQ publisher confirms in .NET: what an unconfirmed publish hides, and what confirms really cost</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/rabbitmq-publisher-confirms-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs">the tests</a></p>
 <p>In RabbitMQ.Client 7, does <code>await channel.BasicPublishAsync(...)</code> mean that the broker has your message? <strong>Not by default.</strong> Without publisher confirms, the client has only queued the message for sending. The broker can still drop or reject it, and the call cannot tell you.</p>
 <p>What I measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/PublisherConfirmTests.cs">four tests</a> on a real RabbitMQ 4.1:</p>
 <ul>

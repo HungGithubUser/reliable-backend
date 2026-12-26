@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Npgsql through PgBouncer transaction pooling: two lock holders, leaked SETs and another client's query result</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs">a PostgreSQL + PgBouncer Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PgBouncerTransactionModeTests.cs">a PostgreSQL + PgBouncer Testcontainers test</a></p>
 <p>You put PgBouncer in transaction pooling mode between Npgsql and PostgreSQL. What breaks, and what do you change?</p>
 <p><strong>Everything that lives on the session breaks, mostly without an error.</strong> In this mode a client gets a server connection for one transaction, then the next client gets it, with whatever was left on it. Tested with Npgsql 10.0.2, PgBouncer 1.26.1 and PostgreSQL 17:</p>
 <ul>

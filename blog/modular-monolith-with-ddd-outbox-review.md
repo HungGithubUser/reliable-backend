@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/modul
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html
 - Summary: A retry after a partial publish fails on the inbox primary key and stops the module's outbox. Three problems found by reading the code, with fixes.
 
-Duong Quang Hung · 16 December 2026 · Code read at commit [91c8ef2](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8) · Method: [the reliability review checklist](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Code read at commit [91c8ef2](https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8) · Method: [the reliability review checklist](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html)
 
 Did you copy the outbox and inbox from [kgrzybek/modular-monolith-with-ddd](https://github.com/kgrzybek/modular-monolith-with-ddd), or write a similar loop yourself? Check three things in your own code. I found them by reading the project, not by running it:
 

@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/forwa
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html
 - Summary: A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist.
 
-Duong Quang Hung · 26 December 2026
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html), .NET backend engineer, available for part-time work and fixed-price reviews · 26 December 2026
 
 Your AI feature works in the demo. Now it must read from, or write to, an older system, such as an ERP: your customer's or your own. Somebody tells you to get a "forward deployed engineer", an engineer who works inside the customer's company until your product runs there.
 

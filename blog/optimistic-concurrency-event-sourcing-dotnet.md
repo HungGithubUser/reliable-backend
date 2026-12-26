@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/optim
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/optimistic-concurrency-event-sourcing-dotnet.html
 - Summary: Append with the version you read: a unique (stream_id, version) lets one writer win. The loser must reload and decide again, not resend its events.
 
-Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 Picture two browser tabs. In one, a customer pays for their order. In the other, opened a minute earlier, they click "Cancel order". Both requests load the order, both see it as **Placed**, both pass their business rule, and both write. Now the order is paid *and* cancelled: money was taken for an order that will never ship, and every rule in the code was checked and passed.
 

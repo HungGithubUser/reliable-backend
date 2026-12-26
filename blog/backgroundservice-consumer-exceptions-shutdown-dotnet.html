@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>BackgroundService message consumers in .NET 10: exceptions, startup and graceful shutdown, tested</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/backgroundservice-consumer-exceptions-shutdown-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs">the tests</a></p>
 <p>Your message consumer is a <code>BackgroundService</code>: a loop in <code>ExecuteAsync</code> that reads a message, handles it and commits it. What does the host do when the loop throws, when it blocks at startup, and when it is told to stop halfway through a message?</p>
 <p>On .NET 10, with the default settings:</p>
 <ul>

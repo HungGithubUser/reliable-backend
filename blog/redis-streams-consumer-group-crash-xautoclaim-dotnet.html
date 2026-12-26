@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Redis Streams consumer groups in .NET: a crashed consumer's message never comes back on its own, and one slower than the claim's min-idle-time is processed twice</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RedisStreams.Tests/RedisStreamsConsumerGroupTests.cs">a Redis Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/redis-streams-consumer-group-crash-xautoclaim-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RedisStreams.Tests/RedisStreamsConsumerGroupTests.cs">a Redis Testcontainers test</a></p>
 <p>A consumer in a Redis Streams consumer group reads a message, charges the card, and dies before <code>XACK</code>. Does the next consumer get that message? And what about a consumer that is not dead, just slow?</p>
 <ul>
 <li><strong><a href="#crash">Crashed</a>: nobody gets the message until your code claims it.</strong> Other consumers reading with <code>&gt;</code> never see it. <a href="#claim"><code>XAUTOCLAIM</code></a> got it back, and the card was charged twice.</li>

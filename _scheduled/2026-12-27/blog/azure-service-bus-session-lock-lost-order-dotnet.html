@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</h1>
-  <p class="meta">Duong Quang Hung · 27 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">an Azure Service Bus emulator Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/azure-service-bus-session-lock-lost-order-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 27 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs">an Azure Service Bus emulator Testcontainers test</a></p>
 <p>You use sessions in Azure Service Bus because you want messages for one key, an order or a customer, handled in order. The session lock is what makes that promise work: one receiver holds the session, and nobody else gets its messages. So what happens when your handler is slower than the lock?</p>
 <p><strong>With the default lock renewal, nothing: all messages completed, in order.</strong> With auto-renewal off, two things went wrong:</p>
 <ul>

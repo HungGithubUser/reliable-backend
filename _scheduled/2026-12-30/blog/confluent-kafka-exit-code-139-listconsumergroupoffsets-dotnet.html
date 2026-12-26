@@ -95,7 +95,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Exit code 139 with Confluent.Kafka: the admin call that kills a .NET process</h1>
-  <p class="meta">Duong Quang Hung · 30 December 2026 · The service test is <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/NewKafkaStartTests.cs">on GitHub</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 30 December 2026 · The service test is <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/NewKafkaStartTests.cs">on GitHub</a></p>
 <p>Your .NET service stops with exit code 139. There is no exception. In Kubernetes the pod restarts, and the old log just stops.</p>
 <p><strong>If the service uses Confluent.Kafka, search the code for <code>ListConsumerGroupOffsetsAsync</code>. On a normal admin client, that call can crash the process while Kafka has no coordinator ready (the broker that keeps the group's offsets). Read the offsets with <code>Consumer.Committed</code> instead.</strong></p>
 <p>No stable release has the fix yet (25 December 2026). The newest is 2.16.0.</p>

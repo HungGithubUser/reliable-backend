@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/backg
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html
 - Summary: On .NET 10, one unhandled exception in a BackgroundService stops the whole host, still with exit code 0. Also tested: blocked startup and slow shutdown.
 
-Duong Quang Hung · 17 December 2026 · Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs)
 
 Your message consumer is a `BackgroundService`: a loop in `ExecuteAsync` that reads a message, handles it and commits it. What does the host do when the loop throws, when it blocks at startup, and when it is told to stop halfway through a message?
 

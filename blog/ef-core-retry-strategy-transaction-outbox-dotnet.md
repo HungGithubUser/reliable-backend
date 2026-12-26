@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html
 - Summary: Wrapping the transaction in the strategy is not enough: with a reused DbContext, one dropped connection left 1 order and 2 outbox messages. Tested fix.
 
-Duong Quang Hung · 17 December 2026 · Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs)
 
 You save an order and its [outbox](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html) message in one explicit transaction, and you turn on `EnableRetryOnFailure` for connection problems. Both are common advice for EF Core on PostgreSQL. Together they fail in two ways:
 

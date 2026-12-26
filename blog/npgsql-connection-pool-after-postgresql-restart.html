@@ -90,7 +90,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>The Npgsql connection pool after a PostgreSQL restart: one failed request, or one per busy connection</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs">a PostgreSQL Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/npgsql-connection-pool-after-postgresql-restart">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs">a PostgreSQL Testcontainers test</a></p>
 <p>A .NET service has a warm Npgsql connection pool. PostgreSQL restarts: a failover, a minor version upgrade, a container that was moved. The server is back half a second later. What happens to the connections that were sitting idle in the pool?</p>
 <p><strong>They are dead, and Npgsql hands one out anyway.</strong> The first request that uses one fails. Npgsql then empties the whole pool, and new requests get fresh connections. So the cost depends on how busy you are:</p>
 <ul>

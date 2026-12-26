@@ -95,7 +95,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>MassTransit EF Core inbox, measured: concurrent duplicates run the consumer once, but the losing copy fails to _error</h1>
-  <p class="meta">Duong Quang Hung · 21 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxConcurrentDuplicateTests.cs">a RabbitMQ and PostgreSQL Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/masstransit-ef-core-inbox-concurrent-duplicates-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 21 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxConcurrentDuplicateTests.cs">a RabbitMQ and PostgreSQL Testcontainers test</a></p>
 <p>MassTransit's Entity Framework Core inbox drops a duplicate that arrives after the first copy is finished. What if two copies of one message are handled at the same time? The inbox locks its row with <code>SELECT ... FOR UPDATE</code>, so you would expect the second copy to wait and then be skipped.</p>
 <p><strong>It is not skipped. The consumer runs once, but the losing copy fails, and without a retry it ends in <code>_error</code>, although the message was processed.</strong></p>
 <ul>

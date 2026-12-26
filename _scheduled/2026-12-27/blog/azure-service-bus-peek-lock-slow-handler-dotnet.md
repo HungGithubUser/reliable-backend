@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/azure
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-peek-lock-slow-handler-dotnet.html
 - Summary: With lock renewal off, an 8 s handler on a 5 s lock ran 10 times and was dead-lettered. With the default renewal, a 12 s handler ran once. Emulator test.
 
-Duong Quang Hung · 17 December 2026 · Measured with [an Azure Service Bus emulator Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusPeekLockSlowHandlerTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [an Azure Service Bus emulator Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusPeekLockSlowHandlerTests.cs)
 
 Your Azure Service Bus handler is slower than the message lock. Does the message go to a second handler while the first is still working?
 

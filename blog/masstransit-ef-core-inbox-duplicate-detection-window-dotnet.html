@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>MassTransit EF Core inbox, measured: it drops duplicates inside the window, not after it or with a new MessageId</h1>
-  <p class="meta">Duong Quang Hung · 19 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs">a RabbitMQ and PostgreSQL Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/masstransit-ef-core-inbox-duplicate-detection-window-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 19 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxDuplicateWindowTests.cs">a RabbitMQ and PostgreSQL Testcontainers test</a></p>
 <p>You put <code>UseEntityFrameworkOutbox</code> on a MassTransit receive endpoint, and it comes with an inbox. Every message the consumer handles gets a row in an <code>InboxState</code> table, and if the same message arrives again, the consumer is not called. The docs call this "exactly-once consumer behavior". Which duplicates does it really stop?</p>
 <p><strong>Only copies with the same <code>MessageId</code> that arrive while the row still exists: 30 minutes after the message was finished, by default.</strong></p>
 <ul>

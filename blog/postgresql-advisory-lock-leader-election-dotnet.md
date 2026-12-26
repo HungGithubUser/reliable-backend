@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/postg
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/postgresql-advisory-lock-leader-election-dotnet.html
 - Summary: Safe only for work on the connection that holds the lock. When it died, a leader writing through other connections kept writing beside the new one.
 
-Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/AdvisoryLockLeaderTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/AdvisoryLockLeaderTests.cs)
 
 You want one active instance, for example of a polling [outbox relay](https://hunggithubuser.github.io/reliable-backend/blog/outbox-pattern-dotnet.html), so that two relays don't duplicate and reorder messages. Every instance calls `pg_try_advisory_lock(key)`, the one that gets `true` leads, and the others retry. Is that safe?
 

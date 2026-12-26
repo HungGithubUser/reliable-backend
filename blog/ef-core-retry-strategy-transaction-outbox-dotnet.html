@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>EF Core EnableRetryOnFailure with an outbox transaction: the retry that writes an orphan message</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/ef-core-retry-strategy-transaction-outbox-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Npgsql.EntityFrameworkCore.PostgreSQL 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/RetryingStrategyTests.cs">the tests</a></p>
 <p>You save an order and its <a href="outbox-pattern-dotnet.html">outbox</a> message in one explicit transaction, and you turn on <code>EnableRetryOnFailure</code> for connection problems. Both are common advice for EF Core on PostgreSQL. Together they fail in two ways:</p>
 <ul>
 <li><strong><a href="#refused">Loud</a>:</strong> EF Core refuses the transaction with an <code>InvalidOperationException</code>.</li>

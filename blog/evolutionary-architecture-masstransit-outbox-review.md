@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/evolu
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html
 - Summary: With UseBusOutbox(), a Publish after SaveChangesAsync outside a consumer is dropped with no error. Publish first, then save. Tested on 8.3.2 and 8.5.13.
 
-Duong Quang Hung · 16 December 2026 · Code read at commit [441a7cd](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47) · Finding 1 reproduced with [a test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs) on MassTransit 8.3.2 and 8.5.13
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Code read at commit [441a7cd](https://github.com/evolutionary-architecture/evolutionary-architecture-by-example/tree/441a7cd94d3acfbac7d210a95ea8e78429fc9f47) · Finding 1 reproduced with [a test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/BusOutboxPublishOrderTests.cs) on MassTransit 8.3.2 and 8.5.13
 
 You use MassTransit's Entity Framework outbox with `UseBusOutbox()`, and an event never arrives. No exception, no log line. Look for this order in code that runs outside a consumer, such as an HTTP endpoint:
 

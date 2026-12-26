@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html
 - Summary: Confluent.Kafka defaults to latest, so a new group skipped all 10 existing messages and 10 written while it started. With Earliest it got all 30.
 
-Duong Quang Hung · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetResetTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Confluent.Kafka 2.16.0 on a real broker (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/OffsetResetTests.cs)
 
 You deploy a new service that consumes an existing Kafka topic, or rename a consumer group id during a refactoring. It starts cleanly, processes new messages, and never sees the ones that were already there. Nothing fails.
 

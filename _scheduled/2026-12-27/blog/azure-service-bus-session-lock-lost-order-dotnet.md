@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/azure
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html
 - Summary: With lock renewal off, a slow handler stalled the session on SDK 7.21.0 and, with two processors, broke the order. With default renewal, all in order.
 
-Duong Quang Hung · 27 December 2026 · Measured with [an Azure Service Bus emulator Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 27 December 2026 · Measured with [an Azure Service Bus emulator Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/AzureServiceBus.Tests/ServiceBusSessionLockLostTests.cs)
 
 You use sessions in Azure Service Bus because you want messages for one key, an order or a customer, handled in order. The session lock is what makes that promise work: one receiver holds the session, and nobody else gets its messages. So what happens when your handler is slower than the lock?
 

@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>When an outbox publish fails: mark it done, stop, or retry and park (tested)</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/OutboxPublishFailureTests.cs">a PostgreSQL + MassTransit (in-memory) test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/outbox-publish-failure-strategies-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/OutboxPublishFailureTests.cs">a PostgreSQL + MassTransit (in-memory) test</a></p>
 <p>Every outbox relay eventually meets a message it cannot publish. A publish times out, the broker connection drops, or the row holds something that will never serialize. Should the relay mark the row done, stop, or set it aside?</p>
 <p><strong>For most services: retry, then park the row after a few tries, but never count a broker outage as a try.</strong> In my test it parked the message that could never be published, after 3 tries. In an outage it lost nothing and parked nothing. The simpler answers each went wrong:</p>
 <ul>

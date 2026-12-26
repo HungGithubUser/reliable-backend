@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/npgsql-frozen-postgresql-timeouts-commit-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
 <p>What does Npgsql do when PostgreSQL does not crash, but stops <em>answering</em>? That happens in a network partition, a hung VM, or a failover that stalls: the TCP connection stays open and nothing comes back. I froze PostgreSQL 17 with <code>docker pause</code> and measured Npgsql 10.0.4:</p>
 <ul>
 <li><strong><a href="#timeout">The wait is longer than your timeout.</a></strong> A command fails after <code>Command Timeout</code> plus twice <code>Timeout</code>. With the defaults that is 60 seconds, not 30.</li>

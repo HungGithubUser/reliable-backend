@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
 - Summary: MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.
 
-Duong Quang Hung · 17 December 2026 · A guide to the MassTransit articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · A guide to the MassTransit articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
 What do you see in your service? Find the symptom, read the one-line answer, and open the post for the test and the fix.
 

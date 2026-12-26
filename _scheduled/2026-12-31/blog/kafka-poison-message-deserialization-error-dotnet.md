@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html
 - Summary: Catch and continue drops the bad message with lag 0. A crash skips it or blocks the partition. Sending the raw bytes to a dead-letter topic keeps it.
 
-Duong Quang Hung · 31 December 2026 · Measured with [KafkaPoisonMessage.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 31 December 2026 · Measured with [KafkaPoisonMessage.Tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/KafkaPoisonMessage.Tests)
 
 One message on your Kafka topic cannot be deserialized: truncated JSON, a wrong schema, a producer bug. A typed `IConsumer<string, Order>` from Confluent.Kafka does not return it. `Consume` throws a `ConsumeException`: `Local: Value deserialization error` (`ErrorCode.Local_ValueDeserialization`). The reason it failed is in `InnerException`. What happens to that message, and to the ones behind it?
 

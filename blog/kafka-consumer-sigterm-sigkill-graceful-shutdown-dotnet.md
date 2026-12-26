@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-sigterm-sigkill-graceful-shutdown-dotnet.html
 - Summary: Without Close(), the partition went unread for 44 to 47 s after a clean exit. A SIGKILL mid-handler lost the message with the default offset settings.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/KafkaConsumerShutdownTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/KafkaShutdown.Tests/KafkaConsumerShutdownTests.cs)
 
 Kubernetes stops a pod in two steps: first SIGTERM, then SIGKILL after the grace period. In between, a .NET Kafka consumer in a `BackgroundService` has to finish its message, commit it and leave the consumer group. Does it?
 

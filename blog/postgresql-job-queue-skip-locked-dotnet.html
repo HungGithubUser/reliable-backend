@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>PostgreSQL as a job queue in .NET: FOR UPDATE SKIP LOCKED, measured</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">the test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/postgresql-job-queue-skip-locked-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with Npgsql 10 on PostgreSQL 17 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PostgresQueueTests.cs">the test</a></p>
 <p>A table with a <code>done</code> flag and a few background workers is often the simplest job queue a .NET service can have. It needs no extra infrastructure, and jobs are written in the same transaction as the data they belong to.</p>
 <p><strong>Whether it works depends on one clause in the query that claims the next job: <code>for update skip locked</code>.</strong></p>
 <pre><code class="language-sql">select id from jobs where not done order by id limit 1 for update skip locked;</code></pre>

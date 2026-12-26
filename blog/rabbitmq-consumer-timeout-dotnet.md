@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-consumer-timeout-dotnet.html
 - Summary: On a quorum queue, RabbitMQ 4.1 closes the channel when an ack is too late (30 min by default). 4.4 redelivers, and the late ack raises no error.
 
-Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers) · [the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs)
 
 A handler holds a RabbitMQ message for longer than the consumer timeout, 30 minutes by default, without acking it. **The broker takes the message back and gives it to another consumer, so it is processed twice.** Whether your code notices depends on the broker version. With a quorum queue, manual acks and RabbitMQ.Client 7.3.1, I measured:
 

@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/relia
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html
 - Summary: A one-week review in five steps, with code searches for lost, duplicate and reordered messages. It found seven problems in my own example service.
 
-Duong Quang Hung · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (updated 16, 23, 24 and 25 December 2026) · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders)
 
 The service I reviewed for this article was written to demonstrate good practice. It has a transactional outbox, idempotent consumers, optimistic concurrency, and tests against real Kafka and PostgreSQL. It is my own, and this series had just spent six articles on exactly these patterns.
 

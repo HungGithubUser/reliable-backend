@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ef-co
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html
 - Summary: Lost updates, duplicate rows, an exhausted pool, failed retries: find your symptom, read the one-line answer, then open the test and the fix.
 
-Duong Quang Hung · 17 December 2026 · A guide to the EF Core, Npgsql and PostgreSQL articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · A guide to the EF Core, Npgsql and PostgreSQL articles on this site · [the tests](https://github.com/HungGithubUser/reliable-orders)
 
 What do you see in your service? Find the symptom, read the one-line answer, and open the post for the test and the fix.
 

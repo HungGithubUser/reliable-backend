@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html
 - Summary: Deadlocks, serialization failures and killed connections are transient; statement_timeout is not. Retry the whole transaction, or you get 25P02.
 
-Duong Quang Hung · 16 December 2026 · Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs)
 
 A .NET service on PostgreSQL usually has a retry somewhere: a Polly policy, or EF Core's `EnableRetryOnFailure`. EF Core decides what to retry mainly with one property, `NpgsqlException.IsTransient`, and your own policy should too. What does it say for the failures a service actually meets, and is a retry then safe?
 

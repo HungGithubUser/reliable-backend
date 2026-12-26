@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>What I would change in modular-monolith-with-ddd's outbox and inbox before production</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · Code read at commit <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8">91c8ef2</a> · Method: <a href="reliability-review-checklist.html">the reliability review checklist</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/modular-monolith-with-ddd-outbox-review">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Code read at commit <a href="https://github.com/kgrzybek/modular-monolith-with-ddd/tree/91c8ef24b4cb6ef558c95d8267fa07d68c7059f8">91c8ef2</a> · Method: <a href="reliability-review-checklist.html">the reliability review checklist</a></p>
 <p>Did you copy the outbox and inbox from <a href="https://github.com/kgrzybek/modular-monolith-with-ddd">kgrzybek/modular-monolith-with-ddd</a>, or write a similar loop yourself? Check three things in your own code. I found them by reading the project, not by running it:</p>
 <ul>
 <li><strong>The inbox insert is a plain <code>INSERT</code>.</strong> After a partial publish, the retry hits the primary key, and the module's outbox stops for good. <a href="#inbox">Fix: insert only if the id is not there yet</a>.</li>

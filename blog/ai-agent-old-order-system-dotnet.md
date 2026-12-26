@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-ag
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html
 - Summary: An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.
 
-Duong Quang Hung · 25 December 2026
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html), .NET backend engineer, available for part-time work and fixed-price reviews · 25 December 2026
 
 I built a small .NET program that enters orders from emails into an old order system. An AI reads each email, and code decides what to enter. Then I broke it 10 ways. The emails and the old system are invented: this is my own demo, not client work.
 

@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>RabbitMQ consumer timeout in .NET: tested on 4.1 and 4.4, and the late ack that raises no error</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs">the test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/rabbitmq-consumer-timeout-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 and 4.4 (Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerTimeoutTests.cs">the test</a></p>
 <p>A handler holds a RabbitMQ message for longer than the consumer timeout, 30 minutes by default, without acking it. <strong>The broker takes the message back and gives it to another consumer, so it is processed twice.</strong> Whether your code notices depends on the broker version. With a quorum queue, manual acks and RabbitMQ.Client 7.3.1, I measured:</p>
 <ul>
 <li><strong>RabbitMQ 4.4: quiet.</strong> The broker cancels the consumer when the timeout expires. The channel stays open, and the late ack raises no error. That is with prefetch 1; <a href="#prefetch-above-1">with a higher prefetch</a> the channel can still close.</li>

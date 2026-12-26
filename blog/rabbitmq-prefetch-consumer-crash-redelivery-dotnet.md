@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/rabbi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-prefetch-consumer-crash-redelivery-dotnet.html
 - Summary: With autoAck all 10 messages were gone, despite a prefetch of 5. With manual acks, exactly the 5 held messages came back, marked Redelivered. .NET test.
 
-Duong Quang Hung · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested with RabbitMQ.Client 7.3.1 on RabbitMQ 4.1 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RabbitMqConfirms.Tests/ConsumerRedeliveryTests.cs)
 
 A consumer process dies: a deploy, an out-of-memory kill, a drained node. What happens to the messages it had already received? **That depends on whether you acknowledge manually** (`autoAck` in `BasicConsumeAsync`) and on the prefetch (`BasicQosAsync`). I put ten messages in a classic queue on RabbitMQ 4.1, set a prefetch of 5, and closed the consumer's connection while it was working:
 

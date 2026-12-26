@@ -94,7 +94,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence</h1>
-  <p class="meta">Duong Quang Hung · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs">a Kafka Testcontainers test</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs">a Kafka Testcontainers test</a></p>
 <p>Your outbox relay, or any code that produces to Kafka after a database commit, gets a failed <code>ProduceAsync</code>. Is the message in the topic or not?</p>
 <p><strong>After a timeout or a cancel you cannot know, whatever the status says.</strong> I froze a Kafka broker, called <code>ProduceAsync</code> once, let the broker continue, and counted the copies in the topic:</p>
 <div style="overflow-x:auto"><table>

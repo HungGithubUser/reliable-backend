@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html
 - Summary: By default a failing message runs once, then goes to _error. Retry holds its slot; UseDelayedRedelivery stalled without the delayed-exchange plugin.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitPoisonMessageRetryTests.cs)
 
 A message comes in and the handler throws. Every time. Maybe the payload is bad, maybe it points at a row that does not exist. How many times does MassTransit run your handler on RabbitMQ, where does the message end up, and what happens to the messages behind it?
 

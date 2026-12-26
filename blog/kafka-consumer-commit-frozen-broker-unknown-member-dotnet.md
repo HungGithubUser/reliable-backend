@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-consumer-commit-frozen-broker-unknown-member-dotnet.html
 - Summary: Commit blocked for the whole freeze. After 60 or 90 s it sometimes threw UnknownMemberId, which does not say whether the offset was saved. .NET test.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaConsumerFrozenBrokerTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaConsumerFrozenBrokerTests.cs)
 
 Most Kafka consumers in .NET follow the same loop: consume a message, handle it, commit its offset. What happens if the broker stops answering while the consumer commits? Does `Commit` time out, does the message come again, and does the consumer recover by itself?
 

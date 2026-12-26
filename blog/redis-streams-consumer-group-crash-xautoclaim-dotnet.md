@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/redis
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html
 - Summary: A crashed consumer's message stays pending until your code claims it with XAUTOCLAIM. A handler slower than min-idle-time can have its message run twice.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a Redis Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RedisStreams.Tests/RedisStreamsConsumerGroupTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a Redis Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/RedisStreams.Tests/RedisStreamsConsumerGroupTests.cs)
 
 A consumer in a Redis Streams consumer group reads a message, charges the card, and dies before `XACK`. Does the next consumer get that message? And what about a consumer that is not dead, just slow?
 

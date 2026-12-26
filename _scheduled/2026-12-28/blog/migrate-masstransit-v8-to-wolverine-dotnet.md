@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/migra
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html
 - Summary: A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.
 
-Duong Quang Hung · 28 December 2026 · Measured with [these tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 28 December 2026 · Measured with [these tests](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)
 
 When you deploy the new service, MassTransit can still have work in four places. **Wolverine takes over two of them: the queue and the delayed messages. Rows in `OutboxMessage` and messages in `_error` stay where they are, and nothing reports it.**
 

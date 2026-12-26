@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html
 - Summary: Npgsql hands out a dead connection, then empties the pool at the first failure: 1 of 20 sequential requests failed, but 10 of 10 concurrent ones.
 
-Duong Quang Hung · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/PostgresRestartPoolTests.cs)
 
 A .NET service has a warm Npgsql connection pool. PostgreSQL restarts: a failover, a minor version upgrade, a container that was moved. The server is back half a second later. What happens to the connections that were sitting idle in the pool?
 

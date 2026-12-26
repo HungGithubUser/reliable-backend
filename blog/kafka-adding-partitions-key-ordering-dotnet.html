@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Adding Kafka partitions breaks per-key ordering, and librdkafka's default partitioner is not Java's</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-adding-partitions-key-ordering-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/PartitionKeyTests.cs">the tests</a></p>
 <p>You want to add partitions to a Kafka topic that is in use. Are "all events for order 42" still processed in order afterwards?</p>
 <p><strong>Not by themselves.</strong> Kafka keeps order inside one partition, and the key decides the partition. That holds only while the mapping from key to partition stays the same. I measured two ordinary things that change it, with 1,000 keys:</p>
 <ul>

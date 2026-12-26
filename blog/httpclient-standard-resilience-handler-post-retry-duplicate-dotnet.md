@@ -9,7 +9,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/httpc
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/httpclient-standard-resilience-handler-post-retry-duplicate-dotnet.html
 - Summary: With the defaults, one POST to a 12 s server created 3 orders and the caller got a timeout. What DisableForUnsafeHttpMethods and an idempotency key fix.
 
-Duong Quang Hung · 17 December 2026 · Measured with [an HttpClient test against Kestrel](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/HttpResilience.Tests/StandardResilienceDuplicatePostTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [an HttpClient test against Kestrel](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/HttpResilience.Tests/StandardResilienceDuplicatePostTests.cs)
 
 You add `AddStandardResilienceHandler()` to an `HttpClient`, and every call gets timeouts, retries and a circuit breaker. That is what you want for a GET. What does it do to a POST that creates an order?
 

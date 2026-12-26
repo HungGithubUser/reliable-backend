@@ -89,7 +89,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Kafka cooperative-sticky rebalancing in .NET: what changes in your handlers, and the rolling-deploy trap</h1>
-  <p class="meta">Duong Quang Hung · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">the tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-cooperative-sticky-rebalancing-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Confluent.Kafka 2.16 on Confluent Platform 7.7 (Kafka 3.7, Testcontainers) · <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/CooperativeRebalanceTests.cs">the tests</a></p>
 <p>With Confluent.Kafka's default settings, each time a consumer joins or leaves, every consumer gives up all its partitions and the group hands them out again. That happens for each pod of a rolling deploy and on every scale-out. <code>PartitionAssignmentStrategy.CooperativeSticky</code> moves only the partitions that change owner. It is one line. What else changes?</p>
 <ul>
 <li><strong>Your rebalance handlers get changes, not the whole assignment.</strong> When a second consumer joined a group with four partitions, the default took all four from the first one. CooperativeSticky took only the two that moved. <a href="#handlers">Code that replaces its list of partitions breaks.</a></li>

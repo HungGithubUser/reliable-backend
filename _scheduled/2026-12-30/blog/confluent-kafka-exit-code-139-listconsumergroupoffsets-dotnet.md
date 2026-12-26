@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/confl
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html
 - Summary: ListConsumerGroupOffsetsAsync can end your .NET process without an exception, in Confluent.Kafka 2.0.2 to 2.16.0. How to recognise and avoid it.
 
-Duong Quang Hung · 30 December 2026 · The service test is [on GitHub](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/NewKafkaStartTests.cs)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 30 December 2026 · The service test is [on GitHub](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/NewKafkaStartTests.cs)
 
 Your .NET service stops with exit code 139. There is no exception. In Kubernetes the pod restarts, and the old log just stops.
 

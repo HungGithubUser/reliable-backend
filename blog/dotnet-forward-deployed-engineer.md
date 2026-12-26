@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/dotne
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html
 - Summary: Years of .NET and integration work: are you a forward deployed engineer, or do you need AI experience first? What adverts ask for, what carries over, what to learn.
 
-Duong Quang Hung · 25 December 2026
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html), .NET backend engineer, available for part-time work and fixed-price reviews · 25 December 2026
 
 A "forward deployed engineer" builds software inside a customer's company, today mostly to connect AI to the systems already there. If you have years of .NET and integration work, are you one? I searched 262 adverts: 215 name Python, one names C#. Then I compared the job with my own CV.
 

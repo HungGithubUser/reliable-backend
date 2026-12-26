@@ -95,7 +95,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Migrate from MassTransit v8 to Wolverine: queued messages and the outbox</h1>
-  <p class="meta">Duong Quang Hung · 28 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">these tests</a></p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/migrate-masstransit-v8-to-wolverine-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 28 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">these tests</a></p>
 <p>When you deploy the new service, MassTransit can still have work in four places. <strong>Wolverine takes over two of them: the queue and the delayed messages. Rows in <code>OutboxMessage</code> and messages in <code>_error</code> stay where they are, and nothing reports it.</strong></p>
 <p>So empty all four while v8 still runs, then switch. In a test, that order handled every message once.</p>
 <p>The commands below come from that test: MassTransit 8.5.13, Wolverine 7.4.3, RabbitMQ 4.1 with the delayed-exchange plugin, PostgreSQL 17. The queue is called <code>orders</code>. Replace the names, repeat the steps for each queue of the service, and rehearse on a copy first. For changing the code itself, use the <a href="https://wolverinefx.net/guide/migrating-to-wolverine.html">Wolverine migration guide</a>.</p>

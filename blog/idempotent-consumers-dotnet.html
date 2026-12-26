@@ -100,7 +100,7 @@
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <article>
   <h1>Kafka message processed twice in .NET? Make the consumer idempotent</h1>
-  <p class="meta">Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: <a href="#corrections">what changed</a>) · 14 minutes to read, plus the code</p>
+  <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/idempotent-consumers-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (rewritten 25 December 2026: <a href="#corrections">what changed</a>) · 14 minutes to read, plus the code</p>
 <p><strong>Save the message id in the same database transaction as your change, under a unique key. If the id is already there, skip the message.</strong> Kafka will still deliver some messages twice: after a crash, a deploy or a rebalance. With the id, the second delivery changes nothing in your database.</p>
 <p><strong>Does the handler also call a refund or email API?</strong> The table cannot undo that call. <a href="#downstream-keys">Send a key made from the message id</a> as well.</p>
 <p><strong>This page is for you if</strong> your .NET consumer handled the same order twice, and you want to know why and stop it. The code is for PostgreSQL, with EF Core or Npgsql. SQL Server needs <a href="#ef-core">one change</a>.</p>

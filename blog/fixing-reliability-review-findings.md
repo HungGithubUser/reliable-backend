@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/fixin
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html
 - Summary: A 15-second database outage stopped the service, and two replicas could publish out of order. Both fixes start with a failing test and stay small.
 
-Duong Quang Hung · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders), reviewed at [2e1b411](https://github.com/HungGithubUser/reliable-orders/tree/2e1b41102d9a2c3b64c98c071bfb2b315b9e6f44), first fixed in [a0305a6](https://github.com/HungGithubUser/reliable-orders/commit/a0305a69fb3a52e2177eb4f03a9471334006bd07)
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 · Code: [reliable-orders](https://github.com/HungGithubUser/reliable-orders), reviewed at [2e1b411](https://github.com/HungGithubUser/reliable-orders/tree/2e1b41102d9a2c3b64c98c071bfb2b315b9e6f44), first fixed in [a0305a6](https://github.com/HungGithubUser/reliable-orders/commit/a0305a69fb3a52e2177eb4f03a9471334006bd07)
 
 A fifteen-second database outage stopped this .NET Kafka service, and two replicas could publish one order's events out of order. Those were the two High findings in the [report](https://hunggithubuser.github.io/reliable-backend/sample-review.html) from the [previous article](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html), which reviewed my own example service, [reliable-orders](https://github.com/HungGithubUser/reliable-orders). This article fixes them, and the most urgent Medium one:
 

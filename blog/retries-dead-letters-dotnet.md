@@ -8,7 +8,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/retri
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html
 - Summary: One Kafka message blocks your .NET consumer, or the dead-letter queue is full: which errors to retry, when to park, how to replay in order. One C# file.
 
-Duong Quang Hung · 15 December 2026 (rewritten 25 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#corrections)) · 16 minutes to read, plus the code
+[Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 15 December 2026 (rewritten 25 December 2026: [what changed](https://hunggithubuser.github.io/reliable-backend/blog/retries-dead-letters-dotnet.html#corrections)) · 16 minutes to read, plus the code
 
 **First ask whether the database still answers. If it does not, wait: the message is fine, so do not park it. If it does, try the message a few times, then move it to a dead-letter table and go on with the next one. Hold back later messages of the same order. After the fix, replay them in order.**
 
