@@ -25,7 +25,7 @@ You can make the bug happen whenever you want. 3 days.
 
 ### Only sometimes · $150
 
-It comes and goes, for example when two people click at the same moment. 5 days.
+It comes and goes, for example when two people click at the same moment. 10 days, or 5 if I may use AI tools.
 
 ### Two services · $300
 
