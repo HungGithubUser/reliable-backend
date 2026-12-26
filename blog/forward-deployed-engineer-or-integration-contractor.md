@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/forwa
 - Author: Duong Quang Hung
 - Published: 2026-12-26
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html
-- Summary: A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist.
+- Summary: Your AI feature must work with an older system. Hire, firm, contractor, own developer or nobody? A table, published prices, questions, a checklist.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html), .NET backend engineer, available for part-time work and fixed-price reviews · 26 December 2026
 
@@ -13,7 +13,9 @@ Your AI feature works in the demo. Now it must read from, or write to, an older 
 
 **Hire one if this work comes back with every new customer. If it is one connection to one system, buy that connection, with an end date. If a person still checks everything the AI does, you may need nobody yet.**
 
-I sell one of the options below: part-time integration work and checks. So I also say where I am the wrong choice.
+Published prices: one advert offers £70,000–90,000 a year, two specialist firms start at $28,000 and $30,000, and two contractors ask €350 a day and €40 an hour. The €40 is mine: I sell part-time integration work and checks. So I also say where I am the wrong choice.
+
+Go to: [your situation](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html#decide) · [all prices](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html#prices) · [five questions to ask](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html#ask) · [a checklist to copy](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html#checklist)
 
 ## Find your situation
 
@@ -28,7 +30,7 @@ The table below as a picture. My advice, not a test result.
 | Nobody can say yet what the AI should do for the customer | **Not integration work** | First, someone must sit with the users. That can be you |
 | The AI only drafts, and a person enters the result. Or no customer has asked for the connection yet | **Nothing yet** | That person is your protection. Count how often they correct the AI. |
 | The older system already has a ready-made connection that does what you need | **Nothing, or a few days of your own developer** | Ask the system's supplier and your customer's IT team. Try it with a test account before you pay for a new one |
-| Your developer knows the older system and has the time | **Your own developer, plus an outside check** | The knowledge stays with you. Someone else looks for what the builder missed |
+| Your developer knows the older system and has the time | **Your own developer, plus an outside check** ([a sample report](https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html)) | The knowledge stays with you. Someone else looks for what the builder missed |
 | One connection, a clear result, and nobody free to build it | **A contractor** | The work ends. You need someone on your side who can answer questions and accept the result |
 | A signed customer is waiting, with a security review, their own cloud and several systems | **A specialist firm** | This is more than one person's work, and you may have nobody to manage it |
 | Every new customer needs this, and the work starts to look the same | **Hire one** | What they learn at one customer improves your product for the next |
@@ -54,7 +56,15 @@ So six weeks costs €4,200–6,300 at Klyx (12 to 18 days) and €3,600–4,800
 
 ## What to ask before you sign
 
-Ask everyone, me too, and get the answers in writing.
+Ask everyone, me too, and get the answers in writing. In short:
+
+| Ask | Let them show you |
+|---|---|
+| 1\. Who owns the code? | The code in your account, from the first day |
+| 2\. What if the AI is wrong? | A wrong answer that is stopped, and how to undo one that passed |
+| 3\. What happens after a timeout? | The connection is cut, and there is still one order |
+| 4\. Who runs it afterwards? | A name, and the monthly costs |
+| 5\. How do we test the handover? | Your person finishes a failed request with only the notes |
 
 ### 1. Who owns the code?
 
@@ -134,6 +144,12 @@ The handover, before the last payment
 [ ] With only the notes, our person made a small change
 [ ] Our person switched the AI off, and work went on
 ```
+
+* * *
+
+**Is the job clear, but nobody is free to build it?** [Email me the filled-in list](mailto:hungduong150698@gmail.com?subject=One%20connection%20with%20an%20end%20date&body=Hi%20Hung%2C%0A%0AOur%20filled-in%20list%20%28no%20customer%20names%29%3A%20%0A), without customer names. I reply within one working day.
+
+Is it built already? [I check one connection for €450, or look at one file for free](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html).
 
 Written with AI tools.
 

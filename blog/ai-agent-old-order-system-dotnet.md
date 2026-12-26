@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-ag
 - Author: Duong Quang Hung
 - Published: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html
-- Summary: An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.
+- Summary: An AI reads 30 order emails, C# code enters them in an old system. One wrong order passed, a timeout made two. What to do after a timeout, with code and tests.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html), .NET backend engineer, available for part-time work and fixed-price reviews · 25 December 2026
 
@@ -22,7 +22,7 @@ I built a small .NET program that enters orders from emails into an old order sy
 
 A person had to see 16 of the 30. The other 14 were orders to enter.
 
-The other trouble had nothing to do with the AI's answers. Take one protection out of the code, and an order is entered twice after a timeout, or lost when the program is killed. The code is public: [ai-agent-old-order-system-dotnet on GitHub](https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet).
+The other trouble had nothing to do with the AI's answers. Take one protection out of the code, and an order is entered twice after a timeout, or lost when the program is killed. Go to [all ten breaks](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html#ten-breaks) or [what to do after a timeout](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html#look-first), or [switch one check off in your browser](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html). The code is public: [ai-agent-old-order-system-dotnet on GitHub](https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet).
 
 ## The AI proposes, code decides
 
@@ -108,6 +108,13 @@ Only 6, 7 and 8 are about the AI. The first one is a known problem with messages
 
 A timeout does not tell you whether the order was saved. Sending again is a guess, and so is giving up. This old system has no request key, but it can list a customer's orders with our reference. So the program marks an order as "sending" before the first try. If it finds that mark later, it looks first:
 
+| Step | Send again at once | Look first |
+|---|---|---|
+| 1\. First try | The old system saves the order. Its answer is lost | The same |
+| 2\. The program | Sends the same record again | Asks for the customer's order with our reference |
+| 3\. The old system | Saves it as a new order | Returns the number of the first order |
+| **Result** | **2 orders** | **1 order** |
+
 ```
 // "sending" means that we tried before and do not know how it ended. The old system has no request key, so look first.
 var number = order.Status == "sending" ? await oldSystem.FindAsync(order.Customer, order.Reference, stop) : null;
@@ -186,7 +193,11 @@ If you have an AI feature that writes to another system, start with break 2. Let
 
 * * *
 
-I check this kind of code for a fixed price: [what I look at and what it costs](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html).
+**Does your code write to another system too?** Send me the one file that does it, in .NET or TypeScript. Within 3 working days you get a short written reply with the failure cases I see in it. Free, up to 4 a month. Send only code you may share, without names and secrets.
+
+[Email me the file](mailto:hungduong150698@gmail.com?subject=Free%20first%20look%20at%20one%20file&body=Hi%20Hung%2C%0A%0AI%20attach%20the%20file%20that%20calls%20the%20other%20system.%20I%20may%20share%20it%2C%20and%20it%20has%20no%20names%20or%20secrets.%0AWhat%20the%20code%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AMay%20AI%20tools%20be%20used%20on%20this%20code%3F%20%28yes%20%2F%20no%29%3A%20%0A) · [See an example reply](https://hunggithubuser.github.io/reliable-backend/sample-first-look.html)
+
+Do you want the whole connection checked? [What I look at and what it costs](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html).
 
 Written with AI tools. Test results come from code that was actually run.
 

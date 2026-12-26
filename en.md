@@ -10,12 +10,12 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/en.html (c
 I'm Duong Quang Hung, formerly a backend lead at Thoughtworks. Customers charged twice, orders that disappear, errors nobody can reproduce: I find and fix backend bugs, and prove it with a test.
 
 - **Available:** 15–20 hours a week, 12:00–17:00 CET
-- **Price:** €40/hour. Or fixed: one bug in a .NET, Rails or Node.js app from $60 (on Upwork), a one-week review €450
+- **Price:** €40/hour. Or fixed: one bug in a .NET, Rails or Node.js app from $60 (on Upwork), a one-week review €450, of a .NET service or of [one AI integration](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html)
 - **Where:** remote, from Ho Chi Minh City. I work in English
 
 [Email me what you need](mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&body=Hi%20Hung%2C%0A%0AWhat%20we%20need%20%28a%20part-time%20engineer%2C%20one%20bug%20fixed%2C%20a%20review%29%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0AWhen%20we%20would%20like%20to%20start%3A%20%0A)
 
-hungduong150698@gmail.com. I reply to every email within one working day. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH).
+hungduong150698@gmail.com. I reply to every email within one working day. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH). Not ready to hire? [Send me one file for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free).
 
 ## Check my work before you write
 
@@ -45,6 +45,12 @@ Your system loses, duplicates or reorders messages and nobody knows where. You g
 
 €450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/review.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-review.html)
 
+### One-week check of an AI integration
+
+Your AI feature writes to an older system. I read and test the .NET or TypeScript code between the two: repeats, timeouts, crashes and wrong AI answers. You get a written report. It takes one week; two weeks if you do not want AI tools used on your code.
+
+€450 fixed · no useful findings, no fee · [How it works](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html) · [See a sample report](https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html)
+
 ### PostgreSQL help for .NET and Rails teams
 
 Updates that vanish, rows written twice, connection pool errors, slow queries: I find the cause in your code and SQL and give you the smallest fix.
@@ -52,8 +58,6 @@ Updates that vanish, rows written twice, connection pool errors, slow queries: I
 one bug from $60, reviews €180 or €450 · [How it works](https://hunggithubuser.github.io/reliable-backend/postgresql.html)
 
 **I am not the right person** if you need someone full-time, 24/7 cover, a database administrator or a security review.
-
-Does an AI feature write to one of your systems? [I check that one connection for €450](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html).
 
 Are you a developer? [Send me one consumer, handler or outbox relay for a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free): a short written reply within 3 working days, no call, up to 4 a month.
 

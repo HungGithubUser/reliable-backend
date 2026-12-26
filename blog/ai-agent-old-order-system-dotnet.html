@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>I put an AI in front of an old order system and broke it 10 ways (.NET)</title>
-<meta name="description" content="An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests.">
+<title>AI order entry from emails: 10 ways it broke, with .NET code</title>
+<meta name="description" content="An AI reads 30 order emails, C# code enters them in an old system. One wrong order passed, a timeout made two. What to do after a timeout, with code and tests.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
@@ -96,7 +96,7 @@
 <tr><td>Lost</td><td>0</td><td>0</td><td>0</td></tr>
 </table>
 <p>A person had to see 16 of the 30. The other 14 were orders to enter.</p>
-<p>The other trouble had nothing to do with the AI's answers. Take one protection out of the code, and an order is entered twice after a timeout, or lost when the program is killed. The code is public: <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet">ai-agent-old-order-system-dotnet on GitHub</a>.</p>
+<p>The other trouble had nothing to do with the AI's answers. Take one protection out of the code, and an order is entered twice after a timeout, or lost when the program is killed. Go to <a href="#ten-breaks">all ten breaks</a> or <a href="#look-first">what to do after a timeout</a>, or <a href="try-ai-order-emails.html" data-goatcounter-click="try/ai-agent-top">switch one check off in your browser</a>. The code is public: <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet">ai-agent-old-order-system-dotnet on GitHub</a>.</p>
 <h2 id="how-it-is-built">The AI proposes, code decides</h2>
 <p>A wholesaler gets orders as free text, in English, Dutch or German. The AI turns an email into JSON. It has no access to the order system. Ordinary C# checks the JSON and does one of two things: enter the order, or give the email to a person with the reason.</p>
 <p>The old system is a stand-in made for this test, and I chose its faults:</p>
@@ -159,6 +159,13 @@ LROLL-WC 00002</code></pre>
 <figcaption>58 seconds, no sound. The old system saves the order, but its answer gets lost. Without the protection, the program sends the order again: two orders. With it, the program looks first: one order.</figcaption>
 </figure>
 <p>A timeout does not tell you whether the order was saved. Sending again is a guess, and so is giving up. This old system has no request key, but it can list a customer's orders with our reference. So the program marks an order as "sending" before the first try. If it finds that mark later, it looks first:</p>
+<table>
+<tr><th>Step</th><th>Send again at once</th><th>Look first</th></tr>
+<tr><td>1. First try</td><td>The old system saves the order. Its answer is lost</td><td>The same</td></tr>
+<tr><td>2. The program</td><td>Sends the same record again</td><td>Asks for the customer's order with our reference</td></tr>
+<tr><td>3. The old system</td><td>Saves it as a new order</td><td>Returns the number of the first order</td></tr>
+<tr><td><b>Result</b></td><td><b>2 orders</b></td><td><b>1 order</b></td></tr>
+</table>
 <pre><code>// "sending" means that we tried before and do not know how it ended. The old system has no request key, so look first.
 var number = order.Status == "sending" ? await oldSystem.FindAsync(order.Customer, order.Reference, stop) : null;
 if (number is null)
@@ -208,7 +215,9 @@ dotnet test
 git checkout src</code></pre>
 <p>If you have an AI feature that writes to another system, start with break 2. Let the other system save, drop its answer, and count the orders.</p>
 <hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
-<p>I check this kind of code for a fixed price: <a href="../forward-deployed.html" data-goatcounter-click="fde/ai-agent-old-order-system-dotnet">what I look at and what it costs</a>.</p>
+<p><b>Does your code write to another system too?</b> Send me the one file that does it, in .NET or TypeScript. Within 3 working days you get a short written reply with the failure cases I see in it. Free, up to 4 a month. Send only code you may share, without names and secrets.</p>
+<p><a href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look%20at%20one%20file&amp;body=Hi%20Hung%2C%0A%0AI%20attach%20the%20file%20that%20calls%20the%20other%20system.%20I%20may%20share%20it%2C%20and%20it%20has%20no%20names%20or%20secrets.%0AWhat%20the%20code%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AMay%20AI%20tools%20be%20used%20on%20this%20code%3F%20(yes%20%2F%20no)%3A%20%0A" data-goatcounter-click="free/ai-agent-old-order-system-dotnet">Email me the file</a> · <a href="../sample-first-look.html" data-goatcounter-click="free-sample/ai-agent-old-order-system-dotnet">See an example reply</a></p>
+<p>Do you want the whole connection checked? <a href="../forward-deployed.html" data-goatcounter-click="fde/ai-agent-old-order-system-dotnet">What I look at and what it costs</a>.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>

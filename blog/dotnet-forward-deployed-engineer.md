@@ -5,7 +5,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/dotne
 - Author: Duong Quang Hung
 - Published: 2026-12-25
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html
-- Summary: Years of .NET and integration work: are you a forward deployed engineer, or do you need AI experience first? What adverts ask for, what carries over, what to learn.
+- Summary: Can a .NET developer become a forward deployed engineer? 215 of 262 adverts name Python, one names C#. What carries over, what to learn, when to apply.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html), .NET backend engineer, available for part-time work and fixed-price reviews · 25 December 2026
 
@@ -14,6 +14,8 @@ A "forward deployed engineer" builds software inside a customer's company, today
 **The building half of the job is work you know: old systems, integrations, data, failures. Three things don't come with it: using a model whose answers can be wrong, working directly with the customer, and usually Python.** You don't need to have trained a model. You do need to have built something with one, and to know how often it was wrong.
 
 I'm a .NET backend engineer. I have never had the title, and I work remotely, with a few days of travel a year at most. So this is not advice from inside the job.
+
+Go to: [apply now, or build something first?](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html#should-you-apply) · [what carries over from .NET](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html#what-carries-over) · [what to learn, in order](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html#what-to-learn-next)
 
 ## The adverts ask for customer work first, then integration
 
@@ -44,9 +46,11 @@ On 25 December 2026 I searched the public job feeds of AI and software companies
 
 TypeScript or JavaScript is in 153 of them. If you also write the front end of your .NET systems, you already have the second most named language.
 
-.NET roles do exist outside that group. In September 2026 [IFS in London](https://careers.ta.com/companies/ifs/jobs/92121214-forward-deployed-engineer) advertised one on a product with a .NET 10 backend, "ideally C#/.NET". It also asked for optimization experience.
+.NET roles do exist outside that group. In September 2026 [IFS in London](https://careers.ta.com/companies/ifs/jobs/92121214-forward-deployed-engineer) advertised one on a product with a .NET 10 backend, "ideally C#/.NET". It also asked for optimization experience. On 26 December 2026 I found one that puts C# first: [Modus Create, for Colombia](https://www.moduscreate.com/careers/8210852003?gh_jid=8210852003), asks for "deep production expertise in C# and legacy .NET Framework (4.x)" and 10+ years of experience.
 
-Some adverts leave the language open: OpenAI writes "Python, JavaScript, or comparable stacks". I would still not count on C# alone.
+### Can you do it without Python?
+
+Sometimes. 47 of the 262 adverts do not name it, and some leave the language open: OpenAI writes "Python, JavaScript, or comparable stacks". I would still not count on C# alone.
 
 ## What carries over, and what doesn't
 
@@ -121,7 +125,9 @@ Whichever it is, don't put the title on your CV if you haven't had it. "I connec
 
 * * *
 
-I do the backend part of this work, remote and part-time: [what I offer and what it costs](https://hunggithubuser.github.io/reliable-backend/en.html).
+**Want to see such a project before you build one?** [Switch one check off in nine order emails](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html), in your browser. Then [run the code and break it yourself](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html#run-it). It needs no AI key.
+
+Do you need someone for the backend part of this work? I do that, remote and part-time: [what I offer and what it costs](https://hunggithubuser.github.io/reliable-backend/en.html).
 
 Written with AI tools.
 

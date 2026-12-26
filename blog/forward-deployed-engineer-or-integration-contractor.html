@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Do you need a forward deployed engineer, or one connection with an end date?</title>
-<meta name="description" content="A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist.">
+<title>Forward deployed engineer or contractor? Costs and choices</title>
+<meta name="description" content="Your AI feature must work with an older system. Hire, firm, contractor, own developer or nobody? A table, published prices, questions, a checklist.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
@@ -88,7 +88,8 @@
   <p class="meta"><a href="../forward-deployed.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/forward-deployed-engineer-or-integration-contractor">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 26 December 2026</p>
 <p>Your AI feature works in the demo. Now it must read from, or write to, an older system, such as an ERP: your customer's or your own. Somebody tells you to get a "forward deployed engineer", an engineer who works inside the customer's company until your product runs there.</p>
 <p><b>Hire one if this work comes back with every new customer. If it is one connection to one system, buy that connection, with an end date. If a person still checks everything the AI does, you may need nobody yet.</b></p>
-<p>I sell one of the options below: part-time integration work and checks. So I also say where I am the wrong choice.</p>
+<p>Published prices: one advert offers £70,000–90,000 a year, two specialist firms start at $28,000 and $30,000, and two contractors ask €350 a day and €40 an hour. The €40 is mine: I sell part-time integration work and checks. So I also say where I am the wrong choice.</p>
+<p>Go to: <a href="#decide">your situation</a> · <a href="#prices">all prices</a> · <a href="#ask">five questions to ask</a> · <a href="#checklist">a checklist to copy</a></p>
 
 <h2 id="decide">Find your situation</h2>
 <p>Start at the top and stop at the first row that is true for you.</p>
@@ -98,7 +99,7 @@
 <tr><td>Nobody can say yet what the AI should do for the customer</td><td><b>Not integration work</b></td><td>First, someone must sit with the users. That can be you</td></tr>
 <tr><td>The AI only drafts, and a person enters the result. Or no customer has asked for the connection yet</td><td><b>Nothing yet</b></td><td>That person is your protection. Count how often they correct the AI.</td></tr>
 <tr><td>The older system already has a ready-made connection that does what you need</td><td><b>Nothing, or a few days of your own developer</b></td><td>Ask the system's supplier and your customer's IT team. Try it with a test account before you pay for a new one</td></tr>
-<tr><td>Your developer knows the older system and has the time</td><td><b>Your own developer, plus an outside check</b></td><td>The knowledge stays with you. Someone else looks for what the builder missed</td></tr>
+<tr><td>Your developer knows the older system and has the time</td><td><b>Your own developer, plus an outside check</b> (<a href="../sample-ai-check.html" data-goatcounter-click="sample/fde-or-contractor">a sample report</a>)</td><td>The knowledge stays with you. Someone else looks for what the builder missed</td></tr>
 <tr><td>One connection, a clear result, and nobody free to build it</td><td><b>A contractor</b></td><td>The work ends. You need someone on your side who can answer questions and accept the result</td></tr>
 <tr><td>A signed customer is waiting, with a security review, their own cloud and several systems</td><td><b>A specialist firm</b></td><td>This is more than one person's work, and you may have nobody to manage it</td></tr>
 <tr><td>Every new customer needs this, and the work starts to look the same</td><td><b>Hire one</b></td><td>What they learn at one customer improves your product for the next</td></tr>
@@ -121,7 +122,15 @@
 <p>So six weeks costs €4,200–6,300 at Klyx (12 to 18 days) and €3,600–4,800 with me (90 to 120 hours). That is simple multiplication, not a quote. <b>Six weeks is also only an example.</b> Ask for a first stage of one or two weeks that ends with something you can see: one real request going through a test copy of the older system. If there is no test copy, or nobody can give access, settle that before you pay anyone.</p>
 
 <h2 id="ask">What to ask before you sign</h2>
-<p>Ask everyone, me too, and get the answers in writing.</p>
+<p>Ask everyone, me too, and get the answers in writing. In short:</p>
+<table>
+<tr><th>Ask</th><th>Let them show you</th></tr>
+<tr><td>1. Who owns the code?</td><td>The code in your account, from the first day</td></tr>
+<tr><td>2. What if the AI is wrong?</td><td>A wrong answer that is stopped, and how to undo one that passed</td></tr>
+<tr><td>3. What happens after a timeout?</td><td>The connection is cut, and there is still one order</td></tr>
+<tr><td>4. Who runs it afterwards?</td><td>A name, and the monthly costs</td></tr>
+<tr><td>5. How do we test the handover?</td><td>Your person finishes a failed request with only the notes</td></tr>
+</table>
 
 <h3>1. Who owns the code?</h3>
 <p><b>Good:</b> "You do. It is in your account from the first day, and the contract says so. Here is the list of parts I did not write, and their licences."</p>
@@ -194,6 +203,9 @@ document.getElementById('copy-list').onclick = function(){
   navigator.clipboard.writeText(p.textContent).then(function(){ b.textContent = 'Copied'; }, pick);
 };
 </script>
+<hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
+<p><b>Is the job clear, but nobody is free to build it?</b> <a href="mailto:hungduong150698@gmail.com?subject=One%20connection%20with%20an%20end%20date&amp;body=Hi%20Hung%2C%0A%0AOur%20filled-in%20list%20(no%20customer%20names)%3A%20%0A" data-goatcounter-click="contact/fde-or-contractor-list">Email me the filled-in list</a>, without customer names. I reply within one working day.</p>
+<p>Is it built already? <a href="../forward-deployed.html" data-goatcounter-click="fde/forward-deployed-engineer-or-integration-contractor">I check one connection for €450, or look at one file for free</a>.</p>
   <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools.</p>
   </article>
 <aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. At Thoughtworks he was backend lead, building a Kafka-based refund fraud detection pipeline for an Australian energy retailer; after that he built the car booking and cancellation flow at Ascenda.</div></aside>

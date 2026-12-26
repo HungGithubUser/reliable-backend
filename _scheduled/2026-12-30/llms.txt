@@ -110,11 +110,11 @@
 
 ## More articles
 
-- [I put an AI in front of an old order system and broke it 10 ways (.NET)](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.md): An AI reads 30 order emails, C# code decides what enters the old system. One wrong order, and double or lost orders when a protection is missing. Code and tests. Published 2026-12-25.
+- [I put an AI in front of an old order system and broke it 10 ways (.NET)](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.md): An AI reads 30 order emails, C# code enters them in an old system. One wrong order passed, a timeout made two. What to do after a timeout, with code and tests. Published 2026-12-25.
 - [Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.md): A Claude Code skill that takes a Jira ticket to a pull request. It is told to ask before every push and comment, and to leave the merge to you. Published 2026-12-25.
-- [I searched 262 forward deployed engineer adverts. One names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.md): Years of .NET and integration work: are you a forward deployed engineer, or do you need AI experience first? What adverts ask for, what carries over, what to learn. Published 2026-12-25.
+- [I searched 262 forward deployed engineer adverts. One names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.md): Can a .NET developer become a forward deployed engineer? 215 of 262 adverts name Python, one names C#. What carries over, what to learn, when to apply. Published 2026-12-25.
 - [Forward deployed engineer là gì? Đếm thử 262 tin tuyển dụng, chỉ một tin nhắc đến C#](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.md): Forward deployed engineer làm gì, 262 tin tuyển dụng yêu cầu gì, dev .NET ở Việt Nam đã có gì, còn thiếu gì và nên làm project nào trước. Published 2026-12-26. Language: vi.
-- [Do you need a forward deployed engineer, or one connection with an end date?](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.md): A decision table for a small company whose AI feature must work with an older system: hire, firm, contractor, own developer or nothing. Prices, questions, checklist. Published 2026-12-26.
+- [Do you need a forward deployed engineer, or one connection with an end date?](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.md): Your AI feature must work with an older system. Hire, firm, contractor, own developer or nobody? A table, published prices, questions, a checklist. Published 2026-12-26.
 
 ## The author and the paid services
 

@@ -29,7 +29,7 @@ Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails
 
 Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, đã gồm công tìm nguyên nhân; việc khác 400.000–500.000 VND/giờ. Lỗi lúc có lúc không, hoặc liên quan đến nhiều hệ thống, thì giá cao hơn; mình báo giá cụ thể trước khi làm.
 
-**Kết nối hệ thống và tích hợp AI**Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn.
+**Kết nối hệ thống và tích hợp AI**Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn. AI trả lời sai thì chuyện gì xảy ra? [Thử với chín email đặt hàng mẫu](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) (tiếng Anh).
 
 Từ 3.000.000 VND cho một tích hợp nhỏ
 
