@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One backend bug fixed, with a test that proves it · Reliable Backend</title>
-<meta name="description" content="Customers charged twice, orders that disappear, errors that only happen sometimes. One bug in a .NET, Ruby on Rails or Node.js app, or its PostgreSQL database, for a fixed price from $60. Not reproduced: my full price back.">
+<title>Slow page, double charge, missing order? One bug fixed for a fixed price · Reliable Backend</title>
+<meta name="description" content="A page that gets slower, customers charged twice, orders that disappear. One bug in a .NET, Ruby on Rails or Node.js app, or its PostgreSQL database, for a fixed price from $60. Not reproduced: my full price back.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/bugfix.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/bugfix.md">
-<meta property="og:title" content="One backend bug fixed, with a test that proves it">
+<meta property="og:title" content="Slow page, double charge, missing order? One bug fixed for a fixed price">
 <meta property="og:description" content="Fixed price from $60. Not reproduced: my full price back.">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/bugfix.html">
-<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/slow-page-before-after.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta property="og:image:alt" content="One slow page: 2.6 seconds before the fix, 0.4 seconds after. Own example, made with AI tools, not client work.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
@@ -88,64 +88,64 @@
 <body>
 <main>
   <div class="brand">RELIABLE BACKEND <a href="en.html">Services</a></div>
-  <h1>One backend bug fixed, with a test that proves it</h1>
-  <p class="lead">Customers charged twice, orders that disappear, an error that only happens sometimes. Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, you get my full price back; Upwork may keep its own client fee.</p>
-  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=One%20bug&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/bugfix-top">Describe your bug</a> <a class="cta2" href="#pricing" data-goatcounter-click="bugfix/prices-top">See the prices</a></p>
-  <p class="small" style="margin:10px 0 0">I take apps built with .NET (C#), Ruby on Rails or Node.js/TypeScript. Not sure what yours is? Ask. Write to hungduong150698@gmail.com: what goes wrong, and what you expected instead. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. The order and the payment go through Upwork, so you need an Upwork account to order. Did we meet on Upwork? Then please keep writing to me there.</p>
-  <p class="note" style="margin-top:18px"><b>Are customers being charged twice now?</b> Do not wait for me: <a href="blog/charged-or-emailed-twice.html">do these steps today</a>. My fix does not refund past charges.</p>
-  <div class="who"><img src="hung.jpg" alt="Duong Quang Hung" width="64" height="64"><div><b>I do the work myself.</b> Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. There I designed and built a system that checks refund requests for fraud. At Ascenda I built a car booking and cancellation flow in Ruby on Rails, with a design that makes each transaction traceable, because refunds settle later. <a href="en.html">More about me</a></div></div>
+  <h1>Slow page, double charge, missing order? I fix one bug for a fixed price</h1>
+  <p class="lead">Tell me what you see; you do not need to know the cause. Fixed price, from $60. If I cannot reproduce the bug, you get my full price back; Upwork may keep its own client fee.</p>
+  <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=One%20bug&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/bugfix-top">Describe your bug</a></p>
+  <p class="small" style="margin:10px 0 0">The button opens an email to hungduong150698@gmail.com. Asking is free. I reply within one working day, and I tell you if I cannot help. Please leave out customer names and card details. I take apps built with .NET (C#), Ruby on Rails or Node.js/TypeScript. Not sure what yours is? Ask.</p>
+  <p class="note" style="margin-top:18px"><b>Does an agency or a developer look after your app?</b> Send them this page and ask: "What is our app built with? Can you fix this, or send the code and put the fix live?" I do not put it live myself. <b>Nobody left who can?</b> Then do not order yet: write to me first.</p>
+  <p class="note"><b>Are customers being charged twice now?</b> Do not wait for me: <a href="blog/charged-or-emailed-twice.html">do these steps today</a>. My fix does not refund past charges.</p>
 
-  <h2 id="pricing">What it costs</h2>
+  <h2 id="pricing">What do you see, and what does it cost?</h2>
   <div class="grid3">
-    <div class="card"><h3>Every time · $60</h3><p>You can make the bug happen whenever you want. 3 days.</p></div>
-    <div class="card"><h3>Only sometimes · $150</h3><p>It comes and goes, for example when two people click at the same moment. 10 days, or 5 if I may use AI tools.</p></div>
-    <div class="card"><h3>Two services · $300</h3><p>The bug crosses two services, or a queue and a database. 7 days.</p></div>
+    <div class="card"><h3>Every time · $60</h3><p><b>A page is always slow, or a report is always wrong.</b> You can make the bug happen whenever you want. 3 days.</p></div>
+    <div class="card"><h3>Only sometimes · $150</h3><p><b>Some customers are charged twice, or a booking is added twice.</b> It comes and goes, for example when two people click at the same moment. 10 days, or 5 if I may use AI tools.</p></div>
+    <div class="card"><h3>Two services · $300</h3><p><b>An order is paid in one system and missing in the other.</b> The bug crosses two services, or a queue and a database. 7 days.</p></div>
   </div>
+  <p>For a slow page, we first agree what "fast enough" means. A double charge through a payment company costs $150 when only your own code has to change. Not sure which one fits? Ask before you order. Upwork adds its own client fee to these prices.</p>
   <p>If a $60 bug turns out to be the $150 size, I stop and tell you. You then choose: a new order for $150, or no order. Either way I cancel the first one and you get my full price for it back; Upwork may keep its own client fee.</p>
-  <p>A double charge through a payment company costs $150 when only your own code has to change. Not sure which one fits? <a href="mailto:hungduong150698@gmail.com?subject=Which%20bug%20price%20fits" data-goatcounter-click="contact/bugfix-price">Ask me</a> before you order. The days start when you have ordered and sent me the code and the answers Upwork asks for. Upwork adds its own client fee to these prices.</p>
+
+  <h2>An example: before and after</h2>
+  <figure style="margin:0 0 14px"><img src="blog/img/slow-page-before-after.svg" alt="Opening one slow page took 2.6 seconds before the fix and 0.4 seconds after it. One line changed. The numbers stayed the same. My own example with 8 years of invented invoices on a test computer, 26 December 2026, made with AI tools, not client work." width="1200" height="630" style="display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px"></figure>
+  <p>The page loaded every invoice ever made to show the few that were not paid. These are my own examples, made with AI tools, not client work. Each has the code, the test that failed before the fix, and the fix:</p>
+  <ul>
+    <li><a href="https://github.com/HungGithubUser/dotnet-slow-page-bugfix" data-goatcounter-click="example/dotnet-slow-page">The slow page in the picture</a> (.NET)</li>
+    <li><a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-bugfix">One payment that was sometimes counted twice</a> (Ruby on Rails)</li>
+    <li><a href="https://github.com/HungGithubUser/node-missing-last-day-bugfix" data-goatcounter-click="example/node-last-day">A sales report that missed its last day</a> (Node.js/TypeScript and PostgreSQL)</li>
+  </ul>
+  <div class="who"><img src="hung.jpg" alt="Duong Quang Hung" width="64" height="64"><div><b>I do the work myself.</b> Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. There I designed and built a system that checks refund requests for fraud. At Ascenda I built a car booking and cancellation flow in Ruby on Rails. <a href="en.html">More about me</a></div></div>
+
+  <h2>What happens after you click</h2>
+  <ol class="week">
+    <li><b>You write what goes wrong,</b> without code. I answer with the price that fits, or that I cannot help.</li>
+    <li><b>You order and pay on Upwork,</b> so you need an account there. Then you, your developer or your agency send me a ZIP file of the code, with passwords and keys removed; I explain how. I never need data from your live system. The days start when I have the order, the code and the answers Upwork asks for.</li>
+    <li><b>I make the bug happen in a test, then fix it.</b> You get the test, the fix and a note, and your developer or agency puts the fix live. You have 14 days to approve the work or ask for changes; then Upwork pays me.</li>
+  </ol>
+  <p><b>If it does not work out:</b> if I cannot reproduce the bug, I tell you what I tried and cancel the order. You get my full price back; Upwork may keep its own client fee. If I can reproduce the bug but not fix it, I also cancel: you get my full price back in the same way, and you keep the failing test.</p>
 
   <h2>What you get</h2>
   <ul>
-    <li><b>A test that fails because of the bug</b> and passes after the fix. You keep it. Run it with your other tests and you see it if the bug comes back.</li>
-    <li><b>A free second fix if the same bug comes back</b> within 30 days after I deliver, from the same cause, in code nobody else has changed.</li>
     <li><b>The fix,</b> as changed code.</li>
+    <li><b>A test that fails because of the bug</b> and passes after the fix. You keep it. Run it with your other tests and you see it if the bug comes back.</li>
     <li><b>A short note:</b> the cause, the result of your other tests if they can be run, and what I did not check.</li>
+    <li><b>A free second fix if the same bug comes back</b> within 30 days after I deliver, from the same cause, in code nobody else has changed.</li>
   </ul>
-
-  <h2>An example you can run</h2>
-  <p>A customer pays 50.00 once, and the order shows 100.00 paid. It happens rarely, and never on a developer's computer. The payment company sent its message twice at the same moment, and the app counted it twice. The same 35 tests, before and after the fix (amounts in cents):</p>
-<pre><code>Before   order was credited twice.
-         Expected: 5000
-           Actual: 10000
-         35 runs, 1 failure
-
-After    35 runs, 0 failures</code></pre>
-  <p>I built this example to show the method. It is not client work, and AI tools helped write it. <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-bugfix">The code, the failing test and the fix</a> · <a href="blog/is-the-bug-really-fixed.html">Why to ask for the test that failed before</a></p>
-  <p>Two more examples, made the same way: <a href="https://github.com/HungGithubUser/dotnet-slow-page-bugfix" data-goatcounter-click="example/dotnet-slow-page">a .NET page that got slower every month</a> (2.6 seconds before, 0.4 after, one line changed) and <a href="https://github.com/HungGithubUser/node-missing-last-day-bugfix" data-goatcounter-click="example/node-last-day">a TypeScript sales report that missed its last day</a> (10 of 12 months too low before, none after).</p>
-
-  <h2>How it goes</h2>
-  <ol class="week">
-    <li><b>You describe the problem</b> first, without code. If I can take it, I tell you which price fits, and you order and pay on Upwork. With the order you send a ZIP file of the code, or a cut-down version that shows the bug, with passwords and keys removed. After I deliver, you have 14 days to approve the work or ask for changes; then Upwork pays me. I never need production data.</li>
-    <li><b>I reproduce it in a test.</b> If I cannot, I tell you what I tried and cancel the order. You get my full price back; Upwork may keep its own client fee.</li>
-    <li><b>I fix it</b> and run your other tests too, if they can be run. If I can reproduce the bug but not fix it, I also cancel the order: you get my full price back in the same way, and you keep the failing test.</li>
-    <li><b>You get the test, the fix and the note.</b> I do not put the fix live, so you need someone who can.</li>
-  </ol>
 
   <h2>When this is not the right offer</h2>
   <ul>
+    <li><b>Your app is built with something else.</b> I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If you do not know what yours is, ask.</li>
     <li><b>Messages get lost or doubled and nobody knows where.</b> Start with a <a href="review.html" data-goatcounter-click="review/link-bugfix">one-week review of one .NET service</a>: €450 fixed, no useful findings, no fee.</li>
     <li><b>You need new features, front-end work or someone to work on your live system.</b> Those are not included. For more .NET backend work than one bug, see <a href="en.html" data-goatcounter-click="capacity/bugfix">part-time help at €40/hour</a>.</li>
-    <li><b>Your app is built with something else.</b> I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If you do not know what yours is, ask.</li>
     <li><b>It is a healthcare system.</b> I do not take those.</li>
   </ul>
 
   <h2>Questions</h2>
-  <details><summary>Do you use AI tools?</summary><p>Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. So I ask before we start. If you say no, or say nothing, I work without them.</p></details>
+  <details open><summary>Do you use AI tools?</summary><p>Only if you say yes first. With AI tools, parts of your code are sent to the tool's provider, which may keep them under its own terms. So I ask before we start. If you say no, or say nothing, I work without them.</p></details>
   <details><summary>Will you sign an NDA?</summary><p>Yes. I delete my copy of your code after the work.</p></details>
   <details><summary>My developer has left. Can I still order?</summary><p>Yes, if you can get to the code. Tell me where it is kept (for example GitHub), and I will explain how to send me a copy. I do not put the fix live, so you also need someone who can.</p></details>
-  <details><summary>What can I check before I order?</summary><p>The example above, which you can run yourself, and a <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="bugfix/eshop-sample">review of Microsoft's eShop demo</a> with tests for each problem. For TypeScript, there is <a href="https://github.com/HungGithubUser/shop-order-sample" data-goatcounter-click="bugfix/shop-order-sample">a small service with tests</a> that turns each paid Shopify order into one print job, or sends the shop owner a message. It is my own sample, made with AI tools, not client work, and it was never run against Shopify or a real printing company.</p></details>
+  <details><summary>What else can I check before I order?</summary><p><a href="blog/is-the-bug-really-fixed.html">Why to ask for the test that failed before</a>, and a <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="bugfix/eshop-sample">review of Microsoft's eShop demo</a> with tests for each problem.</p></details>
 
-  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=One%20bug&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/bugfix-bottom">Describe your bug</a> <a class="cta2" href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/page-bottom">Order on Upwork</a></p>
+  <p style="margin-top:28px"><a class="cta" href="mailto:hungduong150698@gmail.com?subject=One%20bug&amp;body=Hi%20Hung%2C%0A%0AWhat%20goes%20wrong%3A%20%0AWhat%20we%20expected%20instead%3A%20%0AEvery%20time%20or%20only%20sometimes%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0A" data-goatcounter-click="contact/bugfix-bottom">Describe your bug</a></p>
+  <p class="small">Did we meet on Upwork? Then please keep writing to me there. Have we agreed on the price? <a href="https://www.upwork.com/services/product/2135322254013032113" data-goatcounter-click="bugfix/page-bottom">Order on Upwork</a>.</p>
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · hungduong150698@gmail.com</footer>
 </main>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>

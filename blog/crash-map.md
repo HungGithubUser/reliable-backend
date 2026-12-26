@@ -34,6 +34,8 @@ The map cannot see your code. Send me one consumer, handler or outbox relay. Wit
 
 [Get a free first look](https://hunggithubuser.github.io/reliable-backend/review.html#free)
 
+Is it already happening? [I fix one bug for a fixed price, from $60](https://hunggithubuser.github.io/reliable-backend/bugfix.html).
+
 ## What the map leaves out
 
 - **Exceptions.** The map covers one crash, then a normal run. It does not cover a second crash, a database or broker failure, or an exception in the handler.

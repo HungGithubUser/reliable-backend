@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Opening one slow page took 2.6 seconds before the fix and 0.4 seconds after it. The page shows the same numbers. Own example with 8 years of invented invoices on a test computer, 26 December 2026, made with AI tools, not client work." font-family="Segoe UI, system-ui, -apple-system, Noto Sans, sans-serif">
+<title>Opening one slow page took 2.6 seconds before the fix and 0.4 seconds after it. The page shows the same numbers. Own example with 8 years of invented invoices on a test computer, 26 December 2026, made with AI tools, not client work.</title>
+<rect width="1200" height="630" fill="#fff"/>
+<text x="40" y="82" font-size="60" fill="#0b2545" font-weight="700">This page got slower every month</text>
+<text x="40" y="198" font-size="50" fill="#1b2a3a" font-weight="400">Before</text>
+<rect x="230" y="134" width="720" height="96" rx="12" fill="#c2410c"/>
+<text x="972" y="206" font-size="72" fill="#c2410c" font-weight="700">2.6 s</text>
+<text x="40" y="328" font-size="50" fill="#1b2a3a" font-weight="400">After</text>
+<rect x="230" y="264" width="111" height="96" rx="12" fill="#1f5fa8"/>
+<text x="363" y="336" font-size="72" fill="#1f5fa8" font-weight="700">0.4 s</text>
+<text x="40" y="442" font-size="48" fill="#1b2a3a" font-weight="700">One line changed. The numbers stayed the same.</text>
+<path d="M40,484 H1160" stroke="#c9d1d9" stroke-width="2"/>
+<text x="40" y="540" font-size="40" fill="#1b2a3a" font-weight="400">My own example, made with AI tools. Not client work.</text>
+<text x="40" y="594" font-size="40" fill="#1b2a3a" font-weight="400">8 years of invented invoices, test computer, 26 Dec 2026</text>
+</svg>

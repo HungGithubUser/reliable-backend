@@ -122,6 +122,8 @@ Four questions for the review:
 
 Does your .NET app take payments, and did an AI write part of it? [I check one handler, job or endpoint for double runs and retries, in three days, for €180](https://hunggithubuser.github.io/reliable-backend/postgresql.html#pricing).
 
+Are customers charged twice already? [I fix one bug for a fixed price](https://hunggithubuser.github.io/reliable-backend/bugfix.html): a double charge costs $150 when only your own code has to change.
+
 Written with AI tools.
 
 * * *
