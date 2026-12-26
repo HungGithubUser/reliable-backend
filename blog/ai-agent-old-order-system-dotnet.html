@@ -150,6 +150,14 @@ LROLL-WC 00002</code></pre>
 </table></div>
 <p>Only 6, 7 and 8 are about the AI. The first one is a known problem with messages too: <a href="idempotent-consumers-dotnet.html">idempotent consumers in .NET</a> covers it.</p>
 <h2 id="look-first">After a timeout, look before you send again</h2>
+<figure>
+<video controls playsinline preload="none" width="1920" height="1080" poster="video/poster-landscape.png" aria-label="Animation without sound, 58 seconds: an order is saved, but the answer gets lost" style="width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px">
+<source src="video/answer-lost-landscape.mp4" type="video/mp4">
+<track kind="captions" srclang="en" label="English" src="video/answer-lost.vtt">
+<a href="video/answer-lost-landscape.mp4">Watch the video (MP4, 58 seconds, no sound)</a>
+</video>
+<figcaption>58 seconds, no sound. The old system saves the order, but its answer gets lost. Without the protection, the program sends the order again: two orders. With it, the program looks first: one order.</figcaption>
+</figure>
 <p>A timeout does not tell you whether the order was saved. Sending again is a guess, and so is giving up. This old system has no request key, but it can list a customer's orders with our reference. So the program marks an order as "sending" before the first try. If it finds that mark later, it looks first:</p>
 <pre><code>// "sending" means that we tried before and do not know how it ended. The old system has no request key, so look first.
 var number = order.Status == "sending" ? await oldSystem.FindAsync(order.Customer, order.Reference, stop) : null;

@@ -1,0 +1,57 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.400
+One email.
+Ordered twice.
+
+00:00:03.400 --> 00:00:07.000
+What happened?
+An order email comes in.
+
+00:00:07.000 --> 00:00:10.600
+The AI reads it.
+Code checks it.
+
+00:00:10.600 --> 00:00:13.600
+The code
+enters the order.
+
+00:00:13.600 --> 00:00:18.000
+The old system saved it.
+Its answer gets lost.
+
+00:00:18.000 --> 00:00:21.400
+The program waits.
+No answer.
+
+00:00:21.400 --> 00:00:25.000
+So it sends
+the order again.
+
+00:00:25.000 --> 00:00:28.400
+Now there are
+two orders.
+
+00:00:28.400 --> 00:00:32.000
+Same again, with one
+protection: look first.
+
+00:00:32.000 --> 00:00:36.600
+The order is saved.
+The answer gets lost.
+
+00:00:36.600 --> 00:00:41.000
+This time the program
+looks first.
+
+00:00:41.000 --> 00:00:45.000
+The order is there.
+It is not sent again.
+
+00:00:45.000 --> 00:00:52.500
+Answer lost on purpose,
+50 runs each way
+
+00:00:52.500 --> 00:00:58.000
+Try it
+in your browser

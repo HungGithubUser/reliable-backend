@@ -102,6 +102,10 @@ Only 6, 7 and 8 are about the AI. The first one is a known problem with messages
 
 ## After a timeout, look before you send again
 
+[Watch the video (MP4, 58 seconds, no sound)](https://hunggithubuser.github.io/reliable-backend/blog/video/answer-lost-landscape.mp4)
+
+58 seconds, no sound. The old system saves the order, but its answer gets lost. Without the protection, the program sends the order again: two orders. With it, the program looks first: one order.
+
 A timeout does not tell you whether the order was saved. Sending again is a guess, and so is giving up. This old system has no request key, but it can list a customer's orders with our reference. So the program marks an order as "sending" before the first try. If it finds that mark later, it looks first:
 
 ```
