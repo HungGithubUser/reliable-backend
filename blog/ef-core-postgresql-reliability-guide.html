@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core and PostgreSQL reliability in .NET: what the tests showed","description":"Lost updates, duplicate rows, an exhausted pool, failed retries: find your symptom, read the one-line answer, then open the test and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-25","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"EF Core and PostgreSQL reliability in .NET: what the tests showed","description":"Lost updates, duplicate rows, an exhausted pool, failed retries: find your symptom, read the one-line answer, then open the test and the fix.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-26","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -97,6 +97,7 @@
 <li><a href="#twice"><b>A row, a message or a job appears twice</b></a>: a retry of a write that had already been saved, or two workers that claimed the same job.</li>
 <li><a href="#errors"><b>Queries fail or hang</b></a>: an exhausted pool, a restart, a frozen server, or a transaction that must be retried as a whole.</li>
 <li><a href="#locks"><b>A lock or the outbox misbehaves</b></a>: two leaders, a setting that leaks through PgBouncer, or a skipped outbox row.</li>
+<li><a href="#missing"><b>Rows are missing, or a page is slow</b></a>: a list sorted by date only, a report total without its last day, or a page that loads everything.</li>
 <li><a href="#settings"><b>You are configuring a new service</b></a>: the settings that matter most, in one table.</li>
 </ul>
 <p>The tests use EF Core 10 and Npgsql 10 against a real PostgreSQL 17, unless a line says otherwise. Each post that makes a measured claim links its tests and gives the conditions and limits. For slow queries, such as a missing index or N+1, start with Microsoft's <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying">Efficient Querying</a>.</p>
@@ -106,6 +107,7 @@
 <li><a href="#twice">A row, a message or a job appears twice</a></li>
 <li><a href="#errors">Queries fail or hang</a></li>
 <li><a href="#locks">A lock or the outbox misbehaves</a></li>
+<li><a href="#missing">Rows are missing, or a page is slow</a></li>
 <li><a href="#settings">The settings that matter most</a></li>
 <li><a href="#what-to-check-in-your-own-code">What to check in your own code</a></li>
 <li><a href="#checking-your-own-service">Checking your own service</a></li>
@@ -142,6 +144,58 @@
 <li><a href="npgsql-pgbouncer-transaction-mode-advisory-lock-set-prepared-statements.html">Strange results behind PgBouncer</a>: in transaction mode (1.26.1), two instances both got one session advisory lock, a SET reached another client, and Npgsql's default reset released someone else's lock. With <code>max_prepared_statements=0</code> a prepared command returned another client's result. Use transaction-level locks and <code>SET LOCAL</code> there. Separately, run PgBouncer 1.26.2 or later: it <a href="https://www.pgbouncer.org/changelog.html">fixes ten security bugs</a>, and one of those affects only transaction and statement pooling.</li>
 <li><a href="outbox-commit-order-postgresql.html">The outbox relay skips a row</a>: a relay that reads "id &gt; last seen id" loses rows that commit late, with no error, because sequence order is not commit order in PostgreSQL. Ask for unpublished rows instead; the post has three fixes.</li>
 </ul>
+
+<h2 id="missing">Rows are missing, or a page is slow</h2>
+<p>Is a saved row on no page of a list? See <a href="#missing-pages">paging</a>. Is a total too low? See <a href="#missing-last-day">the last day</a>. Is a page slower each month? See <a href="#slow-page">the slow page</a>.</p>
+
+<h3 id="missing-pages">A row is on no page, and another is on two</h3>
+<p><strong>Why:</strong> the list is sorted by a date that many rows share. PostgreSQL may return rows with the same date in a different order for each page.</p>
+<pre><code class="language-csharp">var rows = await db.Orders
+    .OrderByDescending(o =&gt; o.OrderDate)
+    .ThenByDescending(o =&gt; o.Id)          // the fix: Id is unique
+    .Skip(page * 50).Take(50)             // the first page is 0
+    .ToListAsync();</code></pre>
+<p><a href="https://github.com/HungGithubUser/reliable-orders/tree/db9fdc20532cafd6a873a2fcae1f98cf3b3610c7/lab">The test</a>: 10,000 orders on 100 dates, 200 pages, PostgreSQL 18. Lowest and highest of 5 runs:</p>
+<div style="overflow-x:auto"><table>
+<tr><th>Orders on no page</th><th>Nobody else writes</th><th>About 20 orders get a new status after each page</th></tr>
+<tr><td>Sort by date</td><td>1,080 to 1,135</td><td>2,239 to 2,334</td></tr>
+<tr><td>Sort by date, with an index on the date</td><td>0</td><td>1 to 8</td></tr>
+<tr><td>Sort by date, then id (with or without that index)</td><td>0</td><td>0</td></tr>
+</table></div>
+<p>Each missing order was replaced by a repeat of another one, so the number of rows looked right. An index can hide the bug, but does not fix it.</p>
+<p><strong>The id does not help when rows are added or deleted while someone reads.</strong> One delete after each page still hid 196 orders. Asking for the rows after the last one shown, instead of <code>Skip</code>, missed none there: see <a href="https://learn.microsoft.com/en-us/ef/core/querying/pagination#keyset-pagination">keyset pagination</a>.</p>
+<p><strong>Check yours:</strong> search for <code>.Skip(</code>. The sort before it must end with a unique column.</p>
+
+<h3 id="missing-last-day">The last day is missing from a report</h3>
+<p><strong>Why:</strong> the user chose 31 March as the last day. The code read that as 31 March at 00:00, so it left out the sales of that day.</p>
+<pre><code class="language-csharp">// firstDay and lastDay are DateOnly. SoldAt is stored in UTC.
+var shopZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+
+DateTime StartOf(DateOnly day) =&gt;
+    TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), shopZone);
+
+var from = StartOf(firstDay);
+
+// Wrong: stops when the last day starts
+var to = StartOf(lastDay);
+var wrong = db.Sales.Where(s =&gt; s.SoldAt &gt;= from &amp;&amp; s.SoldAt &lt;= to);
+
+// Right: stops when the next day starts
+var end = StartOf(lastDay.AddDays(1));
+var right = db.Sales.Where(s =&gt; s.SoldAt &gt;= from &amp;&amp; s.SoldAt &lt; end);</code></pre>
+<p>In <a href="https://github.com/HungGithubUser/node-missing-last-day-bugfix">an example with a year of invented sales</a> (TypeScript), 10 of 12 monthly reports were too low. In the other two, nothing was sold on the last day.</p>
+<p><strong>Check yours:</strong> run the same report with one busy day as both first and last day. If it is empty, you have this bug.</p>
+
+<h3 id="slow-page">A page gets slower every month</h3>
+<p><strong>Why:</strong> the page loads every old row, then drops most of them in C#. This page shows only unpaid invoices:</p>
+<pre><code class="language-csharp">var customers = await db.Customers
+    // Before: .Include(c =&gt; c.Invoices)
+    .Include(c =&gt; c.Invoices.Where(i =&gt; i.Total &gt; i.Payments.Sum(p =&gt; p.Amount)))
+    .ThenInclude(i =&gt; i.Payments)
+    .ToListAsync();</code></pre>
+<p>In <a href="https://github.com/HungGithubUser/dotnet-slow-page-bugfix">this example</a> with 249,600 invented invoices, the page went from 2.6 to 0.4 seconds, and from 285,188 rows read to 1,249. It still shows the same invoices.</p>
+<p><strong>Check yours:</strong> on a copy of the real data, read <code>db.ChangeTracker.Entries().Count()</code> after the query. It counts loaded rows (not with <code>AsNoTracking</code>). If it grows each month and the page does not, you have this bug. Few rows but slow: look for a missing index.</p>
+<p>Not sure which one you have? <a href="../bugfix.html" data-goatcounter-click="bugfix/ef-core-postgresql-reliability-guide">I fix one bug for a fixed price</a>, with a test that fails before the fix.</p>
 
 <h2 id="settings">The settings that matter most</h2>
 <div style="overflow-x:auto"><table>
