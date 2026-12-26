@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample report: check of one AI integration in TypeScript · Reliable Backend</title>
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/sample-ai-check.md">
+<meta name="description" content="A sample report on an invented TypeScript service, made with AI tools: an AI assistant books technician visits in an older system. Eight findings, each with a test, a smallest fix and hours.">
+<meta property="og:title" content="Sample report: check of one AI integration in TypeScript">
+<meta property="og:description" content="A sample report on an invented TypeScript service, made with AI tools: an AI assistant books technician visits in an older system. Eight findings, each with a test, a smallest fix and hours.">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --high:#cf222e; --med:#9a6700; --low:#57606a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:820px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  h3 { font-size:1.15rem; margin:0 0 6px; }
+  p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:#f0f2f5; padding:1px 5px; border-radius:4px; }
+  pre { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow:auto; font-size:.82rem; line-height:1.5; }
+  pre code { background:none; padding:0; color:inherit; }
+  .note { border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:8px; padding:12px 16px; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; background:#fff; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8fa; }
+  .sev { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .High { background:var(--high); } .Medium { background:var(--med); } .Low { background:var(--low); }
+  .finding { border:1px solid var(--line); border-radius:10px; background:#fff; padding:18px 20px; margin:18px 0; }
+  .finding dl { display:grid; grid-template-columns:110px 1fr; gap:6px 14px; margin:12px 0 0; font-size:.95rem; }
+  .finding dt { color:var(--muted); font-weight:600; }
+  .finding dd { margin:0; }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; }
+  .brand a { font-weight:500; font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  @media print { .brand, .cta, footer { display:none; } body { background:#fff; } }
+  /* fix-site */
+  .finding dd { min-width:0; overflow-wrap:anywhere; }
+  @media (max-width:560px) { .finding dl { grid-template-columns:1fr; gap:2px; } .finding dd { margin-bottom:10px; } }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+  /* report v2 */
+  .verdict { font-size:1.12rem; }
+  h3.plan { margin:32px 0 10px; }
+  .small { font-size:.92rem; color:var(--muted); }
+  .note.ok { border-left-color:#1a7f37; }
+  .sum td:first-child a { white-space:nowrap; overflow-wrap:normal; } main .sum td:first-child, main .sum td:first-child a { overflow-wrap:normal; }
+  .finding, h2[id], h3[id] { scroll-margin-top:12px; }
+  .finding dd pre { margin:10px 0 0; } .finding dd > pre, .finding dd .code { max-width:100%; }
+  @media (max-width:480px) { .finding dd pre code { white-space:pre-wrap; } }
+  pre.out { background:#fff5f5; color:#82071e; border:1px solid #f1c6c9; }
+  .code pre.out { padding-top:14px; } pre.out code { white-space:pre-wrap; overflow-wrap:anywhere; }
+  @media (max-width:480px) { .sum { font-size:.88rem; } .sum th, .sum td { padding:7px 7px; } .sum .sev { font-size:.68rem; padding:2px 6px; letter-spacing:0; } }
+  @media print {
+    @page { margin:16mm 14mm; } main { max-width:none; padding:0; } html { font-size:11.5px; } body { font-size:1rem; line-height:1.45; } .cta { display:inline; background:none; color:var(--accent); padding:0; }
+    h2 { break-after:avoid; margin-top:24px; } h3 { break-after:avoid; } tr, pre, .note, .small, li { break-inside:avoid; }
+    #scope { break-before:page; margin-top:0; } .ask { display:none; }
+    .sev, .note, pre { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span>RELIABLE BACKEND</span><a href="en.html">Services</a></div>
+
+  <h1>Sample report: check of one AI integration in TypeScript</h1>
+  <p class="lead">An assistant books technician visits in an older planning system. This is the kind of report you get from the one-week, €450 check. Here every finding has a test. In yours, the serious ones have a test where your setup allows it, otherwise a step-by-step scenario.</p>
+
+  <div class="note"><b>This is not client work, and not a real company.</b> The service is an invented example, made as a sample and then checked. AI tools wrote the service, the stand-in for the planning system, the tests, the fixes and this report. No AI model was called in the tests: the assistant's answers are invented. So the report shows what this code does when something goes wrong, not how often it goes wrong.</div>
+
+  <h2 id="summary">1. Summary for whoever decides</h2>
+  <p class="verdict"><b>Do not let this assistant book on its own yet.</b> One lost answer and a second try are enough to send two technicians, and a refused visit is confirmed to the customer. Fix the three High findings first: 11 hours, €440 at my rate. All eight take about 24 hours, €960.</p>
+  <table class="sum">
+    <tr><th>#</th><th>What can go wrong for the business</th><th>Severity</th><th>Work</th></tr>
+    <tr><td><a href="#f1">F1</a></td><td><b>Two technicians for one repair.</b> The planning system saves the visit, but its answer gets lost. The assistant tries again.</td><td><span class="sev High">High</span></td><td>6 h</td></tr>
+    <tr><td><a href="#f2">F2</a></td><td><b>Two technicians, without any fault in the planning system.</b> The AI service fails just after the booking, or the customer writes again while the first booking is running.</td><td><span class="sev High">High</span></td><td>3 h</td></tr>
+    <tr><td><a href="#f3">F3</a></td><td><b>The customer waits for nobody.</b> The planning system refuses the visit, and the customer hears that it is booked.</td><td><span class="sev High">High</span></td><td>2 h</td></tr>
+    <tr><td><a href="#f4">F4</a></td><td><b>The customer never gets an answer.</b> If the service stops halfway, the visit exists but the conversation stays stuck.</td><td><span class="sev Medium">Medium</span></td><td>6 h</td></tr>
+    <tr><td><a href="#f5">F5</a></td><td><b>The technician cannot get in.</b> The planning system cuts a long note, and the gate code at the end is gone.</td><td><span class="sev Medium">Medium</span></td><td>2 h</td></tr>
+    <tr><td><a href="#f6">F6</a></td><td><b>The assistant says "booked" when it is not.</b> Nothing in the code corrects a wrong sentence from the AI.</td><td><span class="sev Medium">Medium</span></td><td>3 h</td></tr>
+    <tr><td><a href="#f7">F7</a></td><td><b>A visit one day too early.</b> Just after midnight, "tomorrow" becomes today.</td><td><span class="sev Low">Low</span></td><td>1 h</td></tr>
+    <tr><td><a href="#f8">F8</a></td><td><b>One customer never gets an answer.</b> If two customers' messages carry the same id, the second message is refused every time.</td><td><span class="sev Low">Low</span></td><td>1 h</td></tr>
+  </table>
+  <p class="small"><b>High:</b> an ordinary event, such as a slow answer or a refused visit, creates a wrong visit or a false confirmation. <b>Medium:</b> it needs a crash, a long note or a wrong sentence from the AI. <b>Low:</b> only possible for an hour or two each night, or only if the chat widget numbers its messages in a certain way.</p>
+
+  <h3 class="plan">What to do first</h3>
+  <table class="sum">
+    <tr><th>When</th><th>What</th><th>Hours</th><th>At €40/hour</th></tr>
+    <tr><td>Before it goes live</td><td>F3, F1, then F2. Until then, let the assistant propose the visit and a person book it.</td><td>11</td><td>€440</td></tr>
+    <tr><td>Same sprint</td><td>F4, F5 and F6</td><td>11</td><td>€440</td></tr>
+    <tr><td>Later</td><td>F7 and F8</td><td>2</td><td>€80</td></tr>
+    <tr><td><b>Total</b></td><td>3 days of 8 hours</td><td><b>24</b></td><td><b>€960</b></td></tr>
+  </table>
+  <p class="small">Your own team can do the work from section 4. The hours are estimates. They include tests, review and trying the change against the real planning system.</p>
+
+  <h2 id="scope">2. Scope and method</h2>
+  <ul>
+    <li><b>System:</b> TypeScript on Node.js 24, Fastify 5, zod 4, PostgreSQL 17. 313 lines of TypeScript and a database schema of 34 lines. A customer chats, the AI calls the tool <code>book_visit</code>, and the code books the visit over HTTP.</li>
+    <li><b>In scope:</b> everything between the AI's answer and the saved visit: the tool, the call to the planning system, the bookings table and the answer to the customer.</li>
+    <li><b>Out of scope:</b> security, load, infrastructure, and how often a model chooses the right day.</li>
+    <li><b>Method:</b> follow one booking and ask at each step: what if this is slow, down, repeated or wrong? Each suspicion became a test that forces the situation. What no test proved is not a finding.</li>
+    <li><b>Counts:</b> every test ran 50 times on the code as it was, 50 times with its own smallest fix, and 50 times with all fixes together. This was <a href="https://github.com/HungGithubUser/reliable-orders/actions/runs/51830571623">one run on GitHub's machines</a> on 25 December 2026, from a clean copy of the code: ten machines, one for each version of the code. The situation is forced each time, so "50 of 50" says that the result is certain once it happens, not that it happens often.</li>
+  </ul>
+
+  <h3 id="results">Results</h3>
+  <table>
+    <tr><th>Situation</th><th>Wrong before</th><th>Wrong with its fix</th><th>Wrong with all fixes</th></tr>
+    <tr><td><a href="#f1">F1a</a> the answer is lost, the assistant tries again</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f1">F1b</a> the answer is lost and a look-up gets no answer either</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f1">F1c</a> the answer is lost, the customer asks again in the next message</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f1">F1d</a> the answer starts with 200, but its body never arrives</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f1">F1e</a> the visit is saved, but the answer is a page that is not JSON</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f1">F1f</a> the answer is lost, and the look-up calls the visit number "number"</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f2">F2a</a> the model fails after the booking, the widget sends the message again</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f2">F2b</a> a second message arrives while the first one is still being booked</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f3">F3</a> the planning system refuses with an error inside a 200 answer</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f4">F4</a> the service is killed after the planning system saved the visit</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f4">F4b</a> the same, while the look-up of an older open booking is refused</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f5">F5</a> the planning system cuts a long note</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f6">F6</a> the booking fails, but the assistant writes that it worked</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f6">F6b</a> a first visit is booked, a later one fails, the assistant writes that both worked</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f6">F6c</a> two visits in one answer, one fails, the assistant writes that both worked</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f7">F7</a> the customer writes "tomorrow" at 00:30 in Amsterdam</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f7">F7b</a> the same at 00:30 on 1 January</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f7">F7c</a> the same in the night when the clocks go forward</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f7">F7d</a> the same in the night when the clocks go back</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+    <tr><td><a href="#f8">F8</a> two customers send a message with the same id</td><td>50 of 50</td><td>0 of 50</td><td>0 of 50</td></tr>
+  </table>
+
+  <p class="small">With all fixes together there is one more test: nobody knows whether the visit was saved, and the customer must not read a yes or a no. It was right in 50 of 50 runs. With one fix alone, the tests of the other seven findings stayed wrong in 50 of 50 runs, with one exception: the fix for F2 alone also stops the second booking in F1d and F1e.</p>
+
+  <h3 id="run">Run the evidence yourself</h3>
+  <p>You need Git, Node.js 24 and an empty PostgreSQL 17 database: the tests delete and create their tables. The code, the tests and the fixes are in <a href="https://github.com/HungGithubUser/reliable-orders/tree/d5850430ed0d929a71a3a92f445703195f6fd3f5" data-goatcounter-click="sample-ai/tests-branch">a separate branch</a> of my sample repository:</p>
+<pre><code>git clone -b sample-ai-check https://github.com/HungGithubUser/reliable-orders.git
+cd reliable-orders/service
+npm ci
+export DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
+RUNS=50 LOG_LEVEL=silent npm test</code></pre>
+  <p>Tests F1 to F8 fail on the code as it was, and the nine tests of section 3 pass. This took about 10 minutes on GitHub's machine. To see F1 pass, run <code>patch -p1 &lt; ../fixes/F1.patch</code> and test again; undo it with <code>patch -R -p1 &lt; ../fixes/F1.patch</code>. <code>all.patch</code> has all eight together; for its extra test, copy <code>../fixes/all.test.ts</code> to <code>test/</code>.</p>
+
+  <h2 id="good">3. What is already good</h2>
+  <p>Each of these has a test too. Nothing went wrong in 50 runs on the code as it was, nor in 50 runs with each fix and with all fixes:</p>
+  <ul>
+    <li>The assistant cannot book for another customer. The customer comes from the signed-in session, not from the AI, and the appliance must belong to that customer.</li>
+    <li>A wrong part of the day is refused before anything is sent to the planning system.</li>
+    <li>So is a day that does not exist, such as 30 February.</li>
+    <li>So is a day in the past.</li>
+    <li>The same message sent 10 times at once gives one visit.</li>
+    <li>If the planning system is down before it saves anything, nothing is recorded as booked.</li>
+    <li>If the AI service fails before a booking, sending the message again works.</li>
+    <li>An assistant that keeps calling tools stops after six rounds, and a colleague gets the conversation.</li>
+    <li>Two appliances in one answer give two visits, one for each.</li>
+  </ul>
+  <p>From reading the code: the booking is written down before the planning system is called, with a reference that is sent along. The fixes for F1 and F4 are small because of that.</p>
+
+  <h2 id="findings">4. Findings, for whoever fixes them</h2>
+
+  <div class="finding" id="f1">
+    <h3>F1. A lost answer gives two visits <span class="sev High">High</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/bookVisit.ts"><code>bookVisit.ts</code> lines 40–51</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/planningClient.ts"><code>planningClient.ts</code> lines 32–41</a></dd>
+      <dt>What</dt><dd>The code rightly does not repeat the request itself. But after a timeout it marks the booking <code>failed</code> and tells the AI that the visit could not be booked. That is not known: the planning system may have saved it. The AI, or the customer in the next message, simply asks for the booking again.</dd>
+      <dt>Impact</dt><dd>Two visits in the planning system, and the customer hears that there may be none.</dd>
+      <dt>Evidence</dt><dd>The stand-in saves the visit and never answers. Six variants: the assistant tries again (F1a); the same, while a look-up gets no answer either (F1b); the customer asks again (F1c); the answer starts with 200, but its body never arrives (F1d); the answer is a page that is not JSON (F1e); the look-up calls the visit number by another name (F1f). In the tests the assistant is told to try again. How often a real model does that was not measured.
+<pre class="out"><code>F1a the answer is lost, the assistant tries again: wrong in 50 of 50 runs:
+2 visits in the planning system, customer told: "I could not confirm the visit."</code></pre></dd>
+      <dt>Fix</dt><dd>Treat "no answer" as a third result, next to booked and failed. Look the visit up by its reference. If it is there, the booking succeeded. If not, set the status to <code>unknown</code>, give it to a colleague, and refuse new bookings for that appliance until the colleague has set the right status. A 200 answer that cannot be read counts as "no answer" too, and the answer of the look-up is checked in the same way as in F3. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F1.patch">Smallest fix</a>
+<pre><code>const found = await deps.planning.findVisit(visit.reference).catch(() =&gt; null);
+if (!found) throw error; // it may still be saved later
+return found;</code></pre></dd>
+      <dt>Depends on</dt><dd>The planning system must be able to find a visit by our reference. The stand-in can. If yours cannot, every lost answer goes to a colleague.</dd>
+      <dt>Effort</dt><dd>6 hours, including a simple way for the colleague to set the status, which the smallest fix does not have.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f2">
+    <h3>F2. The same visit can be booked twice <span class="sev High">High</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/assistant.ts"><code>assistant.ts</code> lines 35–43</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/schema.sql"><code>schema.sql</code></a>, table <code>bookings</code></dd>
+      <dt>What</dt><dd>Repeated messages are recognised by their id, but nothing recognises a repeated <i>booking</i>. When the AI service fails after the visit was booked, the code releases the message so that it can be sent again, and everything starts from the beginning. A second message with a new id, sent while the first is still running, does the same.</dd>
+      <dt>Impact</dt><dd>Two visits for the same appliance, day and part of the day. Our own table shows both as booked.</dd>
+      <dt>Evidence</dt><dd>
+<pre class="out"><code>F2a the model fails after the booking, the widget sends the message again:
+wrong in 50 of 50 runs: 2 visits in the planning system
+F2b a second message arrives while the first one is still being booked:
+wrong in 50 of 50 runs: 2 visits in the planning system</code></pre></dd>
+      <dt>Fix</dt><dd>Let the database refuse it, and answer with the booking that already exists. Remove existing doubles first, or the index cannot be created. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F2.patch">Smallest fix</a>
+<pre><code>create unique index one_live_booking
+  on bookings (customer_id, appliance_id, visit_date, time_window)
+  where status &lt;&gt; 'failed';</code></pre></dd>
+      <dt>Depends on</dt><dd>F4. After a crash a booking stays <code>requested</code>. With this rule alone, the same visit is then refused as "already being booked" until somebody sets the status. The clean-up of F4 does that.</dd>
+      <dt>Not covered</dt><dd>If the AI chooses another day or part of the day the second time, it is a different visit to this rule. One open visit per appliance is stricter. Whether that suits you is a business decision.</dd>
+      <dt>Effort</dt><dd>3 hours.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f3">
+    <h3>F3. A refusal is confirmed as a booking <span class="sev High">High</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/planningClient.ts"><code>planningClient.ts</code> line 29</a></dd>
+      <dt>What</dt><dd>The planning system answers 200 also when it refuses, with <code>"status": "ERROR"</code> inside. The code checks only the HTTP status and then writes <code>as PlannedVisit</code>. That is a promise to the compiler and checks nothing when the program runs. The visit number is <code>undefined</code>, and PostgreSQL stores it as empty.</dd>
+      <dt>Impact</dt><dd>The customer stays home for a visit that nobody planned. Our own table says <code>booked</code>, so nobody sees it.</dd>
+      <dt>Evidence</dt><dd>
+<pre class="out"><code>F3 the planning system refuses with an error inside a 200 answer: wrong in 50 of 50 runs:
+0 visits in the planning system, our status "booked" with number null,
+customer told: "Your visit is booked."</code></pre></dd>
+      <dt>Fix</dt><dd>Check the answer with zod, as the code already does for the AI's input. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F3.patch">Smallest fix</a>
+<pre><code>const createAnswer = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('OK'), visitNumber: z.string().min(1) }),
+  z.object({ status: z.literal('ERROR'), code: z.string(), message: z.string() }),
+]);</code></pre></dd>
+      <dt>Not covered</dt><dd>With this fix alone, a 200 answer that cannot be read counts as a refusal, although the visit may be saved. With the fix for F1 it counts as "not known", and the visit is looked up. The look-up that the fixes for F1 and F4 add checks its answer in the same way (situation F1f).</dd>
+      <dt>Effort</dt><dd>2 hours. Also look for bookings that are <code>booked</code> without a number.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f4">
+    <h3>F4. After a crash the conversation stays stuck <span class="sev Medium">Medium</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/assistant.ts"><code>assistant.ts</code> lines 29–33 and 46–53</a>. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/main.ts"><code>main.ts</code></a> has nothing that finishes old work</dd>
+      <dt>What</dt><dd>A message is claimed before the work starts. If the process is killed after that, no code releases the claim. Every time the widget sends the message again, it gets 409, "in progress".</dd>
+      <dt>Impact</dt><dd>The visit exists, but our table says <code>requested</code> and the customer hears nothing.</dd>
+      <dt>Evidence</dt><dd>The test runs the service as its own process, kills it (SIGKILL) after the visit was saved, starts it again and keeps sending the message for 4 seconds. That nothing would release it later is from reading the code. F4b is the same, while the planning system refuses the look-up of an older open booking.
+<pre class="out"><code>F4 the service is killed after the planning system saved the visit: wrong in 50 of 50 runs:
+1 visit in the planning system, our status "requested",
+the customer's message still answered with 409 4 seconds after the restart</code></pre></dd>
+      <dt>Fix</dt><dd>Once a minute, look up bookings that have been <code>requested</code> for more than 10 minutes by their reference, set the right status and answer the waiting message. A waiting message without a booked visit is released, so that it can be sent again, unless its booking is still open. A booking that cannot be looked up waits for the next round and is logged; the others go on (F4b). The test uses half a second instead of 10 minutes. The time must be longer than the slowest handling of one whole message, which can be six rounds with the AI: a message that is still being handled after that time is released too. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F4.patch">Smallest fix</a></dd>
+      <dt>Not covered</dt><dd>A booking whose look-up fails every time stays open, and its message with it. Give such a booking to a colleague after some rounds.</dd>
+      <dt>Effort</dt><dd>6 hours.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f5">
+    <h3>F5. A long note loses its end <span class="sev Medium">Medium</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/bookVisit.ts"><code>bookVisit.ts</code> line 11</a></dd>
+      <dt>What</dt><dd>The tool lets the AI write 500 characters. The planning system keeps 40 and says nothing about the rest.</dd>
+      <dt>Impact</dt><dd>The technician misses how to get in, while the customer hears that it was passed on.</dd>
+      <dt>Evidence</dt><dd>
+<pre class="out"><code>F5 the planning system cuts a long note: wrong in 50 of 50 runs:
+the technician sees "Washing machine does not drain and leave",
+customer told: "Your visit is booked, the technician has your gate code."</code></pre></dd>
+      <dt>Fix</dt><dd>Give the tool the real limit: <code>z.string().max(40)</code>, and ask for access first, then the fault. The AI gets an error for a longer note and must write a shorter one. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F5.patch">Smallest fix</a></dd>
+      <dt>Not covered</dt><dd>The AI can still leave out the gate code when it shortens. A separate field for access is safer, if the planning system has one.</dd>
+      <dt>Effort</dt><dd>2 hours, including a check of the limits of the other fields.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f6">
+    <h3>F6. Nothing corrects a false "your visit is booked" <span class="sev Medium">Medium</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/assistant.ts"><code>assistant.ts</code> lines 64–67</a></dd>
+      <dt>What</dt><dd>The customer sees only the AI's own words. The prompt asks it to say "booked" only when the tool confirmed it. That is a request, not a check.</dd>
+      <dt>Impact</dt><dd>The same as F3 for the customer, but our own table is right.</dd>
+      <dt>Evidence</dt><dd>The booking fails and the invented AI answer claims success. How often a real model does this was not measured. In F6b and F6c one visit is booked and another fails, in a later round or in the same answer.
+<pre class="out"><code>F6 the booking fails, but the assistant writes that it worked: wrong in 50 of 50 runs:
+our status "failed", customer told only: "All set! Your visit is booked for Thursday morning."</code></pre></dd>
+      <dt>Fix</dt><dd>When a booking attempt failed and no later attempt for the same appliance worked, the code adds its own sentence below the AI's text, for example: "Please note: no visit has been booked for OVEN-1 on 2026-07-16, morning." <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F6.patch">Smallest fix</a></dd>
+      <dt>Not covered</dt><dd>An AI that says "booked" without calling the tool at all. For that, show the visits from the database next to the chat. The sentence names the appliance by its id in the database; a customer needs the name they know.</dd>
+      <dt>Effort</dt><dd>3 hours.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f7">
+    <h3>F7. Just after midnight, "tomorrow" is one day too early <span class="sev Low">Low</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/clock.ts"><code>clock.ts</code> line 2</a></dd>
+      <dt>What</dt><dd><code>toISOString()</code> gives the date in UTC. In Amsterdam the new day starts one hour earlier in winter and two in summer. In that time the prompt tells the AI yesterday's date.</dd>
+      <dt>Impact</dt><dd>A visit on the wrong day, for customers who write between 00:00 and 01:00 or 02:00.</dd>
+      <dt>Evidence</dt><dd>The clock is set to 15 July, 00:30 in Amsterdam. The invented AI adds one day to the date in its prompt. F7b to F7d do the same at 00:30 on 1 January and in the two nights when the clocks change.
+<pre class="out"><code>F7 the customer writes "tomorrow" at 00:30 in Amsterdam: wrong in 50 of 50 runs:
+booked for 2026-07-15, not for 2026-07-16</code></pre></dd>
+      <dt>Fix</dt><dd>Use the date where the customers live, with <code>Intl.DateTimeFormat</code> and <code>timeZone: 'Europe/Amsterdam'</code>. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F7.patch">Smallest fix</a></dd>
+      <dt>Not covered</dt><dd>The fix asks Node.js for the Canadian date format to get year-month-day. That is a habit of the format, not a promise. If it changes, these four tests fail.</dd>
+      <dt>Effort</dt><dd>1 hour.</dd>
+    </dl>
+  </div>
+
+  <div class="finding" id="f8">
+    <h3>F8. Two customers with the same message id: the second is never answered <span class="sev Low">Low</span></h3>
+    <dl>
+      <dt>Where</dt><dd><a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/schema.sql"><code>schema.sql</code> line 8</a>, <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/service/src/assistant.ts"><code>assistant.ts</code> lines 29–33 and 46–53</a></dd>
+      <dt>What</dt><dd>A repeated message is recognised by its id alone, and the chat widget chooses the id. A message from another customer with the same id is taken for a repeat. The code rightly does not show the first customer's answer to the second, so the second gets 409, "in progress".</dd>
+      <dt>Impact</dt><dd>That customer gets no answer, also when the message is sent again. It needs ids that are not unique across customers, for example a counter in each conversation. With long random ids it does not happen.</dd>
+      <dt>Evidence</dt><dd>That it stays so after the second try is from reading the code.
+<pre class="out"><code>F8 two customers send a message with the same id: wrong in 50 of 50 runs:
+the second customer got 409, and 409 when the message was sent again</code></pre></dd>
+      <dt>Fix</dt><dd>Make the id unique inside one conversation of one customer, and use all three values wherever a message is looked up. An existing table needs a migration. <a href="https://github.com/HungGithubUser/reliable-orders/blob/d5850430ed0d929a71a3a92f445703195f6fd3f5/fixes/F8.patch">Smallest fix</a>
+<pre><code>primary key (customer_id, conversation_id, id)</code></pre></dd>
+      <dt>Depends on</dt><dd>How the widget makes its ids. Ask whoever builds it first.</dd>
+      <dt>Effort</dt><dd>1 hour.</dd>
+    </dl>
+  </div>
+
+  <h2 id="limits">5. Limits, and one decision for you</h2>
+  <ul>
+    <li><b>Decision: may the AI book without a clear yes?</b> Only the text of the tool asks it to wait until the customer chose a day. No code checks that, and none compares the day with the customer's words. If a wrong visit is expensive, show the visit and book it after a click.</li>
+    <li>The service and the planning system were both made for this sample, so how the older system behaves was known from the start. In your code I first have to find that out, with its manual, its test system or your colleagues.</li>
+    <li>Not tested: two copies of the service with all fixes, a planning system that saves the visit only after our look-up, and a real AI model.</li>
+    <li>A second reading of the fixes found gaps in three of them: F1 (situations F1d to F1f), F4 (F4b) and F6 (F6b and F6c). They are repaired, and the situations are tests now. The same reading found F8.</li>
+    <li>Read in the code, not tested: with the fix for F1, the check for an open booking and the new booking are two steps, so two requests at the same moment can both pass. And the 40 characters of F5 are counted as JavaScript counts them; a planning system may count a letter such as é or an emoji differently.</li>
+    <li>A check does not prove that there are no other problems.</li>
+  </ul>
+
+  <h2>Want this for your integration?</h2>
+  <p>.NET or TypeScript, one AI feature and one system it writes to. One week, €450 fixed, or two weeks if you do not want AI tools used on your code. You are invoiced after delivery. No useful findings, no fee.</p>
+  <p><a class="cta" href="forward-deployed.html" data-goatcounter-click="fde/link-sample-ai-check">How the check works</a></p>
+
+  <footer>Duong Quang Hung · Reliable Backend · Ho Chi Minh City · <a href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check" data-goatcounter-click="contact/sample-ai-check-footer">hungduong150698@gmail.com</a> · <a href="en.html">Services</a> · <a href="blog/">Blog</a></footer>
+</main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre:not(.out)').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

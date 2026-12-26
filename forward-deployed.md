@@ -63,7 +63,7 @@ This is a new service, so I have no client to name for it. Check my own projects
 
 - **AI-written code, tested:** [30 versions of one payment service](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html). With a strict test provider, 14 charged the customer twice.
 - **Two systems connected:** [one paid shop order becomes one print job](https://github.com/HungGithubUser/shop-order-sample), or the owner gets a message. The printer is a stand-in.
-- **A report:** [a full sample](https://hunggithubuser.github.io/reliable-backend/sample-review.html), on my own service.
+- **A report:** [a full sample of this check](https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html), on an invented TypeScript service. An older sample in .NET: [the review of my own order service](https://hunggithubuser.github.io/reliable-backend/sample-review.html).
 
 **In paid work** I designed and built refund fraud detection at Thoughtworks: it takes a CRM's refund requests from Kafka and sends the decisions back. At Ascenda I led an AI project that converts flight booking data into structured records, and built an admin platform on top of legacy databases. Earlier, as an intern at Schneider Electric, I built a warehouse and shop-floor system integrated with SAP.
 

@@ -125,6 +125,7 @@
 - [Your AI feature will soon write to a real system. Check what happens when it goes wrong](https://hunggithubuser.github.io/reliable-backend/forward-deployed.md): A one-week, fixed-price check of the code between an AI feature and one older system: repeats, timeouts, crashes and wrong AI answers. Written report. No useful findings, no fee.
 - [Your app on PostgreSQL is slow, gets stuck or saves the wrong data](https://hunggithubuser.github.io/reliable-backend/postgresql.md): App stuck on PostgreSQL? Three free queries show who blocks whom. Then fixed-price help: one .NET, Rails or Node.js bug from $60, a review for €180 or €450.
 - [Duplicate invoices, lost messages, events out of order: find out why your .NET system does it](https://hunggithubuser.github.io/reliable-backend/review.md): A one-week, fixed-price review of how one .NET service publishes and consumes messages: lost, duplicated and out-of-order messages, outages, retries and dead letters. Written report; serious findings come with a failing test or a step-by-step scenario. No useful findings, no fee.
+- [Sample report: check of one AI integration in TypeScript](https://hunggithubuser.github.io/reliable-backend/sample-ai-check.md): A sample report on an invented TypeScript service, made with AI tools: an AI assistant books technician visits in an older system. Eight findings, each with a test, a smallest fix and hours.
 
 ## Optional
 
