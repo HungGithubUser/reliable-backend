@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MassTransit inbox 23505 or 40001: duplicate lands in _error</title>
-<meta name="description" content="Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.">
+<title>MassTransit inbox: "could not serialize access" or 23505</title>
+<meta name="description" content="Two copies at the same time: the consumer ran once, the other copy failed with 40001 or 23505 and went to _error. UseMessageRetry before the outbox fixes it.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
@@ -100,7 +100,7 @@
 <p><strong>It is not skipped. The consumer runs once, but the losing copy fails, and without a retry it ends in <code>_error</code>, although the message was processed.</strong></p>
 <ul>
 <li><strong>Copies that arrive together:</strong> the loser fails on the insert of the inbox row, with <a href="#together"><code>23505</code></a>.</li>
-<li><strong>A copy that arrives while the consumer runs:</strong> it waits for the lock and then fails with <a href="#during"><code>40001</code></a>.</li>
+<li><strong>A copy that arrives while the consumer runs:</strong> it waits for the lock and then fails with <a href="#during"><code>40001</code>, "could not serialize access due to concurrent update"</a>.</li>
 </ul>
 <p>The fix is a message retry on the endpoint, configured before <code>UseEntityFrameworkOutbox</code>. With <code>UseMessageRetry(r =&gt; r.Interval(5, TimeSpan.FromMilliseconds(500)))</code>, <a href="#retry">the losing copy was skipped on its third attempt</a> and nothing went to <code>_error</code>. That is enough for up to three copies at once; <a href="#what-to-do">more copies need more retries</a>.</p>
 <p>If you use <code>ConfigureEndpoints</code>, set both for every endpoint in <a href="https://masstransit.massient.com/configuration/middleware/outbox">the endpoint callback</a>. I tested this form with two copies at once: the consumer ran once and nothing went to <code>_error</code>, in 5 of 5 runs. <strong>The retry also repeats a consumer that fails by itself.</strong> Its work in the <code>DbContext</code> is rolled back, but an email or payment call made before the error is made again. With this retry and a consumer that always failed after the call, one message made the call 6 times and saved nothing, in 5 of 5 runs. So <a href="idempotent-consumers-dotnet.html#downstream-keys">give such calls a key</a>. The callback below comes on top of the usual <code>AddEntityFrameworkOutbox</code> registration and the inbox tables, which you <a href="masstransit-ef-core-inbox-duplicate-detection-window-dotnet.html#setup">map in your <code>DbContext</code></a>:</p>
@@ -115,7 +115,7 @@
 <li><a href="#the-results">The results</a></li>
 <li><a href="#the-consumer-ran-once-every-time">1. The consumer ran once, every time</a></li>
 <li><a href="#together">2. Copies that arrive together: a unique key violation, then _error</a></li>
-<li><a href="#during">3. A copy that arrives during the consumer: it waits, then 40001</a></li>
+<li><a href="#during">3. A copy that arrives during the consumer: it waits, then "could not serialize access" (40001)</a></li>
 <li><a href="#retry">4. With a retry, the losing copy is skipped</a></li>
 <li><a href="#without-a-retry-a-processed-message-sits-in-error">5. Without a retry, a processed message sits in _error</a></li>
 <li><a href="#what-to-do">What to do</a></li>
@@ -167,7 +167,7 @@
 <p><strong>Two instances</strong> on one queue behaved exactly like one endpoint with a prefetch of 8. Copy 1 went to instance A, copy 2 to instance B, B's insert failed with <code>23505</code>, and B moved its copy to <code>_error</code>.</p>
 <p><strong>Timing.</strong> With two copies, the loser failed 0.01 seconds after it came in, at about the moment the winner's consumer started. With three copies, both losers failed at the same moment, 0.26 to 0.33 seconds after they came in, within 0.01 seconds of the winner's consumer starting. In one of the three runs the poll caught both of them waiting on the winner's <code>INSERT INTO "InboxState"</code>. That fits how PostgreSQL handles a unique index: the second insert waits for the first transaction to commit, then fails. Why the first insert took that long in this case only, I do not know; it was the first case to run in each test run.</p>
 
-<h2 id="during">3. A copy that arrives during the consumer: it waits, then <code>40001</code></h2>
+<h2 id="during">3. A copy that arrives during the consumer: it waits, then "could not serialize access" (<code>40001</code>)</h2>
 <p>When copy 2 came in, within 0.01 seconds after the consumer had started on copy 1, the row was already there. So copy 2's lock query found it, and blocked on copy 1's lock. The poll saw one session waiting on <code>SELECT *, xmin FROM "InboxState" ... FOR UPDATE</code> for 39, 38 and 38 polls in the three runs, about the length of the consumer.</p>
 <p>When copy 1 committed, the waiting query did not get the row. It failed with <code>40001</code>, "could not serialize access due to concurrent update". Copy 2 had spent 2.01 seconds in the inbox, holding a database connection and a concurrency slot, only to end in <code>_error</code>.</p>
 <p>That fits PostgreSQL's rule for <code>RepeatableRead</code>, the level the source sets (the test did not read it back): a transaction may not lock a row that another transaction changed after its snapshot was taken. The <a href="ef-core-serializable-repeatable-read-40001-retry-postgresql.html">40001 post</a> has more on that error.</p>

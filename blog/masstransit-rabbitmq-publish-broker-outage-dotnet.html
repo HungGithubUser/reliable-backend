@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MassTransit Publish hangs when RabbitMQ is down</title>
-<meta name="description" content="Without a cancellation token Publish never threw: still pending after 150 s with a frozen broker. A cancelled publish may still be delivered.">
+<meta name="description" content="Without a cancellation token, Publish waits and does not throw: with a frozen broker it was still pending after 150 s. A cancelled one may still be delivered.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
@@ -95,6 +95,7 @@
   <article>
   <h1>MassTransit Publish when RabbitMQ goes away: it waits, a cancelled publish may still arrive, and one success can deliver twice</h1>
   <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/masstransit-rabbitmq-publish-broker-outage-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs">a RabbitMQ Testcontainers test</a></p>
+<p><strong>Does MassTransit <code>Publish</code> hang when RabbitMQ is down? In my tests of 8.5.13 it did: without a cancellation token, it waited for the broker and did not throw.</strong> Pass a token with a deadline. After a timeout, the message may still be delivered.</p>
 <p>An outbox relay, or any code that publishes after a database commit, has to decide what a failed publish means. The <a href="outbox-publish-failure-strategies-dotnet.html">strategies I tested earlier</a> assumed two things: a failure shows up as an exception, and a failed publish was not delivered. With MassTransit on RabbitMQ, neither held when the broker went away:</p>
 <ul>
 <li><strong><a href="#waits">Without a token, <code>Publish</code> waits and does not throw.</a></strong> With a frozen broker it was still pending after 150 seconds.</li>
@@ -108,7 +109,7 @@
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#the-results">The results</a></li>
 <li><a href="#todo">What to do in a relay or publisher</a></li>
-<li><a href="#waits">1. Without a token, Publish waits for the broker</a></li>
+<li><a href="#waits">1. Why Publish hangs: without a token, it waits for the broker</a></li>
 <li><a href="#unknown">2. A cancelled publish may or may not be delivered</a></li>
 <li><a href="#twice">3. A publish that "completed" once was delivered twice</a></li>
 <li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
@@ -160,7 +161,7 @@ catch (OperationCanceledException)
 </ul>
 <p>MassTransit's own EF Core bus outbox already sets the deadline and the <code>MessageId</code> for you: in the 8.5.13 source it sends with the stored <code>MessageId</code> and a deadline of 10 seconds (<code>MessageDeliveryTimeout</code>).</p>
 
-<h2 id="waits">1. Without a token, Publish waits for the broker</h2>
+<h2 id="waits">1. Why Publish hangs: without a token, it waits for the broker</h2>
 <p>In no scenario did a publish without a token throw.</p>
 <ul>
 <li>Across the restart, it waited and went through once the broker was back. That is helpful.</li>

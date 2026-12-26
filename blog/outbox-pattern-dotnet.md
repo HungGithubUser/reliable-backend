@@ -22,7 +22,7 @@ Left: the normal path. Right: what happens when something stops.
 
 | Your situation | My advice |
 |---|---|
-| You already use Wolverine, MassTransit or NServiceBus | Turn on the outbox they ship. With Wolverine on RabbitMQ, [turn on publisher confirms too](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms): they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen. |
+| You already use Wolverine, MassTransit or NServiceBus | Turn on the outbox they ship. Without it, a MassTransit `Publish` [can hang while RabbitMQ is down](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html). With Wolverine on RabbitMQ, [turn on publisher confirms too](https://hunggithubuser.github.io/reliable-backend/blog/wolverine-durable-outbox-rabbitmq-outage-dotnet.html#publisher-confirms): they are off by default, and without them a broker failure can lose messages. The price: a save can hang while the broker is frozen. |
 | Your team already runs Kafka Connect | [Debezium is usually the better relay](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html). |
 | You use the Kafka or RabbitMQ client directly | Build a small one: this page. For RabbitMQ, keep the table and the relay's lock, and publish [with confirms](https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html). |
 | Nothing outside the database needs the change, or a lost message now and then is fine (an analytics ping) | You need no outbox. |
@@ -180,7 +180,7 @@ class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options)
 
 - **Make `seq` the primary key.** EF Core inserts the rows of one `SaveChanges` in key order, not in the order you added them. With a version 7 UUID as the key, 193 to 200 of 200 saves with 5 rows each were numbered in the wrong order; with `seq`, none ([the test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/EfConcurrency.Tests/OutboxRowOrderTests.cs), EF Core 10 on PostgreSQL 17).
 - **Keep the `[Timestamp]` line.** On a `uint` property, Npgsql's EF Core provider (10.0.3 here) [maps it to `xmin`](https://www.npgsql.org/efcore/modeling/concurrency.html), a hidden column that PostgreSQL changes at every update. So the table needs no extra column, and the second of two concurrent saves of one order fails. In a test, 8 requests at once tried to pay the same order, 200 orders per run. Without this line, 198 to 200 orders got more than one "paid" message, each with its own id, so the consumer cannot see that they are duplicates. With it, none did (six runs each). It only guards orders that the save itself changes: if you add a message without changing the order, nothing is checked.
-- **`EnableRetryOnFailure` with your own transaction** can write a message for an order that does not exist: [how to retry it safely](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html).
+- **`EnableRetryOnFailure` with your own transaction** can write a message for an order that does not exist: [how to retry it safely](https://hunggithubuser.github.io/reliable-backend/blog/ef-core-retry-strategy-transaction-outbox-dotnet.html). It retries [the errors that Npgsql calls transient](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html), such as a deadlock.
 
 Without EF Core, nothing checks for two changes at once. If a change updates an existing order, run that `update` first and insert its message after it. A second change then waits for the first one, and `seq` follows the order of the changes. Send both statements in one `NpgsqlTransaction`, as [reliable-orders](https://github.com/HungGithubUser/reliable-orders) does, the sample service behind most tests on this page.
 
@@ -290,6 +290,8 @@ class OutboxRelay(NpgsqlDataSource db, ILogger<OutboxRelay> log) : BackgroundSer
 
 `Acks.All` waits only for the replicas that are in sync at that moment. Set `min.insync.replicas` to 2 on a topic with 3 replicas: [the default is 1](https://kafka.apache.org/39/generated/topic_config.html), so one broker's copy can be enough to mark the row as sent. With only 2 replicas, losing one broker stops publishing to its partitions.
 
+When `ProduceAsync` times out, [the message may still be in the topic](https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html). This relay leaves the row unmarked and sends it again, and the consumer in step 4 skips the second copy.
+
 With idempotence on, a rare error can be fatal, and that producer [cannot send any more](https://github.com/confluentinc/librdkafka/blob/v2.16.0/INTRODUCTION.md#fatal-producer-errors). This sample then fails on every pass until a restart. To recover without one, build a new producer. [The exception does not show that the error is fatal](https://hunggithubuser.github.io/reliable-backend/blog/kafka-producer-retry-duplicates-reordering-idempotence-dotnet.html#fatal): only the error handler does.
 
 ## Step 4: a consumer that skips duplicates
@@ -366,6 +368,8 @@ class OrderStatusConsumer(NpgsqlDataSource db, ILogger<OrderStatusConsumer> log)
 **Keep the `finally` with `Close()`.** When one of two instances was stopped, the other one applied the next message after 2 to 3 seconds. Without `Close()` it took 45 to 49 seconds, because Kafka waited for the stopped one (three runs each).
 
 The code is for .NET 10. In a project on .NET 8 or 9, make `await Task.Yield();` the first line of the consumer's `ExecuteAsync`. Without it, `Consume` [keeps the whole app from starting](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#blocking-before-the-first-await-no-longer-blocks).
+
+If you use MassTransit, its EF Core inbox does this job, but [it needs a retry for two copies that arrive at the same time](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html).
 
 A crash at any point then means "read it again", never "lost". If the consumer calls something outside its database, such as a payment service, it needs more than this: [idempotent consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/idempotent-consumers-dotnet.html).
 

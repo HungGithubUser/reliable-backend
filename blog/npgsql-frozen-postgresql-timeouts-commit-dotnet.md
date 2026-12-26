@@ -7,9 +7,11 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Updated: 2026-12-25
 - Tested: Measured with a PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html
-- Summary: On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.
+- Summary: With default settings, a command that fails after 30 seconds most likely hit a slow query or a lock. After 60 seconds, suspect the server or the network.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs)
+
+**Do you see `Exception while reading from stream` with `Timeout during reading attempt` inside? Look at how long that one command took, without retries.** With the default settings, about 30 seconds most likely means a slow query or a lock. About 60 seconds points to the server or the network. [How to tell them apart](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html#slow-or-frozen).
 
 What does Npgsql do when PostgreSQL does not crash, but stops *answering*? That happens in a network partition, a hung VM, or a failover that stalls: the TCP connection stays open and nothing comes back. I froze PostgreSQL 17 with `docker pause` and measured Npgsql 10.0.4:
 
@@ -51,7 +53,7 @@ With `GSS Encryption Mode=Prefer`, the default, Npgsql then tries once more with
 
 The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15).
 
-### Slow query or frozen server? Look at the time
+### "Timeout during reading attempt": slow query or frozen server?
 
 Both give the same error: `Exception while reading from stream`, with `Timeout during reading attempt` inside. The time usually tells them apart (the slow case is [from the source](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs#L1809-L1820), I did not time it). Look at one command that had not returned any rows yet, not at a whole request with its retries:
 

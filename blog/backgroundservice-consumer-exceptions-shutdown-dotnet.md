@@ -7,9 +7,11 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/backg
 - Updated: 2026-12-25
 - Tested: Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html
-- Summary: On .NET 10, one unhandled exception in a BackgroundService stops the whole host, still with exit code 0. Also tested: blocked startup and slow shutdown.
+- Summary: On .NET 10, an unhandled exception in a BackgroundService stops the host with exit code 0. How to return 1, and why return 0 in Program.cs breaks that.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Tested on .NET 10.0.16; shutdown with Confluent.Kafka 2.16 on a real broker (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/BackgroundServiceTests.cs)
+
+**By default, an unhandled exception in a `BackgroundService` stops the whole host, and on .NET 10 the process still exits with code 0.** [How to make it exit with 1](https://hunggithubuser.github.io/reliable-backend/blog/backgroundservice-consumer-exceptions-shutdown-dotnet.html#stophost).
 
 Your message consumer is a `BackgroundService`: a loop in `ExecuteAsync` that reads a message, handles it and commits it. What does the host do when the loop throws, when it blocks at startup, and when it is told to stop halfway through a message?
 
@@ -41,7 +43,7 @@ Ignore:             host kept running; the failed service's task is Faulted
                     Environment.ExitCode: 0
 ```
 
-### StopHost, the default: a clean exit code hides the failure
+### StopHost, the default: exit code 0 hides the failure
 
 One consumer's bug stops the whole host. The healthy heartbeat stops too: not because it failed, but because the host cancels every service's token when it shuts down. That is usually what you want, with one catch: **the exit code is still 0**.
 

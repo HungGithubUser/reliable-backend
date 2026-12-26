@@ -7,13 +7,13 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/kafka
 - Updated: 2026-12-25
 - Tested: Measured with a Kafka Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html
-- Summary: With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.
+- Summary: With a frozen broker, ProduceAsync failed with Local_MsgTimedOut and NotPersisted, yet the message was in the topic. Treat a timeout as unknown, not as failed.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a Kafka Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs)
 
 Your outbox relay, or any code that produces to Kafka after a database commit, gets a failed `ProduceAsync`. Is the message in the topic or not?
 
-**After a timeout or a cancel you cannot know, whatever the status says.** I froze a Kafka broker, called `ProduceAsync` once, let the broker continue, and counted the copies in the topic:
+**After `Local_MsgTimedOut` or a cancel you cannot know, whatever the status says.** I froze a Kafka broker, called `ProduceAsync` once, let the broker continue, and counted the copies in the topic:
 
 | What ProduceAsync did | Was the message in the topic? |
 |---|---|
@@ -85,7 +85,7 @@ My reading of that, which the test cannot prove because the two copies are ident
 
 **With `EnableIdempotence = true`, there was one copy**, and `ProduceAsync` returned its real offset. Idempotent producers number their messages, so the broker can drop the retry as a duplicate. Without idempotence it has no way to recognise it.
 
-## 10-second timeout: "NotPersisted", but the message is in the topic
+## Local_MsgTimedOut after a 10-second timeout: "NotPersisted", but the message is in the topic
 
 ```
 idempotence off

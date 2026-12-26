@@ -7,9 +7,11 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-rabbitmq-publish-broker-outage-dotnet.html
-- Summary: Without a cancellation token Publish never threw: still pending after 150 s with a frozen broker. A cancelled publish may still be delivered.
+- Summary: Without a cancellation token, Publish waits and does not throw: with a frozen broker it was still pending after 150 s. A cancelled one may still be delivered.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with [a RabbitMQ Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/RabbitMqPublishOutageTests.cs)
+
+**Does MassTransit `Publish` hang when RabbitMQ is down? In my tests of 8.5.13 it did: without a cancellation token, it waited for the broker and did not throw.** Pass a token with a deadline. After a timeout, the message may still be delivered.
 
 An outbox relay, or any code that publishes after a database commit, has to decide what a failed publish means. The [strategies I tested earlier](https://hunggithubuser.github.io/reliable-backend/blog/outbox-publish-failure-strategies-dotnet.html) assumed two things: a failure shows up as an exception, and a failed publish was not delivered. With MassTransit on RabbitMQ, neither held when the broker went away:
 
@@ -71,7 +73,7 @@ I ran this block as a relay, with `Send` to a fixed exchange instead of `Publish
 
 MassTransit's own EF Core bus outbox already sets the deadline and the `MessageId` for you: in the 8.5.13 source it sends with the stored `MessageId` and a deadline of 10 seconds (`MessageDeliveryTimeout`).
 
-## 1. Without a token, Publish waits for the broker
+## 1. Why Publish hangs: without a token, it waits for the broker
 
 In no scenario did a publish without a token throw.
 

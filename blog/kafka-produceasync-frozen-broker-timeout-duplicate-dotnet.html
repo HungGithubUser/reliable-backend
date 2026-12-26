@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kafka Local_MsgTimedOut: the message may still be delivered</title>
-<meta name="description" content="With a frozen broker, ProduceAsync timed out as NotPersisted, yet the message was in the topic. Treat a timeout as unknown and turn on EnableIdempotence.">
+<meta name="description" content="With a frozen broker, ProduceAsync failed with Local_MsgTimedOut and NotPersisted, yet the message was in the topic. Treat a timeout as unknown, not as failed.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
@@ -96,7 +96,7 @@
   <h1>Confluent.Kafka ProduceAsync when the broker freezes: a NotPersisted timeout that was persisted, and a duplicate without idempotence</h1>
   <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/kafka-produceasync-frozen-broker-timeout-duplicate-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/KafkaFrozenBrokerTests.cs">a Kafka Testcontainers test</a></p>
 <p>Your outbox relay, or any code that produces to Kafka after a database commit, gets a failed <code>ProduceAsync</code>. Is the message in the topic or not?</p>
-<p><strong>After a timeout or a cancel you cannot know, whatever the status says.</strong> I froze a Kafka broker, called <code>ProduceAsync</code> once, let the broker continue, and counted the copies in the topic:</p>
+<p><strong>After <code>Local_MsgTimedOut</code> or a cancel you cannot know, whatever the status says.</strong> I froze a Kafka broker, called <code>ProduceAsync</code> once, let the broker continue, and counted the copies in the topic:</p>
 <div style="overflow-x:auto"><table>
 <tr><th>What ProduceAsync did</th><th>Was the message in the topic?</th></tr>
 <tr><td>Still pending after 120 s (default timeout)</td><td>Yes, twice without idempotence, once with it</td></tr>
@@ -111,7 +111,7 @@
 <nav class="toc"><details><summary>In this article</summary><ol>
 <li><a href="#the-test-a-broker-frozen-with-docker-pause">The test: a broker frozen with docker pause</a></li>
 <li><a href="#default-timeout-still-waiting-after-120-seconds">Default timeout: still waiting after 120 seconds, and two copies in the topic</a></li>
-<li><a href="#10-second-timeout-notpersisted-but-the-message">10-second timeout: "NotPersisted", but the message is in the topic</a></li>
+<li><a href="#10-second-timeout-notpersisted-but-the-message">Local_MsgTimedOut after a 10-second timeout: "NotPersisted", but the message is in the topic</a></li>
 <li><a href="#cancellation-token-the-task-is-cancelled">Cancellation token: the task is cancelled, the message is not</a></li>
 <li><a href="#do">What to do</a></li>
 <li><a href="#what-this-test-does-not-cover">What this test does not cover</a></li>
@@ -162,7 +162,7 @@ idempotence on
 <p>My reading of that, which the test cannot prove because the two copies are identical: the frozen broker's socket still held the first request, the broker processed it when it resumed, and librdkafka's retry on the new connection wrote the second copy.</p>
 <p><strong>With <code>EnableIdempotence = true</code>, there was one copy</strong>, and <code>ProduceAsync</code> returned its real offset. Idempotent producers number their messages, so the broker can drop the retry as a duplicate. Without idempotence it has no way to recognise it.</p>
 
-<h2 id="10-second-timeout-notpersisted-but-the-message">10-second timeout: "NotPersisted", but the message is in the topic</h2>
+<h2 id="10-second-timeout-notpersisted-but-the-message">Local_MsgTimedOut after a 10-second timeout: "NotPersisted", but the message is in the topic</h2>
 <pre><code>idempotence off
   ProduceAsync:         threw ProduceException after 11.0 s
                         Error.Code=Local_MsgTimedOut, IsFatal=False

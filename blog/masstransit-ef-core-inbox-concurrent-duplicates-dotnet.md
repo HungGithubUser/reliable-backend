@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 - Updated: 2026-12-25
 - Tested: Measured with a RabbitMQ and PostgreSQL Testcontainers test
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html
-- Summary: Two copies at the same time ran the consumer once, but the losing copy failed and went to _error. UseMessageRetry before the EF Core outbox fixes it.
+- Summary: Two copies at the same time: the consumer ran once, the other copy failed with 40001 or 23505 and went to _error. UseMessageRetry before the outbox fixes it.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 21 December 2026 · Measured with [a RabbitMQ and PostgreSQL Testcontainers test](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/MassTransitOutbox.Tests/MassTransitInboxConcurrentDuplicateTests.cs)
 
@@ -16,7 +16,7 @@ MassTransit's Entity Framework Core inbox drops a duplicate that arrives after t
 **It is not skipped. The consumer runs once, but the losing copy fails, and without a retry it ends in `_error`, although the message was processed.**
 
 - **Copies that arrive together:** the loser fails on the insert of the inbox row, with [`23505`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#together).
-- **A copy that arrives while the consumer runs:** it waits for the lock and then fails with [`40001`](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#during).
+- **A copy that arrives while the consumer runs:** it waits for the lock and then fails with [`40001`, "could not serialize access due to concurrent update"](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#during).
 
 The fix is a message retry on the endpoint, configured before `UseEntityFrameworkOutbox`. With `UseMessageRetry(r => r.Interval(5, TimeSpan.FromMilliseconds(500)))`, [the losing copy was skipped on its third attempt](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#retry) and nothing went to `_error`. That is enough for up to three copies at once; [more copies need more retries](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-ef-core-inbox-concurrent-duplicates-dotnet.html#what-to-do).
 
@@ -86,7 +86,7 @@ That is consistent with the source: both ran the lock query before either had in
 
 **Timing.** With two copies, the loser failed 0.01 seconds after it came in, at about the moment the winner's consumer started. With three copies, both losers failed at the same moment, 0.26 to 0.33 seconds after they came in, within 0.01 seconds of the winner's consumer starting. In one of the three runs the poll caught both of them waiting on the winner's `INSERT INTO "InboxState"`. That fits how PostgreSQL handles a unique index: the second insert waits for the first transaction to commit, then fails. Why the first insert took that long in this case only, I do not know; it was the first case to run in each test run.
 
-## 3. A copy that arrives during the consumer: it waits, then `40001`
+## 3. A copy that arrives during the consumer: it waits, then "could not serialize access" (`40001`)
 
 When copy 2 came in, within 0.01 seconds after the consumer had started on copy 1, the row was already there. So copy 2's lock query found it, and blocked on copy 1's lock. The poll saw one session waiting on `SELECT *, xmin FROM "InboxState" ... FOR UPDATE` for 39, 38 and 38 polls in the three runs, about the length of the consumer.
 

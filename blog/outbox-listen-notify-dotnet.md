@@ -123,6 +123,8 @@ A firewall can cut an idle connection without closing it. I tested that with a p
 
 Npgsql's `Keepalive=30` did not help, because each 5 s wait ends before a keepalive is due. With `Keepalive=2` on the listening connection, `WaitAsync` threw after 4 s, and a relay that catches this can reconnect.
 
+The relay's own queries can hang too. When PostgreSQL stops answering, a command with Npgsql 10's default settings [fails after 60 seconds, not 30](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html).
+
 ## Checklist
 
 - [ ]  You measured your relay's commit-to-publish latency.

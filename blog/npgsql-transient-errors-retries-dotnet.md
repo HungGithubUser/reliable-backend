@@ -7,7 +7,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/npgsq
 - Updated: 2026-12-25
 - Tested: Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers)
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/npgsql-transient-errors-retries-dotnet.html
-- Summary: Deadlocks, serialization failures and killed connections are transient; statement_timeout is not. Retry the whole transaction, or you get 25P02.
+- Summary: Npgsql 10 calls 40001, 40P01 and 57P01 transient, but not 57014 (statement_timeout) or 23505. The full list of codes, and why to retry the whole transaction.
 
 [Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/en.html), .NET backend engineer, available for part-time work and fixed-price reviews · 16 December 2026 · Tested with Npgsql 10.0.4 on PostgreSQL 17 (Testcontainers) · [the tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs)
 
@@ -19,7 +19,7 @@ A .NET service on PostgreSQL usually has a retry somewhere: a Polly policy, or E
 
 I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/TransientErrorTests.cs). The unknown commit is simulated there, by running the same insert twice. The two samples below ran in a separate test, where the connection was really cut during the commit (the first without the token on its last line, which I tested on its own).
 
-## What IsTransient says, tested
+## Which error codes IsTransient covers
 
 | Failure | What Npgsql throws | IsTransient |
 |---|---|---|
@@ -34,6 +34,7 @@ I tested this on real PostgreSQL 17 with Npgsql 10, in [six tests](https://githu
 The rules are short enough to read in the source:
 
 - A `PostgresException` is transient for a [fixed list of SQLSTATE codes](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/PostgresException.cs#L205-L238): mainly deadlocks, serialization failures, lock timeouts, shutdowns and connection errors. A full disk (53100) and too many connections (53300) are on it too. A write on a read-only standby after a failover (25006) is not, so [it needs its own fix](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html#what-to-do).
+- The full list in Npgsql 10.0.4: 08000, 08001, 08003, 08004, 08006, 08007, 40001, 40P01, 53000, 53100, 53200, 53300, 53400, 55000, 55006, 55P03, 57P01, 57P02, 57P03, 57P05, 58000, 58030. I read it in the source and tested only 40001, 40P01 and 57P01.
 - Any other `NpgsqlException` is transient when it [wraps an `IOException`, `SocketException` or `TimeoutException`](https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/NpgsqlException.cs#L45-L46).
 - EF Core's Npgsql provider retries on exactly that, [plus a bare `TimeoutException`](https://github.com/npgsql/efcore.pg/blob/v10.0.1/src/EFCore.PG/Storage/Internal/NpgsqlTransientExceptionDetector.cs). So it does not retry the `ObjectDisposedException` that [a bug in Npgsql 10.0.2](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-after-postgresql-restart.html) can cause after a restart. Update to 10.0.4 or later.
 

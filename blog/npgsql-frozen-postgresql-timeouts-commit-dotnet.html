@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Npgsql timeout takes 60 seconds, not 30: frozen PostgreSQL</title>
-<meta name="description" content="On a frozen server, an Npgsql 10 command fails after Command Timeout plus twice Timeout, 60 s by default. A COMMIT that timed out may have committed.">
+<title>Npgsql "Timeout during reading attempt": slow or frozen?</title>
+<meta name="description" content="With default settings, a command that fails after 30 seconds most likely hit a slow query or a lock. After 60 seconds, suspect the server or the network.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/npgsql-frozen-postgresql-timeouts-commit-dotnet.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
@@ -90,6 +90,7 @@
   <article>
   <h1>Npgsql when PostgreSQL stops answering: a 30-second timeout that takes 60 seconds, and a COMMIT that failed but committed</h1>
   <p class="meta"><a href="../en.html?utm_source=blog&amp;utm_campaign=byline" data-goatcounter-click="byline/npgsql-frozen-postgresql-timeouts-commit-dotnet">Duong Quang Hung</a>, .NET backend engineer, available for part-time work and fixed-price reviews · 17 December 2026 · Measured with <a href="https://github.com/HungGithubUser/reliable-orders/blob/main/tests/Orders.Tests/FrozenDatabaseTests.cs">a PostgreSQL Testcontainers test</a></p>
+<p><strong>Do you see <code>Exception while reading from stream</code> with <code>Timeout during reading attempt</code> inside? Look at how long that one command took, without retries.</strong> With the default settings, about 30 seconds most likely means a slow query or a lock. About 60 seconds points to the server or the network. <a href="#slow-or-frozen">How to tell them apart</a>.</p>
 <p>What does Npgsql do when PostgreSQL does not crash, but stops <em>answering</em>? That happens in a network partition, a hung VM, or a failover that stalls: the TCP connection stays open and nothing comes back. I froze PostgreSQL 17 with <code>docker pause</code> and measured Npgsql 10.0.4:</p>
 <ul>
 <li><strong><a href="#timeout">The wait is longer than your timeout.</a></strong> A command fails after <code>Command Timeout</code> plus twice <code>Timeout</code>. With the defaults that is 60 seconds, not 30.</li>
@@ -121,7 +122,7 @@ Pooled: Open took 0.000 s during the freeze; the query failed; after recovery th
 <p>The documentation does not explain this, but <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs">the Npgsql source</a> does. When the command timeout expires, Npgsql tries to cancel the query the PostgreSQL way: it opens a <em>second</em> connection and sends a cancel request on it. Opening that connection is bounded by <code>Timeout</code>. Against a frozen server, the TCP connect succeeds and the encryption handshake hangs.</p>
 <p>With <code>GSS Encryption Mode=Prefer</code>, the default, Npgsql then tries once more without GSS encryption, with a new full <code>Timeout</code>. Only after that does it give up and break the connection. This second attempt came with Npgsql 10: the 9.0.4 source has one attempt, and 11.0.0 still has two. I measured only Npgsql 10.</p>
 <p>The measurements match: disabling either GSS encryption or SSL removed the retry, and the COMMIT failed after 18 seconds (3 + 15).</p>
-<h3>Slow query or frozen server? Look at the time</h3>
+<h3 id="slow-or-frozen">"Timeout during reading attempt": slow query or frozen server?</h3>
 <p>Both give the same error: <code>Exception while reading from stream</code>, with <code>Timeout during reading attempt</code> inside. The time usually tells them apart (the slow case is <a href="https://github.com/npgsql/npgsql/blob/v10.0.4/src/Npgsql/Internal/NpgsqlConnector.cs#L1809-L1820">from the source</a>, I did not time it). Look at one command that had not returned any rows yet, not at a whole request with its retries:</p>
 <ul>
 <li><strong>About <code>Command Timeout</code>, 30 seconds by default:</strong> most likely the query was slow or waited for a lock. The server cancelled it, and the connection stays usable. If the query does not stop within <code>Cancellation Timeout</code> (2 seconds by default), Npgsql closes the connection. One exception: a host that refuses new connections also fails this fast.</li>
