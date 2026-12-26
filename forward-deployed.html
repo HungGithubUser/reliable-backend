@@ -91,7 +91,7 @@
   <h1>Your AI feature will soon write to a real system. Check what happens when it goes wrong</h1>
   <p class="lead">I read and test the .NET or TypeScript code between one AI feature and one older system. One week, €450 fixed, a written report. No useful findings, no fee.</p>
   <p><a class="cta" href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A" data-goatcounter-click="fde/cta-top">Ask for a check</a> <a class="cta2" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a></p>
-  <p class="small" style="margin:10px 0 0">Or write to hungduong150698@gmail.com. I reply to every email within one working day.</p>
+  <p class="small" style="margin:10px 0 0">Or write to hungduong150698@gmail.com. I reply to every email within one working day.<br>Not ready to order? <a href="mailto:hungduong150698@gmail.com?subject=Free%20first%20look%20at%20one%20file&body=Hi%20Hung%2C%0A%0AI%20attach%20the%20file%20that%20calls%20the%20other%20system.%20I%20may%20share%20it%2C%20and%20it%20has%20no%20names%20or%20secrets.%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0A" data-goatcounter-click="fde/free-top">Send me the one file that calls the other system</a>. You get a short written reply within 3 working days, free, up to 4 a month.</p>
   <div class="who"><img src="hung.jpg" alt="Duong Quang Hung" width="64" height="64"><div><b>You work with me directly.</b> Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. <a href="en.html">More about me</a></div></div>
 
   <h2>What goes wrong</h2>
@@ -102,6 +102,15 @@
     <tr><td>The old system saves the order, but its answer never arrives</td><td>Without the protection: 2 orders in 50 of 50 forced runs. With it: 1 order in 50 of 50</td></tr>
     <tr><td>The same email arrives twice, or the program stops halfway</td><td>Without the protection: 11 orders from one email that arrived 11 times, and a lost order when the program was stopped before sending. With it: 1 order each time. 50 forced runs of each</td></tr>
   </table>
+
+  <p><b>What one finding looks like.</b> This one is from the same demo, with one protection taken out:</p>
+  <table>
+    <tr><td><b>What</b></td><td>The old system can answer "OK" and put an error behind it. The code reads only the "OK"</td></tr>
+    <tr><td><b>Impact</b></td><td>The order is marked as entered, but the old system never saved it. Nobody gets a message</td></tr>
+    <tr><td><b>Evidence</b></td><td>A test that forces this answer: the order was lost in 50 of 50 runs. With the fix, a person got the email in 50 of 50</td></tr>
+    <tr><td><b>Fix</b></td><td>Read the whole answer. If it is not exactly "OK" and an order number, give the email to a person</td></tr>
+  </table>
+  <p>In your report, each finding also has a severity and the hours to fix it.</p>
 
   <h2>Do you need this at all?</h2>
   <p><b>No, if:</b></p>
@@ -125,11 +134,13 @@
       <li><b>I try to break the riskiest part.</b> Serious findings get a failing test where your setup allows it, otherwise a step-by-step scenario. Tests use saved or invented AI answers, so they need no key to your AI service.</li>
       <li><b>You get the report:</b> a one-table summary, each finding with its severity and smallest fix, and a fix list estimated in hours. Then a 30-minute walkthrough call.</li>
     </ol>
-    <p><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Going live soon? Ask me for the first possible start date. The time counts from the date we agree, once I can open your code.</p>
+    <p><b>No useful findings, no fee.</b> If the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Going live soon? Put the date in your mail. I answer with the first possible start date, and I tell you if the report would come too late. The time counts from the date we agree, once I can open your code.</p>
     <p class="muted" style="margin:8px 0 14px">Want the fixes done too? €40/hour, scoped from the report.</p>
     <a class="cta" href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A" data-goatcounter-click="fde/cta-price">Ask for a check</a>
   </div>
   <p><b>Free first step:</b> send me the one file that calls the other system. Within 3 working days you get a short written reply with the failure cases I see in it. Up to 4 a month, counted with <a href="review.html#free">my other free looks</a>. Send only code you may share, without names and secrets.</p>
+
+  <details><summary>Does someone else decide? Copy this text for them</summary><p>I would like an outside check of the code between our AI feature and the system it writes to: what happens when an answer is wrong, late, lost or repeated. It takes one week (two weeks without AI tools) and costs €450, invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. We get a written report: each finding with its severity and the smallest fix, and a fix list estimated in hours. From us it needs a 30-minute call to start, read-only access to the code and configuration, and a 30-minute call at the end. It needs no production data. The reviewer is Duong Quang Hung, a .NET backend engineer who works from Vietnam, will sign an NDA, and uses AI tools on our code only if we say yes first. It is a new service, without clients to name yet: https://hunggithubuser.github.io/reliable-backend/forward-deployed.html</p></details>
 
   <h2>What I can show</h2>
   <p>This is a new service, so I have no client to name for it. Check my own projects instead. They are made with AI tools and are not client work:</p>

@@ -9,7 +9,8 @@ I read and test the .NET or TypeScript code between one AI feature and one older
 
 [Ask for a check](mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A) [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH)
 
-Or write to hungduong150698@gmail.com. I reply to every email within one working day.
+Or write to hungduong150698@gmail.com. I reply to every email within one working day.  
+Not ready to order? [Send me the one file that calls the other system](mailto:hungduong150698@gmail.com?subject=Free%20first%20look%20at%20one%20file&body=Hi%20Hung%2C%0A%0AI%20attach%20the%20file%20that%20calls%20the%20other%20system.%20I%20may%20share%20it%2C%20and%20it%20has%20no%20names%20or%20secrets.%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0A). You get a short written reply within 3 working days, free, up to 4 a month.
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
@@ -24,6 +25,16 @@ I built an example: an AI reads order emails, and code enters the orders in an o
 | The AI's answer looks fine, but is wrong | 30 invented emails, read three times by one model: one order was entered wrongly in one of the three runs, none was lost. Each time, 19 to 21 emails went to a person |
 | The old system saves the order, but its answer never arrives | Without the protection: 2 orders in 50 of 50 forced runs. With it: 1 order in 50 of 50 |
 | The same email arrives twice, or the program stops halfway | Without the protection: 11 orders from one email that arrived 11 times, and a lost order when the program was stopped before sending. With it: 1 order each time. 50 forced runs of each |
+
+**What one finding looks like.** This one is from the same demo, with one protection taken out:
+
+| **What** | The old system can answer "OK" and put an error behind it. The code reads only the "OK" |
+|---|---|
+| **Impact** | The order is marked as entered, but the old system never saved it. Nobody gets a message |
+| **Evidence** | A test that forces this answer: the order was lost in 50 of 50 runs. With the fix, a person got the email in 50 of 50 |
+| **Fix** | Read the whole answer. If it is not exactly "OK" and an order number, give the email to a person |
+
+In your report, each finding also has a severity and the hours to fix it.
 
 ## Do you need this at all?
 
@@ -49,13 +60,17 @@ Two weeks if you do not want AI tools used on your code. One AI feature, one sys
 3. **I try to break the riskiest part.** Serious findings get a failing test where your setup allows it, otherwise a step-by-step scenario. Tests use saved or invented AI answers, so they need no key to your AI service.
 4. **You get the report:** a one-table summary, each finding with its severity and smallest fix, and a fix list estimated in hours. Then a 30-minute walkthrough call.
 
-**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Going live soon? Ask me for the first possible start date. The time counts from the date we agree, once I can open your code.
+**No useful findings, no fee.** If the report contains nothing you think is worth acting on, tell me why and you do not pay. You are invoiced after delivery. Going live soon? Put the date in your mail. I answer with the first possible start date, and I tell you if the report would come too late. The time counts from the date we agree, once I can open your code.
 
 Want the fixes done too? €40/hour, scoped from the report.
 
 [Ask for a check](mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%3A%20%0AWhen%20it%20goes%20live%3A%20%0A)
 
 **Free first step:** send me the one file that calls the other system. Within 3 working days you get a short written reply with the failure cases I see in it. Up to 4 a month, counted with [my other free looks](https://hunggithubuser.github.io/reliable-backend/review.html#free). Send only code you may share, without names and secrets.
+
+**Does someone else decide? Copy this text for them**
+
+I would like an outside check of the code between our AI feature and the system it writes to: what happens when an answer is wrong, late, lost or repeated. It takes one week (two weeks without AI tools) and costs €450, invoiced after we have the report. If nothing in the report is worth acting on, we do not pay. We get a written report: each finding with its severity and the smallest fix, and a fix list estimated in hours. From us it needs a 30-minute call to start, read-only access to the code and configuration, and a 30-minute call at the end. It needs no production data. The reviewer is Duong Quang Hung, a .NET backend engineer who works from Vietnam, will sign an NDA, and uses AI tools on our code only if we say yes first. It is a new service, without clients to name yet: https://hunggithubuser.github.io/reliable-backend/forward-deployed.html
 
 ## What I can show
 
