@@ -3,67 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sửa lỗi phần mềm và lập trình backend .NET · Reliable Backend</title>
-<meta name="description" content="Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: mình tìm nguyên nhân và sửa. Mình cũng nhận viết API, microservice .NET, kết nối hệ thống và tích hợp AI. Làm từ xa.">
+<title>Kiểm tra tích hợp AI, sửa lỗi phần mềm backend · Reliable Backend</title>
+<meta name="description" content="AI tự nhập đơn hay sửa dữ liệu trong phần mềm của bạn? Mình kiểm tra khi AI đọc sai hoặc hệ thống không trả lời thì chuyện gì xảy ra. Mình cũng tìm và sửa lỗi: đơn bị trùng, dữ liệu bị mất.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/index.md">
 <link rel="alternate" hreflang="vi" href="https://hunggithubuser.github.io/reliable-backend/">
 <link rel="alternate" hreflang="en" href="https://hunggithubuser.github.io/reliable-backend/en.html">
 <link rel="alternate" hreflang="x-default" href="https://hunggithubuser.github.io/reliable-backend/en.html">
-<meta property="og:title" content="Sửa lỗi phần mềm và lập trình backend .NET · Reliable Backend">
-<meta property="og:description" content="Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: mình tìm nguyên nhân và sửa. Mình cũng nhận viết API, microservice .NET, kết nối hệ thống và tích hợp AI. Làm từ xa.">
+<meta property="og:title" content="Kiểm tra tích hợp AI, sửa lỗi phần mềm backend · Reliable Backend">
+<meta property="og:description" content="AI tự nhập đơn hay sửa dữ liệu trong phần mềm của bạn? Mình kiểm tra khi AI đọc sai hoặc hệ thống không trả lời thì chuyện gì xảy ra. Mình cũng tìm và sửa lỗi: đơn bị trùng, dữ liệu bị mất.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/">
 <meta property="og:locale" content="vi_VN">
-<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-order-emails.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta property="og:image:alt" content="30 email đặt hàng tự nghĩ ra, AI đọc ba lần: một đơn sai lọt qua.">
 <meta name="twitter:card" content="summary_large_image">
 
 <style>
-  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  :root { color-scheme:light dark; --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --card:#fff; --on-accent:#fff; --good:#1a7f4b; --bad:#b3261e; }
+  @media (prefers-color-scheme:dark) { :root { --ink:#e6e9ed; --muted:#a3adb8; --line:#333b45; --accent:#7ab8f5; --bg:#14181d; --card:#1c2229; --on-accent:#0d1a27; --good:#6fd3a0; --bad:#ff9c93; } }
   * { box-sizing:border-box; }
   body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  main { max-width:760px; margin:0 auto; padding:32px 24px 80px; }
   h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
   h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  p.lead { font-size:1.15rem; line-height:1.5; margin:0 0 10px; }
+  p.terms { margin:0 0 16px; color:var(--muted); }
   a { color:var(--accent); }
-  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .cta { display:inline-block; background:var(--accent); color:var(--on-accent); padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
   .offers { display:grid; gap:14px; }
-  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
-  .offer b { display:block; margin-bottom:4px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:var(--card); }
+  .offer h3 { font-size:1.05rem; line-height:1.35; margin:0 0 4px; }
+  .offer p { margin:0 0 6px; }
   .offer .price { color:var(--muted); font-size:.95rem; }
-  ul { padding-left:20px; }
+  .small { color:var(--muted); font-size:.95rem; }
+  .photo { border-radius:50%; float:right; margin:0 0 12px 18px; }
+  .demo { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px; padding:14px 18px; background:var(--card); margin:20px 0 0; }
+  .demo p { margin:0 0 8px; }
+  .demo .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 10px; }
+  .demo .two div { border:1px solid var(--line); border-radius:8px; padding:8px 12px; line-height:1.4; }
+  .demo .two span { display:block; color:var(--muted); font-size:.875rem; }
+  .demo .good b { color:var(--good); } .demo .bad b { color:var(--bad); }
+  .demo .small { margin:6px 0 0; font-size:.9rem; line-height:1.45; }
+  ul, ol { padding-left:20px; }
   li { margin:6px 0; }
   .stack { color:var(--muted); font-size:.95rem; }
-  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
-  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
-  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
-  /* fix-layout */
-  main .brand a { display:inline-block; padding:3px 0; }
-  main .code button { font-size:.875rem; }
-  main th code, main td code { font-size:.96em; }
-  main .post-list .tech, main .post-list .when { font-size:.875rem; }
-  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
-  @media (max-width:480px) {
-    main blockquote { margin-left:12px; margin-right:0; }
-    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
-    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
-    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
-  }
-  /* end fix-layout */
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; overflow-wrap:anywhere; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:24px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0 16px; }
+  .brand nav { display:flex; flex-wrap:wrap; gap:0 16px; }
+  .brand nav a { display:inline-block; padding:4px 0; font-weight:500; font-size:.9rem; letter-spacing:0; color:var(--muted); }
+  @media (max-width:480px) { main { padding:18px 20px 64px; } .brand { margin-bottom:14px; } h1 { font-size:1.6rem; } p.lead { font-size:1.05rem; } .photo { width:64px; height:64px; } .demo { padding:12px 14px; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand"><span>RELIABLE BACKEND</span><a class="lang" href="en.html">English: services, prices</a></div>
-  <h1>Tìm và sửa lỗi phần mềm: đơn hàng bị trùng, dữ liệu bị mất.</h1>
-  <p class="lead">Khách bị trừ tiền hai lần, đơn hàng biến mất, lỗi lúc có lúc không: bạn chỉ cần kể chuyện gì đang xảy ra, không cần biết nguyên nhân. Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code.</p>
-  <p><b>Công ty bạn cần người làm backend .NET?</b> Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa, 15–20 giờ mỗi tuần, vào buổi tối và cuối tuần. Mình không nhận làm toàn thời gian.</p>
-  <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20h%E1%BB%97%20tr%E1%BB%A3%20ph%E1%BA%A7n%20m%E1%BB%81m&body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AV%E1%BA%A5n%20%C4%91%E1%BB%81%20%C4%91ang%20g%E1%BA%B7p%20ho%E1%BA%B7c%20vi%E1%BB%87c%20c%E1%BA%A7n%20l%C3%A0m%3A%20%0AK%E1%BA%BFt%20qu%E1%BA%A3%20mong%20mu%E1%BB%91n%3A%20%0AN%E1%BA%BFu%20l%C3%A0%20l%E1%BB%97i%2C%20l%C3%BAc%20n%C3%A0o%20c%C5%A9ng%20b%E1%BB%8B%20hay%20ch%E1%BB%89%20th%E1%BB%89nh%20tho%E1%BA%A3ng%3A%20%0APh%E1%BA%A7n%20m%E1%BB%81m%20vi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20%28n%E1%BA%BFu%20bi%E1%BA%BFt%29%3A%20%0A" data-goatcounter-click="contact/index-mail">Gửi email kể việc bạn cần</a>
-  <p style="margin-top:10px;color:#555;font-size:.95em">hungduong150698@gmail.com. Mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.</p>
+  <div class="brand"><span>RELIABLE BACKEND</span><nav aria-label="Trang"><a href="#sua-loi">Sửa lỗi backend</a><a href="blog/">Blog</a><a class="lang" hreflang="en" href="en.html">English</a></nav></div>
+  <img class="photo" src="hung.jpg" alt="Dương Quang Hưng" width="96" height="96"><h1>Mình kiểm tra: khi có sự cố, AI làm gì với đơn hàng và dữ liệu của bạn?</h1>
+  <p class="lead">AI của bạn tự nhập đơn, đặt lịch hay sửa tồn kho trong phần mềm của bạn? Nếu AI đọc sai, hoặc phần mềm trả lời chậm hay không trả lời, thì chuyện gì xảy ra?</p>
+  <p class="terms">Cho công ty nhỏ và lập trình viên của họ. Bạn nhận báo cáo rồi mới trả tiền; không có gì đáng sửa thì không phải trả.</p>
+  <a class="cta" href="mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20ki%E1%BB%83m%20tra%20AI&amp;body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AAI%20%C4%91ang%20l%C3%A0m%20vi%E1%BB%87c%20g%C3%AC%3A%20%0AAI%20ghi%20v%C3%A0o%20ph%E1%BA%A7n%20m%E1%BB%81m%20n%C3%A0o%3A%20%0AVi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20(n%E1%BA%BFu%20bi%E1%BA%BFt)%3A%20%0AKhi%20n%C3%A0o%20b%E1%BA%AFt%20%C4%91%E1%BA%A7u%20d%C3%B9ng%20th%E1%BA%ADt%3A%20%0A%0AHo%E1%BA%B7c%20l%E1%BB%97i%20%C4%91ang%20g%E1%BA%B7p%3A%20%0A" data-goatcounter-click="contact/index-mail">Gửi email cho mình</a>
+  <p class="small" style="margin:10px 0 0">Mình cần bản sao code .NET hoặc TypeScript, không cần dữ liệu thật. <b>Lỗi thường, đơn bị trùng, hay cần người làm backend?</b> <a href="#sua-loi" data-goatcounter-click="backend/index">Mình cũng nhận</a>.</p>
+  <div class="demo">
+    <p><b>Xem thử.</b> Khách viết: “cho mình 500 thùng giấy vệ sinh” (dịch từ tiếng Anh). Bình thường nhiều nhất là 20.</p>
+    <div class="two">
+      <div class="good"><span>Có bước “nhiều hơn mọi khi?”</span><b>Có người xem trước</b></div>
+      <div class="bad"><span>Không có bước đó</span><b>Đặt luôn 500 thùng</b></div>
+    </div>
+    <p><a hreflang="en" href="blog/try-ai-order-emails.html" data-goatcounter-click="try/index-top"><b>Tự tắt thử một bước</b></a> với chín email mẫu (tiếng Anh).</p>
+    <p class="small">Bản demo của mình, làm cùng công cụ AI, không phải việc cho khách. Một trong chín email vẫn thành đơn sai dù có đủ các bước.</p>
+  </div>
+  <p class="small">Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code. hungduong150698@gmail.com, mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.</p>
+
+  <h2>Việc với AI</h2>
+  <div class="offers">
+    <div class="offer"><h3>Kiểm tra một tích hợp AI</h3><p>Một tính năng AI, một phần mềm mà nó ghi vào, và phần code .NET hoặc TypeScript ở giữa. Mình thử: AI trả lời sai, hệ thống chậm, yêu cầu bị gửi lại, chương trình dừng giữa chừng. Bạn nhận báo cáo nêu rõ từng điểm cần sửa. <a hreflang="en" href="sample-ai-check.html" data-goatcounter-click="sample/index-ai-check">Xem báo cáo mẫu</a> (tiếng Anh).</p><div class="price">Giá cho khách ở Việt Nam: 400.000–500.000 VND/giờ; mình báo giá cụ thể trước khi làm.</div></div>
+    <div class="offer"><h3>Kết nối hệ thống và tích hợp AI</h3>Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn. AI trả lời sai thì chuyện gì xảy ra? <a hreflang="en" href="blog/try-ai-order-emails.html" data-goatcounter-click="try/index">Thử với chín email đặt hàng mẫu</a> (tiếng Anh).<div class="price">Từ 3.000.000 VND cho một tích hợp nhỏ</div></div>
+  </div>
+
+  <h2 id="sua-loi">Sửa lỗi và làm backend</h2>
+  <p>Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: bạn chỉ cần kể chuyện gì đang xảy ra, không cần biết nguyên nhân.</p>
   <p><b>Khách báo bị trừ tiền hai lần?</b> Khoan trả lại tiền. Bạn xem tiền vào thật mấy lần đã: mở trang quản lý của cổng thanh toán (VNPay, MoMo, Stripe...), còn khách chuyển khoản thì xem tài khoản ngân hàng của shop.</p>
   <ul>
     <li>Vào hai lần cho cùng một đơn, chưa trả lại lần nào: trả lại một lần. Nếu khách đã khiếu nại với ngân hàng, hỏi cổng thanh toán trước khi trả.</li>
@@ -71,13 +91,11 @@
   </ul>
   <p><a hreflang="en" href="blog/charged-or-emailed-twice.html">Hướng dẫn từng bước</a> (tiếng Anh).</p>
   <p>Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails, Node.js/TypeScript và cơ sở dữ liệu PostgreSQL. Không rõ phần mềm của bạn viết bằng gì? Cứ hỏi mình. Mình không nhận phần mềm y tế, ví dụ của bệnh viện hay phòng khám.</p>
-
-  <h2>Dịch vụ</h2>
   <div class="offers">
-    <div class="offer"><b>Tìm và sửa lỗi, kiểm tra cả hệ thống</b>Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. <a href="sample-review.html" data-goatcounter-click="sample/index">Xem báo cáo mẫu</a> (tiếng Anh).<div class="price">Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, đã gồm công tìm nguyên nhân; việc khác 400.000–500.000 VND/giờ. Lỗi lúc có lúc không, hoặc liên quan đến nhiều hệ thống, thì giá cao hơn; mình báo giá cụ thể trước khi làm.</div></div>
-    <div class="offer"><b>Kết nối hệ thống và tích hợp AI</b>Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn. AI trả lời sai thì chuyện gì xảy ra? <a hreflang="en" href="blog/try-ai-order-emails.html" data-goatcounter-click="try/index">Thử với chín email đặt hàng mẫu</a> (tiếng Anh).<div class="price">Từ 3.000.000 VND cho một tích hợp nhỏ</div></div>
-    <div class="offer"><b>Xây dựng API và microservice</b>ASP.NET Core, PostgreSQL / SQL Server, triển khai trên AWS hoặc Docker. Có test và tài liệu bàn giao.<div class="price">Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút (<a href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call-vi">đặt lịch</a>)</div></div>
+    <div class="offer"><h3>Tìm và sửa lỗi, kiểm tra cả hệ thống</h3>Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. <a href="sample-review.html" data-goatcounter-click="sample/index">Xem báo cáo mẫu</a> (tiếng Anh).<div class="price">Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, đã gồm công tìm nguyên nhân; việc khác 400.000–500.000 VND/giờ. Lỗi lúc có lúc không, hoặc liên quan đến nhiều hệ thống, thì giá cao hơn; mình báo giá cụ thể trước khi làm.</div></div>
+    <div class="offer"><h3>Xây dựng API và microservice</h3>ASP.NET Core, PostgreSQL / SQL Server, triển khai trên AWS hoặc Docker. Có test và tài liệu bàn giao.<div class="price">Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút (<a href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call-vi">đặt lịch</a>)</div></div>
   </div>
+  <p><b>Công ty bạn cần người làm backend .NET?</b> Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa, 15–20 giờ mỗi tuần, vào buổi tối và cuối tuần. Mình không nhận làm toàn thời gian.</p>
 
   <h2>Kinh nghiệm tiêu biểu</h2>
   <p>Dịch vụ này còn mới nên mình chưa có đánh giá của khách hàng. Trước khi liên hệ, bạn có thể xem <a href="sample-review.html" data-goatcounter-click="sample/index-proof">báo cáo mẫu</a> (tiếng Anh) và mã nguồn mở bên dưới.</p>
@@ -85,6 +103,7 @@
     <li><b>Phát hiện gian lận hoàn tiền</b> (Thoughtworks, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.</li>
     <li><b>Đặt và huỷ xe</b> (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.</li>
     <li><b>Từ monolith hướng tới microservices</b> (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.</li>
+    <li><b>Dùng AI chuyển dữ liệu đặt vé máy bay thành dữ liệu có cấu trúc</b> (Ascenda): mình phụ trách dự án này.</li>
     <li><b>Mã nguồn mở:</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>, ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.</li>
   </ul>
   <p class="stack">C# · .NET · ASP.NET Core · EF Core · Ruby on Rails · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes</p>
@@ -115,6 +134,8 @@
 
   <h2>Bài viết kỹ thuật</h2>
   <ul>
+    <li><a hreflang="en" href="blog/ai-agent-old-order-system-dotnet.html">Đặt AI trước một hệ thống đơn hàng cũ, rồi làm hỏng theo 10 cách</a> (tiếng Anh)</li>
+    <li><a hreflang="en" href="blog/claude-models-double-charge.html">Bốn mô hình Claude viết cùng một dịch vụ thanh toán: bản nào trừ tiền hai lần?</a> (tiếng Anh)</li>
     <li><a href="blog/forward-deployed-engineer-la-gi.html">Forward deployed engineer là gì? Đếm thử 262 tin tuyển dụng</a>: chỉ một tin nhắc đến C#, và dev .NET nên làm gì trước.</li>
     <li><a lang="en" href="blog/outbox-commit-order-postgresql.html">The outbox relay that silently skips messages</a> (tiếng Anh): vì sao relay đọc theo "id lớn hơn id cuối" bỏ sót message trong PostgreSQL, và ba cách sửa có test chứng minh.</li>
     <li><a lang="en" href="blog/kafka-parallel-consumer-dotnet.html">Per-key parallel Kafka consumers in .NET</a> (tiếng Anh): xử lý song song theo key, nhanh hơn 20 lần trên một partition mà vẫn giữ thứ tự và không mất offset.</li>

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blog: Kafka, RabbitMQ and PostgreSQL reliability in .NET</title>
-<meta name="description" content="Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.">
+<title>Blog: AI integrations tested, and .NET backend reliability</title>
+<meta name="description" content="What an AI does to orders and payments when it is wrong, slow or repeated, tested. Also Kafka, RabbitMQ, EF Core and PostgreSQL in .NET, by symptom.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/index.md">
 <link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
-<meta property="og:title" content="Blog: Kafka, RabbitMQ and PostgreSQL reliability in .NET">
-<meta property="og:description" content="Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.">
+<meta property="og:title" content="Blog: AI integrations tested, and .NET backend reliability">
+<meta property="og:description" content="What an AI does to orders and payments when it is wrong, slow or repeated, tested. Also Kafka, RabbitMQ, EF Core and PostgreSQL in .NET, by symptom.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/">
 <meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
@@ -80,14 +80,28 @@
 <main>
   <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
   <h1>Blog</h1>
-  <p class="lead">Practical notes on making .NET backends reliable. Every example is runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. Follow new posts by <a href="feed.xml">RSS</a> or <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/blog-index">email</a> (one short email per new article, unsubscribe any time).</p>
-  <p><b>Is this happening in your own system?</b> Send me one consumer or handler and I reply in writing within 3 working days, free. <a href="../review.html?utm_source=blog&amp;utm_campaign=blog-index#free" data-goatcounter-click="free/blog-index">How the free first look works</a> · <a href="../en.html" data-goatcounter-click="services/blog-index">All services and prices</a> · <a href="../bugfix.html" data-goatcounter-click="bugfix/blog-index">One bug fixed, from $60</a></p>
+  <p class="lead">What an AI does to orders and payments when it is wrong, slow or repeated: tested, with the code. Below that: .NET backend problems, by symptom.</p>
+  <h2 id="ai" style="margin-top:24px">AI that writes to real systems</h2>
+  <ul class="post-list topics">
+      <li><span class="tech">Interactive</span><a href="try-ai-order-emails.html">Try it: an AI reads nine order emails. Switch one check off and see what gets entered</a> <span class="when">26 Dec 2026</span></li>
+      <li><span class="tech">Tested</span><a href="ai-agent-old-order-system-dotnet.html">An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders</a> <span class="when">25 Dec 2026</span></li>
+      <li><span class="tech">Tested</span><a href="claude-models-double-charge.html">Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6</a> <span class="when">26 Dec 2026</span></li>
+      <li><span class="tech">Tested</span><a href="ai-written-code-in-production.html">30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice</a> <span class="when">23 Dec 2026</span></li>
+      <li><span class="tech">No code</span><a href="forward-deployed-engineer-or-integration-contractor.html">Your AI feature must work with an older system: hire, firm, contractor or nobody? A table, published prices and five questions to ask</a> <span class="when">26 Dec 2026</span></li>
+      <li><span class="tech">Career</span><a href="dotnet-forward-deployed-engineer.html">Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#</a> <span class="when">25 Dec 2026</span></li>
+      <li><span class="tech">Open data</span><a href="fde-adverts-data.html">262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV</a> <span class="when">26 Dec 2026</span></li>
+      <li><span class="tech">Claude Code</span><a href="claude-code-jira-ticket-to-pr.html">Claude Code + Jira: from ticket to pull request, with approval steps</a> <span class="when">25 Dec 2026</span></li>
+  </ul>
+  <p><b>Does your AI write to a real system?</b> Send me the one file that does it and I reply in writing within 3 working days, free. <a href="../forward-deployed.html#free" data-goatcounter-click="fde/blog-index">How it works</a> · <a href="../en.html" data-goatcounter-click="services/blog-index">All services and prices</a></p>
+  <h2 id="backend">.NET backends: lost, repeated and stuck messages</h2>
+  <p>Most examples are runnable in <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a>. Is this happening in your own system? Send me one consumer or handler: <a href="../review.html?utm_source=blog&amp;utm_campaign=blog-index#free" data-goatcounter-click="free/blog-index">how the free first look works</a> · <a href="../bugfix.html" data-goatcounter-click="bugfix/blog-index">One bug fixed, from $60</a></p>
   <nav class="jump" aria-label="Find a post">
     <p><b>What went wrong?</b></p>
     <p><a href="#lost">A message was lost</a><a href="#twice">It ran twice</a><a href="#stuck">Consumer stuck or failing</a><a href="#outage">Broker or database outage</a><a href="#shutdown">Shutdown and deploy</a><a href="#outbox">Outbox</a><a href="#order">Ordering and throughput</a><a href="#database">PostgreSQL writes and locks</a></p>
     <p><b>Or start from the technology:</b> <a href="kafka-dotnet-reliability-guide.html">Kafka</a><a href="rabbitmq-dotnet-reliability-guide.html">RabbitMQ</a><a href="masstransit-dotnet-reliability-guide.html">MassTransit</a><a href="ef-core-postgresql-reliability-guide.html">EF Core and PostgreSQL</a></p>
-    <p><b>Also:</b> <a href="#reviews">Code reviews and test methods</a><a href="#ai">AI-written code</a><a href="#owners">Not a developer?</a></p>
+    <p><b>Also:</b> <a href="#reviews">Code reviews and test methods</a><a href="#ai">AI</a><a href="#newest">Newest posts</a><a href="#owners">Not a developer?</a></p>
   </nav>
+  <p style="margin-top:20px">Follow new posts by <a href="feed.xml">RSS</a> or <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/blog-index">email</a> (one short email per new article, unsubscribe any time).</p>
   <h2 id="newest">Newest posts</h2>
   <ul class="post-list topics" id="newest-list">
       <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
@@ -208,16 +222,6 @@
       <li><span class="tech">Method</span><a href="fixing-reliability-review-findings.html">Fixing review findings: failing test first, then the smallest fix that holds</a> <span class="when">15 Dec 2026</span></li>
       <li><span class="tech">Testing</span><a href="testing-distributed-failure-testcontainers.html">Testcontainers: freeze the broker, replay the duplicates, feed it poison</a> <span class="when">15 Dec 2026</span></li>
   </ul>
-  <h2 id="ai">AI-written code and coding agents</h2>
-  <ul class="post-list topics">
-      <li><span class="tech">Tested</span><a href="ai-written-code-in-production.html">30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice</a> <span class="when">23 Dec 2026</span></li>
-      <li><span class="tech">Claude Code</span><a href="claude-code-jira-ticket-to-pr.html">Claude Code + Jira: from ticket to pull request, with approval steps</a> <span class="when">25 Dec 2026</span></li>
-      <li><span class="tech">Career</span><a href="dotnet-forward-deployed-engineer.html">Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#</a> <span class="when">25 Dec 2026</span></li>
-      <li><span class="tech">Tested</span><a href="ai-agent-old-order-system-dotnet.html">An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders</a> <span class="when">25 Dec 2026</span></li>
-      <li><span class="tech">Interactive</span><a href="try-ai-order-emails.html">Try it: an AI reads nine order emails. Switch one check off and see what gets entered</a> <span class="when">26 Dec 2026</span></li>
-      <li><span class="tech">Open data</span><a href="fde-adverts-data.html">262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV</a> <span class="when">26 Dec 2026</span></li>
-      <li><span class="tech">Tested</span><a href="claude-models-double-charge.html">Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6</a> <span class="when">26 Dec 2026</span></li>
-  </ul>
   <h2 id="owners">Not a developer? For founders and product owners</h2>
   <ul class="post-list topics">
       <li><span class="tech">No code</span><a href="charged-or-emailed-twice.html">Customers charged twice? What to do today, step by step</a> <span class="when">23 Dec 2026</span></li>
@@ -228,7 +232,7 @@
       <li><span class="tech">No code</span><a href="forward-deployed-engineer-or-integration-contractor.html">Your AI feature must work with an older system: hire, firm, contractor or nobody? A table, published prices and five questions to ask</a> <span class="when">26 Dec 2026</span></li>
       <li><span class="tech">Interactive</span><a href="try-ai-order-emails.html">Try it: an AI reads nine order emails. Switch one check off and see what gets entered</a> <span class="when">26 Dec 2026</span></li>
   </ul>
-  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Need help making your .NET message processing reliable? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-index-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Does your AI write to a real system, or does your backend lose data? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-index-mail">Email me</a> · <a href="../en.html">Services</a></footer>
 </main>
 <script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

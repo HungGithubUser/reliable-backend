@@ -3,123 +3,145 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Part-time .NET backend engineer for European teams · Duong Quang Hung</title>
-<meta name="description" content="Duong Quang Hung, .NET backend engineer, formerly a backend lead at Thoughtworks. 15–20 hours a week, 12:00–17:00 CET, €40/hour. One bug fixed from $60, a one-week review €450.">
+<title>AI integration testing for .NET and TypeScript · Duong Quang Hung</title>
+<meta name="description" content="I test what your AI does to your orders and data when something goes wrong: wrong answers, timeouts, repeats. One week, €450 fixed, a written report. Also .NET backend repairs, one bug from $60.">
 <link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/en.html">
 <link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/en.md">
 <link rel="alternate" hreflang="vi" href="https://hunggithubuser.github.io/reliable-backend/">
 <link rel="alternate" hreflang="en" href="https://hunggithubuser.github.io/reliable-backend/en.html">
 <link rel="alternate" hreflang="x-default" href="https://hunggithubuser.github.io/reliable-backend/en.html">
-<meta property="og:title" content="Part-time .NET backend engineer for European teams · Duong Quang Hung">
-<meta property="og:description" content="Duong Quang Hung, .NET backend engineer, formerly a backend lead at Thoughtworks. 15–20 hours a week, 12:00–17:00 CET, €40/hour. One bug fixed from $60, a one-week review €450.">
+<meta property="og:title" content="AI integration testing for .NET and TypeScript · Duong Quang Hung">
+<meta property="og:description" content="I test what your AI does to your orders and data when something goes wrong: wrong answers, timeouts, repeats. One week, €450 fixed, a written report. Also .NET backend repairs, one bug from $60.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/en.html">
 <meta property="og:locale" content="en_GB">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html","description":"One-person .NET backend studio: message-processing reliability reviews, Kafka, outbox, idempotent consumers.","founder":{"@type":"Person","name":"Duong Quang Hung"},"areaServed":"Europe","sameAs":["https://github.com/HungGithubUser","https://reliablebackend.hashnode.dev"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html","description":"One-person studio: tests of AI integrations that write to other systems (.NET, TypeScript), bug fixes and .NET message-processing reviews.","founder":{"@type":"Person","name":"Duong Quang Hung"},"areaServed":"Europe","sameAs":["https://github.com/HungGithubUser","https://reliablebackend.hashnode.dev"]}</script>
 
-<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-reliable-backend.png">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-order-emails.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Reliable Backend. I find and fix backend bugs, and prove it with a test. Duong Quang Hung, .NET engineer.">
+<meta property="og:image:alt" content="One wrong order got through: 30 invented order emails, read three times by an AI.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  :root { color-scheme:light dark; --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; --card:#fff; --on-accent:#fff; --good:#1a7f4b; --bad:#b3261e; }
+  @media (prefers-color-scheme:dark) { :root { --ink:#e6e9ed; --muted:#a3adb8; --line:#333b45; --accent:#7ab8f5; --bg:#14181d; --card:#1c2229; --on-accent:#0d1a27; --good:#6fd3a0; --bad:#ff9c93; } }
   * { box-sizing:border-box; }
   body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  main { max-width:760px; margin:0 auto; padding:32px 24px 80px; }
   h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
   h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  p.lead { font-size:1.15rem; line-height:1.5; margin:0 0 10px; }
+  p.terms { margin:0 0 16px; color:var(--muted); }
   a { color:var(--accent); }
-  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .cta { display:inline-block; background:var(--accent); color:var(--on-accent); padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
   .offers { display:grid; gap:14px; }
-  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:var(--card); }
   .offer h3 { font-size:1.05rem; line-height:1.35; margin:0 0 4px; }
   .offer p { margin:0 0 6px; }
-  .facts { list-style:none; padding:14px 18px; margin:0 0 22px; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:8px; background:#fff; }
-  .facts li { margin:4px 0; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
   .small { color:var(--muted); font-size:.95rem; }
   .photo { border-radius:50%; float:right; margin:0 0 12px 18px; }
-  .offer .price { color:var(--muted); font-size:.95rem; }
-  ul { padding-left:20px; }
+  .demo { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px; padding:14px 18px; background:var(--card); margin:20px 0 0; }
+  .demo p { margin:0 0 8px; }
+  .demo .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 10px; }
+  .demo .two div { border:1px solid var(--line); border-radius:8px; padding:8px 12px; line-height:1.4; }
+  .demo .two span { display:block; color:var(--muted); font-size:.875rem; }
+  .demo .good b { color:var(--good); } .demo .bad b { color:var(--bad); }
+  .demo .small { margin:6px 0 0; font-size:.9rem; line-height:1.45; }
+  ul, ol { padding-left:20px; }
   li { margin:6px 0; }
   .stack { color:var(--muted); font-size:.95rem; }
-  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
-  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
-  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
-  @media (max-width:480px) { main { padding-top:28px; } .brand { margin-bottom:18px; } h1 { font-size:1.7rem; } p.lead { font-size:1.08rem; } .photo { width:72px; height:72px; } }
-  /* fix-layout */
-  main .brand a { display:inline-block; padding:3px 0; }
-  main .code button { font-size:.875rem; }
-  main th code, main td code { font-size:.96em; }
-  main .post-list .tech, main .post-list .when { font-size:.875rem; }
-  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
-  @media (max-width:480px) {
-    main blockquote { margin-left:12px; margin-right:0; }
-    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
-    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
-    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
-  }
-  /* end fix-layout */
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; overflow-wrap:anywhere; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:24px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0 16px; }
+  .brand nav { display:flex; flex-wrap:wrap; gap:0 16px; }
+  .brand nav a { display:inline-block; padding:4px 0; font-weight:500; font-size:.9rem; letter-spacing:0; color:var(--muted); }
+  @media (max-width:480px) { main { padding:18px 20px 64px; } .brand { margin-bottom:14px; } h1 { font-size:1.6rem; } p.lead { font-size:1.05rem; } .photo { width:64px; height:64px; } .demo { padding:12px 14px; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand"><span>RELIABLE BACKEND</span><a class="lang" href="index.html">Tiếng Việt</a></div>
-  <img class="photo" src="hung.jpg" alt="Duong Quang Hung" width="96" height="96"><h1>Part-time .NET backend engineer for European teams</h1>
-  <p class="lead">I'm Duong Quang Hung, formerly a backend lead at Thoughtworks. Customers charged twice, orders that disappear, errors nobody can reproduce: I find and fix backend bugs, and prove it with a test.</p>
-  <ul class="facts">
-    <li><b>Available:</b> 15–20 hours a week, 12:00–17:00 CET</li>
-    <li><b>Price:</b> €40/hour. Or fixed: one bug in a .NET, Rails or Node.js app from $60 (on Upwork), a one-week review €450, of a .NET service or of <a href="forward-deployed.html" data-goatcounter-click="fde/en-top">one AI integration</a></li>
-    <li><b>Where:</b> remote, from Ho Chi Minh City. I work in English</li>
+  <div class="brand"><span>RELIABLE BACKEND</span><nav aria-label="Pages"><a href="#backend">Backend repairs</a><a href="blog/">Blog</a><a class="lang" hreflang="vi" href="index.html">Tiếng Việt</a></nav></div>
+  <img class="photo" src="hung.jpg" alt="Duong Quang Hung" width="96" height="96"><h1>I test what your AI does to your orders and data when something goes wrong</h1>
+  <p class="lead">Your AI enters orders, changes bookings or updates stock in your system. What happens when it misreads something, or when your system answers late or not at all?</p>
+  <p class="terms">For small companies and their developers. One week, €450 fixed, a written report. If you find nothing useful in it, you pay nothing.</p>
+  <a class="cta" href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20check&amp;body=Hi%20Hung%2C%0A%0AWhat%20the%20AI%20feature%20does%3A%20%0AWhich%20system%20it%20writes%20to%3A%20%0AWhat%20it%20is%20built%20with%2C%20if%20you%20know%3A%20%0AWhen%20it%20goes%20live%3A%20%0A" data-goatcounter-click="contact/en-top">Email me about your AI</a>
+  <p class="small" style="margin:10px 0 0">I need a copy of the .NET or TypeScript code, no production data. <b>An ordinary bug, or a part-time .NET engineer?</b> <a href="#backend" data-goatcounter-click="backend/home-en">I do that too</a>.</p>
+  <div class="demo">
+    <p><b>See it happen.</b> A customer writes: “we need 500 boxes of toilet paper”. Normal is at most 20.</p>
+    <div class="two">
+      <div class="good"><span>With the check “more than usual?”</span><b>A person looks first</b></div>
+      <div class="bad"><span>Without that check</span><b>500 boxes are ordered</b></div>
+    </div>
+    <p><a href="blog/try-ai-order-emails.html" data-goatcounter-click="try/home-en"><b>Switch a check off yourself</b></a>, with nine invented emails.</p>
+    <p class="small">My own demo, made with AI tools, not client work. One of the nine still becomes a wrong order with every check on.</p>
+  </div>
+  <p class="small">I'm Duong Quang Hung, a .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. You work with me directly, 12:00–17:00 CET. I reply to every email within one working day: hungduong150698@gmail.com. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? <a href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a>.</p>
+
+  <h2>What went wrong in my demo</h2>
+  <p>An AI reads order emails, and code enters the orders in an old order system. Then I broke it on purpose, in ten ways. Three of the results:</p>
+  <ul>
+    <li><b>The AI chose a size the customer never gave.</b> One model read 30 invented emails three times, 90 readings. 28 times the order was entered correctly, 61 times a person got the email, once it was entered wrongly: this one. No email was lost.</li>
+    <li><b>The order system saved the order, but its answer never arrived.</b> Without the protection: 2 orders, in 50 of 50 forced runs. With it: 1 order, in 50 of 50.</li>
+    <li><b>The same email arrived 11 times.</b> Without the protection: 11 orders. With it: 1.</li>
   </ul>
-  <a class="cta" href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help&amp;body=Hi%20Hung%2C%0A%0AWhat%20we%20need%20(a%20part-time%20engineer%2C%20one%20bug%20fixed%2C%20a%20review)%3A%20%0AWhat%20the%20app%20is%20built%20with%2C%20if%20you%20know%3A%20%0AWhen%20we%20would%20like%20to%20start%3A%20%0A" data-goatcounter-click="contact/en-top">Email me what you need</a>
-  <p class="small">hungduong150698@gmail.com. I reply to every email within one working day. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? <a href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH" data-goatcounter-click="book-call">Book a 30-min call</a>. Not ready to hire? <a href="review.html#free" data-goatcounter-click="free/en-top">Send me one file for a free first look</a>.</p>
+  <p>These emails were made to be difficult, so this is not an error rate. <a href="blog/ai-agent-old-order-system-dotnet.html" data-goatcounter-click="demo/home-en">All ten breaks, with the code</a>.</p>
+
+  <h2>What you can order</h2>
+  <div class="offers">
+    <div class="offer"><h3>One-week check of an AI integration</h3><p>One AI feature, one system it writes to, and the .NET or TypeScript code between them. I test repeats, timeouts, crashes and wrong AI answers. You get a written report: each problem, how serious it is, the smallest fix and the hours it takes. It takes one week; two weeks if you do not want AI tools used on your code.</p><div class="price">€450 fixed · no useful findings, no fee · <a href="forward-deployed.html" data-goatcounter-click="services/forward-deployed">How it works, and when you do not need it</a> · <a href="sample-ai-check.html" data-goatcounter-click="sample/en-ai-check">See a sample report</a></div></div>
+  </div>
+  <p>Not ready to order? <a href="forward-deployed.html#free" data-goatcounter-click="fde/en-top">Send me the one file that calls the other system</a>. You get a short written reply within 3 working days, free, up to 4 a month.</p>
+
+  <h2 id="backend">Backend repairs and part-time work</h2>
+  <p>No AI involved? Customers charged twice, orders that disappear, errors nobody can reproduce: I find and fix backend bugs, and prove it with a test.</p>
+  <div class="offers">
+    <div class="offer"><h3>One bug fixed</h3><p>Tell me what goes wrong; you do not need to know the cause. You get a test that fails because of the bug, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.</p><div class="price">$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (10 days, or 5 if I may use AI tools) · $300 across two services (14 days, or 7 if I may use AI tools) · on Upwork · <a href="bugfix.html" data-goatcounter-click="bugfix/home-en">How it works and an example</a></div></div>
+    <div class="offer"><h3>Part-time .NET engineer</h3><p>An extra .NET developer for European teams: 15–20 hours a week, 12:00–17:00 CET, without hiring. You deal with me directly, and I do not subcontract. You get small pull requests, tests for what I change, and a short written update every day I work. Ask me for the first possible start date.</p><div class="price">€40/hour, so €600–800 a week · monthly · <a href="mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&amp;body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A" data-goatcounter-click="capacity/home-en">Ask if I am available</a></div></div>
+    <div class="offer"><h3>One-week review of a .NET service</h3><p>Your system loses, duplicates or reorders messages and nobody knows where. You get a written report with the fixes in order of priority. It takes one week; two weeks if you do not want AI tools used on your code. Want the fixes done too? €40/hour, scoped from the report.</p><div class="price">€450 fixed · no useful findings, no fee · <a href="review.html" data-goatcounter-click="review/link-en">How it works</a> · <a href="sample-review.html" data-goatcounter-click="sample/en">See a sample report</a></div></div>
+    <div class="offer"><h3>PostgreSQL help for .NET and Rails teams</h3><p>Updates that vanish, rows written twice, connection pool errors, slow queries: I find the cause in your code and SQL and give you the smallest fix.</p><div class="price">one bug from $60, reviews €180 or €450 · <a href="postgresql.html" data-goatcounter-click="postgresql/home-en">How it works</a></div></div>
+  </div>
+  <p class="small">Are you a developer? <a href="review.html?utm_source=home&utm_campaign=freelook-en#free" data-goatcounter-click="free/home-en">Send me one consumer, handler or outbox relay for a free first look</a>: a short written reply within 3 working days, no call, up to 4 a month. <a href="review.html#free" data-goatcounter-click="free/en-top">How the free look works</a>.</p>
+  <p><b>I am not the right person</b> if you need someone full-time, 24/7 cover, a database administrator or a security review.</p>
 
   <h2>Check my work before you write</h2>
   <p>This service is new, so I have no client reviews to show. You can check these instead:</p>
   <ul>
+    <li><b>30 AI-written versions of one payment service.</b> With a strict test provider, <a href="blog/ai-written-code-in-production.html" data-goatcounter-click="ai-code/home-en">14 of them charged the customer twice</a>. My own test, made with AI tools.</li>
     <li><b>Four problems found in Microsoft's demo shop, eShop.</b> One of them: 10 items in stock, an order of 2, and the same "order paid" message handled twice. 6 items are left, not 8. The <a href="https://github.com/HungGithubUser/eshop-reliability-review" data-goatcounter-click="review/eshop-home-en">report and ten tests</a> are public. It is my own project, made with AI tools; Microsoft did not order it. There is also an <a href="https://github.com/dotnet/eShop/pull/1138" data-goatcounter-click="review/eshop-pr-home-en">open pull request by someone else</a> that proposes a fix for each of them. On 25 December 2026 it was not merged, and the eShop team had not replied.</li>
     <li><b>One payment bug, before and after the fix.</b> A customer pays 50.00 once, and the order shows 100.00 paid. The same 35 tests: 1 fails before the fix, 0 after. I built <a href="https://github.com/HungGithubUser/rails-payment-webhook-bugfix" data-goatcounter-click="example/rails-en">this Ruby on Rails example</a> to show the method. It is not client work, and AI tools helped write it.</li>
     <li><b>A .NET order service.</b> <a href="https://github.com/HungGithubUser/reliable-orders">reliable-orders</a> is built so that no message is lost and a message that arrives twice counts once. Its tests run against a real PostgreSQL and Kafka. It is my own sample, and AI tools helped write it.</li>
   </ul>
 
-  <h2>What you can hire me for</h2>
-  <div class="offers">
-    <div class="offer"><h3>Part-time .NET engineer</h3><p>An extra .NET developer for 15–20 hours a week, without hiring. You deal with me directly, and I do not subcontract. You get small pull requests, tests for what I change, and a short written update every day I work. Ask me for the first possible start date.</p><div class="price">€40/hour, so €600–800 a week · monthly · <a href="mailto:hungduong150698@gmail.com?subject=Part-time%20.NET%20developer&amp;body=Hi%20Hung%2C%0A%0AThe%20project%20and%20stack%3A%20%0AHours%20per%20week%3A%20%0AStart%20date%3A%20%0A" data-goatcounter-click="capacity/home-en">Ask if I am available</a></div></div>
-    <div class="offer"><h3>One bug fixed</h3><p>Tell me what goes wrong; you do not need to know the cause. You get a test that fails because of the bug, the fix, and a short note: the cause, the result of your other tests if they can be run, and what I did not check. I take .NET (C#), Ruby on Rails, Node.js/TypeScript and PostgreSQL, but not the old .NET Framework 4.x. If I cannot reproduce the bug, I tell you what I tried, cancel the order, and you get my full price back; Upwork may keep its own client fee.</p><div class="price">$60 if you can trigger it every time (3 days) · $150 if it only happens sometimes (10 days, or 5 if I may use AI tools) · $300 across two services (14 days, or 7 if I may use AI tools) · <a href="bugfix.html" data-goatcounter-click="bugfix/home-en">How it works and an example</a></div></div>
-    <div class="offer"><h3>One-week review of a .NET service</h3><p>Your system loses, duplicates or reorders messages and nobody knows where. You get a written report with the fixes in order of priority. It takes one week; two weeks if you do not want AI tools used on your code. Want the fixes done too? €40/hour, scoped from the report.</p><div class="price">€450 fixed · no useful findings, no fee · <a href="review.html" data-goatcounter-click="review/link-en">How it works</a> · <a href="sample-review.html" data-goatcounter-click="sample/en">See a sample report</a></div></div>
-    <div class="offer"><h3>One-week check of an AI integration</h3><p>Your AI feature writes to an older system. I read and test the .NET or TypeScript code between the two: repeats, timeouts, crashes and wrong AI answers. You get a written report. It takes one week; two weeks if you do not want AI tools used on your code.</p><div class="price">€450 fixed · no useful findings, no fee · <a href="forward-deployed.html" data-goatcounter-click="services/forward-deployed">How it works</a> · <a href="sample-ai-check.html" data-goatcounter-click="sample/en-ai-check">See a sample report</a></div></div>
-    <div class="offer"><h3>PostgreSQL help for .NET and Rails teams</h3><p>Updates that vanish, rows written twice, connection pool errors, slow queries: I find the cause in your code and SQL and give you the smallest fix.</p><div class="price">one bug from $60, reviews €180 or €450 · <a href="postgresql.html" data-goatcounter-click="postgresql/home-en">How it works</a></div></div>
-  </div>
-  <p><b>I am not the right person</b> if you need someone full-time, 24/7 cover, a database administrator or a security review.</p>
-  <p class="small">Are you a developer? <a href="review.html?utm_source=home&utm_campaign=freelook-en#free" data-goatcounter-click="free/home-en">Send me one consumer, handler or outbox relay for a free first look</a>: a short written reply within 3 working days, no call, up to 4 a month.</p>
-
   <h2>Selected work</h2>
   <ul>
     <li><b>My current job</b> (a Dutch product company): an event-sourced platform in .NET and PostgreSQL.</li>
     <li><b>Refund fraud detection</b> (Thoughtworks, Australian energy retailer): backend lead; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. This automated the manual review work of about two full-time people.</li>
-    <li><b>Car booking and cancellation</b> (Ascenda, travel and loyalty platform): a traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL. I also reduced the flight payment error rate.</li>
+    <li><b>Flight booking data into structured records, with AI</b> (Ascenda, travel and loyalty platform): I led this project.</li>
+    <li><b>Car booking and cancellation</b> (Ascenda): a traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL. I also reduced the flight payment error rate.</li>
     <li><b>From a monolith towards microservices</b> (Ansarada, Australian SaaS).</li>
   </ul>
-  <p class="stack">C# · .NET · ASP.NET Core · EF Core · Marten · Ruby on Rails · Kafka · PostgreSQL · SQL Server · AWS · Docker · Kubernetes. I know RabbitMQ from my own tests and articles, not from a paid job.</p>
+  <p>Some companies call AI integration work forward deployed engineering. I have not had that job title. I do the backend part: integration, failure handling, tests.</p>
+  <p class="stack">C# · .NET · ASP.NET Core · EF Core · TypeScript · Marten · Ruby on Rails · Kafka · PostgreSQL · SQL Server · AWS · Docker · Kubernetes. I know RabbitMQ from my own tests and articles, not from a paid job.</p>
 
   <h2>What happens after you write</h2>
   <ol>
-    <li><a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/en-mail">Email me</a> what you need. If something is broken: what goes wrong, and what you expected instead.</li>
-    <li>For a bug, first describe the problem without code; then I need a ZIP file of the code. For the one-week review I need a 30-minute call to start, and read-only access or a ZIP file. Please remove passwords and keys first. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to get me a copy. I do not take healthcare systems.</li>
+    <li><a href="mailto:hungduong150698@gmail.com?subject=AI%20integration%20or%20backend%20help" data-goatcounter-click="contact/en-mail">Email me</a> what your AI does and which system it writes to. If something is broken: what goes wrong, and what you expected instead.</li>
+    <li>For a one-week check or review I need a 30-minute call to start, and read-only access or a ZIP file. For a bug, first describe the problem without code; then I need a ZIP file of the code. Please remove passwords and keys first. I never need production data or credentials, and I will sign an NDA. Has your developer left? Tell me where the code is kept (for example GitHub), and I will explain how to get me a copy. I do not take healthcare systems.</li>
     <li>I use AI tools on your code only if you say yes first.</li>
-    <li>A bug fix you order and pay on Upwork before I start. A review you pay after delivery: I invoice it once you have the report.</li>
+    <li>A check or review you pay after delivery: I invoice it once you have the report. A bug fix you order and pay on Upwork before I start.</li>
   </ol>
 
   <h2>Writing</h2>
   <ul>
+    <li><a href="blog/ai-agent-old-order-system-dotnet.html">An AI in front of an old order system, broken 10 ways</a></li>
+    <li><a href="blog/claude-models-double-charge.html">Four Claude models wrote one payment service: which ones charged twice?</a></li>
+    <li><a href="blog/forward-deployed-engineer-or-integration-contractor.html">Your AI must work with an older system: hire, firm, contractor or nobody?</a></li>
     <li><a href="blog/charged-or-emailed-twice.html">Customers charged twice? What to do today, step by step</a></li>
     <li><a href="blog/is-the-bug-really-fixed.html">Is the bug really fixed? Five questions to ask your developer</a></li>
     <li><a href="blog/outbox-pattern-dotnet.html">The outbox pattern in .NET: complete code, tested by breaking it</a></li>
     <li><a href="checklist.html">Free PDF: The .NET Message Processing Reliability Checklist</a> (40 checks)</li>
   </ul>
-  <p><a href="blog/">All articles</a>, grouped by problem</p>
+  <p><a href="blog/">All articles</a>, AI first, then backend by problem</p>
 
   <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City, Vietnam · <a href="mailto:hungduong150698@gmail.com" data-goatcounter-click="contact/en-footer">hungduong150698@gmail.com</a></footer>
 </main>

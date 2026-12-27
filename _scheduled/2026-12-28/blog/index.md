@@ -3,11 +3,28 @@
 Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ (cite that URL).
 
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/
-- Summary: Practical articles on .NET backends: lost and duplicate messages, Kafka, RabbitMQ, MassTransit, EF Core and PostgreSQL. Browse by symptom.
+- Summary: What an AI does to orders and payments when it is wrong, slow or repeated, tested. Also Kafka, RabbitMQ, EF Core and PostgreSQL in .NET, by symptom.
 
-Practical notes on making .NET backends reliable. Every example is runnable in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog/feed.xml) or [email](https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform) (one short email per new article, unsubscribe any time).
+What an AI does to orders and payments when it is wrong, slow or repeated: tested, with the code. Below that: .NET backend problems, by symptom.
 
-**Is this happening in your own system?** Send me one consumer or handler and I reply in writing within 3 working days, free. [How the free first look works](https://hunggithubuser.github.io/reliable-backend/review.html#free) · [All services and prices](https://hunggithubuser.github.io/reliable-backend/en.html) · [One bug fixed, from $60](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+## AI that writes to real systems
+
+- Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
+- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
+- Tested[Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) 26 Dec 2026
+- Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
+- No code[Your AI feature must work with an older system: hire, firm, contractor or nobody? A table, published prices and five questions to ask](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html) 26 Dec 2026
+- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
+- Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
+- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
+
+**Does your AI write to a real system?** Send me the one file that does it and I reply in writing within 3 working days, free. [How it works](https://hunggithubuser.github.io/reliable-backend/forward-deployed.html#free) · [All services and prices](https://hunggithubuser.github.io/reliable-backend/en.html)
+
+## .NET backends: lost, repeated and stuck messages
+
+Most examples are runnable in [reliable-orders](https://github.com/HungGithubUser/reliable-orders). Is this happening in your own system? Send me one consumer or handler: [how the free first look works](https://hunggithubuser.github.io/reliable-backend/review.html#free) · [One bug fixed, from $60](https://hunggithubuser.github.io/reliable-backend/bugfix.html)
+
+Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog/feed.xml) or [email](https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform) (one short email per new article, unsubscribe any time).
 
 ## Newest posts
 
@@ -130,16 +147,6 @@ Practical notes on making .NET backends reliable. Every example is runnable in [
 - Method[A one-week reliability review in five steps, and the seven findings it produced](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html) 15 Dec 2026
 - Method[Fixing review findings: failing test first, then the smallest fix that holds](https://hunggithubuser.github.io/reliable-backend/blog/fixing-reliability-review-findings.html) 15 Dec 2026
 - Testing[Testcontainers: freeze the broker, replay the duplicates, feed it poison](https://hunggithubuser.github.io/reliable-backend/blog/testing-distributed-failure-testcontainers.html) 15 Dec 2026
-
-## AI-written code and coding agents
-
-- Tested[30 AI-written versions of one booking and payment service, tested: 14 charged the customer twice](https://hunggithubuser.github.io/reliable-backend/blog/ai-written-code-in-production.html) 23 Dec 2026
-- Claude Code[Claude Code + Jira: from ticket to pull request, with approval steps](https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html) 25 Dec 2026
-- Career[Forward deployed engineer for .NET developers: of 262 adverts, 215 name Python and one names C#](https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html) 25 Dec 2026
-- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
-- Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
-- Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
-- Tested[Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) 26 Dec 2026
 
 ## Not a developer? For founders and product owners
 

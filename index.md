@@ -1,18 +1,50 @@
-# Tìm và sửa lỗi phần mềm: đơn hàng bị trùng, dữ liệu bị mất.
+# Mình kiểm tra: khi có sự cố, AI làm gì với đơn hàng và dữ liệu của bạn?
 
 Markdown version of https://hunggithubuser.github.io/reliable-backend/ (cite that URL).
 
 - Language: vi
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/
-- Summary: Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: mình tìm nguyên nhân và sửa. Mình cũng nhận viết API, microservice .NET, kết nối hệ thống và tích hợp AI. Làm từ xa.
+- Summary: AI tự nhập đơn hay sửa dữ liệu trong phần mềm của bạn? Mình kiểm tra khi AI đọc sai hoặc hệ thống không trả lời thì chuyện gì xảy ra. Mình cũng tìm và sửa lỗi: đơn bị trùng, dữ liệu bị mất.
 
-Khách bị trừ tiền hai lần, đơn hàng biến mất, lỗi lúc có lúc không: bạn chỉ cần kể chuyện gì đang xảy ra, không cần biết nguyên nhân. Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code.
+![Dương Quang Hưng](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**Công ty bạn cần người làm backend .NET?** Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa, 15–20 giờ mỗi tuần, vào buổi tối và cuối tuần. Mình không nhận làm toàn thời gian.
+AI của bạn tự nhập đơn, đặt lịch hay sửa tồn kho trong phần mềm của bạn? Nếu AI đọc sai, hoặc phần mềm trả lời chậm hay không trả lời, thì chuyện gì xảy ra?
 
-[Gửi email kể việc bạn cần](mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20h%E1%BB%97%20tr%E1%BB%A3%20ph%E1%BA%A7n%20m%E1%BB%81m&body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AV%E1%BA%A5n%20%C4%91%E1%BB%81%20%C4%91ang%20g%E1%BA%B7p%20ho%E1%BA%B7c%20vi%E1%BB%87c%20c%E1%BA%A7n%20l%C3%A0m%3A%20%0AK%E1%BA%BFt%20qu%E1%BA%A3%20mong%20mu%E1%BB%91n%3A%20%0AN%E1%BA%BFu%20l%C3%A0%20l%E1%BB%97i%2C%20l%C3%BAc%20n%C3%A0o%20c%C5%A9ng%20b%E1%BB%8B%20hay%20ch%E1%BB%89%20th%E1%BB%89nh%20tho%E1%BA%A3ng%3A%20%0APh%E1%BA%A7n%20m%E1%BB%81m%20vi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20%28n%E1%BA%BFu%20bi%E1%BA%BFt%29%3A%20%0A)
+Cho công ty nhỏ và lập trình viên của họ. Bạn nhận báo cáo rồi mới trả tiền; không có gì đáng sửa thì không phải trả.
 
-hungduong150698@gmail.com. Mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.
+[Gửi email cho mình](mailto:hungduong150698@gmail.com?subject=Nh%E1%BB%9D%20H%C6%B0ng%20ki%E1%BB%83m%20tra%20AI&body=Ch%C3%A0o%20H%C6%B0ng%2C%0A%0AAI%20%C4%91ang%20l%C3%A0m%20vi%E1%BB%87c%20g%C3%AC%3A%20%0AAI%20ghi%20v%C3%A0o%20ph%E1%BA%A7n%20m%E1%BB%81m%20n%C3%A0o%3A%20%0AVi%E1%BA%BFt%20b%E1%BA%B1ng%20g%C3%AC%20%28n%E1%BA%BFu%20bi%E1%BA%BFt%29%3A%20%0AKhi%20n%C3%A0o%20b%E1%BA%AFt%20%C4%91%E1%BA%A7u%20d%C3%B9ng%20th%E1%BA%ADt%3A%20%0A%0AHo%E1%BA%B7c%20l%E1%BB%97i%20%C4%91ang%20g%E1%BA%B7p%3A%20%0A)
+
+Mình cần bản sao code .NET hoặc TypeScript, không cần dữ liệu thật. **Lỗi thường, đơn bị trùng, hay cần người làm backend?** [Mình cũng nhận](https://hunggithubuser.github.io/reliable-backend/index.html#sua-loi).
+
+**Xem thử.** Khách viết: “cho mình 500 thùng giấy vệ sinh” (dịch từ tiếng Anh). Bình thường nhiều nhất là 20.
+
+Có bước “nhiều hơn mọi khi?”**Có người xem trước**
+
+Không có bước đó**Đặt luôn 500 thùng**
+
+[**Tự tắt thử một bước**](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) với chín email mẫu (tiếng Anh).
+
+Bản demo của mình, làm cùng công cụ AI, không phải việc cho khách. Một trong chín email vẫn thành đơn sai dù có đủ các bước.
+
+Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code. hungduong150698@gmail.com, mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.
+
+## Việc với AI
+
+### Kiểm tra một tích hợp AI
+
+Một tính năng AI, một phần mềm mà nó ghi vào, và phần code .NET hoặc TypeScript ở giữa. Mình thử: AI trả lời sai, hệ thống chậm, yêu cầu bị gửi lại, chương trình dừng giữa chừng. Bạn nhận báo cáo nêu rõ từng điểm cần sửa. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-ai-check.html) (tiếng Anh).
+
+Giá cho khách ở Việt Nam: 400.000–500.000 VND/giờ; mình báo giá cụ thể trước khi làm.
+
+### Kết nối hệ thống và tích hợp AI
+
+Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn. AI trả lời sai thì chuyện gì xảy ra? [Thử với chín email đặt hàng mẫu](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) (tiếng Anh).
+
+Từ 3.000.000 VND cho một tích hợp nhỏ
+
+## Sửa lỗi và làm backend
+
+Đơn hàng bị trùng, dữ liệu bị mất, lỗi lúc có lúc không: bạn chỉ cần kể chuyện gì đang xảy ra, không cần biết nguyên nhân.
 
 **Khách báo bị trừ tiền hai lần?** Khoan trả lại tiền. Bạn xem tiền vào thật mấy lần đã: mở trang quản lý của cổng thanh toán (VNPay, MoMo, Stripe...), còn khách chuyển khoản thì xem tài khoản ngân hàng của shop.
 
@@ -23,19 +55,19 @@ hungduong150698@gmail.com. Mình trả lời mọi email trong vòng một ngày
 
 Mình nhận sửa lỗi cho phần mềm viết bằng .NET (C#), Ruby on Rails, Node.js/TypeScript và cơ sở dữ liệu PostgreSQL. Không rõ phần mềm của bạn viết bằng gì? Cứ hỏi mình. Mình không nhận phần mềm y tế, ví dụ của bệnh viện hay phòng khám.
 
-## Dịch vụ
+### Tìm và sửa lỗi, kiểm tra cả hệ thống
 
-**Tìm và sửa lỗi, kiểm tra cả hệ thống**Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
+Dữ liệu bị mất hoặc bị trùng, truy vấn cơ sở dữ liệu chậm, lỗi lúc có lúc không: mình tìm nguyên nhân, viết báo cáo nêu rõ từng điểm cần sửa, rồi sửa nếu bạn muốn. [Xem báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh).
 
 Giá cho khách ở Việt Nam: sửa một lỗi từ 600.000 VND, đã gồm công tìm nguyên nhân; việc khác 400.000–500.000 VND/giờ. Lỗi lúc có lúc không, hoặc liên quan đến nhiều hệ thống, thì giá cao hơn; mình báo giá cụ thể trước khi làm.
 
-**Kết nối hệ thống và tích hợp AI**Để các phần mềm tự gửi dữ liệu cho nhau (qua API, webhook, Kafka), hoặc thêm AI (OpenAI, Claude) vào sản phẩm có sẵn. AI trả lời sai thì chuyện gì xảy ra? [Thử với chín email đặt hàng mẫu](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) (tiếng Anh).
+### Xây dựng API và microservice
 
-Từ 3.000.000 VND cho một tích hợp nhỏ
-
-**Xây dựng API và microservice**ASP.NET Core, PostgreSQL / SQL Server, triển khai trên AWS hoặc Docker. Có test và tài liệu bàn giao.
+ASP.NET Core, PostgreSQL / SQL Server, triển khai trên AWS hoặc Docker. Có test và tài liệu bàn giao.
 
 Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút ([đặt lịch](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH))
+
+**Công ty bạn cần người làm backend .NET?** Mình nhận viết API, microservice và phần xử lý message với Kafka, làm từ xa, 15–20 giờ mỗi tuần, vào buổi tối và cuối tuần. Mình không nhận làm toàn thời gian.
 
 ## Kinh nghiệm tiêu biểu
 
@@ -44,6 +76,7 @@ Dịch vụ này còn mới nên mình chưa có đánh giá của khách hàng.
 - **Phát hiện gian lận hoàn tiền** (Thoughtworks, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
 - **Đặt và huỷ xe** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
 - **Từ monolith hướng tới microservices** (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
+- **Dùng AI chuyển dữ liệu đặt vé máy bay thành dữ liệu có cấu trúc** (Ascenda): mình phụ trách dự án này.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 
 C# · .NET · ASP.NET Core · EF Core · Ruby on Rails · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes
@@ -71,6 +104,8 @@ C# · .NET · ASP.NET Core · EF Core · Ruby on Rails · Kafka · AWS · Postgr
 
 ## Bài viết kỹ thuật
 
+- [Đặt AI trước một hệ thống đơn hàng cũ, rồi làm hỏng theo 10 cách](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) (tiếng Anh)
+- [Bốn mô hình Claude viết cùng một dịch vụ thanh toán: bản nào trừ tiền hai lần?](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) (tiếng Anh)
 - [Forward deployed engineer là gì? Đếm thử 262 tin tuyển dụng](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.html): chỉ một tin nhắc đến C#, và dev .NET nên làm gì trước.
 - [The outbox relay that silently skips messages](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) (tiếng Anh): vì sao relay đọc theo "id lớn hơn id cuối" bỏ sót message trong PostgreSQL, và ba cách sửa có test chứng minh.
 - [Per-key parallel Kafka consumers in .NET](https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html) (tiếng Anh): xử lý song song theo key, nhanh hơn 20 lần trên một partition mà vẫn giữ thứ tự và không mất offset.
