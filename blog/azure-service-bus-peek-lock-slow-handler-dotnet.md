@@ -165,7 +165,7 @@ RabbitMQ has a similar problem with a different shape. There, a slow consumer ru
 - One message, one processor, one client. Not a second service instance, not `MaxConcurrentCalls = 1` with a slow handler, not prefetch.
 - `AutoCompleteMessages = true`. The handlers completed the message themselves so the test could catch the exception.
 - A handler longer than `MaxAutoLockRenewalDuration`, and a lock lost for other reasons (a dropped connection, a service update).
-- Sessions and `ServiceBusSessionProcessor`, which lock the session instead of the message. Topics and subscriptions.
+- Sessions and `ServiceBusSessionProcessor`, which lock the session instead of the message: see [what happens when the session lock is lost mid-handler](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html). Topics and subscriptions.
 - Manual renewal with `RenewMessageLockAsync`, and `ServiceBusReceiver` without the processor.
 
 The same slow-handler problem on Redis Streams: [XAUTOCLAIM took a message from a consumer that was still working](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html).

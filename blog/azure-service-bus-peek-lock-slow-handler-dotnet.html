@@ -237,7 +237,7 @@ processor.ProcessMessageAsync += async args =>
 <li>One message, one processor, one client. Not a second service instance, not <code>MaxConcurrentCalls = 1</code> with a slow handler, not prefetch.</li>
 <li><code>AutoCompleteMessages = true</code>. The handlers completed the message themselves so the test could catch the exception.</li>
 <li>A handler longer than <code>MaxAutoLockRenewalDuration</code>, and a lock lost for other reasons (a dropped connection, a service update).</li>
-<li>Sessions and <code>ServiceBusSessionProcessor</code>, which lock the session instead of the message. Topics and subscriptions.</li>
+<li>Sessions and <code>ServiceBusSessionProcessor</code>, which lock the session instead of the message: see <a href="azure-service-bus-session-lock-lost-order-dotnet.html">what happens when the session lock is lost mid-handler</a>. Topics and subscriptions.</li>
 <li>Manual renewal with <code>RenewMessageLockAsync</code>, and <code>ServiceBusReceiver</code> without the processor.</li>
 </ul>
 <p>The same slow-handler problem on Redis Streams: <a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">XAUTOCLAIM took a message from a consumer that was still working</a>.</p>

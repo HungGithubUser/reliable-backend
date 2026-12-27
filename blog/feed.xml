@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Sat, 26 Dec 2026 10:56:16 +0700</lastBuildDate>
+    <lastBuildDate>Sun, 27 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <item>
+      <title>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</guid>
+      <pubDate>Sun, 27 Dec 2026 00:17:00 GMT</pubDate>
+      <description>Tested with Azure.Messaging.ServiceBus 7.21.0 on the emulator: with lock renewal off, a slow handler stalled the session, and with two processors m1 ran twice and out of order.</description>
+    </item>
     <item>
       <title>A bigger Claude model did not stop the double charges. Four lines in the prompt did</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html</link>
