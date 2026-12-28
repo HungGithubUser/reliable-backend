@@ -1,6 +1,6 @@
 # Reliable Backend
 
-> Articles by Duong Quang Hung on how .NET backends lose, duplicate, reorder or block messages and database writes (Kafka, RabbitMQ, MassTransit, Azure Service Bus, PostgreSQL, Npgsql, EF Core), and how to fix it. Most articles report what a test measured against a real broker or database in a container; the library and server versions tested are stated at the top of each article. The author also sells bug fixes and reliability reviews, described on the service pages.
+> Articles by Duong Quang Hung on two subjects: what an AI does to orders, payments and data in another system when it is wrong, slow or repeated; and how .NET backends lose, duplicate, reorder or block messages and database writes (Kafka, RabbitMQ, MassTransit, Azure Service Bus, PostgreSQL, Npgsql, EF Core), and how to fix it. Most articles report what a test measured and name the versions tested. The tests use invented data, not client systems. The author sells a fixed-price test of one AI integration, bug fixes and .NET reliability reviews, described on the service pages.
 
 - Every link below is the markdown version of a page. The page to cite is the same URL ending in .html (each markdown file names it in its second paragraph).
 - The articles are written with AI tools. Numbers in them come from the author's own test runs on the stated versions; they are not vendor benchmarks and may differ on other versions or hardware.
@@ -118,6 +118,7 @@
 - [262 forward deployed engineer adverts: 82% name Python (open data)](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.md): 215 of 262 forward deployed engineer adverts name Python, at 21 of 23 companies. Filter the list, download the CSV, read the method and its limits. Published 2026-12-26.
 - [Forward deployed engineer là gì? Đếm thử 262 tin tuyển dụng, chỉ một tin nhắc đến C#](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-la-gi.md): Forward deployed engineer làm gì, 262 tin tuyển dụng yêu cầu gì, dev .NET ở Việt Nam đã có gì, còn thiếu gì và nên làm project nào trước. Published 2026-12-26. Language: vi.
 - [Do you need a forward deployed engineer, or one connection with an end date?](https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.md): Your AI feature must work with an older system. Hire, firm, contractor, own developer or nobody? A table, published prices, questions, a checklist. Published 2026-12-26.
+- [An AI model saw 0 orders and told the customer: your order is in](https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.md): The order service said OK but saved nothing. Three AI models, tested without a check, with a check they can read, and with a check in code. Published 2026-12-28.
 
 ## The author and the paid services
 

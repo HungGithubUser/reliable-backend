@@ -15,6 +15,13 @@
       <description>ListConsumerGroupOffsetsAsync can end your .NET process without an exception, in Confluent.Kafka 2.0.2 to 2.16.0. How to recognise and avoid it.</description>
     </item>
     <item>
+      <title>An AI model saw 0 orders and told the customer: your order is in</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html</guid>
+      <pubDate>Mon, 28 Dec 2026 13:15:00 +0700</pubDate>
+      <description>The order service said OK but saved nothing. Three AI models, tested without a check, with a check they can read, and with a check in code.</description>
+    </item>
+    <item>
       <title>Migrate from MassTransit v8 to Wolverine: queued messages and the outbox</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</link>
       <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</guid>
