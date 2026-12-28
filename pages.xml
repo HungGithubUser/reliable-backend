@@ -6,6 +6,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/claude-code-jira-ticket-to-pr.html</loc><lastmod>2026-12-25</lastmod></url>
@@ -43,7 +44,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/postgresql-job-queue-skip-locked-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-dotnet-reliability-guide.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-dotnet-reliability-guide.html</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ef-core-postgresql-reliability-guide.html</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-auto-offset-reset-new-consumer-group-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>

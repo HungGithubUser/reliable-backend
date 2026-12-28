@@ -4,7 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/masst
 
 - Author: Duong Quang Hung
 - Published: 2026-12-17
-- Updated: 2026-12-27
+- Updated: 2026-12-28
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html
 - Summary: MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.
 
@@ -98,30 +98,18 @@ I found no measured time for a switch. Move one small service first and write do
 
 ### What happens to waiting messages
 
-**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs ([the tests are on GitHub](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)):
+**Messages in the queue can move to the new library. Unsent outbox rows and messages in `_error` stay behind, without an error.** This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 3 of 3 runs ([the tests are on GitHub](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests)):
 
 | Left behind by v8 | After the switch to Wolverine |
 |---|---|
-| Messages in the queue, and one waiting for a delayed retry | Handled once |
+| Messages in the queue, and one waiting for a delayed retry | Handled once, with `UseMassTransitInterop()` on the queue. Without it, the handler ran with empty fields: the messages were lost, without an error |
 | Unsent rows in `OutboxMessage` | Never sent. Wolverine has its own tables and does not read this one |
 | A message in `_error` | Stays there |
 | A second copy of a message that v8 had already handled | Handled again. The v8 inbox is not read either |
 
-Two settings on the Wolverine side decided the result:
+So first stop what writes to `OutboxMessage`. Empty the queue, the delayed messages, `_error` and `OutboxMessage` while v8 still runs. Then stop v8, count `OutboxMessage` once more, and start Wolverine only at 0. In the test, every message was then handled exactly once. Already switched, and rows are left? See [what to do with them](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html#wrong). The commands, the Wolverine settings that decide the result, and the way back are in [the migration checklist](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html).
 
-- **Without `UseMassTransitInterop()` the messages were lost.** With the message type set as the default for the queue, the handler ran with empty fields and the queue was emptied, without an error.
-- **With `AutoProvision()` and the default dead-letter queue, Wolverine did not start** (`PRECONDITION_FAILED`): the existing queue has other arguments. Nothing was lost. Use [`DeadLetterQueueMode.InteropFriendly`](https://wolverinefx.net/guide/messaging/transports/rabbitmq/deadletterqueues.html): in three runs, Wolverine started and kept every failed message, with and without a message database. **`DisableDeadLetterQueueing()` also starts, but without a message database Wolverine lost the failed message** (3 of 3 runs, Wolverine 7.4.3).
-
-The safe order. In the test, every message was handled exactly once:
-
-1. Stop everything that publishes, but keep the v8 service running, with its outbox delivery.
-2. Fix the cause of the messages in `_error`, and move them back to the queue while v8 still runs.
-3. Wait until four places are empty: the queue (also unacked messages), the delayed exchange, `_error` and `OutboxMessage`. The queue alone is not enough: it was empty while one message still waited for its delayed retry.
-4. Stop v8 and count `OutboxMessage` once more. If it is not 0, start v8 again with its consumers and go back to step 3. At 0, start the new service, then the publishers.
-
-Already switched, and rows are left in `OutboxMessage`? For rows with an `OutboxId`, start v8 once more with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an `InboxMessageId`, which a killed v8 can leave, are not sent that way: check at the receiver which events are missing, and publish only those.
-
-Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if you find nothing useful.
+Want a second pair of eyes before the switch? [I review one service in a week](https://hunggithubuser.github.io/reliable-backend/review.html#masstransit-v8): €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if you find nothing useful.
 
 ## What to check in your own code
 

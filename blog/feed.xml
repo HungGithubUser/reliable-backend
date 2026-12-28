@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Sun, 27 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 28 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <item>
+      <title>Migrate from MassTransit v8 to Wolverine: queued messages and the outbox</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</guid>
+      <pubDate>Mon, 28 Dec 2026 00:17:00 GMT</pubDate>
+      <description>A checklist for the day you move a .NET service from MassTransit v8 to Wolverine on RabbitMQ and PostgreSQL: the commands, the SQL and the way back.</description>
+    </item>
     <item>
       <title>Azure Service Bus session lock lost in .NET: stalls and out-of-order messages</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html</link>

@@ -83,7 +83,7 @@
   }
   /* end fix-layout */
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-27","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MassTransit reliability in .NET: what the tests showed","description":"MassTransit on RabbitMQ: event never sent, handled twice, or in _error? Find the test and the fix. v8 after 31 December 2026: stay, pay for v9, or leave.","url":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html","datePublished":"2026-12-17","dateModified":"2026-12-28","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
 </head>
 <body>
 <main>
@@ -191,28 +191,16 @@
 <p>I found no measured time for a switch. Move one small service first and write down the hours. For Wolverine, <a href="https://wolverinefx.net/guide/migrating-to-wolverine.html">its guide</a> says that state machine sagas need a complete rewrite, and that messages defined as interfaces must become concrete types. Simple consumers can keep their <code>IConsumer&lt;T&gt;</code> shape at first.</p>
 
 <h3 id="waiting">What happens to waiting messages</h3>
-<p><strong>Messages in the queue can move to the new library. Unsent outbox rows and messages in <code>_error</code> stay behind, without an error.</strong> This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 5 of 5 runs (<a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">the tests are on GitHub</a>):</p>
+<p><strong>Messages in the queue can move to the new library. Unsent outbox rows and messages in <code>_error</code> stay behind, without an error.</strong> This is what a test of the switch from MassTransit 8.5.13 to Wolverine 7.4.3 showed, on the same RabbitMQ 4.1 queue and PostgreSQL database, in 3 of 3 runs (<a href="https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests">the tests are on GitHub</a>):</p>
 <table>
 <tr><th>Left behind by v8</th><th>After the switch to Wolverine</th></tr>
-<tr><td>Messages in the queue, and one waiting for a delayed retry</td><td>Handled once</td></tr>
+<tr><td>Messages in the queue, and one waiting for a delayed retry</td><td>Handled once, with <code>UseMassTransitInterop()</code> on the queue. Without it, the handler ran with empty fields: the messages were lost, without an error</td></tr>
 <tr><td>Unsent rows in <code>OutboxMessage</code></td><td>Never sent. Wolverine has its own tables and does not read this one</td></tr>
 <tr><td>A message in <code>_error</code></td><td>Stays there</td></tr>
 <tr><td>A second copy of a message that v8 had already handled</td><td>Handled again. The v8 inbox is not read either</td></tr>
 </table>
-<p>Two settings on the Wolverine side decided the result:</p>
-<ul>
-<li><strong>Without <code>UseMassTransitInterop()</code> the messages were lost.</strong> With the message type set as the default for the queue, the handler ran with empty fields and the queue was emptied, without an error.</li>
-<li><strong>With <code>AutoProvision()</code> and the default dead-letter queue, Wolverine did not start</strong> (<code>PRECONDITION_FAILED</code>): the existing queue has other arguments. Nothing was lost. Use <a href="https://wolverinefx.net/guide/messaging/transports/rabbitmq/deadletterqueues.html"><code>DeadLetterQueueMode.InteropFriendly</code></a>: in three runs, Wolverine started and kept every failed message, with and without a message database. <strong><code>DisableDeadLetterQueueing()</code> also starts, but without a message database Wolverine lost the failed message</strong> (3 of 3 runs, Wolverine 7.4.3).</li>
-</ul>
-<p>The safe order. In the test, every message was handled exactly once:</p>
-<ol>
-<li>Stop everything that publishes, but keep the v8 service running, with its outbox delivery.</li>
-<li>Fix the cause of the messages in <code>_error</code>, and move them back to the queue while v8 still runs.</li>
-<li>Wait until four places are empty: the queue (also unacked messages), the delayed exchange, <code>_error</code> and <code>OutboxMessage</code>. The queue alone is not enough: it was empty while one message still waited for its delayed retry.</li>
-<li>Stop v8 and count <code>OutboxMessage</code> once more. If it is not 0, start v8 again with its consumers and go back to step 3. At 0, start the new service, then the publishers.</li>
-</ol>
-<p>Already switched, and rows are left in <code>OutboxMessage</code>? For rows with an <code>OutboxId</code>, start v8 once more with the outbox delivery but without consumers. In the test it sent them, and Wolverine handled each once. Rows with an <code>InboxMessageId</code>, which a killed v8 can leave, are not sent that way: check at the receiver which events are missing, and publish only those.</p>
-<p>Want a second pair of eyes before the switch? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-v8" data-goatcounter-click="review/masstransit-v8">I review one service in a week</a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if you find nothing useful.</p>
+<p>So first stop what writes to <code>OutboxMessage</code>. Empty the queue, the delayed messages, <code>_error</code> and <code>OutboxMessage</code> while v8 still runs. Then stop v8, count <code>OutboxMessage</code> once more, and start Wolverine only at 0. In the test, every message was then handled exactly once. Already switched, and rows are left? See <a href="migrate-masstransit-v8-to-wolverine-dotnet.html#wrong">what to do with them</a>. The commands, the Wolverine settings that decide the result, and the way back are in <a href="migrate-masstransit-v8-to-wolverine-dotnet.html">the migration checklist</a>.</p>
+<p>Want a second pair of eyes before the switch? <a href="../review.html?utm_source=blog&amp;utm_campaign=masstransit-v8#masstransit-v8" data-goatcounter-click="review/masstransit-v8">I review one service in a week</a>: €450 fixed, serious findings come with a failing test or a step-by-step scenario, and no fee if you find nothing useful.</p>
 
 <h2 id="what-to-check-in-your-own-code">What to check in your own code</h2>
 <ul>

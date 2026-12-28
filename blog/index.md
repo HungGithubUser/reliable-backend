@@ -28,11 +28,11 @@ Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog
 
 ## Newest posts
 
+- MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
 - Tested[Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) 26 Dec 2026
 - Open data[262 forward deployed engineer adverts in one list: 82% name Python. Filter it or download the CSV](https://hunggithubuser.github.io/reliable-backend/blog/fde-adverts-data.html) 26 Dec 2026
-- Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
 
 ## A message was lost
 
@@ -47,6 +47,7 @@ Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog
 - PostgreSQL[An outbox relay that reads "id > last seen id" loses rows that commit late, with no error](https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html) 16 Dec 2026
 - Redis Streams[A crashed consumer's message stays pending until `XAUTOCLAIM`](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html) 17 Dec 2026
 - Interactive[Crash map: enter your handler's steps and see what the customer gets if it stops after each one](https://hunggithubuser.github.io/reliable-backend/blog/crash-map.html) 24 Dec 2026
+- MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 
 ## A message or job ran twice
 
@@ -110,6 +111,7 @@ Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog
 - PostgreSQL[Relay latency: 106–110 ms median with 200 ms polling, about 1 ms with LISTEN/NOTIFY, which caps commits](https://hunggithubuser.github.io/reliable-backend/blog/outbox-listen-notify-dotnet.html) 16 Dec 2026
 - PostgreSQL[Relay: polling vs Debezium, and when each is worth it](https://hunggithubuser.github.io/reliable-backend/blog/outbox-polling-vs-debezium-dotnet.html) 16 Dec 2026
 - Kafka[`linger.ms = 0` made the outbox relay over 10 times faster](https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html) 16 Dec 2026
+- MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 
 ## Ordering and throughput
 

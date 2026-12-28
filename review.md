@@ -93,6 +93,14 @@ Want the fixes done too? €40/hour, scoped from the report.
 
 This is the €450 size. I work during your afternoon in Central Europe (about 12:00–17:00 CET). The method is public: [how I review a message-processing system](https://hunggithubuser.github.io/reliable-backend/blog/reliability-review-checklist.html).
 
+## Still on MassTransit v8?
+
+**Nothing stops working on 1 January.** [Support for v8 ends on 31 December 2026](https://massient.com/), but it stays available. The [free guide](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-dotnet-reliability-guide.html#v8) compares staying, paying for v9 and leaving, and the [checklist](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) has the steps for a move to Wolverine.
+
+Want your own code checked before you decide? It is the same review, at the same prices. Write "MassTransit v8" [in your email](mailto:hungduong150698@gmail.com?subject=MassTransit%20v8%20review), and I start with the outbox, the queues and `_error`.
+
+**I have not used RabbitMQ or MassTransit in a paid job, and I have not run v9.** What I know about them comes from [tests you can run](https://github.com/HungGithubUser/reliable-orders/tree/main/tests/MassTransitSwitch.Tests) and public code reviews. My paid work was with Kafka, Wolverine and Amazon SQS.
+
 ## When this is not the right offer
 
 - **You know the bug and want it gone.** Then you need a fix, not a report: [one bug fixed, with a test that fails before the fix, from $60](https://hunggithubuser.github.io/reliable-backend/bugfix.html).
