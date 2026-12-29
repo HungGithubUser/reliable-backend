@@ -13,7 +13,7 @@ Your .NET service stops with exit code 139. There is no exception. In Kubernetes
 
 **If the service uses Confluent.Kafka, search the code for `ListConsumerGroupOffsetsAsync`. On a normal admin client, that call can crash the process while Kafka has no coordinator ready (the broker that keeps the group's offsets). Read the offsets with `Consumer.Committed` instead.**
 
-No stable release has the fix yet (25 December 2026). The newest is 2.16.0.
+No stable release has the fix yet (29 December 2026). The newest is 2.16.0.
 
 ## Is this your crash?
 
