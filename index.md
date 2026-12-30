@@ -26,7 +26,7 @@ Không có bước đó**Đặt luôn 500 thùng**
 
 Bản demo của mình, làm cùng công cụ AI, không phải việc cho khách. Một trong chín email vẫn thành đơn sai dù có đủ các bước.
 
-Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại Thoughtworks. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code. hungduong150698@gmail.com, mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.
+Mình là Dương Quang Hưng, lập trình viên backend (phần xử lý phía sau website và ứng dụng), từng là backend lead tại một công ty tư vấn phần mềm quốc tế. Mình làm một mình, nên bạn trao đổi trực tiếp với người viết code. hungduong150698@gmail.com, mình trả lời mọi email trong vòng một ngày làm việc. Trong email, bạn đừng ghi tên khách hay số thẻ của khách nhé.
 
 ## Việc với AI
 
@@ -73,10 +73,10 @@ Trọn gói theo giai đoạn, báo giá sau buổi trao đổi 30 phút ([đặ
 
 Dịch vụ này còn mới nên mình chưa có đánh giá của khách hàng. Trước khi liên hệ, bạn có thể xem [báo cáo mẫu](https://hunggithubuser.github.io/reliable-backend/sample-review.html) (tiếng Anh) và mã nguồn mở bên dưới.
 
-- **Phát hiện gian lận hoàn tiền** (Thoughtworks, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
-- **Đặt và huỷ xe** (Ascenda, nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
-- **Từ monolith hướng tới microservices** (Ansarada, SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
-- **Dùng AI chuyển dữ liệu đặt vé máy bay thành dữ liệu có cấu trúc** (Ascenda): mình phụ trách dự án này.
+- **Phát hiện gian lận hoàn tiền** (công ty tư vấn phần mềm quốc tế, khách hàng là công ty bán lẻ điện tại Úc): backend lead; microservice .NET nhận sự kiện qua Kafka, tự động hoá phần việc kiểm tra thủ công của khoảng 2 nhân sự toàn thời gian.
+- **Đặt và huỷ xe** (nền tảng du lịch/loyalty): mô hình giao dịch event-driven truy vết đầy đủ bằng Ruby on Rails, Kafka và PostgreSQL; ngoài ra giảm tỷ lệ lỗi thanh toán vé máy bay.
+- **Từ monolith hướng tới microservices** (công ty SaaS tại Úc): chuyển dần hệ thống .NET Framework theo hướng microservice.
+- **Dùng AI chuyển dữ liệu đặt vé máy bay thành dữ liệu có cấu trúc** (nền tảng du lịch): mình phụ trách dự án này.
 - **Mã nguồn mở:** [reliable-orders](https://github.com/HungGithubUser/reliable-orders), ví dụ về outbox, idempotency và test với PostgreSQL, Kafka thật.
 
 C# · .NET · ASP.NET Core · EF Core · Ruby on Rails · Kafka · AWS · PostgreSQL · SQL Server · Docker · Kubernetes

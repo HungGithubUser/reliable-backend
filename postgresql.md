@@ -15,7 +15,7 @@ Or write to hungduong150698@gmail.com. I reply to every email within one working
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. I have worked with PostgreSQL in both .NET and Ruby on Rails systems. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
+**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at an international software consultancy. I have worked with PostgreSQL in both .NET and Ruby on Rails systems. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
 ## What you get: an example you can run
 

@@ -14,7 +14,7 @@ Not ready to order? [Send me the one file that calls the other system](mailto:hu
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**You work with me directly.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
+**You work with me directly.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at an international software consultancy. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
 ## What goes wrong
 
@@ -74,7 +74,7 @@ I would like an outside check of the code between our AI feature and the system 
 
 ## What I can show
 
-**In paid work** I designed and built refund fraud detection at Thoughtworks: it takes a CRM's refund requests from Kafka and sends the decisions back. At Ascenda I led an AI project that converts flight booking data into structured records, and built an admin platform on top of legacy databases. Earlier, as an intern at Schneider Electric, I built a warehouse and shop-floor system integrated with SAP.
+**In paid work** I designed and built refund fraud detection at an international software consultancy: it takes a CRM's refund requests from Kafka and sends the decisions back. At a travel and loyalty platform I led an AI project that converts flight booking data into structured records, and built an admin platform on top of legacy databases. Earlier, as an intern at an industrial company, I built a warehouse and shop-floor system integrated with SAP.
 
 This check is a new service, so I have no client to name for it. Look at my own projects instead. They are made with AI tools and are not client work:
 

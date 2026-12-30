@@ -46,7 +46,7 @@ The page loaded every invoice ever made to show the few that were not paid. Thes
 
 ![Duong Quang Hung](https://hunggithubuser.github.io/reliable-backend/hung.jpg)
 
-**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. There I designed and built a system that checks refund requests for fraud. At Ascenda I built a car booking and cancellation flow in Ruby on Rails. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
+**I do the work myself.** Duong Quang Hung, .NET backend engineer in Ho Chi Minh City, formerly a backend lead at an international software consultancy. There I designed and built a system that checks refund requests for fraud. At a travel and loyalty platform I built a car booking and cancellation flow in Ruby on Rails. [More about me](https://hunggithubuser.github.io/reliable-backend/en.html)
 
 ## What happens after you click
 

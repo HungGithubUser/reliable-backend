@@ -25,7 +25,7 @@ Without that check**500 boxes are ordered**
 
 My own demo, made with AI tools, not client work. One of the nine still becomes a wrong order with every check on.
 
-I'm Duong Quang Hung, a .NET backend engineer in Ho Chi Minh City, formerly a backend lead at Thoughtworks. You work with me directly, 12:00–17:00 CET. I reply to every email within one working day: hungduong150698@gmail.com. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH).
+I'm Duong Quang Hung, a .NET backend engineer in Ho Chi Minh City, formerly a backend lead at an international software consultancy. You work with me directly, 12:00–17:00 CET. I reply to every email within one working day: hungduong150698@gmail.com. Did we meet on Upwork? Then please keep writing to me there. Rather talk first? [Book a 30-min call](https://calendar.google.com/calendar/appointments/schedules/AcZssZ3cji4v46nj5j80hspZmGvLMP129gercpRCP8eV1KLiZqMRVv5ztXBoXTqFyh6J41Hl6kdbFwEH).
 
 ## What went wrong in my demo
 
@@ -91,10 +91,10 @@ This service is new, so I have no client reviews to show. You can check these in
 ## Selected work
 
 - **My current job** (a Dutch product company): an event-sourced platform in .NET and PostgreSQL.
-- **Refund fraud detection** (Thoughtworks, Australian energy retailer): backend lead; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. This automated the manual review work of about two full-time people.
-- **Flight booking data into structured records, with AI** (Ascenda, travel and loyalty platform): I led this project.
-- **Car booking and cancellation** (Ascenda): a traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL. I also reduced the flight payment error rate.
-- **From a monolith towards microservices** (Ansarada, Australian SaaS).
+- **Refund fraud detection** (international software consultancy, Australian energy retailer): backend lead; .NET microservices consume CRM events through Kafka and score them in a recoverable pipeline. This automated the manual review work of about two full-time people.
+- **Flight booking data into structured records, with AI** (travel and loyalty platform): I led this project.
+- **Car booking and cancellation** (at a travel and loyalty platform): a traceable event-driven transaction model in Ruby on Rails, Kafka and PostgreSQL. I also reduced the flight payment error rate.
+- **From a monolith towards microservices** (Australian SaaS company).
 
 Some companies call AI integration work forward deployed engineering. I have not had that job title. I do the backend part: integration, failure handling, tests.
 
