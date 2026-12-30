@@ -29,11 +29,11 @@ Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog
 
 ## Newest posts
 
-- Tested[The order service said OK but saved nothing. One AI model saw "0 orders" and still told the customer "your order is in" in 3 of 6 runs; with an error from code in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html) 28 Dec 2026
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 - MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
+- Tested[The order service said OK but saved nothing. One AI model saw "0 orders" and still told the customer "your order is in" in 3 of 6 runs; with an error from code in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html) 28 Dec 2026
 - Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
-- Tested[Four Claude models wrote one payment service. With one wrong line in the request, Opus charged twice in 5 of 6 versions; with the real rules in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/claude-models-double-charge.html) 26 Dec 2026
 
 ## A message was lost
 
@@ -83,6 +83,7 @@ Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog
 - MassTransit[Poison messages: `Interval(3, 1 s)` delayed every message behind it by at least 3 s](https://hunggithubuser.github.io/reliable-backend/blog/masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html) 17 Dec 2026
 - Kafka[One hung transaction held back all later messages on its partition for 17 s, with a 10 s timeout](https://hunggithubuser.github.io/reliable-backend/blog/kafka-transactions-read-committed-dotnet.html) 17 Dec 2026
 - Npgsql["The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s](https://hunggithubuser.github.io/reliable-backend/blog/npgsql-connection-pool-exhausted-parallel-handlers.html) 17 Dec 2026
+- Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 
 ## The broker or the database went down or froze
 

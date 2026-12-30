@@ -82,5 +82,11 @@
     "date": "15 December 2026",
     "title": "The outbox pattern in .NET: complete code, tested by breaking it",
     "description": "One C# file with EF Core, PostgreSQL and Kafka that you can run now: the table, the relay, the consumer, and what happens when Kafka or the process stops."
+  },
+  {
+    "slug": "confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet",
+    "date": "30 December 2026",
+    "title": "Exit code 139 with Confluent.Kafka: the admin call that kills a .NET process",
+    "description": "ListConsumerGroupOffsetsAsync can end your .NET process without an exception, in Confluent.Kafka 2.0.2 to 2.16.0. How to recognise and avoid it."
   }
 ]

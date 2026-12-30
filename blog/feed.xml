@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Mon, 28 Dec 2026 13:15:00 +0700</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <item>
+      <title>Exit code 139 with Confluent.Kafka: the admin call to avoid</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html</guid>
+      <pubDate>Wed, 30 Dec 2026 00:17:00 GMT</pubDate>
+      <description>ListConsumerGroupOffsetsAsync can end your .NET process without an exception, in Confluent.Kafka 2.0.2 to 2.16.0. How to recognise and avoid it.</description>
+    </item>
     <item>
       <title>An AI model saw 0 orders and told the customer: your order is in</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html</link>
