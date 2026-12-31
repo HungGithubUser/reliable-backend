@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/try-a
 
 - Author: Duong Quang Hung
 - Published: 2026-12-26
+- Updated: 2027-01-01
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html
 - Summary: Pick one of nine invented order emails. See what the AI read, what the code checked and what went into the order system. Then switch one check off. Saved results: nothing is sent.
 
@@ -111,7 +112,7 @@ None of the six checks changes this email.
 
 ## What this page does not show
 
-- **The checks do not make it safe.** “Gloves, no size” passed all of them.
+- **The checks do not make it safe.** “Gloves, no size” passed all of them. A later version asks a person about it: [what that repair stopped, and what it cost](https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html).
 - Checks cost time: “A dozen knives” was a clear order, and a person still had to look.
 - These are 9 of the demo’s 30 invented emails, each chosen to show one thing. All 30, read three times: 28 entered correctly, 61 to a person (14 without need), 1 wrong. Not an error rate: the emails are few and made to be difficult.
 - Four other checks prevented nothing in those 90 readings: [see the article](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html#not-useful).

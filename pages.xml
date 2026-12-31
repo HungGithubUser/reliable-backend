@@ -2,9 +2,10 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://hunggithubuser.github.io/reliable-backend/</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/en.html</loc><lastmod>2026-12-27</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/forward-deployed-engineer-or-integration-contractor.html</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/dotnet-forward-deployed-engineer.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html</loc><lastmod>2026-12-28</lastmod></url>
@@ -61,7 +62,7 @@
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/rabbitmq-publisher-confirms-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/evolutionary-architecture-masstransit-outbox-review.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/modular-monolith-with-ddd-outbox-review.html</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-outbox-relay-linger-ms-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/kafka-parallel-consumer-dotnet.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://hunggithubuser.github.io/reliable-backend/blog/outbox-commit-order-postgresql.html</loc><lastmod>2026-12-25</lastmod></url>

@@ -9,6 +9,7 @@ What an AI does to orders and payments when it is wrong, slow or repeated: teste
 
 ## AI that writes to real systems
 
+- Tested[The repair of the wrong AI order, measured on 30 new emails: 4 wrong orders became 1, but 5 of 36 correct orders now go to a person](https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html) 1 Jan 2027
 - Tested[The order service said OK but saved nothing. One AI model saw "0 orders" and still told the customer "your order is in" in 3 of 6 runs; with an error from code in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html) 28 Dec 2026
 - Interactive[Try it: an AI reads nine order emails. Switch one check off and see what gets entered](https://hunggithubuser.github.io/reliable-backend/blog/try-ai-order-emails.html) 26 Dec 2026
 - Tested[An AI in front of an old order system, broken 10 ways: one wrong order passed every check, and a timeout without protection gave two orders](https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html) 25 Dec 2026
@@ -29,11 +30,11 @@ Follow new posts by [RSS](https://hunggithubuser.github.io/reliable-backend/blog
 
 ## Newest posts
 
+- Tested[The repair of the wrong AI order, measured on 30 new emails: 4 wrong orders became 1, but 5 of 36 correct orders now go to a person](https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html) 1 Jan 2027
 - Kafka[One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html) 31 Dec 2026
 - Kafka[Exit code 139 and no exception: `ListConsumerGroupOffsetsAsync` killed the process in 5 of 5 runs](https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html) 30 Dec 2026
 - MassTransit to Wolverine[Leaving MassTransit v8: Wolverine took over the queue, but not the rows in `OutboxMessage` or the messages in `_error`](https://hunggithubuser.github.io/reliable-backend/blog/migrate-masstransit-v8-to-wolverine-dotnet.html) 28 Dec 2026
 - Tested[The order service said OK but saved nothing. One AI model saw "0 orders" and still told the customer "your order is in" in 3 of 6 runs; with an error from code in 0 of 6](https://hunggithubuser.github.io/reliable-backend/blog/ai-said-order-is-in-zero-orders.html) 28 Dec 2026
-- Azure Service Bus[Session lock lost: with two processors m1 runs twice and out of order](https://hunggithubuser.github.io/reliable-backend/blog/azure-service-bus-session-lock-lost-order-dotnet.html) 27 Dec 2026
 
 ## A message was lost
 

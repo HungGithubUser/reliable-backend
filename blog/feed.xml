@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 31 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 01 Jan 2027 00:05:00 +0700</lastBuildDate>
+    <item>
+      <title>4 wrong AI orders became 1, and the repair still failed my own rule</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html</guid>
+      <pubDate>Fri, 01 Jan 2027 00:05:00 +0700</pubDate>
+      <description>Same 90 AI answers, old and new C# code: 4 wrong orders became 1, but 5 of 36 correct orders now go to a person. The limit was 1 in 10. Code and counts.</description>
+    </item>
     <item>
       <title>Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html</link>

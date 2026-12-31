@@ -4,6 +4,7 @@ Markdown version of https://hunggithubuser.github.io/reliable-backend/blog/ai-ag
 
 - Author: Duong Quang Hung
 - Published: 2026-12-25
+- Updated: 2027-01-01
 - Canonical URL: https://hunggithubuser.github.io/reliable-backend/blog/ai-agent-old-order-system-dotnet.html
 - Summary: An AI reads 30 order emails, C# code enters them in an old system. One wrong order passed, a timeout made two. What to do after a timeout, with code and tests.
 
@@ -65,7 +66,7 @@ In runs 1 and 2 the AI left the product code empty, and a person got the email. 
 
 There was also a near miss. In run 2 the AI read "fünf Eimer (12 Liter)", five buckets, as a 5-litre can of cleaner. The code stopped it by luck: after 8 characters, that cleaner's code looks the same as another one. No check saw that a bucket is not a cleaner.
 
-I have not repaired either mistake. After a repair, the same 30 emails would no longer be a fair test.
+The code of this article repairs neither mistake. After a repair, the same 30 emails would no longer be a fair test. So the repair was measured on 30 new ones: [4 wrong orders became 1, but 5 correct orders now go to a person](https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html).
 
 ## 21 of 30 emails went to a person, and 16 had to
 

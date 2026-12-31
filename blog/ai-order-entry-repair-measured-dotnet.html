@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 wrong AI orders became 1, and the repair still failed my own rule</title>
+<meta name="description" content="Same 90 AI answers, old and new C# code: 4 wrong orders became 1, but 5 of 36 correct orders now go to a person. The limit was 1 in 10. Code and counts.">
+<link rel="canonical" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html">
+<link rel="alternate" type="text/markdown" href="https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.md">
+<link rel="alternate" type="application/rss+xml" title="Reliable Backend" href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml">
+<meta property="og:title" content="4 wrong AI orders became 1, and the repair still failed my own rule">
+<meta property="og:description" content="Same 90 AI answers, old and new C# code: 4 wrong orders became 1, but 5 of 36 correct orders now go to a person. The limit was 1 in 10. Code and counts.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html">
+<meta property="og:image" content="https://hunggithubuser.github.io/reliable-backend/blog/img/share-ai-order-entry-repair.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The repair stopped 3 of 4 wrong orders, and also 5 of 36 correct ones. The limit was 3. 30 invented order emails, read three times by one AI model.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0b6bcb; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:56px 24px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size:1.15rem; margin:48px 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  p.lead { font-size:1.2rem; color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); }
+  .cta { display:inline-block; background:var(--accent); color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .offers { display:grid; gap:14px; }
+  .offer { border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; }
+  .offer b { display:block; margin-bottom:4px; }
+  .offer .price { color:var(--muted); font-size:.95rem; }
+  ul { padding-left:20px; }
+  li { margin:6px 0; }
+  .stack { color:var(--muted); font-size:.95rem; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:.95rem; }
+  .brand { font-weight:700; letter-spacing:.02em; color:var(--accent); margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+  .brand a.lang { font-weight:500; font-size:.9rem; color:var(--muted); }
+  pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.86rem; line-height:1.5; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  p code, li code { overflow-wrap:anywhere; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  article h2 { text-transform:none; letter-spacing:0; color:var(--ink); font-size:1.4rem; }
+  article h3 { font-size:1.1rem; margin-top:28px; }
+  .meta { color:var(--muted); font-size:.95rem; margin-bottom:28px; }
+  .post-list li { margin:14px 0; }
+  figure { margin:28px 0; } figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; display:block; } figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; text-align:center; }
+  .author { display:flex; gap:14px; margin-top:36px; border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#fff; font-size:.95rem; }
+  .author img { border-radius:50%; flex:0 0 56px; }
+  .author .cta-line { margin:8px 0 0; }
+  .series { margin-top:48px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .series ol { margin:10px 0 0; }
+  .series .soon { color:var(--muted); font-size:.85rem; }
+  .series .next { margin:12px 0 0; font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:16px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f5; }
+  /* fix-site */
+  pre code { background:none; padding:0; color:inherit; overflow-wrap:normal; }
+  article p code, article li code { overflow-wrap:anywhere; } article pre code { overflow-wrap:normal; }
+  article p:not(.meta), article li { max-width:68ch; }
+  @media (max-width:480px) {
+    main { padding-top:24px; } .brand { margin-bottom:18px; }
+    h1 { font-size:1.6rem; } .meta { margin-bottom:16px; }
+  }
+  .toc { margin:28px 0 0; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .toc summary { cursor:pointer; font-weight:600; padding:10px 16px; }
+  .toc ol { list-style:none; margin:0; padding:0 16px 10px; }
+  .toc li { margin:0; }
+  .toc a { display:block; padding:5px 0; }
+  .code { position:relative; } .code pre { padding-top:40px; }
+  .code button { position:absolute; top:7px; right:8px; font:600 .78rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#e6edf3; background:#263241; border:1px solid #5b6b7d; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .code button:hover { background:#34445a; } .code button:focus-visible { outline:2px solid #9ecbff; outline-offset:2px; }
+  @media print { .code button { display:none; } .code pre { padding-top:14px; } }
+  /* end fix-site */
+  /* fix-layout */
+  main .brand a { display:inline-block; padding:3px 0; }
+  main .code button { font-size:.875rem; }
+  main th code, main td code { font-size:.96em; }
+  main .post-list .tech, main .post-list .when { font-size:.875rem; }
+  main li:has(> input[type=checkbox]:disabled) { list-style:none; }
+  @media (max-width:480px) {
+    main blockquote { margin-left:12px; margin-right:0; }
+    main :is(th, td) :is(code, a) { overflow-wrap:anywhere; }
+    main table:has(tr > :nth-child(5)) :is(th, td) { min-width:8.5em; }
+    main table:has(tr > :nth-child(5)) :is(code, a) { overflow-wrap:normal; }
+  }
+  /* end fix-layout */
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"4 wrong AI orders became 1, and the repair still failed my own rule","description":"Same 90 AI answers, old and new C# code: 4 wrong orders became 1, but 5 of 36 correct orders now go to a person. The limit was 1 in 10. Code and counts.","url":"https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html","mainEntityOfPage":"https://hunggithubuser.github.io/reliable-backend/blog/ai-order-entry-repair-measured-dotnet.html","datePublished":"2027-01-01","dateModified":"2027-01-01","inLanguage":"en","author":{"@type":"Person","name":"Duong Quang Hung","url":"https://hunggithubuser.github.io/reliable-backend/en.html"},"publisher":{"@type":"Organization","name":"Reliable Backend","url":"https://hunggithubuser.github.io/reliable-backend/en.html"}}</script>
+</head>
+<body>
+<main>
+  <div class="brand"><a href="../en.html" style="text-decoration:none;color:inherit">RELIABLE BACKEND</a><a class="lang" href="index.html">Blog</a></div>
+  <article>
+  <h1>4 wrong AI orders became 1, and the repair still failed my own rule</h1>
+  <p class="meta">Duong Quang Hung · 1 January 2027</p>
+<p>A customer writes: "4 buckets of 30 litres, please." The shop sells one bucket, and it holds 12 litres. The AI picked that bucket, my C# code checked it, and the wrong order went into the old order system. This happened with my repair already in place.</p>
+<p><b>The repair did help: in 90 AI answers, wrong orders went from 4 to 1. But 5 of the 36 orders that the old code entered correctly now go to a person, and before the test I had allowed at most 1 in 10. So by my own rule it failed.</b> I would still switch it on. Here is the sum behind that.</p>
+<p>The order emails and the shop are invented; the code and the counts are real. In <a href="ai-agent-old-order-system-dotnet.html">the first test</a> the demo had entered work gloves in size M for a customer who named no size. This is the test of the repair for that, on 30 new emails.</p>
+<figure style="margin:28px auto;max-width:480px"><img style="width:100%;height:auto" src="img/ai-order-repair-tall.png" alt="The repair stopped 3 of 4 wrong orders, and also 5 of 36 correct ones. The limit was 1 in 10, so at most 3 of 36. The stopped orders go to a person." width="1080" height="1350"><figcaption>One square is one order in one reading. Own test, 25 December 2026.</figcaption></figure>
+<table>
+<tr><th>30 new emails, read 3 times</th><th>Old code</th><th>New code</th></tr>
+<tr><td>Entered correctly</td><td>36</td><td>31</td></tr>
+<tr><td>Given to a person</td><td>50</td><td>58</td></tr>
+<tr><td>of these, not needed</td><td>15</td><td>20</td></tr>
+<tr><td><b>Entered wrongly</b></td><td><b>4</b></td><td><b>1</b></td></tr>
+<tr><td>Lost</td><td>0</td><td>0</td></tr>
+</table>
+<p><b>58 of 90 go to a person. So what is the AI for?</b> Many of these emails were made difficult on purpose: they leave out a size, a colour or a length. For 38 of the 58, a person had to look anyway, because the customer had left something open. The other 20 are the price of being careful. These 30 emails show what goes wrong; they can't tell you how much work the AI would save on your normal emails.</p>
+<p>One model read each email three times, and the old and the new code got the same 90 answers. The code is public: <a href="https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet/tree/main/v2">folder v2 on GitHub</a>.</p>
+<nav class="toc"><details><summary>In this article</summary><ol>
+<li><a href="#owner">Should you pay for a repair like this?</a></li>
+<li><a href="#rule-first">The rule for success came before the result</a></li>
+<li><a href="#wrong-order-left">The wrong order that is left: "4 emmers van 30 liter"</a></li>
+<li><a href="#now-stopped">The 5 correct orders that are now stopped</a></li>
+<li><a href="#new-examples">After a repair, test with new examples</a></li>
+<li><a href="#repair">For programmers: how the repair works</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#run-it">Count it yourself</a></li>
+</ol></details></nav>
+
+<h2 id="owner">Should you pay for a repair like this?</h2>
+<p>That is a decision for the owner, not for the programmer. It needs four numbers:</p>
+<table>
+<tr><th>Your number</th><th>How to get it</th></tr>
+<tr><td><b>A.</b> Wrong orders that the repair stops</td><td>Run old and new code on the same emails (here: 3)</td></tr>
+<tr><td><b>B.</b> Minutes to put one wrong order right</td><td>Calls, return, second delivery; other costs turned into minutes</td></tr>
+<tr><td><b>C.</b> Extra emails for a person</td><td>From the same run (here: 8, 5 correct orders and 3 wrong ones)</td></tr>
+<tr><td><b>D.</b> Minutes for a person to handle one email</td><td>Time it for a day</td></tr>
+</table>
+<p><b>The repair pays if A × B is more than C × D.</b></p>
+<p>Example with my counts: at 5 minutes for one email, the repair costs 8 × 5 = 40 minutes and stops 3 wrong orders. It pays if one wrong order costs more than about 13 minutes. These emails leave out choices on purpose, so use your own counts.</p>
+<p>I would switch the repair on, because I expect a wrong delivery to cost far more than a question to the customer. That is my guess, not a measurement. I would still write "failed" in the report. If the limit moves afterwards, the next rule is worth nothing.</p>
+<p>Not a programmer? You can stop here, and ask your supplier for A and C. The rest shows how I tested it.</p>
+<h2 id="rule-first">The rule for success came before the result</h2>
+<p>If you choose the limit after you see the result, you always pass. So <a href="https://github.com/HungGithubUser/reliable-orders/blob/07dbfa6b7d7164cda357853f9bfc17f910c55627/lab/FreezeTests.cs">the rule</a> and <a href="https://github.com/HungGithubUser/reliable-orders/blob/07dbfa6b7d7164cda357853f9bfc17f910c55627/lab/emails/test-2.json">the emails with their right answers</a> came first (<a href="https://github.com/HungGithubUser/reliable-orders/actions/runs/51804444732">public at 15:06 UTC</a>), then <a href="https://github.com/HungGithubUser/reliable-orders/blob/025bc7d3afa29dc9e46ea50dd02ec9cf056eb503/lab/src/Worker/Checks.cs">the repair</a> (<a href="https://github.com/HungGithubUser/reliable-orders/actions/runs/51804955702">15:10</a>), and only then the first question to the AI (15:13). I knew what I wanted to repair when I wrote the emails. I did not know what the AI would answer. The new code had to do all of this:</p>
+<ul>
+<li>enter fewer wrong orders than the old code;</li>
+<li>enter no wrong order with a choice that the customer did not name;</li>
+<li>make no wrong order that the old code did not make too;</li>
+<li>lose nothing and enter nothing twice;</li>
+<li>give a person at most 1 in 10 of the orders that the old code entered correctly.</li>
+</ul>
+<p>It passed the first four and failed the last. Without that last line, code that sends every email to a person would win.</p>
+<h2 id="wrong-order-left">The wrong order that is left: "4 emmers van 30 liter"</h2>
+<p>These are the buckets from the start. The customer wrote in Dutch: "Hoi, graag 4 emmers van 30 liter." The shop's waste bin does hold 30 litres, so a person should ask which one they want.</p>
+<p>In two readings the AI left the product open, and a person got the email. In the other one it chose the 12-litre bucket and copied only "emmers". That word is in the email, and there is only one kind of bucket. So every check passed, and 4 buckets were entered.</p>
+<p><b>My code checked only the words that the AI copied.</b> The email also said "30 liter", and the AI left that out. So the next check is clear: if the email names a measure that no order line uses, a person gets it. I haven't built or tested that yet, and it needs new emails again.</p>
+<h2 id="now-stopped">The 5 correct orders that are now stopped</h2>
+<p>They come from two emails:</p>
+<ul>
+<li><b>"10 rolls of bin bags, sixty litres"</b>, in all three readings. The AI understood it. The code knows number words only up to twelve, so for the code no volume was named.</li>
+<li><b>"The same gloves again please, 2 boxes"</b>, in two readings. The AI took size M from the older order, quoted below the new text, but the words it copied were "the same gloves". They name no size.</li>
+</ul>
+<p>You could say a person should ask about those gloves too. My answer list from before the test says "enter it", so it counts as a mistake.</p>
+<h2 id="new-examples">After a repair, test with new examples</h2>
+<p>On the first 30 emails, only the wrong gloves order changes: a person gets it now. That looks perfect, but the repair was made for that order. Only the new emails showed the 5 stopped orders and the buckets.</p>
+<p>If you repair an AI feature:</p>
+<ol>
+<li>Write down what success is, with a limit for the harm that the repair may do.</li>
+<li>Make new examples, with the right answers, before the repair.</li>
+<li>Give the same saved AI answers to the old and the new code. Then every difference comes from your code.</li>
+<li>Take each new check out once and count again.</li>
+</ol>
+<p>These 30 emails are now used up too: teaching the code "sixty" needs new ones.</p>
+<h2 id="repair">For programmers: how the repair works</h2>
+<p>For each product, the AI must copy the words that it read in the email. The old code only checked that those words were really there. The new code also reads what they say:</p>
+<pre><code>// Some products differ only in a choice: size, colour, length, strength. Then the customer must have named it. We never accept a choice of the model.
+var family = products.Where(p =&gt; Family(p) == Family(product)).ToList();
+var named = choices.In(line.ProductWords ?? "");
+if (named.FirstOrDefault(n =&gt; n.IsMeasure &amp;&amp; !family.Any(p =&gt; _choicesOf[p.Code].Contains(n))) is { } unknown) return (null, $"{name}: the customer writes {unknown.Text}.");
+if (family.Any(other =&gt; other != product &amp;&amp; !named.Any(n =&gt; IsOnlyIn(n, product, other)))) return (null, $"{name}: \"{line.ProductWords}\" does not say which one. There are {family.Count} kinds.");</code></pre>
+<p>A family is all products with the same name before the first comma, such as work gloves in size M, L and XL. <code>IsOnlyIn</code> is true if a choice fits this product and not the other one. "Work gloves" alone does not rule out L or XL, so a person gets the email. The choices come from the product list and a small word list in three languages. The prompt did not change.</p>
+<p>This stopped three wrong orders: rope without a length, dust masks without a strength, and bin bags without a volume.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>30 invented emails, one model (<code>claude-haiku-5-5</code>, low effort, 25 December 2026), three readings, no real users. 4, 1 and 5 are small numbers, and the 5 come from two emails: don't read an error rate into them.</li>
+<li>I made the emails, the right answers and the repair with AI tools, and the 30 emails were known when the repair was made.</li>
+<li>You can't compare these counts with the first test: other emails, and 8 products more.</li>
+<li>The repair has a second check (<code>IsMeasure</code>): a measure that no product of the family has goes to a person. In all 180 answers so far it changed nothing, so nothing shows yet that it is useful.</li>
+<li>The new checks can only refuse an order, so nothing became newly wrong.</li>
+<li>Still no check for swapped quantities, a missing product, or an English "dozen" read as a box.</li>
+</ul>
+<h2 id="run-it">Count it yourself</h2>
+<p>You need Docker and the .NET 10 SDK, but no AI key: the answers are saved in the repo. Get the code, then run the tests in the folder <code>v2</code>:</p>
+<pre><code>git clone https://github.com/HungGithubUser/ai-agent-old-order-system-dotnet
+cd ai-agent-old-order-system-dotnet/v2
+dotnet test --logger "console;verbosity=detailed"</code></pre>
+<p>Look for the three lines with <code>COUNTS test-2-run</code>, one for each reading. Entered wrongly: 0, 1 and 0. Now take the repair out (in bash). Tests must fail, and the same three lines show 2, 2 and 0:</p>
+<pre><code>bash remove-protection.sh named-choice
+dotnet test --logger "console;verbosity=detailed"
+git checkout src</code></pre>
+<hr style="border:0;border-top:1px solid var(--line);margin:36px 0 20px">
+<p>I check this kind of code for a fixed price: <a href="../forward-deployed.html" data-goatcounter-click="fde/ai-order-entry-repair-measured-dotnet">what I look at and what it costs</a>.</p>
+<!-- twin-skip --><section class="ask" aria-label="A question for you">
+<style>.ask{margin:36px 0 0}.ask p{margin:0 0 10px}.ask a{display:block;margin:8px 0;padding:10px 14px;border:1px solid var(--line,#e3e6ea);border-radius:8px;background:#fff;color:inherit;text-decoration:none}.ask a:hover,.ask a:focus-visible{border-color:#0b6bcb}.ask span{color:#0b6bcb;text-decoration:underline}.ask .note{color:#5b6470;font-size:.9rem}</style>
+<p><b>You repair an AI feature. How do you know that it is better now?</b></p>
+<a href="#rule-first" data-goatcounter-click="ask/ai-order-entry-repair-measured-dotnet/new-examples" data-goatcounter-title="You repair an AI feature. How do you know that it is better now? We test with new examples."><b>We test with new examples.</b> <span>Compare your limit with this rule</span></a>
+<a href="#new-examples" data-goatcounter-click="ask/ai-order-entry-repair-measured-dotnet/same-examples" data-goatcounter-title="You repair an AI feature. How do you know that it is better now? We test with the examples that failed."><b>We test with the examples that failed.</b> <span>See why that looks too good</span></a>
+<a href="#owner" data-goatcounter-click="ask/ai-order-entry-repair-measured-dotnet/dont-measure" data-goatcounter-title="You repair an AI feature. How do you know that it is better now? We don't measure it."><b>We don't measure it.</b> <span>Start with four numbers</span></a>
+<p class="note">Your click is counted, without a name or a cookie.</p>
+</section><!-- /twin-skip -->
+  <p class="ai-note" style="margin:32px 0 0;color:var(--muted);font-size:.9rem">Written with AI tools. Test results come from code that was actually run.</p>
+  </article>
+<aside class="author"><img src="../hung.jpg" alt="Duong Quang Hung" width="56" height="56"><div><b>About the author.</b> Duong Quang Hung is a .NET backend engineer in Ho Chi Minh City. Earlier: backend lead at an international software consultancy, on a Kafka-based refund fraud detection pipeline for an Australian energy retailer, and the car booking and cancellation flow at a travel and loyalty platform.</div></aside>
+  <section class="fb" id="fb">
+    <b>Was this article useful?</b>
+    <div class="fb-btns"><button type="button" data-v="up">👍 Yes</button><button type="button" data-v="down">👎 Not really</button></div>
+    <div class="fb-thanks" hidden>Thanks! <a id="fb-more" href="#" data-goatcounter-click="feedback/ai-order-entry-repair-measured-dotnet/mail">Tell me what was missing or what to write next</a>.</div>
+  </section>
+<style>
+  .fb { margin-top:40px; border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:#fff; }
+  .fb-btns { display:flex; gap:10px; margin-top:10px; }
+  .fb-btns button { border:1px solid var(--line); background:#f6f8fa; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  .fb-btns button:hover { background:#eef4fb; }
+  .fb-thanks { margin-top:10px; color:var(--muted); }
+</style>
+<script>
+(function(){
+  var slug = location.pathname.split('/').pop().replace('.html','') || 'index';
+  function ev(path, title){
+    var send = function(){ if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: path, title: title || path, event: true}); };
+    if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener('load', function(){ setTimeout(send, 500); });
+  }
+  // 1. Useful? (one vote per article per browser)
+  var key = 'fb-' + slug, box = document.getElementById('fb');
+  var done = function(){ box.querySelector('.fb-btns').hidden = true; box.querySelector('.fb-thanks').hidden = false; };
+  document.getElementById('fb-more').href = 'mailto:hungduong150698@gmail.com?subject=' + encodeURIComponent('Feedback: ' + document.title);
+  if (localStorage.getItem(key)) done();
+  box.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, b.dataset.v); ev('feedback/' + slug + '/' + b.dataset.v); done(); }; });
+  // 2. Read depth
+  var marks = [25, 50, 75, 100], sent = {};
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement, pct = (h.scrollTop + innerHeight) / h.scrollHeight * 100;
+    marks.forEach(function(m){ if (pct >= m - 2 && !sent[m]) { sent[m] = 1; ev('read/' + slug + '/' + m); } });
+  }, {passive: true});
+  // 3. Engaged time (only counts while the tab is visible)
+  var secs = 0, goals = {60: '1m', 180: '3m', 360: '6m'};
+  setInterval(function(){ if (document.visibilityState === 'visible') { secs += 5; if (goals[secs]) ev('time/' + slug + '/' + goals[secs]); } }, 5000);
+})();
+</script>
+
+  <footer>Reliable Backend · Duong Quang Hung · Ho Chi Minh City · Do you have a bug you want fixed? <a href="mailto:hungduong150698@gmail.com?subject=.NET%20backend%20help" data-goatcounter-click="contact/blog-ai-order-entry-repair-measured-dotnet-mail">Email me</a> · <a href="../en.html">Services</a></footer>
+</main>
+<script>/* fix-site copy button */
+(function(){
+  document.querySelectorAll('pre').forEach(function(pre){
+    var code = pre.querySelector('code') || pre, box = document.createElement('div'), b = document.createElement('button'), timer;
+    box.className = 'code'; pre.parentNode.insertBefore(box, pre); box.appendChild(b); box.appendChild(pre);
+    b.type = 'button';
+    function say(text, label){ b.textContent = text; b.setAttribute('aria-label', label); }
+    function reset(){ say('Copy', 'Copy code'); }
+    function done(ok){ if (ok) say('Copied', 'Copied'); else say('Not copied', 'Not copied'); clearTimeout(timer); timer = setTimeout(reset, 2000); }
+    function old(text){
+      var t = document.createElement('textarea'), ok = false; t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); b.focus({preventScroll:true}); done(ok);
+    }
+    b.setAttribute('aria-live', 'polite'); reset();
+    b.onclick = function(){
+      var c = code.cloneNode(true); c.querySelectorAll('.ln,.lineno,.prompt').forEach(function(x){ x.remove(); });
+      var text = c.textContent.replace(/^(?:\$|PS [^>\n]*>|[A-Z]:\\[^>\n]*>) ?(?=\S)/gm, function(m){ return m === '$' ? m : ''; }).replace(/\s+$/, '');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ old(text); }); else old(text);
+    };
+  });
+})();
+</script>
+<script data-goatcounter="https://reliablebackend.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
