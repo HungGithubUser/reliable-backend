@@ -782,6 +782,8 @@ Measured: [what the RabbitMQ quorum delivery limit does to a poison message](htt
 
 Redis Streams has no built-in dead-letter queue: [what that looks like, measured](https://hunggithubuser.github.io/reliable-backend/blog/redis-streams-consumer-group-crash-xautoclaim-dotnet.html).
 
+A message that fails before the handler runs, in the deserializer: [a Kafka poison message in .NET, measured](https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html).
+
 Corrected, 25 December 2026: a message without an amount set the amount of the order to 0. It is now parked after one try, like every message with a missing value. And if you emptied your tables while a dead letter was still open, the replay got stuck or ran in the wrong order. It now follows the order of Kafka. If you copied the file before, copy the `using` lines, the class `Handler` and the query in `ReplayNextAsync` again. Added: what to do with two consumers in one database, and when a change arrives before its order.
 
 Corrected, 25 December 2026: if you emptied your tables and read the topic again, a message that had been replayed before and failed again was not parked, and nobody could see it. A skipped message could be applied after all. Both are fixed in two places of the class `Inbox`: at the start of `ReceiveAsync`, and in `InsertDeadLetterAsync`. If you copied the file before, copy these two again.

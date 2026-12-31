@@ -105,11 +105,11 @@
   <p style="margin-top:20px">Follow new posts by <a href="feed.xml">RSS</a> or <a href="https://docs.google.com/forms/d/e/1FAIpQLScuiLcnonIuQvZKvSSA7kplNu-5j4JjPg8kaNc-X67jQmnkmA/viewform" data-goatcounter-click="newsletter/blog-index">email</a> (one short email per new article, unsubscribe any time).</p>
   <h2 id="newest">Newest posts</h2>
   <ul class="post-list topics" id="newest-list">
+      <li><span class="tech">Kafka</span><a href="kafka-poison-message-deserialization-error-dotnet.html">One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it</a> <span class="when">31 Dec 2026</span></li>
       <li><span class="tech">Kafka</span><a href="confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html">Exit code 139 and no exception: <code>ListConsumerGroupOffsetsAsync</code> killed the process in 5 of 5 runs</a> <span class="when">30 Dec 2026</span></li>
       <li><span class="tech">MassTransit to Wolverine</span><a href="migrate-masstransit-v8-to-wolverine-dotnet.html">Leaving MassTransit v8: Wolverine took over the queue, but not the rows in <code>OutboxMessage</code> or the messages in <code>_error</code></a> <span class="when">28 Dec 2026</span></li>
       <li><span class="tech">Tested</span><a href="ai-said-order-is-in-zero-orders.html">The order service said OK but saved nothing. One AI model saw "0 orders" and still told the customer "your order is in" in 3 of 6 runs; with an error from code in 0 of 6</a> <span class="when">28 Dec 2026</span></li>
       <li><span class="tech">Azure Service Bus</span><a href="azure-service-bus-session-lock-lost-order-dotnet.html">Session lock lost: with two processors m1 runs twice and out of order</a> <span class="when">27 Dec 2026</span></li>
-      <li><span class="tech">Interactive</span><a href="try-ai-order-emails.html">Try it: an AI reads nine order emails. Switch one check off and see what gets entered</a> <span class="when">26 Dec 2026</span></li>
   </ul>
   <h2 id="lost">A message was lost</h2>
   <ul class="post-list topics">
@@ -123,6 +123,7 @@
       <li><span class="tech">MassTransit</span><a href="evolutionary-architecture-masstransit-outbox-review.html">With the bus outbox, Publish after SaveChanges silently drops the event</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">PostgreSQL</span><a href="outbox-commit-order-postgresql.html">An outbox relay that reads "id &gt; last seen id" loses rows that commit late, with no error</a> <span class="when">16 Dec 2026</span></li>
       <li><span class="tech">Redis Streams</span><a href="redis-streams-consumer-group-crash-xautoclaim-dotnet.html">A crashed consumer's message stays pending until <code>XAUTOCLAIM</code></a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-poison-message-deserialization-error-dotnet.html">One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it</a> <span class="when">31 Dec 2026</span></li>
       <li><span class="tech">Interactive</span><a href="crash-map.html">Crash map: enter your handler's steps and see what the customer gets if it stops after each one</a> <span class="when">24 Dec 2026</span></li>
       <li><span class="tech">MassTransit to Wolverine</span><a href="migrate-masstransit-v8-to-wolverine-dotnet.html">Leaving MassTransit v8: Wolverine took over the queue, but not the rows in <code>OutboxMessage</code> or the messages in <code>_error</code></a> <span class="when">28 Dec 2026</span></li>
   </ul>
@@ -159,6 +160,7 @@
       <li><span class="tech">MassTransit</span><a href="masstransit-poison-message-retry-redelivery-rabbitmq-dotnet.html">Poison messages: <code>Interval(3, 1 s)</code> delayed every message behind it by at least 3 s</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Kafka</span><a href="kafka-transactions-read-committed-dotnet.html">One hung transaction held back all later messages on its partition for 17 s, with a 10 s timeout</a> <span class="when">17 Dec 2026</span></li>
       <li><span class="tech">Npgsql</span><a href="npgsql-connection-pool-exhausted-parallel-handlers.html">"The connection pool has been exhausted": 20 of 30 parallel handlers failed after 3 s</a> <span class="when">17 Dec 2026</span></li>
+      <li><span class="tech">Kafka</span><a href="kafka-poison-message-deserialization-error-dotnet.html">One undeserializable message: dropped with lag 0, skipped by a crash, or 60 messages stuck behind it</a> <span class="when">31 Dec 2026</span></li>
       <li><span class="tech">Kafka</span><a href="confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html">Exit code 139 and no exception: <code>ListConsumerGroupOffsetsAsync</code> killed the process in 5 of 5 runs</a> <span class="when">30 Dec 2026</span></li>
   </ul>
   <h2 id="outage">The broker or the database went down or froze</h2>

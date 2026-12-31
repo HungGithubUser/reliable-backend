@@ -6,7 +6,14 @@
     <atom:link href="https://hunggithubuser.github.io/reliable-backend/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Outbox, idempotent consumers, retries, ordering and testing failure in .NET event-driven systems. By Duong Quang Hung.</description>
     <language>en</language>
-    <lastBuildDate>Wed, 30 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 00:17:00 GMT</lastBuildDate>
+    <item>
+      <title>Kafka poison message in .NET, tested: catch-and-continue drops it, a crash skips it or blocks the partition, a dead-letter topic keeps it</title>
+      <link>https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html</link>
+      <guid isPermaLink="true">https://hunggithubuser.github.io/reliable-backend/blog/kafka-poison-message-deserialization-error-dotnet.html</guid>
+      <pubDate>Thu, 31 Dec 2026 00:17:00 GMT</pubDate>
+      <description>One undeserializable Kafka message in a .NET consumer, tested: dropped with lag 0, skipped by a crash, or 60 messages stuck. Plus the dead-letter fix.</description>
+    </item>
     <item>
       <title>Exit code 139 with Confluent.Kafka: the admin call to avoid</title>
       <link>https://hunggithubuser.github.io/reliable-backend/blog/confluent-kafka-exit-code-139-listconsumergroupoffsets-dotnet.html</link>
